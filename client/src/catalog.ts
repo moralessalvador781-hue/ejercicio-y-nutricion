@@ -1,0 +1,1569 @@
+// Catálogo de ejercicios y el generador determinista de la rutina semanal
+// a partir del perfil guardado.
+//
+// Videos: NINGÚN ejercicio se queda sin video real.
+// - La mayoría son archivos guardados dentro de la app
+//   (client/src/assets/videos): grabaciones REALES con licencia libre
+//   (Creative Commons o dominio público, vía Wikimedia Commons) de
+//   personas demostrando el ejercicio; se reproducen sin internet y
+//   cada ejercicio conserva su crédito en videoCredit.
+// - Los ejercicios de los que no existe grabación real con licencia
+//   libre (hip thrust, plancha lateral, sentadilla búlgara, peso muerto
+//   a una pierna, los ejercicios de mini trampolín de Jump, la escalada
+//   de pie de Spinning, las flexiones de mujer y los demás huecos) llevan
+//   un video REAL de YouTube EMBEBIDO (campo `youtube`): se reproduce
+//   desde YouTube dentro de la app, con el crédito del creador bajo el
+//   video y su enlace «Ver en YouTube». NO están descargados en la app:
+//   necesitan internet, como pidió Salvador el 2026-11-26.
+// Ningún video de la app es una animación.
+import vSentadillaBarra from "./assets/videos/sentadilla-barra.mp4";
+import vFlexiones from "./assets/videos/flexiones.mp4";
+import vRemoMancuerna from "./assets/videos/remo-mancuerna.mp4";
+import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
+import vPressHombros from "./assets/videos/press-hombros.mp4";
+import vPlancha from "./assets/videos/plancha.mp4";
+import vPuenteGluteo from "./assets/videos/puente-gluteo.mp4";
+import vLagartijasDiamante from "./assets/videos/lagartijas-diamante.mp4";
+import vSubidasPlancha from "./assets/videos/subidas-plancha.mp4";
+import vLagartijasAbiertas from "./assets/videos/lagartijas-abiertas.mp4";
+import vDominadas from "./assets/videos/dominadas.mp4";
+import vMujeresPesoMuerto from "./assets/videos/mujeres-peso-muerto.mp4";
+import vMujeresPressHombros from "./assets/videos/mujeres-press-hombros.mp4";
+import vMujeresRemoBarra from "./assets/videos/mujeres-remo-barra.mp4";
+import vMujeresPressMancuernas from "./assets/videos/mujeres-press-mancuernas.mp4";
+import vMujeresSentadilla from "./assets/videos/mujeres-sentadilla-corporal.mp4";
+import vMujeresZancadas from "./assets/videos/mujeres-zancadas.mp4";
+import vMujeresCurl from "./assets/videos/mujeres-curl-biceps.mp4";
+import vMujeresSuperman from "./assets/videos/mujeres-superman.mp4";
+import vMujeresAbdominales from "./assets/videos/mujeres-abdominales.mp4";
+import vMujeresPuenteGluteo from "./assets/videos/mujeres-puente-gluteo.mp4";
+import vElevacionesLaterales from "./assets/videos/elevaciones-laterales.mp4";
+import vHombresCurl from "./assets/videos/hombres-curl-biceps.mp4";
+import vHombresRemoBarra from "./assets/videos/hombres-remo-barra.mp4";
+import vPilatesCien from "./assets/videos/pilates-cien.mp4";
+import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
+import vSpinningSentado from "./assets/videos/spinning-sentado.mp4";
+import vHombresElevacionesLaterales from "./assets/videos/hombres-elevaciones-laterales.mp4";
+
+export type Place = "gym" | "casa" | "ambos";
+export type Equipment =
+  | "ninguno"
+  | "mancuernas"
+  | "bandas"
+  | "barra"
+  | "banco"
+  | "barra_dominadas"
+  | "trampolin"
+  | "bici_estatica";
+
+export type Discipline = "jump" | "pilates" | "spinning";
+export type MuscleGroup =
+  | "Piernas"
+  | "Glúteos"
+  | "Pecho"
+  | "Espalda"
+  | "Hombros"
+  | "Brazos"
+  | "Abdomen";
+
+// Video real de YouTube embebido: se reproduce desde YouTube (iframe
+// oficial), nunca descargado. `start` abre el video en el segundo del
+// ejercicio cuando el video es una clase con varios pasos.
+export interface YoutubeVideo {
+  id: string;
+  start?: number;
+  title: string;
+  credit: string;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  group: MuscleGroup;
+  place: Place;
+  equipment: Equipment[];
+  // Archivo de video propio guardado en la app (sin internet). null si no
+  // existe un video con licencia libre de ese ejercicio.
+  video: string | null;
+  videoCredit: string;
+  // Aclaración cuando el video muestra una variante cercana del ejercicio.
+  videoNote?: string;
+  // Video de YouTube embebido (solo cuando no hay grabación con licencia
+  // libre guardada en la app). Tiene prioridad sobre el archivo local.
+  youtube?: YoutubeVideo;
+  muscles: string;
+  steps: string[];
+  commonError: string;
+  // De dónde salió el ejercicio, cuando viene de una rutina o reel concreto.
+  source?: { label: string; url: string };
+  // Disciplina a la que pertenece (Jump, Pilates o Spinning). Los
+  // ejercicios con disciplina viven SOLO en su sección propia y no se
+  // mezclan con la biblioteca general ni con las rutinas.
+  discipline?: Discipline;
+}
+
+export const EXERCISES: Exercise[] = [
+  {
+    id: "sentadilla-barra",
+    name: "Sentadilla con barra",
+    group: "Piernas",
+    place: "gym",
+    equipment: ["barra"],
+    video: vSentadillaBarra,
+    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Cuádriceps, glúteos e isquiotibiales",
+    steps: [
+      "Apoya la barra sobre los trapecios (parte alta de la espalda) y separa los pies al ancho de los hombros, puntas ligeramente hacia afuera.",
+      "Respira hondo, aprieta el abdomen y retrae las escápulas.",
+      "Baja flexionando cadera y rodillas hasta que los muslos queden paralelos al suelo, con los talones pegados al piso.",
+      "Empuja hacia arriba con los talones mientras exhalas, manteniendo la espalda con su curvatura natural.",
+    ],
+    commonError: "Dejar que las rodillas se metan hacia adentro al subir; deben seguir la línea de las puntas de los pies.",
+  },
+  {
+    id: "sentadilla-corporal",
+    name: "Sentadilla con peso corporal",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "UcXRHuZRrKk",
+      title: "Cómo hacer sentadillas con peso corporal",
+      credit: "Video de YouTube · Myprotein España — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Cuádriceps, glúteos e isquiotibiales",
+    steps: [
+      "Pies al ancho de los hombros, puntas ligeramente hacia afuera y brazos al frente para equilibrarte.",
+      "Lleva la cadera hacia atrás y abajo, como si te sentaras en una silla invisible.",
+      "Baja hasta donde puedas sin despegar los talones ni redondear la espalda.",
+      "Sube empujando con todo el pie, apretando los glúteos al final.",
+    ],
+    commonError: "Despegar los talones del suelo; si pasa, baja menos y trabaja la movilidad del tobillo.",
+  },
+  {
+    id: "flexiones",
+    name: "Flexiones de pecho",
+    group: "Pecho",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vFlexiones,
+    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    muscles: "Pectorales, deltoides anterior, tríceps y core",
+    steps: [
+      "Manos un poco más abiertas que los hombros y cuerpo en línea recta de la cabeza a los talones.",
+      "Aprieta abdomen y glúteos para que la cadera no se hunda.",
+      "Baja inhalando, con los codos a unos 45° del cuerpo, hasta que el pecho casi toque el suelo.",
+      "Empuja el suelo exhalando hasta estirar los brazos sin bloquear los codos de golpe.",
+    ],
+    commonError: "Abrir los codos a 90° como una T: carga el hombro y resta trabajo al pecho. Si cuesta, apoya las rodillas.",
+  },
+  {
+    id: "press-banca-mancuernas",
+    name: "Press de banca con mancuernas",
+    group: "Pecho",
+    place: "gym",
+    equipment: ["mancuernas", "banco"],
+    video: null,
+    youtube: {
+      id: "iPsN1WEQ-Yo",
+      title: "Cómo hacer el press de banca con mancuernas",
+      credit: "Video de YouTube · Myprotein España — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Pectorales, hombros y tríceps",
+    steps: [
+      "Acuéstate en el banco con la espalda apoyada por completo y los pies firmes en el suelo.",
+      "Mancuernas a la altura del pecho, a los lados, con las palmas mirando hacia los pies.",
+      "Empuja ambas mancuernas hacia arriba hasta casi estirar los brazos.",
+      "Baja lento y controlado hasta la altura del pecho y repite.",
+    ],
+    commonError: "Rebotar las mancuernas en el pecho o bajar demasiado rápido; el control en la bajada es la mitad del ejercicio.",
+  },
+  {
+    id: "remo-barra",
+    name: "Remo inclinado con barra",
+    group: "Espalda",
+    place: "gym",
+    equipment: ["barra"],
+    video: vHombresRemoBarra,
+    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
+    videoNote: "El video muestra el remo en barra T, con la barra apoyada en un eje: es la misma tracción del remo inclinado, llevando la barra hacia el abdomen con la espalda plana.",
+    muscles: "Dorsales, trapecio y romboides",
+    steps: [
+      "Agarra la barra con las palmas hacia abajo, pies al ancho de los hombros.",
+      "Flexiona un poco las rodillas e inclina el torso hacia adelante con la espalda recta, casi paralela al suelo.",
+      "Tira de la barra hacia el abdomen apretando los omóplatos al final.",
+      "Baja la barra de forma controlada hasta estirar los brazos.",
+    ],
+    commonError: "Incorporarte con impulso para mover más peso; el torso debe quedarse quieto y tira la espalda, no el balanceo.",
+  },
+  {
+    id: "remo-mancuerna",
+    name: "Remo con mancuerna a un brazo",
+    group: "Espalda",
+    place: "ambos",
+    equipment: ["mancuernas"],
+    video: vRemoMancuerna,
+    videoCredit: "Video: remo con pesa rusa a un brazo · CC BY-SA 4.0 (Wikimedia Commons)",
+    videoNote: "El video usa una pesa rusa; el movimiento con mancuerna es el mismo: tira hacia la cadera con la espalda plana.",
+    muscles: "Dorsal ancho, trapecio y bíceps",
+    steps: [
+      "Apoya una rodilla y la mano del mismo lado en un banco o silla; la espalda queda plana, paralela al suelo.",
+      "Con la otra mano sujeta la mancuerna con la palma mirando hacia adentro.",
+      "Tira de la mancuerna hacia la cadera flexionando solo el codo, hasta que apunte al techo.",
+      "Baja despacio hasta estirar el brazo y repite; luego cambia de lado.",
+    ],
+    commonError: "Subir la mancuerna en vertical hacia el pecho: así trabaja el bíceps y no el dorsal. El recorrido va hacia la cadera.",
+  },
+  {
+    id: "peso-muerto",
+    name: "Peso muerto",
+    group: "Piernas",
+    place: "gym",
+    equipment: ["barra"],
+    video: vPesoMuerto,
+    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Glúteos, isquiotibiales, espalda baja y core",
+    steps: [
+      "Pies al ancho de las caderas, barra pegada a las espinillas.",
+      "Agarra la barra, pecho erguido, espalda recta y abdomen contraído.",
+      "Empuja el suelo con las piernas y levanta la barra pegada al cuerpo hasta quedar erguido.",
+      "Baja la barra con control, llevando la cadera hacia atrás.",
+    ],
+    commonError: "Redondear la espalda al levantar. Si la espalda se curva, el peso es demasiado: baja la carga y domina la técnica.",
+  },
+  {
+    id: "peso-muerto-rumano",
+    name: "Peso muerto rumano con mancuernas",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["mancuernas"],
+    video: vPesoMuerto,
+    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
+    videoNote: "El video muestra el peso muerto con barra: el rumano usa el mismo patrón de bisagra de cadera, con las rodillas casi fijas y el peso pegado a las piernas.",
+    muscles: "Isquiotibiales, glúteos y espalda baja",
+    steps: [
+      "De pie, mancuernas frente a los muslos y rodillas apenas flexionadas.",
+      "Lleva la cadera hacia atrás y baja las mancuernas pegadas a las piernas, con la espalda recta.",
+      "Baja hasta notar una tensión clara detrás de los muslos.",
+      "Vuelve empujando la cadera hacia adelante y apretando los glúteos.",
+    ],
+    commonError: "Convertirlo en sentadilla doblando mucho las rodillas; el movimiento nace de la cadera, no de las piernas.",
+  },
+  {
+    id: "press-hombros",
+    name: "Press de hombros con mancuernas",
+    group: "Hombros",
+    place: "ambos",
+    equipment: ["mancuernas"],
+    video: vPressHombros,
+    videoCredit: "Video: CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Deltoides y tríceps",
+    steps: [
+      "Sentado en un banco con respaldo a 90°, mancuernas a la altura de los hombros y palmas hacia adelante.",
+      "Pies firmes en el suelo y abdomen contraído.",
+      "Empuja las mancuernas hacia arriba sin chocarlas en la parte alta.",
+      "Baja lento hasta la posición inicial y repite.",
+    ],
+    commonError: "Arquear la espalda baja para empujar; aprieta el abdomen y baja el peso si necesitas impulsarte con el cuerpo.",
+  },
+  {
+    id: "curl-biceps",
+    name: "Curl de bíceps con mancuernas",
+    group: "Brazos",
+    place: "ambos",
+    equipment: ["mancuernas"],
+    video: vHombresCurl,
+    videoCredit: "Video: Jay Palav · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Bíceps braquial",
+    steps: [
+      "De pie o sentado, mancuernas a los lados con las palmas hacia adelante.",
+      "Codos pegados al cuerpo y quietos durante todo el movimiento.",
+      "Flexiona los codos y sube las mancuernas hasta contraer fuerte el bíceps.",
+      "Aguanta 1 segundo arriba y baja despacio hasta estirar el brazo.",
+    ],
+    commonError: "Balancear el tronco para subir el peso; si hay balanceo, la mancuerna pesa demasiado.",
+  },
+  {
+    id: "plancha",
+    name: "Plancha abdominal",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vPlancha,
+    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    muscles: "Core completo: abdomen, lumbares y glúteos",
+    steps: [
+      "Apoya los antebrazos en el suelo, codos bajo los hombros, y las puntas de los pies.",
+      "Cuerpo en línea recta: cuello alineado con la espalda, sin subir ni hundir la cadera.",
+      "Aprieta abdomen y glúteos y respira con normalidad.",
+      "Mantén la posición el tiempo indicado; si la cadera se hunde, descansa.",
+    ],
+    commonError: "Dejar caer la cadera o levantarla como tienda de campaña; la línea recta es lo que hace trabajar al core.",
+  },
+  {
+    id: "zancadas",
+    name: "Zancadas",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "L8fvypPrzzs",
+      title: "Zancadas (walking lunge): técnica y ejecución",
+      credit: "Video de YouTube · WodCat — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Cuádriceps, glúteos y equilibrio",
+    steps: [
+      "De pie, pies al ancho de las caderas y tronco recto.",
+      "Da un paso largo hacia adelante (o hacia atrás si te cuesta el equilibrio).",
+      "Baja en vertical hasta que ambas rodillas formen unos 90°; la rodilla trasera casi toca el suelo.",
+      "Empuja con el pie delantero para volver y alterna las piernas.",
+    ],
+    commonError: "Que la rodilla delantera se vaya hacia adentro o pase muy por delante del pie; el descenso es vertical, como un elevador.",
+  },
+  {
+    id: "puente-gluteo",
+    name: "Puente de glúteo",
+    group: "Glúteos",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "L9KZfxT654Y",
+      title: "Tutorial del ejercicio puente glúteo",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Glúteo mayor e isquiotibiales",
+    steps: [
+      "Boca arriba, rodillas flexionadas y pies apoyados cerca de los glúteos.",
+      "Empuja con los talones y eleva la cadera apretando fuerte los glúteos.",
+      "Arriba, el cuerpo forma una línea de las rodillas a los hombros; aguanta 1–2 segundos.",
+      "Baja despacio sin apoyar del todo y repite. Con banda sobre las rodillas, empuja las rodillas hacia afuera.",
+    ],
+    commonError: "Arquear la espalda baja arriba; la fuerza sale del glúteo, con la pelvis ligeramente metida.",
+  },
+  {
+    id: "hip-thrust",
+    name: "Hip thrust",
+    group: "Glúteos",
+    place: "gym",
+    equipment: ["barra", "banco"],
+    video: null,
+    youtube: {
+      id: "SEdqd1n0cvg",
+      title: "Hip Thrust con barra: guía completa para glúteos",
+      credit: "Video de YouTube · CambiaTuFísico — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "Video real reproducido desde YouTube (necesita internet): no está descargado en la app.",
+    muscles: "Glúteo mayor, core e isquiotibiales",
+    steps: [
+      "Apoya la parte alta de la espalda en un banco y la barra sobre la pelvis (con almohadilla).",
+      "Pies al ancho de las caderas, rodillas flexionadas a unos 90°.",
+      "Eleva la cadera hasta que muslos y torso formen una línea, apretando los glúteos 2 segundos arriba.",
+      "Baja con control sin dejar caer la cadera de golpe.",
+    ],
+    commonError: "Hiperextender la espalda arriba en lugar de terminar con la pelvis metida y el glúteo apretado.",
+  },
+  {
+    id: "lagartijas-diamante",
+    name: "Lagartijas diamante",
+    group: "Brazos",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vLagartijasDiamante,
+    videoCredit: "Video: CC BY-SA 4.0 (Wikimedia Commons)",
+    videoNote: "El video muestra la lagartija cerrada apoyando las manos sobre una pesa rusa; en el tapete, junta las manos en forma de diamante bajo el pecho.",
+    muscles: "Tríceps, antebrazos y pecho",
+    steps: [
+      "Sobre un tapete, coloca las manos juntas bajo el centro del pecho, uniendo pulgares e índices para formar un diamante.",
+      "Estira las piernas hacia atrás y deja el cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado.",
+      "Baja el pecho hacia las manos manteniendo los codos pegados a las costillas, apuntando hacia atrás y no hacia los lados.",
+      "Empuja el suelo hasta estirar los brazos, concentrando el esfuerzo en los tríceps. Si cuesta, apoya las rodillas.",
+    ],
+    commonError: "Abrir los codos hacia los lados: así el trabajo se va del tríceps al hombro. Los codos van pegados al cuerpo.",
+    source: {
+      label: "Rutina «Build it at home» de Coach kenny24 (reel de Facebook)",
+      url: "https://www.facebook.com/reel/1690909005776300/",
+    },
+  },
+  {
+    id: "lagartijas-hombros",
+    name: "Lagartijas a la altura de los hombros",
+    group: "Pecho",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vFlexiones,
+    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    videoNote: "El video muestra las flexiones con las manos justo a la altura de los hombros, que es la posición de este ejercicio.",
+    muscles: "Pecho interno/central, tríceps y hombros",
+    steps: [
+      "Sobre un tapete, apoya las manos justo a la altura de los hombros, ni más abiertas ni más juntas.",
+      "Piernas estiradas sobre las puntas de los pies y cuerpo en línea recta, con el cuello alineado con la espalda.",
+      "Baja inhalando hasta que el pecho casi toque el suelo, con los codos en diagonal hacia atrás.",
+      "Empuja con el pecho y los brazos hasta volver arriba, sin hundir la cadera ni arquear la espalda.",
+    ],
+    commonError: "Dejar caer la cadera o subirla como tienda de campaña; el cuerpo baja y sube en bloque, como una tabla.",
+    source: {
+      label: "Rutina «Build it at home» de Coach kenny24 (reel de Facebook)",
+      url: "https://www.facebook.com/reel/1690909005776300/",
+    },
+  },
+  {
+    id: "subidas-plancha",
+    name: "Subidas de plancha",
+    group: "Brazos",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vSubidasPlancha,
+    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    videoNote: "Video de referencia del reto de plancha de la Marina de EE. UU.: observa cómo se entra y se sale de la posición de plancha, que es justo el movimiento de este ejercicio.",
+    muscles: "Tríceps, core y hombros",
+    steps: [
+      "Empieza en plancha de antebrazos sobre un tapete: codos bajo los hombros y cuerpo en línea recta.",
+      "Apoya una mano donde estaba el codo y empuja para subir a plancha alta; enseguida sube la otra mano.",
+      "Baja de nuevo a los antebrazos, un brazo a la vez, sin balancear la cadera de lado a lado.",
+      "Alterna el brazo que empieza en cada repetición para trabajar parejo los dos lados.",
+    ],
+    commonError: "Balancear la cadera al cambiar de apoyo; separa un poco más los pies y aprieta el abdomen para quedarte nivelado.",
+    source: {
+      label: "Rutina «Build it at home» de Coach kenny24 (reel de Facebook)",
+      url: "https://www.facebook.com/reel/1690909005776300/",
+    },
+  },
+  {
+    id: "lagartijas-abiertas",
+    name: "Lagartijas abiertas",
+    group: "Pecho",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vLagartijasAbiertas,
+    videoCredit: "Video: U.S. Army · dominio público (Wikimedia Commons)",
+    videoNote: "El video muestra la lagartija con liberación de manos del Ejército de EE. UU., con las manos en la misma posición abierta; en tu rutina baja igual, sin soltar las manos al final.",
+    muscles: "Pecho completo, hombros y tríceps",
+    steps: [
+      "Sobre un tapete, apoya las manos bien separadas: como a un palmo por fuera de cada hombro, a su misma altura.",
+      "Piernas estiradas y cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado.",
+      "Baja el pecho entre las manos en unos 2 segundos, con los codos hacia los lados, hasta casi tocar el suelo.",
+      "Empuja el suelo hasta estirar los brazos, sintiendo el trabajo en todo el pecho.",
+    ],
+    commonError: "Abrir las manos de más: si abajo los antebrazos se inclinan hacia afuera, acércalas hasta que queden casi verticales; así cuidas el hombro.",
+    source: {
+      label: "Rutina «Build it at home» de Coach kenny24 (reel de Facebook)",
+      url: "https://www.facebook.com/reel/1690909005776300/",
+    },
+  },
+  {
+    id: "dominadas",
+    name: "Dominadas",
+    group: "Espalda",
+    place: "gym",
+    equipment: ["barra_dominadas"],
+    video: vDominadas,
+    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Dorsales, bíceps y core",
+    steps: [
+      "Agarra la barra un poco más abierta que los hombros, palmas hacia adelante.",
+      "Cuelga con los brazos estirados y el abdomen apretado.",
+      "Tira llevando el pecho hacia la barra hasta pasar la barbilla.",
+      "Baja despacio hasta estirar los brazos. Si aún no sale una, usa banda elástica o haz dominadas negativas (bajar lento).",
+    ],
+    commonError: "Impulsarte balanceando las piernas; al principio es mejor pocas repeticiones limpias o asistidas que muchas con impulso.",
+  },
+  {
+    id: "superman",
+    name: "Superman en el suelo",
+    group: "Espalda",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "9EakJJhONb0",
+      title: "Tutorial de ejercicios de Superman",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Espalda baja, glúteos y hombros",
+    steps: [
+      "Boca abajo sobre un tapete, con los brazos estirados al frente y las piernas rectas.",
+      "Levanta a la vez los brazos, el pecho y las piernas unos centímetros del suelo, mirando hacia abajo para no forzar el cuello.",
+      "Aguanta arriba 2 segundos apretando la espalda baja y los glúteos.",
+      "Baja despacio hasta casi tocar el suelo y repite.",
+    ],
+    commonError: "Levantar la cabeza mirando al frente; la mirada va al suelo para que el cuello siga la línea de la espalda.",
+  },
+  {
+    id: "abdominales",
+    name: "Abdominales (crunch)",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "Xyd_fa5zoEU",
+      start: 23,
+      title: "Cómo se hace un crunch correctamente",
+      credit: "Video de YouTube · Deporte y Nutrición — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Recto abdominal (parte alta del abdomen)",
+    steps: [
+      "Boca arriba, rodillas flexionadas y pies apoyados en el suelo; manos cruzadas sobre el pecho o detrás de la cabeza sin jalarla.",
+      "Despega la cabeza, los hombros y la parte alta de la espalda del suelo, como enrollándote.",
+      "Exhala al subir y aprieta el abdomen arriba 1 segundo; la espalda baja se queda pegada al suelo.",
+      "Baja despacio sin apoyar del todo los hombros y repite.",
+    ],
+    commonError: "Jalar el cuello con las manos o subir de golpe con impulso; el movimiento es corto y nace del abdomen.",
+  },
+  {
+    id: "fondos-sillas",
+    name: "Fondos entre sillas",
+    group: "Brazos",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "PNTB_BeqiMs",
+      title: "Fondos entre dos sillas",
+      credit: "Video de YouTube · Bee Brown Universal — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Tríceps, hombros y pecho",
+    steps: [
+      "Coloca dos sillas firmes, una a cada lado de tu cuerpo, y apoya una mano en el asiento de cada silla, con los dedos hacia adelante y los brazos estirados.",
+      "Estira las piernas al frente con los pies apoyados en el suelo; el cuerpo queda suspendido entre las dos sillas, sostenido solo por las manos y los pies.",
+      "Baja el cuerpo flexionando los codos, llevándolos hacia atrás, hasta que los brazos queden cerca de los 90°.",
+      "Empuja con las manos hasta estirar los brazos de nuevo, concentrando el esfuerzo en los tríceps, y repite sin apoyarte en ningún asiento.",
+    ],
+    commonError: "Dejar que los codos se abran hacia los lados o encoger los hombros hacia las orejas; los codos bajan hacia atrás, pegados al cuerpo, y los hombros van abajo y atrás.",
+  },
+  {
+    id: "elevaciones-laterales",
+    name: "Elevaciones laterales con mancuernas",
+    group: "Hombros",
+    place: "ambos",
+    equipment: ["mancuernas"],
+    video: vHombresElevacionesLaterales,
+    videoCredit: "Video: Jay Palav · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Deltoides medio (el ancho del hombro)",
+    steps: [
+      "De pie, una mancuerna ligera en cada mano a los lados del cuerpo, palmas mirando hacia adentro y codos apenas flexionados.",
+      "Eleva ambos brazos hacia los lados, como si formaras una T, hasta que las manos queden a la altura de los hombros.",
+      "Guía el movimiento con los codos, no con las manos: las manos no deben pasar por encima de los codos.",
+      "Baja despacio hasta la posición inicial y repite; el torso se queda quieto, sin balanceo.",
+    ],
+    commonError: "Subir las manos por encima de los hombros o impulsarte con el tronco; con peso ligero y control trabaja el hombro, no el impulso.",
+  },
+  {
+    id: "plancha-lateral",
+    name: "Plancha lateral",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "iNbH7_edNI8",
+      title: "Tutorial del ejercicio de plancha lateral",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Oblicuos y core completo",
+    steps: [
+      "Acuéstate de lado y apóyate en el antebrazo, con el codo justo debajo del hombro y las piernas estiradas, un pie sobre el otro.",
+      "Eleva la cadera hasta que el cuerpo forme una línea recta de la cabeza a los pies.",
+      "Aprieta el abdomen y los oblicuos y respira con normalidad, sin dejar caer la cadera.",
+      "Mantén la posición el tiempo indicado y cambia de lado. Si cuesta, apoya la rodilla de abajo en el suelo.",
+    ],
+    commonError: "Dejar caer la cadera o girar el torso hacia el suelo; la cadera va alta y el cuerpo mirando de frente, como una tabla de lado.",
+  },
+  {
+    id: "sentadilla-bulgara",
+    name: "Sentadilla búlgara",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "K-6DG1hcHzU",
+      title: "Cómo hacer sentadillas búlgaras correctamente",
+      credit: "Video de YouTube · Vitónica — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Cuádriceps, glúteos y equilibrio",
+    steps: [
+      "De pie, de espaldas a una silla o banco bajo, apoya el empeine de un pie sobre el asiento y da un paso adelante con la otra pierna.",
+      "Con el torso recto, baja flexionando la rodilla delantera hasta que el muslo quede cerca de paralelo al suelo.",
+      "La rodilla delantera sigue la línea del pie y el peso va en el talón y el centro del pie delantero.",
+      "Empuja con la pierna delantera para subir y repite; al terminar la serie, cambia de pierna.",
+    ],
+    commonError: "Apoyarte demasiado en la pierna de atrás o dejar que la rodilla delantera se meta hacia adentro; casi todo el trabajo lo hace la pierna delantera.",
+  },
+  {
+    id: "peso-muerto-una-pierna",
+    name: "Peso muerto a una pierna",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "fkej6PUmvmc",
+      title: "Tutorial del peso muerto con una sola pierna",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Isquiotibiales, glúteos y equilibrio",
+    steps: [
+      "De pie sobre una pierna, con la rodilla apenas flexionada y el abdomen apretado; puedes apoyar una mano en una pared o silla al principio.",
+      "Inclina el torso hacia adelante desde la cadera mientras la pierna libre se extiende hacia atrás, como una balanza.",
+      "Baja hasta sentir la tensión detrás del muslo de apoyo, con la espalda recta y la cadera nivelada.",
+      "Vuelve a la posición inicial empujando la cadera hacia adelante y apretando el glúteo; repite y cambia de pierna.",
+    ],
+    commonError: "Girar la cadera hacia el lado de la pierna libre o redondear la espalda; la cadera se queda mirando al suelo y el movimiento nace de la bisagra de cadera.",
+  },
+  // ---------------------------------------------------------------------
+  // Disciplinas con su propia sección: Jump (mini trampolín), Pilates y
+  // Spinning (ciclismo indoor). No entran en la biblioteca general ni en
+  // las rutinas: cada una vive solo en su pestaña, con su equipo, su
+  // técnica escrita, su video dentro de la app y su propósito.
+  {
+    id: "jump-rebote",
+    name: "Rebote básico en mini trampolín",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["trampolin"],
+    video: null,
+    youtube: {
+      id: "Jivz6fTsS5Q",
+      start: 41,
+      title: "Trampolín para principiantes: 5 ejercicios básicos de Power Jump",
+      credit: "Video de YouTube · Power Jump en casa — abre en el rebote básico (0:41). Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Piernas completas, core y sistema linfático",
+    steps: [
+      "Sube al centro del mini trampolín con los pies al ancho de las caderas y las rodillas apenas flexionadas.",
+      "Empieza con rebotes pequeños: los pies casi no se despegan de la lona y el impulso sale de los tobillos y las pantorrillas.",
+      "Mantén el torso erguido, el abdomen apretado y la mirada al frente; los brazos se mueven sueltos a los lados.",
+      "Sube la altura del rebote poco a poco, sin saltar con las piernas rígidas: aterriza suave, con las rodillas flexionadas.",
+    ],
+    commonError: "Saltar alto desde el primer día o aterrizar con las rodillas estiradas; el rebote es bajo y elástico, y la lona absorbe el impacto.",
+    discipline: "jump",
+  },
+  {
+    id: "jump-jacks",
+    name: "Jumping jacks en trampolín",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["trampolin"],
+    video: null,
+    youtube: {
+      id: "gFquiz3zZ54",
+      start: 402,
+      title: "Rutina de Jumping Fitness en mini trampolín para principiantes",
+      credit: "Video de YouTube · Ready Girl (Ivy) — abre en el bloque de payasos, abro y cierro (6:42). Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Piernas, hombros y corazón (cardio)",
+    steps: [
+      "Empieza con el rebote básico unos segundos para entrar en ritmo, pies juntos al centro de la lona.",
+      "Al rebotar, abre las piernas un poco más que el ancho de los hombros y sube los brazos por los lados hasta arriba.",
+      "En el siguiente rebote cierra piernas y baja los brazos; mantén el ritmo constante, sin detenerte entre saltos.",
+      "Aterriza siempre suave, con las rodillas flexionadas y el peso repartido en todo el pie.",
+    ],
+    commonError: "Abrir las piernas más que el diámetro del trampolín o perder el centro de la lona; los saltos son cortos y controlados.",
+    discipline: "jump",
+  },
+  {
+    id: "jump-sentadilla",
+    name: "Sentadilla con rebote",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["trampolin"],
+    video: null,
+    youtube: {
+      id: "gFquiz3zZ54",
+      start: 595,
+      title: "Rutina de Jumping Fitness en mini trampolín para principiantes",
+      credit: "Video de YouTube · Ready Girl (Ivy) — abre en el bloque «bajo» de sentadilla (9:55). Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "En el video de YouTube: baja al centro de la lona como en la sentadilla y sube con un rebote suave al final, aterrizando siempre en el centro, con las rodillas alineadas con los pies.",
+    muscles: "Cuádriceps, glúteos y core",
+    steps: [
+      "Pies al ancho de los hombros al centro de la lona, que cede un poco bajo tu peso: busca el equilibrio antes de empezar.",
+      "Baja como si te sentaras, con la cadera atrás y las rodillas siguiendo la línea de los pies.",
+      "Sube empujando con todo el pie y termina con un rebote suave, sin despegarte de la lona.",
+      "Mantén el abdomen apretado todo el movimiento: la lona inestable hace trabajar el equilibrio.",
+    ],
+    commonError: "Bajar con las rodillas hacia adentro por la inestabilidad de la lona; baja menos hasta dominar la posición.",
+    discipline: "jump",
+  },
+  {
+    id: "jump-sprint",
+    name: "Sprint en el trampolín",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["trampolin"],
+    video: null,
+    youtube: {
+      id: "gFquiz3zZ54",
+      start: 1410,
+      title: "Rutina de Jumping Fitness en mini trampolín para principiantes",
+      credit: "Video de YouTube · Ready Girl (Ivy) — abre en el bloque de último esfuerzo (23:30), corriendo en el sitio sobre la lona. Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "En el video de YouTube: corre en el sitio sobre la lona alternando las piernas rápido, subiendo las rodillas y bombeando los brazos, siempre en el centro del trampolín.",
+    muscles: "Piernas, glúteos y corazón (cardio intenso)",
+    steps: [
+      "Calienta 1 minuto con el rebote básico antes de empezar el sprint.",
+      "Corre en el sitio sobre la lona: alterna las piernas rápido, apoyando la parte delantera del pie.",
+      "Sube las rodillas a media altura y mueve los brazos como al correr; el torso va apenas inclinado al frente.",
+      "Haz intervalos: 20–30 segundos de sprint y 30 segundos de rebote suave para recuperar.",
+    ],
+    commonError: "Apoyar el talón con fuerza o correr hacia el borde; el sprint se hace al centro de la lona, con pasos cortos y rápidos.",
+    discipline: "jump",
+  },
+  {
+    id: "pilates-cien",
+    name: "El cien (The Hundred)",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vPilatesCien,
+    videoCredit: "Video: Shim Euddeum (Minus Life) · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Abdomen profundo, respiración y circulación",
+    steps: [
+      "Boca arriba, eleva las piernas en posición de mesa (rodillas a 90°) o estiradas en diagonal si ya tienes fuerza.",
+      "Despega la cabeza y los hombros del suelo mirando hacia el ombligo, con los brazos estirados a los lados, flotando junto a las caderas.",
+      "Bombea los brazos arriba y abajo con movimientos cortos: inhala en 5 bombeos y exhala en 5 bombeos.",
+      "Repite el ciclo hasta llegar a 100 bombeos, con el abdomen apretado y la espalda baja pegada al suelo.",
+    ],
+    commonError: "Que la espalda baja se despegue del suelo o aguantar la respiración; si la espalda se arquea, dobla más las rodillas.",
+    discipline: "pilates",
+  },
+  {
+    id: "pilates-rollup",
+    name: "Roll up (rodar hacia arriba)",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vPilatesRollup,
+    videoCredit: "Video: Shim Euddeum (Minus Life) · CC BY 3.0 (Wikimedia Commons)",
+    muscles: "Abdomen completo y movilidad de la columna",
+    steps: [
+      "Boca arriba, piernas estiradas y juntas, brazos extendidos por encima de la cabeza apoyados en el suelo.",
+      "Inhala y sube los brazos hacia el techo; exhala y despega la cabeza, los hombros y la espalda vértebra a vértebra.",
+      "Sigue enrollándote hacia adelante hasta llegar con las manos hacia los pies, con la espalda redondeada como una C.",
+      "Vuelve bajando igual de despacio, vértebra a vértebra, hasta apoyar toda la espalda en el suelo.",
+    ],
+    commonError: "Subir de un tirón con impulso o con las piernas despegándose; el movimiento es lento y nace del abdomen.",
+    discipline: "pilates",
+  },
+  {
+    id: "pilates-crisscross",
+    name: "Criss cross (oblicuos)",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "QqQp78fjRcA",
+      title: "Criss Cross: ejercicios de Pilates",
+      credit: "Video de YouTube · Bienestar Pilates — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "En el video de YouTube: con las manos tras la cabeza, gira el torso llevando el codo hacia la rodilla contraria mientras estiras la otra pierna, alternando los lados como si pedalearas.",
+    muscles: "Oblicuos y recto abdominal",
+    steps: [
+      "Boca arriba, manos detrás de la cabeza sin jalarla, y piernas en posición de mesa (rodillas a 90°).",
+      "Despega la cabeza y los hombros y gira el torso llevando un codo hacia la rodilla contraria, estirando la otra pierna en diagonal.",
+      "Cambia de lado con control, como pedaleando en el aire, exhalando en cada giro.",
+      "El codo no busca la rodilla: es el torso el que gira, con el abdomen apretado y la espalda baja en el suelo.",
+    ],
+    commonError: "Mover solo los codos de lado a lado sin girar el torso; la rotación sale de la cintura.",
+    discipline: "pilates",
+  },
+  {
+    id: "pilates-plancha",
+    name: "Plancha de Pilates",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vPlancha,
+    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    videoNote: "El video muestra la plancha clásica: en Pilates se mantiene igual, respirando con el patrón lateral (abriendo las costillas al inhalar) y alargando el cuerpo en dos direcciones.",
+    muscles: "Core completo, hombros y glúteos",
+    steps: [
+      "Apoya los antebrazos (o las manos) bajo los hombros y estira las piernas, con el cuerpo en una línea recta.",
+      "Imagina que alargas el cuerpo en dos direcciones: la coronilla hacia adelante y los talones hacia atrás.",
+      "Respira abriendo las costillas hacia los lados, sin dejar caer la cadera ni subirla.",
+      "Mantén 20–45 segundos según tu nivel y baja con control; la respiración es parte del ejercicio.",
+    ],
+    commonError: "Aguantar la respiración o hundir la cadera; en Pilates la respiración marca el ritmo y sostiene la posición.",
+    discipline: "pilates",
+  },
+  {
+    id: "spinning-sentado",
+    name: "Pedaleo base sentado",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["bici_estatica"],
+    video: vSpinningSentado,
+    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
+    muscles: "Cuádriceps, glúteos y corazón (cardio)",
+    steps: [
+      "Ajusta el asiento a la altura de tu cadera: al pedalear, la rodilla debe quedar apenas flexionada con el pedal abajo.",
+      "Pedalea sentado con el torso inclinado unos 45°, la espalda recta y los hombros relajados; el peso va en el asiento, no en las manos.",
+      "Mantén una cadencia constante de 80–100 revoluciones por minuto con resistencia media: debes poder respirar con esfuerzo.",
+      "El pedaleo es redondo: empuja hacia abajo y jala hacia arriba, sin rebotar en el asiento.",
+    ],
+    commonError: "Ir rebotando en el asiento (resistencia demasiado baja) o apoyar todo el peso en el manillar con los hombros encogidos.",
+    discipline: "spinning",
+  },
+  {
+    id: "spinning-depie",
+    name: "Escalada de pie",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["bici_estatica"],
+    video: null,
+    youtube: {
+      id: "RFKJdGLP5Jo",
+      title: "SPINNING 305 · Clase de fuerza: pedaleo pesado de escalada, sentado y de pie",
+      credit: "Video de YouTube · Limitless Cycling (Óscar Sádaba) — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Cuádriceps, glúteos, pantorrillas y core",
+    steps: [
+      "Sube la resistencia hasta notar una subida real: de pie con poca resistencia la pedaleada se descontrola.",
+      "Levántate del asiento llevando la cadera apenas por encima y detrás de él, con el torso inclinado y las manos ligeras en el manillar.",
+      "Pedalea con el peso en las piernas: la bicicleta se balancea apenas de lado a lado con cada pedaleada.",
+      "Mantén la cadencia en 60–80 revoluciones por minuto y vuelve a sentarte para recuperar entre bloques.",
+    ],
+    commonError: "Apoyar el peso en los brazos o pedalear de pie con la resistencia baja; sin carga suficiente las rodillas sufren y el cuerpo rebota.",
+    discipline: "spinning",
+  },
+  {
+    id: "spinning-sprint",
+    name: "Sprint sentado",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["bici_estatica"],
+    video: vSpinningSentado,
+    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
+    videoNote: "El video muestra la postura sentada base: para el sprint, baja un poco la resistencia y acelera la cadencia al máximo controlado durante 20–30 segundos, sin rebotar en el asiento.",
+    muscles: "Piernas completas y corazón (cardio intenso)",
+    steps: [
+      "Calienta al menos 5 minutos con el pedaleo base antes del primer sprint.",
+      "Baja la resistencia a media-baja y acelera la cadencia todo lo que puedas sin rebotar en el asiento (tope ~120 rpm).",
+      "Mantén el sprint 20–30 segundos con el torso quieto y las manos firmes pero sin apretar el manillar.",
+      "Recupera 1–2 minutos pedaleando suave y repite; termina con 5 minutos de pedaleo ligero.",
+    ],
+    commonError: "Rebotar en el asiento al acelerar: significa que la resistencia es muy baja o la cadencia demasiado alta para tu control.",
+    discipline: "spinning",
+  },
+  {
+    id: "spinning-recuperacion",
+    name: "Recuperación activa",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["bici_estatica"],
+    video: vSpinningSentado,
+    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
+    videoNote: "El video muestra la postura sentada base: en la recuperación la resistencia va al mínimo y la cadencia suave, para bajar las pulsaciones sin detener las piernas.",
+    muscles: "Piernas (descarga) y vuelta a la calma",
+    steps: [
+      "Al terminar los bloques fuertes, baja la resistencia al mínimo sin dejar de pedalear.",
+      "Pedalea suave a 70–80 revoluciones por minuto, soltando los hombros y respirando profundo.",
+      "Mantén 3–5 minutos hasta que la respiración vuelva casi a la normalidad.",
+      "Termina estirando cuádriceps, isquiotibiales y pantorrillas fuera de la bicicleta.",
+    ],
+    commonError: "Detener las piernas de golpe al terminar el esfuerzo; la recuperación activa evita mareos y ayuda a las piernas a descargar.",
+    discipline: "spinning",
+  },
+  {
+    id: "jump-rodillas",
+    name: "Rebote con rodillas arriba",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["trampolin"],
+    video: null,
+    youtube: {
+      id: "fIp6Xadfy3g",
+      title: "Clase de Jumping Fitness · Rutina Básica 1 para principiantes",
+      credit: "Video de YouTube · Ready Girl — clase completa con los pasos básicos del trampolín, incluidas las rodillas arriba. Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "En el video de YouTube: en cada rebote sube una rodilla hacia el pecho, alternando las piernas, con el torso firme y aterrizando siempre en el centro de la lona.",
+    muscles: "Piernas, abdomen y corazón (cardio)",
+    steps: [
+      "Calienta 1 minuto con el rebote básico.",
+      "En cada rebote, sube una rodilla hacia el pecho mientras la otra pierna se queda en la lona; alterna sin detener el ritmo.",
+      "Usa el abdomen para subir la rodilla, no solo la pierna: el torso se queda erguido.",
+      "Empieza con rodillas a media altura y sube la intensidad solo si aterrizas suave y al centro.",
+    ],
+    commonError: "Inclinar el torso hacia adelante para «alcanzar» la rodilla; la rodilla sube al pecho, el pecho no baja a la rodilla.",
+    discipline: "jump",
+  },
+  {
+    id: "jump-tijeras",
+    name: "Tijeras en el trampolín",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["trampolin"],
+    video: null,
+    youtube: {
+      id: "Jivz6fTsS5Q",
+      start: 229,
+      title: "Trampolín para principiantes: 5 ejercicios básicos de Power Jump",
+      credit: "Video de YouTube · Power Jump en casa — abre en las tijeras (3:49). Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "En el video de YouTube: en cada rebote alterna una pierna adelante y la otra atrás, como una zancada en el aire, cambiando las piernas en cada salto y aterrizando en el centro de la lona.",
+    muscles: "Piernas, glúteos y coordinación",
+    steps: [
+      "Empieza con el rebote básico al centro de la lona.",
+      "En un rebote, lleva una pierna adelante y la otra atrás (posición de tijera), sin girar la cadera.",
+      "En el siguiente rebote cambia las piernas en el aire; los brazos se mueven al contrario de las piernas, como al correr.",
+      "Mantén los saltos bajos y el torso erguido; el cambio es rápido pero controlado.",
+    ],
+    commonError: "Girar la cadera al cambiar de pierna o saltar demasiado alto; las tijeras son cortas, al centro y con la cadera siempre de frente.",
+    discipline: "jump",
+  },
+  {
+    id: "pilates-puente",
+    name: "Puente de Pilates",
+    group: "Glúteos",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: vPuenteGluteo,
+    videoCredit: "Video: Shim Euddeum (Minus Life) · CC BY 3.0 (Wikimedia Commons)",
+    videoNote: "El video muestra el puente de glúteo: en Pilates se hace igual pero subiendo y bajando vértebra a vértebra, despegando la espalda del suelo como si quitaras una calcomanía.",
+    muscles: "Glúteos, abdomen profundo y movilidad de la columna",
+    steps: [
+      "Boca arriba, rodillas flexionadas, pies apoyados y brazos a los lados.",
+      "Exhala y despega la pelvis y la espalda del suelo vértebra a vértebra, hasta formar una línea de rodillas a hombros.",
+      "Inhala arriba, con los glúteos apretados y las costillas cerradas.",
+      "Exhala y baja igual de despacio, apoyando una vértebra a la vez hasta la pelvis.",
+    ],
+    commonError: "Subir y bajar en bloque, como tabla; en Pilates el movimiento se articula vértebra a vértebra en los dos sentidos.",
+    discipline: "pilates",
+  },
+  {
+    id: "pilates-plancha-lateral",
+    name: "Plancha lateral de Pilates",
+    group: "Abdomen",
+    place: "ambos",
+    equipment: ["ninguno"],
+    video: null,
+    youtube: {
+      id: "iNbH7_edNI8",
+      title: "Tutorial del ejercicio de plancha lateral",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "En Pilates la plancha lateral se mantiene con el brazo libre alargado hacia el techo y la respiración lateral marcada, sin dejar caer la cadera.",
+    muscles: "Oblicuos, abdomen profundo y hombros",
+    steps: [
+      "De lado, apoya el antebrazo con el codo bajo el hombro y estira las piernas, un pie sobre el otro.",
+      "Eleva la cadera hasta formar una línea recta y alarga el brazo libre hacia el techo.",
+      "Respira abriendo las costillas hacia el lado de arriba, sin dejar caer la cadera.",
+      "Mantén 15–30 segundos por lado según tu nivel y cambia con control.",
+    ],
+    commonError: "Girar el torso hacia el suelo o dejar caer la cadera; el cuerpo se queda como una tabla de lado, mirando de frente.",
+    discipline: "pilates",
+  },
+  {
+    id: "spinning-intervalos",
+    name: "Intervalos de escalada",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["bici_estatica"],
+    video: null,
+    youtube: {
+      id: "eOWoJFHWaw0",
+      title: "Aula de Spinning MD · Clase HIIT de 42 minutos con escaladas de pie",
+      credit: "Video de YouTube · Musicadeporte / Aula Spinning MD — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "Los intervalos alternan 1 minuto de escalada de pie con carga y 1 minuto de pedaleo sentado suave, repitiendo el ciclo durante todo el bloque.",
+    muscles: "Piernas completas, glúteos y corazón (cardio por intervalos)",
+    steps: [
+      "Calienta 5 minutos con el pedaleo base sentado.",
+      "Sube la resistencia y pedalea de pie 1 minuto, con la cadera sobre el asiento y el peso en las piernas.",
+      "Baja la resistencia y recupera 1 minuto sentado, pedaleando suave sin detenerte.",
+      "Repite el bloque 4–6 veces y termina con la recuperación activa.",
+    ],
+    commonError: "Recuperar deteniendo las piernas o sin bajar la resistencia; la recuperación también se pedalea, suave y con poca carga.",
+    discipline: "spinning",
+  },
+  {
+    id: "spinning-cadencia",
+    name: "Cadencia progresiva",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["bici_estatica"],
+    video: vSpinningSentado,
+    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
+    videoNote: "El video muestra la postura sentada base: en la cadencia progresiva subes el ritmo poco a poco cada 2 minutos sin cambiar la resistencia, hasta tu tope controlado.",
+    muscles: "Piernas y corazón (resistencia)",
+    steps: [
+      "Empieza sentado a 80 revoluciones por minuto con resistencia media durante 2 minutos.",
+      "Cada 2 minutos sube la cadencia unas 5 revoluciones, sin tocar la resistencia ni rebotar en el asiento.",
+      "Llega hasta 105–110 revoluciones o hasta donde mantengas el torso quieto.",
+      "Baja la cadencia poco a poco en orden inverso y termina con la recuperación activa.",
+    ],
+    commonError: "Rebotar en el asiento al subir la cadencia: es la señal de bajar un escalón y recuperar el control.",
+    discipline: "spinning",
+  },
+];
+
+export const EXERCISE_BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
+
+// El propósito de cada ejercicio: para qué sirve dentro de un plan.
+// - bajar_peso: gasto alto y trabajo de todo el cuerpo, para perder grasa.
+// - masa_muscular: los básicos que más músculo construyen.
+// - halterofilia: los levantamientos con barra, fuerza máxima y técnica.
+// - hipertrofia: trabajo de volumen para hacer crecer el músculo.
+// La biblioteca filtra por propósito y cada ejercicio lo muestra junto a
+// su técnica escrita, para que la persona entienda por qué lo hace.
+export type Purpose =
+  | "bajar_peso"
+  | "masa_muscular"
+  | "halterofilia"
+  | "hipertrofia";
+
+export const PURPOSE_LABELS: Record<Purpose, string> = {
+  bajar_peso: "Bajar de peso",
+  masa_muscular: "Aumentar masa muscular",
+  halterofilia: "Halterofilia",
+  hipertrofia: "Hipertrofia",
+};
+
+export const PURPOSE_ORDER: Purpose[] = [
+  "bajar_peso",
+  "masa_muscular",
+  "halterofilia",
+  "hipertrofia",
+];
+
+const EXERCISE_PURPOSES: Record<string, Purpose[]> = {
+  "sentadilla-barra": ["masa_muscular", "halterofilia", "hipertrofia"],
+  "sentadilla-corporal": ["bajar_peso", "masa_muscular"],
+  flexiones: ["bajar_peso", "masa_muscular", "hipertrofia"],
+  "press-banca-mancuernas": ["masa_muscular", "hipertrofia"],
+  "remo-barra": ["masa_muscular", "halterofilia", "hipertrofia"],
+  "remo-mancuerna": ["bajar_peso", "masa_muscular", "hipertrofia"],
+  "peso-muerto": ["masa_muscular", "halterofilia", "hipertrofia"],
+  "peso-muerto-rumano": ["bajar_peso", "masa_muscular", "hipertrofia"],
+  "press-hombros": ["masa_muscular", "hipertrofia"],
+  "curl-biceps": ["masa_muscular", "hipertrofia"],
+  plancha: ["bajar_peso"],
+  zancadas: ["bajar_peso", "masa_muscular", "hipertrofia"],
+  "puente-gluteo": ["bajar_peso", "hipertrofia"],
+  "hip-thrust": ["masa_muscular", "halterofilia", "hipertrofia"],
+  "lagartijas-diamante": ["bajar_peso", "hipertrofia"],
+  "lagartijas-hombros": ["bajar_peso", "masa_muscular"],
+  "subidas-plancha": ["bajar_peso"],
+  "lagartijas-abiertas": ["bajar_peso", "hipertrofia"],
+  dominadas: ["masa_muscular", "hipertrofia"],
+  superman: ["bajar_peso", "masa_muscular"],
+  abdominales: ["bajar_peso"],
+  "fondos-sillas": ["bajar_peso", "hipertrofia"],
+  "elevaciones-laterales": ["masa_muscular", "hipertrofia"],
+  "plancha-lateral": ["bajar_peso"],
+  "sentadilla-bulgara": ["bajar_peso", "masa_muscular", "hipertrofia"],
+  "peso-muerto-una-pierna": ["bajar_peso", "masa_muscular", "hipertrofia"],
+  "jump-rebote": ["bajar_peso"],
+  "jump-jacks": ["bajar_peso"],
+  "jump-sentadilla": ["bajar_peso", "masa_muscular"],
+  "jump-sprint": ["bajar_peso"],
+  "pilates-cien": ["bajar_peso"],
+  "pilates-rollup": ["bajar_peso"],
+  "pilates-crisscross": ["bajar_peso"],
+  "pilates-plancha": ["bajar_peso"],
+  "spinning-sentado": ["bajar_peso"],
+  "spinning-depie": ["bajar_peso", "masa_muscular"],
+  "spinning-sprint": ["bajar_peso"],
+  "spinning-recuperacion": ["bajar_peso"],
+  "jump-rodillas": ["bajar_peso"],
+  "jump-tijeras": ["bajar_peso"],
+  "pilates-puente": ["bajar_peso", "hipertrofia"],
+  "pilates-plancha-lateral": ["bajar_peso"],
+  "spinning-intervalos": ["bajar_peso"],
+  "spinning-cadencia": ["bajar_peso"],
+};
+
+export function purposesOf(ex: Exercise): Purpose[] {
+  return EXERCISE_PURPOSES[ex.id] ?? [];
+}
+
+export type HomeEquipment = "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas";
+
+export interface RoutineProfile {
+  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  level: "principiante" | "intermedio" | "avanzado";
+  place: Place;
+  homeEquipment: HomeEquipment | null;
+  daysPerWeek: number;
+}
+
+export interface RoutineExercise {
+  exercise: Exercise;
+  prescription: string;
+}
+
+export interface RoutineDay {
+  weekday: number; // 0 = lunes ... 6 = domingo
+  dayLabel: string;
+  focus: string;
+  exercises: RoutineExercise[];
+}
+
+const WEEKDAY_LABELS = [
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+  "Domingo",
+];
+
+// Qué días de la semana se entrena según cuántos días eligió la persona.
+const DAY_PATTERNS: Record<number, number[]> = {
+  1: [0],
+  2: [0, 3],
+  3: [0, 2, 4],
+  4: [0, 1, 3, 4],
+  5: [0, 1, 2, 3, 4],
+  6: [0, 1, 2, 3, 4, 5],
+};
+
+type FocusKey = "cuerpo_completo" | "empuje" | "tiron" | "pierna" | "torso" | "gluteo_core";
+
+const FOCUS_LABELS: Record<FocusKey, string> = {
+  cuerpo_completo: "Cuerpo completo",
+  empuje: "Empuje: pecho y hombros",
+  tiron: "Tirón: espalda y bíceps",
+  pierna: "Pierna y glúteo",
+  torso: "Torso: pecho, espalda y hombros",
+  gluteo_core: "Glúteo y abdomen",
+};
+
+// Orden de preferencia de ejercicios por foco; se filtra por lugar/equipo.
+const FOCUS_POOLS: Record<FocusKey, string[]> = {
+  cuerpo_completo: [
+    "sentadilla-barra",
+    "sentadilla-corporal",
+    "flexiones",
+    "remo-mancuerna",
+    "remo-barra",
+    "peso-muerto-rumano",
+    "zancadas",
+    "press-hombros",
+    "puente-gluteo",
+    "plancha",
+  ],
+  empuje: [
+    "press-banca-mancuernas",
+    "flexiones",
+    "lagartijas-abiertas",
+    "lagartijas-hombros",
+    "lagartijas-diamante",
+    "fondos-sillas",
+    "subidas-plancha",
+    "press-hombros",
+    "elevaciones-laterales",
+    "plancha",
+  ],
+  tiron: ["dominadas", "remo-barra", "remo-mancuerna", "peso-muerto", "curl-biceps", "superman"],
+  pierna: [
+    "sentadilla-barra",
+    "sentadilla-corporal",
+    "peso-muerto",
+    "peso-muerto-rumano",
+    "zancadas",
+    "sentadilla-bulgara",
+    "peso-muerto-una-pierna",
+    "hip-thrust",
+    "puente-gluteo",
+  ],
+  torso: [
+    "press-banca-mancuernas",
+    "flexiones",
+    "lagartijas-abiertas",
+    "lagartijas-diamante",
+    "dominadas",
+    "remo-barra",
+    "remo-mancuerna",
+    "press-hombros",
+    "curl-biceps",
+  ],
+  gluteo_core: ["hip-thrust", "puente-gluteo", "zancadas", "sentadilla-bulgara", "peso-muerto-una-pierna", "plancha", "plancha-lateral", "abdominales", "peso-muerto-rumano", "superman"],
+};
+
+function focusPlan(daysPerWeek: number): FocusKey[] {
+  switch (daysPerWeek) {
+    case 1:
+      return ["cuerpo_completo"];
+    case 2:
+      return ["cuerpo_completo", "cuerpo_completo"];
+    case 3:
+      return ["empuje", "pierna", "tiron"];
+    case 4:
+      return ["torso", "pierna", "torso", "gluteo_core"];
+    case 5:
+      return ["empuje", "tiron", "pierna", "torso", "gluteo_core"];
+    default:
+      return ["empuje", "tiron", "pierna", "empuje", "tiron", "pierna"];
+  }
+}
+
+function availableFor(ex: Exercise, p: RoutineProfile): boolean {
+  if (p.place === "gym") return ex.place === "gym" || ex.place === "ambos";
+  // En casa solo entran ejercicios de casa/ambos y según el equipo marcado.
+  if (ex.place === "gym") return false;
+  const eq = p.homeEquipment ?? "ninguno";
+  const hasDb = eq === "mancuernas" || eq === "mancuernas_bandas";
+  const hasBand = eq === "bandas" || eq === "mancuernas_bandas";
+  return ex.equipment.every((item) => {
+    if (item === "ninguno") return true;
+    if (item === "mancuernas") return hasDb;
+    if (item === "bandas") return hasBand;
+    return false; // barra / banco / barra de dominadas no se asumen en casa
+  });
+}
+
+function prescription(p: RoutineProfile, ex: Exercise, slot: number): string {
+  // Las variantes del reel «Build it at home» no traen series en el video:
+  // se usa el formato habitual del espacio, 3 series de 10 a 15 repeticiones.
+  if (
+    ex.id === "lagartijas-diamante" ||
+    ex.id === "lagartijas-hombros" ||
+    ex.id === "subidas-plancha" ||
+    ex.id === "lagartijas-abiertas"
+  ) {
+    return "3 series × 10–15 repeticiones · 60 s de descanso";
+  }
+  if (ex.id === "plancha" || ex.id === "plancha-lateral") {
+    const secs = p.level === "principiante" ? 30 : p.level === "intermedio" ? 45 : 60;
+    return ex.id === "plancha-lateral"
+      ? `3 series de ${secs} segundos por lado`
+      : `3 series de ${secs} segundos`;
+  }
+  const series = p.goal === "ganar_musculo" && p.level !== "principiante" ? 4 : 3;
+  const reps =
+    p.goal === "bajar_grasa"
+      ? "12–15 repeticiones"
+      : p.goal === "ganar_musculo"
+        ? slot === 0
+          ? "6–8 repeticiones"
+          : "8–12 repeticiones"
+        : "10–12 repeticiones";
+  const rest =
+    p.goal === "bajar_grasa" ? "45 s de descanso" : "60–90 s de descanso";
+  return `${series} series × ${reps} · ${rest}`;
+}
+
+export type Goal = RoutineProfile["goal"];
+
+// Los ejercicios más adecuados para cada meta, en orden de importancia.
+// Se filtran por el lugar y el equipo de la persona, igual que la rutina,
+// y llevan la prescripción propia de esa meta (series, repeticiones y
+// descanso), así la sección de Metas muestra el entrenamiento que va con
+// el objetivo elegido, en el gym o en casa.
+const GOAL_POOLS: Record<Goal, string[]> = {
+  bajar_grasa: [
+    "sentadilla-barra",
+    "sentadilla-corporal",
+    "flexiones",
+    "zancadas",
+    "remo-mancuerna",
+    "remo-barra",
+    "peso-muerto-rumano",
+    "puente-gluteo",
+    "lagartijas-abiertas",
+    "press-hombros",
+    "fondos-sillas",
+    "sentadilla-bulgara",
+    "plancha",
+    "plancha-lateral",
+    "abdominales",
+  ],
+  ganar_musculo: [
+    "sentadilla-barra",
+    "peso-muerto",
+    "press-banca-mancuernas",
+    "remo-barra",
+    "dominadas",
+    "hip-thrust",
+    "press-hombros",
+    "peso-muerto-rumano",
+    "remo-mancuerna",
+    "curl-biceps",
+    "elevaciones-laterales",
+    "sentadilla-bulgara",
+  ],
+  mantenerse: [
+    "sentadilla-corporal",
+    "flexiones",
+    "remo-mancuerna",
+    "zancadas",
+    "press-hombros",
+    "peso-muerto-rumano",
+    "puente-gluteo",
+    "curl-biceps",
+    "lagartijas-hombros",
+    "plancha",
+    "superman",
+    "abdominales",
+  ],
+};
+
+export function exercisesForGoal(
+  goal: Goal,
+  p: RoutineProfile,
+): RoutineExercise[] {
+  const forGoal: RoutineProfile = { ...p, goal };
+  return GOAL_POOLS[goal]
+    .map((id) => EXERCISE_BY_ID.get(id))
+    .filter((e): e is Exercise => e != null && availableFor(e, forGoal))
+    .slice(0, 8)
+    .map((exercise, slot) => ({
+      exercise,
+      prescription: prescription(forGoal, exercise, slot),
+    }));
+}
+
+export function buildRoutine(p: RoutineProfile): RoutineDay[] {
+  const weekdays = DAY_PATTERNS[p.daysPerWeek] ?? DAY_PATTERNS[3]!;
+  const focuses = focusPlan(p.daysPerWeek);
+  const usedByDay = new Set<string>();
+  return weekdays.map((weekday, i) => {
+    const focus = focuses[i] ?? "cuerpo_completo";
+    const pool = (FOCUS_POOLS[focus] ?? [])
+      .map((id) => EXERCISE_BY_ID.get(id))
+      .filter((e): e is Exercise => e != null && availableFor(e, p));
+    // En días repetidos del mismo foco (p. ej. cuerpo completo ×2), rota la
+    // selección para no repetir exactamente la misma sesión.
+    const fresh = pool.filter((e) => !usedByDay.has(e.id));
+    const picked = (fresh.length >= 4 ? fresh : pool).slice(0, 5);
+    picked.forEach((e) => usedByDay.add(e.id));
+    return {
+      weekday,
+      dayLabel: WEEKDAY_LABELS[weekday] ?? "",
+      focus: FOCUS_LABELS[focus],
+      exercises: picked.map((exercise, slot) => ({
+        exercise,
+        prescription: prescription(p, exercise, slot),
+      })),
+    };
+  });
+}
+
+export function localDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+// JS getDay(): 0 = domingo. Nuestro índice: 0 = lunes.
+export function weekdayIndex(d: Date): number {
+  return (d.getDay() + 6) % 7;
+}
+
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  ninguno: "Sin equipo",
+  mancuernas: "Mancuernas",
+  bandas: "Banda elástica",
+  barra: "Barra",
+  banco: "Banco",
+  barra_dominadas: "Barra de dominadas",
+  trampolin: "Mini trampolín",
+  bici_estatica: "Bicicleta estática",
+};
+
+export const DISCIPLINE_LABELS: Record<Discipline, string> = {
+  jump: "Jump",
+  pilates: "Pilates",
+  spinning: "Spinning",
+};
+
+export function disciplineExercises(d: Discipline): Exercise[] {
+  return EXERCISES.filter((e) => e.discipline === d);
+}
+
+// ---------------------------------------------------------------------------
+// Temporizador por ejercicio: se deriva de la prescripción que la persona
+// ve en su rutina (series, repeticiones o segundos, y descanso entre
+// series), para que el reloj marque justo lo recomendado para ese
+// ejercicio. Sin prescripción (biblioteca) usa los valores por grupo.
+export interface TimerSpec {
+  sets: number;
+  workSeconds: number;
+  restSeconds: number;
+}
+
+export function timerSpecFor(ex: Exercise, prescriptionText?: string): TimerSpec {
+  const text = prescriptionText ?? "";
+  const setsMatch = text.match(/(\d+)\s*series/);
+  const sets = setsMatch ? Number(setsMatch[1]) : 3;
+  // Ejercicio por tiempo (plancha): "3 series de 45 segundos".
+  const holdMatch = text.match(/series de (\d+)\s*segundos/);
+  if (ex.id === "plancha" || ex.id === "plancha-lateral" || holdMatch) {
+    return { sets, workSeconds: holdMatch ? Number(holdMatch[1]) : 40, restSeconds: 30 };
+  }
+  const restMatch = text.match(/(\d+)\s*s de descanso/);
+  const restSeconds = restMatch ? Number(restMatch[1]) : 60;
+  // Repeticiones: se estima el trabajo a ~3 s por repetición (el tope del
+  // rango), para que el reloj acompañe la serie completa.
+  const repsMatch = text.match(/(\d+)\s*[–-]\s*(\d+)\s*repeticiones/) ?? text.match(/(\d+)\s*repeticiones/);
+  let workSeconds = 40;
+  if (repsMatch) {
+    const top = Number(repsMatch[2] ?? repsMatch[1]);
+    if (Number.isFinite(top) && top > 0) workSeconds = top * 3;
+  }
+  return { sets, workSeconds, restSeconds };
+}
+
+// ---------------------------------------------------------------------------
+// Sección «Para mujeres»: TODOS sus ejercicios se demuestran con videos
+// de mujeres. Este mapa trae el video de mujeres de cada ejercicio de la
+// sección (los que ya lo tenían en la parte general lo reutilizan) y la
+// vista de mujeres sustituye el video del ejercicio por el de aquí.
+// La mayoría son grabaciones reales con licencia libre de una mujer
+// demostrando el ejercicio, guardadas en la app. Las flexiones, el hip
+// thrust, la plancha lateral, la sentadilla búlgara y el peso muerto a
+// una pierna entran con video real de YouTube embebido (campo `youtube`,
+// con su crédito): se reproducen desde YouTube, no están descargados.
+export interface WomenVideo {
+  video?: string;
+  youtube?: YoutubeVideo;
+  credit: string;
+  note?: string;
+}
+
+export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
+  "press-banca-mancuernas": {
+    video: vMujeresPressMancuernas,
+    credit: "Video: una mujer hace press de banca con mancuernas · CC BY-SA 4.0 (Wikimedia Commons)",
+  },
+  "remo-barra": {
+    video: vMujeresRemoBarra,
+    credit: "Video: una mujer hace remo con barra · FitnessScape, CC BY 3.0 (Wikimedia Commons)",
+  },
+  superman: {
+    video: vMujeresSuperman,
+    credit: "Video: una mujer demuestra el superman · Go4Life / NIA, dominio público (Wikimedia Commons)",
+  },
+  "sentadilla-corporal": {
+    video: vMujeresSentadilla,
+    credit: "Video: una mujer hace la sentadilla con peso corporal · Go4Life / NIA, dominio público (Wikimedia Commons)",
+  },
+  zancadas: {
+    video: vMujeresZancadas,
+    credit: "Video: una mujer hace zancadas · U.S. Army, dominio público (Wikimedia Commons)",
+    note: "El video usa pesas rusas en las manos; la zancada se hace igual sin peso o con mancuernas.",
+  },
+  "curl-biceps": {
+    video: vMujeresCurl,
+    credit: "Video: una mujer hace curl de bíceps · Go4Life / NIA, dominio público (Wikimedia Commons)",
+  },
+  abdominales: {
+    video: vMujeresAbdominales,
+    credit: "Video: una mujer hace abdominales · Go4Life / NIA, dominio público (Wikimedia Commons)",
+  },
+  "press-hombros": {
+    video: vMujeresPressHombros,
+    credit: "Video: una mujer hace press de hombros con mancuernas · Go4Life / NIA, dominio público (Wikimedia Commons)",
+  },
+  "peso-muerto": {
+    video: vMujeresPesoMuerto,
+    credit: "Video: una mujer hace peso muerto · U.S. Army (ACFT), dominio público (Wikimedia Commons)",
+    note: "La demostración usa la barra hexagonal del ACFT; el patrón de bisagra de cadera es el mismo del peso muerto.",
+  },
+  "peso-muerto-rumano": {
+    video: vMujeresPesoMuerto,
+    credit: "Video: una mujer hace peso muerto · U.S. Army (ACFT), dominio público (Wikimedia Commons)",
+    note: "La demostración usa la barra hexagonal del ACFT: el rumano usa el mismo patrón de bisagra de cadera, con las rodillas casi fijas y el peso pegado a las piernas.",
+  },
+  "puente-gluteo": {
+    video: vMujeresPuenteGluteo,
+    credit: "Video: una mujer hace el puente de glúteo · Shim Euddeum (Minus Life), CC BY 3.0 (Wikimedia Commons)",
+  },
+  "elevaciones-laterales": {
+    video: vElevacionesLaterales,
+    credit: "Video: una mujer hace elevaciones laterales con mancuernas · Shim Euddeum (Minus Life), CC BY 3.0 (Wikimedia Commons)",
+  },
+  flexiones: {
+    youtube: {
+      id: "mkU7DH0KcdE",
+      title: "Progresión de pushups para mujeres: pushup estándar",
+      credit: "Video de YouTube · Tommy Training — una mujer demuestra la flexión (pushup) estándar, paso final de su progresión para mujeres. Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    credit: "Video de YouTube · Tommy Training — flexiones demostradas por una mujer.",
+  },
+  "hip-thrust": {
+    youtube: {
+      id: "SEdqd1n0cvg",
+      title: "Hip Thrust con barra: guía completa para glúteos",
+      credit: "Video de YouTube · CambiaTuFísico — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    credit: "Video de YouTube · CambiaTuFísico — hip thrust con barra.",
+  },
+  "plancha-lateral": {
+    youtube: {
+      id: "iNbH7_edNI8",
+      title: "Tutorial del ejercicio de plancha lateral",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    credit: "Video de YouTube · Runna — plancha lateral.",
+  },
+  "sentadilla-bulgara": {
+    youtube: {
+      id: "K-6DG1hcHzU",
+      title: "Cómo hacer sentadillas búlgaras correctamente",
+      credit: "Video de YouTube · Vitónica — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    credit: "Video de YouTube · Vitónica — sentadilla búlgara.",
+  },
+  "peso-muerto-una-pierna": {
+    youtube: {
+      id: "fkej6PUmvmc",
+      title: "Tutorial del peso muerto con una sola pierna",
+      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    credit: "Video de YouTube · Runna — peso muerto a una pierna.",
+  },
+};
+
+export const WOMEN_EXERCISE_IDS: string[] = Object.keys(WOMEN_VIDEOS);
+
+// El ejercicio con su video de mujeres (para la sección de mujeres).
+export function womenExercise(ex: Exercise): Exercise {
+  const w = WOMEN_VIDEOS[ex.id];
+  if (!w) return ex;
+  if (w.youtube) {
+    return {
+      ...ex,
+      video: null,
+      youtube: w.youtube,
+      videoCredit: w.credit,
+      videoNote: w.note,
+    };
+  }
+  return {
+    ...ex,
+    video: w.video ?? ex.video,
+    youtube: undefined,
+    videoCredit: w.credit,
+    videoNote: w.note,
+  };
+}

@@ -1,0 +1,353 @@
+// Núcleo compartido del standalone: constantes, cuentas, membresía y
+// acceso de invitado. Es el puerto directo de las funciones del
+// actions.ts de Muse (mismas reglas, mismos textos), cambiando
+// ctx.db por Drizzle/Postgres y los envíos del agente por Resend.
+import { createHash, randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db, schema } from "./db.js";
+import { sendAccessCodeEmail, sendIngresoCodeEmail, sendPaymentCodeEmail, } from "./services/email.js";
+export const MEMBERSHIP_PRICE_MXN = 89;
+// El único creador es el usuario "salvador" (corrección 2026-11-26):
+// NO es la primera cuenta que se registre.
+export const OWNER_USERNAME = "salvador";
+export const MEMBERSHIP_DAYS = 30;
+// Datos de cobro que la app muestra para pagar por depósito o
+// transferencia. SOLO como secretos del host (ver .env.example):
+// NUNCA van con valores reales en ningún archivo del paquete. Sin
+// estas variables, la app muestra los campos vacíos.
+export const PAYMENT_CARD_NUMBER = process.env.PAYMENT_CARD_NUMBER ?? "";
+export const PAYMENT_CLABE = process.env.PAYMENT_CLABE ?? "";
+export const TRIAL_MS = 24 * 60 * 60 * 1000;
+export const ACCESS_CODE_MS = 30 * 60_000;
+const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+/* ------------------------------- Hashing ------------------------------- */
+export function sha256Hex(text) {
+    return createHash("sha256").update(text).digest("hex");
+}
+export function randomHex(bytes) {
+    return randomBytes(bytes).toString("hex");
+}
+export function hashPassword(salt, password) {
+    return sha256Hex(`ejercicio-y-nutricion:${salt}:${password}`);
+}
+export function newCode() {
+    return String(Math.floor(100_000 + Math.random() * 900_000));
+}
+/* ------------------------------- Cuentas ------------------------------- */
+export async function isOwnerAccount(accountId) {
+    const rows = await db
+        .select({ username: schema.accounts.username })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, accountId))
+        .limit(1);
+    return rows[0]?.username === OWNER_USERNAME;
+}
+export async function creatorAccountExists() {
+    const rows = await db
+        .select({ id: schema.accounts.id })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.username, OWNER_USERNAME))
+        .limit(1);
+    return rows.length > 0;
+}
+export async function createSession(accountId) {
+    const token = randomHex(32);
+    await db.insert(schema.sessions).values({ accountId, token });
+    return token;
+}
+export async function accountForToken(token) {
+    if (!token)
+        return null;
+    const srows = await db
+        .select()
+        .from(schema.sessions)
+        .where(eq(schema.sessions.token, token))
+        .limit(1);
+    const session = srows[0];
+    if (!session)
+        return null;
+    if (Date.now() - session.createdAt.getTime() > SESSION_MAX_AGE_MS) {
+        await db.delete(schema.sessions).where(eq(schema.sessions.id, session.id));
+        return null;
+    }
+    const arows = await db
+        .select()
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, session.accountId))
+        .limit(1);
+    return arows[0] ?? null;
+}
+export async function requireAccount(token) {
+    const account = await accountForToken(token);
+    if (!account) {
+        throw new Error("Tu sesión ya no es válida: vuelve a entrar con tu nombre de usuario y tu contraseña.");
+    }
+    return account;
+}
+export function toMembershipOut(m, isOwner = false) {
+    const freeForever = isOwner || (m?.freeForever ?? 0) === 1;
+    if (freeForever) {
+        return {
+            priceMxn: MEMBERSHIP_PRICE_MXN,
+            paymentCardNumber: PAYMENT_CARD_NUMBER,
+            paymentClabe: PAYMENT_CLABE,
+            active: true,
+            activeUntil: null,
+            isOwner,
+            freeForever: true,
+            paymentStatus: "",
+            paymentMethod: "",
+            paymentReference: "",
+            payerName: "",
+            paymentDetail: "",
+            paymentReportedAt: null,
+            paymentAmount: null,
+            paymentEmail: "",
+            paymentCodeSentAt: null,
+        };
+    }
+    const activeUntil = m?.activeUntil ?? null;
+    const status = m?.paymentStatus;
+    return {
+        priceMxn: MEMBERSHIP_PRICE_MXN,
+        paymentCardNumber: PAYMENT_CARD_NUMBER,
+        paymentClabe: PAYMENT_CLABE,
+        active: activeUntil != null && activeUntil.getTime() > Date.now(),
+        activeUntil: activeUntil ? activeUntil.toISOString() : null,
+        isOwner,
+        freeForever: false,
+        paymentStatus: status === "en_revision" || status === "no_encontrado" || status === "confirmado"
+            ? status
+            : "",
+        paymentMethod: m?.paymentMethod ?? "",
+        paymentReference: m?.paymentReference ?? "",
+        payerName: m?.payerName ?? "",
+        paymentDetail: m?.paymentDetail ?? "",
+        paymentReportedAt: m?.paymentReportedAt ? m.paymentReportedAt.toISOString() : null,
+        paymentAmount: m?.paymentAmount ?? null,
+        paymentEmail: m?.codeEmail ?? "",
+        paymentCodeSentAt: m?.codeSentAt ? m.codeSentAt.toISOString() : null,
+    };
+}
+export async function loadMembership(accountId) {
+    const rows = await db
+        .select()
+        .from(schema.memberships)
+        .where(eq(schema.memberships.accountId, accountId))
+        .limit(1);
+    return rows[0] ?? null;
+}
+export async function ensureMembership(accountId) {
+    const existing = await loadMembership(accountId);
+    if (existing)
+        return existing;
+    const inserted = await db
+        .insert(schema.memberships)
+        .values({ accountId, updatedAt: new Date() })
+        .returning();
+    const row = inserted[0];
+    if (!row)
+        throw new Error("No se pudo crear la membresía de la cuenta.");
+    return row;
+}
+export async function membershipOutFor(accountId) {
+    const owner = await isOwnerAccount(accountId);
+    const m = await loadMembership(accountId);
+    return toMembershipOut(m, owner);
+}
+// Activa o extiende la membresía 30 días (desde hoy o desde el
+// vencimiento vigente). Devuelve true si NO estaba activa antes.
+export async function activateMembership(m, detail) {
+    const now = new Date();
+    const wasActive = m.activeUntil != null && m.activeUntil.getTime() > now.getTime();
+    const base = wasActive ? m.activeUntil : now;
+    const until = new Date(base.getTime() + MEMBERSHIP_DAYS * 24 * 60 * 60 * 1000);
+    await db
+        .update(schema.memberships)
+        .set({
+        paymentStatus: "confirmado",
+        paymentDetail: detail,
+        activeUntil: until,
+        codeHash: "",
+        codeExpiresAt: null,
+        codeAttempts: 0,
+        codeSentAt: null,
+        updatedAt: now,
+    })
+        .where(eq(schema.memberships.id, m.id));
+    return !wasActive;
+}
+export async function loadAccessByEmail(email) {
+    const rows = await db
+        .select()
+        .from(schema.accessCodes)
+        .where(eq(schema.accessCodes.email, email))
+        .limit(1);
+    return rows[0] ?? null;
+}
+export async function ensureAccessRow(email) {
+    const existing = await loadAccessByEmail(email);
+    if (existing)
+        return existing;
+    const inserted = await db
+        .insert(schema.accessCodes)
+        .values({ email, updatedAt: new Date() })
+        .returning();
+    const row = inserted[0];
+    if (!row)
+        throw new Error("No se pudo preparar tu acceso. Inténtalo de nuevo.");
+    return row;
+}
+export async function toGuestOut(row) {
+    const now = Date.now();
+    const paidActive = row.activeUntil != null && row.activeUntil.getTime() > now;
+    const freeForever = row.freeForever === 1;
+    const status = row.paymentStatus;
+    return {
+        email: row.email,
+        priceMxn: MEMBERSHIP_PRICE_MXN,
+        paymentCardNumber: PAYMENT_CARD_NUMBER,
+        paymentClabe: PAYMENT_CLABE,
+        trialStartedAt: row.trialStartedAt ? row.trialStartedAt.toISOString() : null,
+        trialEndsAt: row.trialEndsAt ? row.trialEndsAt.toISOString() : null,
+        trialActive: row.trialEndsAt != null && row.trialEndsAt.getTime() > now,
+        paymentStatus: status === "en_revision" || status === "no_encontrado" || status === "confirmado"
+            ? status
+            : "",
+        paymentMethod: row.paymentMethod,
+        paymentReference: row.paymentReference,
+        payerName: row.payerName,
+        paymentDetail: row.paymentDetail,
+        paymentReportedAt: row.paymentReportedAt ? row.paymentReportedAt.toISOString() : null,
+        paymentAmount: row.paymentAmount ?? null,
+        ingresoCodeSentAt: row.ingresoCodeSentAt ? row.ingresoCodeSentAt.toISOString() : null,
+        ingresoVerified: row.ingresoVerified === 1,
+        activeUntil: row.activeUntil ? row.activeUntil.toISOString() : null,
+        paidActive,
+        freeForever,
+        canCreateAccount: row.accountId == null &&
+            (paidActive || freeForever || !(await creatorAccountExists())),
+        hasAccount: row.accountId != null,
+        paymentCodeSentAt: row.payCodeSentAt ? row.payCodeSentAt.toISOString() : null,
+    };
+}
+export async function accessForGuestToken(email, guestToken) {
+    if (!guestToken)
+        return null;
+    const row = await loadAccessByEmail(email);
+    if (!row || row.guestToken === "" || row.guestToken !== guestToken)
+        return null;
+    return row;
+}
+export async function requireAccess(email, guestToken) {
+    const row = await accessForGuestToken(email, guestToken);
+    if (!row) {
+        throw new Error("Tu acceso ya no es válido: pide un código nuevo a tu correo y escríbelo para entrar.");
+    }
+    return row;
+}
+export async function activateGuestAccess(row, detail) {
+    const now = new Date();
+    const wasActive = row.activeUntil != null && row.activeUntil.getTime() > now.getTime();
+    const base = wasActive ? row.activeUntil : now;
+    const until = new Date(base.getTime() + MEMBERSHIP_DAYS * 24 * 60 * 60 * 1000);
+    await db
+        .update(schema.accessCodes)
+        .set({
+        paymentStatus: "confirmado",
+        paymentDetail: detail,
+        activeUntil: until,
+        payCodeHash: "",
+        payCodeExpiresAt: null,
+        payCodeAttempts: 0,
+        payCodeSentAt: null,
+        updatedAt: now,
+    })
+        .where(eq(schema.accessCodes.id, row.id));
+    return !wasActive;
+}
+/* ------------------------- Códigos por correo ------------------------- */
+// En Muse estos envíos los hacía el agente del dueño con spawnTask;
+// aquí los manda el servidor directo con Resend, al momento, sin
+// aprobación de nadie (autorización permanente del dueño).
+export async function issueAccessCode(row) {
+    const now = new Date();
+    const code = newCode();
+    await db
+        .update(schema.accessCodes)
+        .set({
+        codeHash: sha256Hex(`ejercicio-y-nutricion:acceso:${row.id}:${code}`),
+        codeExpiresAt: new Date(now.getTime() + ACCESS_CODE_MS),
+        codeAttempts: 0,
+        codeSentAt: now,
+        updatedAt: now,
+    })
+        .where(eq(schema.accessCodes.id, row.id));
+    await sendAccessCodeEmail(row.email, code);
+}
+// Variante detallada: devuelve el código y si el correo se envió.
+// El código SOLO se devuelve a quien llama en el servidor (panel del
+// creador): si emailSent es false, el creador lo manda a mano por
+// WhatsApp. NUNCA se devuelve al cliente sin pago confirmado.
+export async function issueIngresoCodeDetailed(row) {
+    const now = new Date();
+    const code = newCode();
+    await db
+        .update(schema.accessCodes)
+        .set({
+        ingresoCodeHash: sha256Hex(`ejercicio-y-nutricion:ingreso:${row.id}:${code}`),
+        ingresoCodeExpiresAt: new Date(now.getTime() + ACCESS_CODE_MS),
+        ingresoCodeAttempts: 0,
+        ingresoCodeSentAt: now,
+        ingresoVerified: 0,
+        updatedAt: now,
+    })
+        .where(eq(schema.accessCodes.id, row.id));
+    const emailSent = await sendIngresoCodeEmail(row.email, code);
+    return { code, emailSent };
+}
+export async function issueIngresoCode(row) {
+    await issueIngresoCodeDetailed(row);
+}
+export async function issueMemberPaymentCodeDetailed(m, email) {
+    const now = new Date();
+    const code = newCode();
+    await db
+        .update(schema.memberships)
+        .set({
+        codeHash: sha256Hex(`ejercicio-y-nutricion:pago:${m.id}:${code}`),
+        codeEmail: email,
+        codeExpiresAt: new Date(now.getTime() + ACCESS_CODE_MS),
+        codeAttempts: 0,
+        codeSentAt: now,
+        updatedAt: now,
+    })
+        .where(eq(schema.memberships.id, m.id));
+    const emailSent = email
+        ? await sendPaymentCodeEmail(email, code, { guest: false })
+        : false;
+    return { code, emailSent };
+}
+export async function issueMemberPaymentCode(m, email) {
+    await issueMemberPaymentCodeDetailed(m, email);
+}
+export async function issueGuestPaymentCodeDetailed(row) {
+    const now = new Date();
+    const code = newCode();
+    await db
+        .update(schema.accessCodes)
+        .set({
+        payCodeHash: sha256Hex(`ejercicio-y-nutricion:pago-invitado:${row.id}:${code}`),
+        payCodeExpiresAt: new Date(now.getTime() + ACCESS_CODE_MS),
+        payCodeAttempts: 0,
+        payCodeSentAt: now,
+        updatedAt: now,
+    })
+        .where(eq(schema.accessCodes.id, row.id));
+    const emailSent = await sendPaymentCodeEmail(row.email, code, { guest: true });
+    return { code, emailSent };
+}
+export async function issueGuestPaymentCode(row) {
+    await issueGuestPaymentCodeDetailed(row);
+}
+export { sendAccessCodeEmail };

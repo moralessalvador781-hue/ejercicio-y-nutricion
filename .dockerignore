@@ -1,0 +1,11 @@
+node_modules
+.git
+.env
+.env.*
+*.log
+README.md
+CUENTAS-SALVADOR.md
+fly.toml
+Dockerfile
+.dockerignore
+scripts

@@ -1,0 +1,224 @@
+// Esquema Postgres (Neon) de Ejercicio y Nutrición — portado 1:1 del
+// esquema SQLite original (docs/schema-sqlite-original.ts, migraciones
+// SQLite 0001–0008 en docs/). Mismos nombres de tabla y columna para que
+// la migración de datos sea un copiado directo (scripts/import-from-sqlite.ts).
+//
+// Cambios de tipo al pasar de SQLite a Postgres:
+// - integer autoincrement -> serial (identity)
+// - integer timestamp_ms  -> timestamptz (el importador convierte epoch ms)
+// - real                  -> double precision
+// - text con enum         -> text + CHECK (mismos valores)
+// El SQL equivalente está en db/migrations/0001_init.sql.
+import { doublePrecision, integer, pgTable, serial, text, timestamp, } from "drizzle-orm/pg-core";
+export const accounts = pgTable("accounts", {
+    id: serial("id").primaryKey(),
+    username: text("username").notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    passwordSalt: text("password_salt").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const sessions = pgTable("sessions", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const memberships = pgTable("memberships", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull().unique(),
+    paymentStatus: text("payment_status").notNull().default(""),
+    paymentMethod: text("payment_method").notNull().default(""),
+    paymentReference: text("payment_reference").notNull().default(""),
+    payerName: text("payer_name").notNull().default(""),
+    paymentDetail: text("payment_detail").notNull().default(""),
+    paymentReportedAt: timestamp("payment_reported_at", { withTimezone: true }),
+    paymentAmount: integer("payment_amount"),
+    activeUntil: timestamp("active_until", { withTimezone: true }),
+    codeHash: text("code_hash").notNull().default(""),
+    codeEmail: text("code_email").notNull().default(""),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    codeAttempts: integer("code_attempts").notNull().default(0),
+    codeSentAt: timestamp("code_sent_at", { withTimezone: true }),
+    freeForever: integer("free_forever").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const accessCodes = pgTable("access_codes", {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull().unique(),
+    codeHash: text("code_hash").notNull().default(""),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    codeAttempts: integer("code_attempts").notNull().default(0),
+    codeSentAt: timestamp("code_sent_at", { withTimezone: true }),
+    guestToken: text("guest_token").notNull().default(""),
+    trialStartedAt: timestamp("trial_started_at", { withTimezone: true }),
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    paymentStatus: text("payment_status").notNull().default(""),
+    paymentMethod: text("payment_method").notNull().default(""),
+    paymentReference: text("payment_reference").notNull().default(""),
+    payerName: text("payer_name").notNull().default(""),
+    paymentDetail: text("payment_detail").notNull().default(""),
+    paymentReportedAt: timestamp("payment_reported_at", { withTimezone: true }),
+    paymentAmount: integer("payment_amount"),
+    activeUntil: timestamp("active_until", { withTimezone: true }),
+    ingresoCodeHash: text("ingreso_code_hash").notNull().default(""),
+    ingresoCodeExpiresAt: timestamp("ingreso_code_expires_at", {
+        withTimezone: true,
+    }),
+    ingresoCodeAttempts: integer("ingreso_code_attempts").notNull().default(0),
+    ingresoCodeSentAt: timestamp("ingreso_code_sent_at", { withTimezone: true }),
+    ingresoVerified: integer("ingreso_verified").notNull().default(0),
+    payCodeHash: text("pay_code_hash").notNull().default(""),
+    payCodeExpiresAt: timestamp("pay_code_expires_at", { withTimezone: true }),
+    payCodeAttempts: integer("pay_code_attempts").notNull().default(0),
+    payCodeSentAt: timestamp("pay_code_sent_at", { withTimezone: true }),
+    freeForever: integer("free_forever").notNull().default(0),
+    accountId: integer("account_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const profiles = pgTable("profiles", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id"),
+    name: text("name").notNull(),
+    sex: text("sex").notNull(), // "femenino" | "masculino" (CHECK en SQL)
+    age: integer("age").notNull(),
+    weightKg: doublePrecision("weight_kg").notNull(),
+    heightCm: doublePrecision("height_cm").notNull(),
+    waistCm: doublePrecision("waist_cm"),
+    neckCm: doublePrecision("neck_cm"),
+    hipCm: doublePrecision("hip_cm"),
+    goal: text("goal").notNull(), // bajar_grasa | ganar_musculo | mantenerse
+    level: text("level").notNull(), // principiante | intermedio | avanzado
+    place: text("place").notNull(), // gym | casa | ambos
+    homeEquipment: text("home_equipment"), // ninguno | mancuernas | bandas | mancuernas_bandas
+    daysPerWeek: integer("days_per_week").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const evaluations = pgTable("evaluations", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id"),
+    profileId: integer("profile_id").notNull(),
+    date: text("date").notNull(), // local YYYY-MM-DD
+    weightKg: doublePrecision("weight_kg").notNull(),
+    bmi: doublePrecision("bmi").notNull(),
+    bodyFatPct: doublePrecision("body_fat_pct"),
+    bmr: doublePrecision("bmr").notNull(),
+    tdee: doublePrecision("tdee").notNull(),
+    targetCalories: integer("target_calories").notNull(),
+    proteinG: integer("protein_g").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const foodLogs = pgTable("food_logs", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    date: text("date").notNull(),
+    detail: text("detail").notNull(),
+    calories: integer("calories").notNull(),
+    proteinG: integer("protein_g"),
+    carbsG: integer("carbs_g"),
+    fatG: integer("fat_g"),
+    source: text("source").notNull().default("foto"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+export const suggestions = pgTable("suggestions", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    text: text("text").notNull(),
+    status: text("status").notNull().default("pendiente"),
+    reviewNote: text("review_note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+export const workoutLogs = pgTable("workout_logs", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id"),
+    profileId: integer("profile_id").notNull(),
+    date: text("date").notNull(),
+    dayLabel: text("day_label").notNull(),
+    focus: text("focus").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Tabla NUEVA del standalone (no existía en Muse): pagos de Stripe.
+// Guarda cada Payment Link / PaymentIntent creado para tarjeta u Oxxo,
+// para que el webhook y la revisión de cada 10 minutos activen a la
+// persona correcta sin adivinar.
+export const stripePayments = pgTable("stripe_payments", {
+    id: serial("id").primaryKey(),
+    // Exactamente uno de los dos: cuenta existente o correo de invitado.
+    accountId: integer("account_id"),
+    guestEmail: text("guest_email"),
+    kind: text("kind").notNull(), // "tarjeta" | "oxxo"
+    stripeSessionId: text("stripe_session_id").notNull().default(""),
+    stripePaymentIntentId: text("stripe_payment_intent_id")
+        .notNull()
+        .default(""),
+    status: text("status").notNull().default("pendiente"), // pendiente | pagado | expirado
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+});
+// Tabla NUEVA del standalone: avisos de banco verificados que llegan
+// por el webhook firmado /webhooks/bank-notification (ver
+// docs/PAGOS-SIN-STRIPE.md). Cada aviso queda guardado tal cual llegó;
+// la revisión de 10 minutos lo cruza contra membresías e invitados en
+// revisión por monto ($89 o equivalente) y por el concepto/referencia
+// (correo o usuario que la app pide poner al pagar).
+export const bankNotifications = pgTable("bank_notifications", {
+    id: serial("id").primaryKey(),
+    amountMxn: doublePrecision("amount_mxn").notNull(),
+    concept: text("concept").notNull().default(""),
+    senderName: text("sender_name").notNull().default(""),
+    bankReference: text("bank_reference").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    raw: text("raw").notNull().default(""),
+    matchedKind: text("matched_kind").notNull().default(""), // "" | "member" | "guest"
+    matchedKey: text("matched_key").notNull().default(""),
+});
+// Tabla NUEVA del standalone: confirmaciones de pago por depósito /
+// transferencia SPEI hechas a mano por el creador desde su panel
+// (acción confirmDepositPayment). El cliente NUNCA reporta su pago:
+// Salvador revisa su banco en su teléfono y confirma aquí. Cada
+// confirmación queda registrada (quién confirmó, a quién, cuándo,
+// monto y referencia) y solo entonces se activan los 30 días y se
+// genera/envía el código de acceso.
+export const paymentConfirmations = pgTable("payment_confirmations", {
+    id: serial("id").primaryKey(),
+    // Quién confirmó: id de la cuenta del creador.
+    confirmedByAccountId: integer("confirmed_by_account_id").notNull(),
+    // A quién se le confirmó: exactamente uno de los dos.
+    kind: text("kind").notNull(), // "guest" | "member"
+    guestEmail: text("guest_email"),
+    memberUsername: text("member_username"),
+    amountMxn: doublePrecision("amount_mxn").notNull(),
+    reference: text("reference").notNull().default(""),
+    // Método que el creador vio en su banco: "deposito" | "transferencia".
+    method: text("method").notNull().default("transferencia"),
+    detail: text("detail").notNull().default(""),
+    emailSent: integer("email_sent").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});

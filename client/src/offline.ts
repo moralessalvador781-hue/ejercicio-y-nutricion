@@ -1,0 +1,497 @@
+// Almacén local de la app: el estado vive en el dispositivo (localStorage),
+// así la app carga y funciona sin internet. El catálogo de ejercicios, las
+// fotos y el generador de rutinas ya van dentro del paquete; aquí se guarda
+// lo único que faltaba: el perfil, el historial de evaluaciones y el
+// registro de entrenamientos.
+//
+// El acceso es por cuenta: cada persona entra con su propio nombre de
+// usuario y el estado local se guarda bajo una clave por cuenta, para que
+// en un mismo dispositivo cada quien vea solo su registro. La sesión
+// (token) también se guarda aquí, para no pedir la contraseña cada vez.
+//
+// La matemática de la evaluación es la misma que calcula el servidor
+// (IMC OMS, % de grasa Marina de EE. UU., Mifflin-St Jeor, TDEE), copiada
+// aquí para poder calcularla en el dispositivo sin conexión. Cuando hay
+// internet, la app manda una copia espejo a la cuenta con la acción
+// `syncOfflineState`, pero el dispositivo siempre manda.
+
+import { useEffect, useState } from "react";
+
+export interface LocalProfile {
+  id: number;
+  name: string;
+  sex: "femenino" | "masculino";
+  age: number;
+  weightKg: number;
+  heightCm: number;
+  waistCm: number | null;
+  neckCm: number | null;
+  hipCm: number | null;
+  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  level: "principiante" | "intermedio" | "avanzado";
+  place: "gym" | "casa" | "ambos";
+  homeEquipment: "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas" | null;
+  daysPerWeek: number;
+  updatedAt: string;
+}
+
+export interface LocalEvaluation {
+  id: number;
+  date: string;
+  weightKg: number;
+  bmi: number;
+  bodyFatPct: number | null;
+  bmr: number;
+  tdee: number;
+  targetCalories: number;
+  proteinG: number;
+}
+
+export interface LocalWorkoutLog {
+  id: number;
+  date: string;
+  dayLabel: string;
+  focus: string;
+}
+
+export interface LocalState {
+  profile: LocalProfile | null;
+  evaluations: LocalEvaluation[];
+  workoutLogs: LocalWorkoutLog[];
+  seq: number;
+}
+
+export interface Metrics {
+  bmi: number;
+  bmiCategory: "bajo_peso" | "normal" | "sobrepeso" | "obesidad";
+  bodyFatPct: number | null;
+  fatMassKg: number | null;
+  leanMassKg: number | null;
+  bmr: number;
+  tdee: number;
+  targetCalories: number;
+  proteinG: number;
+  healthyWeightMinKg: number;
+  healthyWeightMaxKg: number;
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export function computeMetrics(p: {
+  sex: "femenino" | "masculino";
+  age: number;
+  weightKg: number;
+  heightCm: number;
+  waistCm: number | null;
+  neckCm: number | null;
+  hipCm: number | null;
+  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  daysPerWeek: number;
+}): Metrics {
+  const heightM = p.heightCm / 100;
+  const bmi = p.weightKg / (heightM * heightM);
+  const bmiCategory: Metrics["bmiCategory"] =
+    bmi < 18.5 ? "bajo_peso" : bmi < 25 ? "normal" : bmi < 30 ? "sobrepeso" : "obesidad";
+
+  // Método de la cinta de la Marina de EE. UU. (medidas en cm).
+  let bodyFatPct: number | null = null;
+  if (p.waistCm != null && p.neckCm != null && p.waistCm > p.neckCm) {
+    const log10 = (n: number) => Math.log10(n);
+    if (p.sex === "masculino") {
+      const denom =
+        1.0324 - 0.19077 * log10(p.waistCm - p.neckCm) + 0.15456 * log10(p.heightCm);
+      bodyFatPct = 495 / denom - 450;
+    } else if (p.hipCm != null && p.waistCm + p.hipCm > p.neckCm) {
+      const denom =
+        1.29579 -
+        0.35004 * log10(p.waistCm + p.hipCm - p.neckCm) +
+        0.221 * log10(p.heightCm);
+      bodyFatPct = 495 / denom - 450;
+    }
+    if (bodyFatPct != null && (bodyFatPct < 2 || bodyFatPct > 60)) {
+      bodyFatPct = null;
+    }
+  }
+
+  const fatMassKg =
+    bodyFatPct != null ? round1((p.weightKg * bodyFatPct) / 100) : null;
+  const leanMassKg =
+    fatMassKg != null ? round1(p.weightKg - fatMassKg) : null;
+
+  // Mifflin-St Jeor.
+  const bmr =
+    10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === "masculino" ? 5 : -161);
+
+  const factor = p.daysPerWeek <= 2 ? 1.375 : p.daysPerWeek <= 4 ? 1.55 : 1.725;
+  const tdee = bmr * factor;
+
+  const targetCalories =
+    p.goal === "bajar_grasa"
+      ? Math.max(1200, Math.round(tdee - 400))
+      : p.goal === "ganar_musculo"
+        ? Math.round(tdee + 300)
+        : Math.round(tdee);
+
+  const proteinPerKg =
+    p.goal === "bajar_grasa" ? 2.0 : p.goal === "ganar_musculo" ? 2.2 : 1.8;
+
+  return {
+    bmi: round1(bmi),
+    bmiCategory,
+    bodyFatPct: bodyFatPct != null ? round1(bodyFatPct) : null,
+    fatMassKg,
+    leanMassKg,
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    targetCalories,
+    proteinG: Math.round(p.weightKg * proteinPerKg),
+    healthyWeightMinKg: round1(18.5 * heightM * heightM),
+    healthyWeightMaxKg: round1(24.9 * heightM * heightM),
+  };
+}
+
+/* --------------------------- Persistencia local --------------------------- */
+
+// Clave histórica (antes de las cuentas): la primera cuenta que entra en
+// este dispositivo se queda con ese estado, para no perder lo que ya
+// estaba guardado aquí.
+const LEGACY_STORAGE_KEY = "ejercicio-y-nutricion:estado:v1";
+const SESSION_KEY = "ejercicio-y-nutricion:sesion:v1";
+
+function stateKey(username: string): string {
+  return `ejercicio-y-nutricion:estado:v2:${username}`;
+}
+
+const EMPTY_STATE: LocalState = {
+  profile: null,
+  evaluations: [],
+  workoutLogs: [],
+  seq: 1,
+};
+
+function parseState(raw: string): LocalState | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<LocalState>;
+    return {
+      profile: parsed.profile ?? null,
+      evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
+      workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
+      seq: typeof parsed.seq === "number" && parsed.seq > 0 ? parsed.seq : 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function loadLocalState(username: string): { state: LocalState; stored: boolean } {
+  try {
+    const raw = window.localStorage.getItem(stateKey(username));
+    if (raw) {
+      const state = parseState(raw);
+      if (state) return { state, stored: true };
+    }
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const state = parseState(legacy);
+      if (state) {
+        // Migración única: lo guardado antes de las cuentas pasa a esta
+        // cuenta en este dispositivo y se borra la clave histórica.
+        persistLocalState(username, state);
+        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+        return { state, stored: true };
+      }
+    }
+    return { state: EMPTY_STATE, stored: false };
+  } catch {
+    return { state: EMPTY_STATE, stored: false };
+  }
+}
+
+export function persistLocalState(username: string, state: LocalState): void {
+  try {
+    window.localStorage.setItem(stateKey(username), JSON.stringify(state));
+  } catch {
+    // Almacenamiento no disponible: la app sigue con el estado en memoria.
+  }
+}
+
+/* --------------------------------- Sesión --------------------------------- */
+
+export interface LocalSession {
+  token: string;
+  username: string;
+}
+
+export function loadSession(): LocalSession | null {
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LocalSession>;
+    if (
+      typeof parsed.token === "string" &&
+      parsed.token !== "" &&
+      typeof parsed.username === "string" &&
+      parsed.username !== ""
+    ) {
+      return { token: parsed.token, username: parsed.username };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function persistSession(session: LocalSession | null): void {
+  try {
+    if (session) {
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Sin almacenamiento: la sesión vive solo en memoria.
+  }
+}
+
+/* --------------------- Acceso por correo (invitado) --------------------- */
+
+// Antes de tener usuario, la persona entra con el código o folio que se
+// le envió a su correo: el dispositivo guarda su correo y el token de
+// invitado, más una copia del estado de su acceso (prueba de 24 horas,
+// pago, periodo pagado) para poder abrir también sin internet mientras
+// su prueba o su pago sigan vigentes. Sus datos de entrenamiento de la
+// prueba se guardan bajo la clave del correo; al crear su usuario se
+// pasan a la clave de su nombre de usuario (migrateGuestState).
+
+export interface GuestSession {
+  email: string;
+  guestToken: string;
+}
+
+export interface GuestState {
+  email: string;
+  priceMxn: number;
+  paymentCardNumber: string;
+  paymentClabe: string;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  trialActive: boolean;
+  paymentStatus: "" | "en_revision" | "no_encontrado" | "confirmado";
+  paymentMethod: string;
+  paymentReference: string;
+  payerName: string;
+  paymentDetail: string;
+  paymentReportedAt: string | null;
+  paymentAmount: number | null;
+  ingresoCodeSentAt: string | null;
+  ingresoVerified: boolean;
+  activeUntil: string | null;
+  paidActive: boolean;
+  freeForever: boolean;
+  canCreateAccount: boolean;
+  hasAccount: boolean;
+  paymentCodeSentAt: string | null;
+}
+
+const GUEST_SESSION_KEY = "ejercicio-y-nutricion:invitado:v1";
+const GUEST_CACHE_KEY = "ejercicio-y-nutricion:invitado-estado:v1";
+
+export function guestStateKey(email: string): string {
+  // La clave del estado local del invitado es su propio correo: así la
+  // app muestra "Cuenta: su correo" durante la prueba.
+  return email;
+}
+
+export function loadGuestSession(): GuestSession | null {
+  try {
+    const raw = window.localStorage.getItem(GUEST_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GuestSession>;
+    if (
+      typeof parsed.email === "string" &&
+      parsed.email !== "" &&
+      typeof parsed.guestToken === "string" &&
+      parsed.guestToken !== ""
+    ) {
+      return { email: parsed.email, guestToken: parsed.guestToken };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function persistGuestSession(session: GuestSession | null): void {
+  try {
+    if (session) {
+      window.localStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(GUEST_SESSION_KEY);
+    }
+  } catch {
+    // Sin almacenamiento: la sesión vive solo en memoria.
+  }
+}
+
+export function loadCachedGuest(email: string): GuestState | null {
+  try {
+    const raw = window.localStorage.getItem(`${GUEST_CACHE_KEY}:${email}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as GuestState;
+  } catch {
+    return null;
+  }
+}
+
+export function persistCachedGuest(email: string, guest: GuestState | null): void {
+  try {
+    if (guest) {
+      window.localStorage.setItem(
+        `${GUEST_CACHE_KEY}:${email}`,
+        JSON.stringify(guest),
+      );
+    } else {
+      window.localStorage.removeItem(`${GUEST_CACHE_KEY}:${email}`);
+    }
+  } catch {
+    // Sin almacenamiento: el estado se vuelve a pedir al servidor.
+  }
+}
+
+// Al crear su usuario, lo capturado durante la prueba (bajo la clave del
+// correo) pasa a la clave de su nombre de usuario, para que no pierda
+// nada de lo que ya avanzó.
+export function migrateGuestState(email: string, username: string): void {
+  try {
+    const from = window.localStorage.getItem(stateKey(guestStateKey(email)));
+    if (from && !window.localStorage.getItem(stateKey(username))) {
+      window.localStorage.setItem(stateKey(username), from);
+    }
+    window.localStorage.removeItem(stateKey(guestStateKey(email)));
+  } catch {
+    // Sin almacenamiento no hay nada que migrar.
+  }
+}
+
+/* ------------------------------ Mutaciones -------------------------------- */
+
+export interface SaveProfileArgs {
+  name: string;
+  sex: LocalProfile["sex"];
+  age: number;
+  weightKg: number;
+  heightCm: number;
+  waistCm: number | null;
+  neckCm: number | null;
+  hipCm: number | null;
+  goal: LocalProfile["goal"];
+  level: LocalProfile["level"];
+  place: LocalProfile["place"];
+  homeEquipment: LocalProfile["homeEquipment"];
+  daysPerWeek: number;
+  today: string;
+}
+
+// Igual que el servidor: solo se agrega una foto al historial cuando las
+// medidas del cuerpo cambiaron de verdad.
+export function applySaveProfile(prev: LocalState, args: SaveProfileArgs): LocalState {
+  const existing = prev.profile;
+  let seq = prev.seq;
+  const profile: LocalProfile = {
+    id: existing ? existing.id : seq++,
+    name: args.name,
+    sex: args.sex,
+    age: args.age,
+    weightKg: args.weightKg,
+    heightCm: args.heightCm,
+    waistCm: args.waistCm,
+    neckCm: args.neckCm,
+    hipCm: args.hipCm,
+    goal: args.goal,
+    level: args.level,
+    place: args.place,
+    homeEquipment: args.place === "gym" ? null : args.homeEquipment,
+    daysPerWeek: args.daysPerWeek,
+    updatedAt: new Date().toISOString(),
+  };
+  const measurementsChanged =
+    !existing ||
+    existing.weightKg !== args.weightKg ||
+    existing.heightCm !== args.heightCm ||
+    existing.waistCm !== args.waistCm ||
+    existing.neckCm !== args.neckCm ||
+    existing.hipCm !== args.hipCm;
+  let evaluations = prev.evaluations;
+  if (measurementsChanged) {
+    const m = computeMetrics(profile);
+    evaluations = [
+      ...prev.evaluations,
+      {
+        id: seq++,
+        date: args.today,
+        weightKg: args.weightKg,
+        bmi: m.bmi,
+        bodyFatPct: m.bodyFatPct,
+        bmr: m.bmr,
+        tdee: m.tdee,
+        targetCalories: m.targetCalories,
+        proteinG: m.proteinG,
+      },
+    ];
+  }
+  return { profile, evaluations, workoutLogs: prev.workoutLogs, seq };
+}
+
+export function applyToggleWorkout(
+  prev: LocalState,
+  args: { date: string; dayLabel: string; focus: string },
+): LocalState {
+  if (!prev.profile) return prev;
+  const found = prev.workoutLogs.find((l) => l.date === args.date);
+  if (found) {
+    return {
+      ...prev,
+      workoutLogs: prev.workoutLogs.filter((l) => l.id !== found.id),
+    };
+  }
+  const log: LocalWorkoutLog = {
+    id: prev.seq,
+    date: args.date,
+    dayLabel: args.dayLabel,
+    focus: args.focus,
+  };
+  const workoutLogs = [log, ...prev.workoutLogs]
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, 90);
+  return { ...prev, workoutLogs, seq: prev.seq + 1 };
+}
+
+export function applyDeleteEvaluation(prev: LocalState, id: number): LocalState {
+  return { ...prev, evaluations: prev.evaluations.filter((e) => e.id !== id) };
+}
+
+export function applyDeleteProfile(prev: LocalState): LocalState {
+  return { ...prev, profile: null, evaluations: [], workoutLogs: [] };
+}
+
+/* ------------------------------ Conectividad ------------------------------ */
+
+export function useOnlineStatus(): boolean {
+  const [online, setOnline] = useState<boolean>(
+    () => typeof navigator === "undefined" || navigator.onLine,
+  );
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    setOnline(navigator.onLine);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return online;
+}

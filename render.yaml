@@ -1,0 +1,107 @@
+# Ejercicio y Nutrición — servicio web gratis en Render.
+# Despliegue por Blueprint: conectar el repositorio en el dashboard de
+# Render (New → Blueprint) y Render crea el servicio con esta receta.
+# Plan Free, SIN tarjeta: el servicio duerme a los 15 min sin tráfico
+# y despierta en ~1 min; un pinger externo gratuito (UptimeRobot cada
+# 5 min o cron-job.org cada 10 min) pega a /api/cron/sweep para
+# mantenerlo despierto y correr la revisión de pagos.
+# Render inyecta PORT: el servidor escucha en process.env.PORT.
+# Los secretos (sync: false) se ponen en el dashboard de Render
+# (Environment → Secret Files / Environment Variables), NUNCA aquí.
+services:
+  - type: web
+    name: ejercicio-y-nutricion
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # URL pública de la app ya desplegada, sin diagonal final.
+      - key: PUBLIC_BASE_URL
+        value: https://ejercicio-y-nutricion.onrender.com
+      # Base de medios del cliente (ver client/vite.config.ts):
+      # "/media" = mismo origen; el servidor redirige a URLs firmadas
+      # de B2 o sirve el archivo local (respaldo Render).
+      - key: MEDIA_BASE_URL
+        value: /media
+      # --- Secretos (poner en el dashboard; aquí solo el nombre) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PAYMENT_CARD_NUMBER
+        sync: false
+      - key: PAYMENT_CLABE
+        sync: false
+      - key: BANK_WEBHOOK_SECRET
+        sync: false
+      - key: INFERENCE_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: INFERENCE_API_KEY
+        sync: false
+      - key: INFERENCE_VISION_MODEL
+        value: meta-llama/llama-4-scout-17b-16e-instruct
+      - key: INFERENCE_TEXT_MODEL
+        value: llama-3.3-70b-versatile
+      - key: B2_S3_ENDPOINT
+        sync: false
+      - key: B2_BUCKET
+        sync: false
+      - key: B2_APPLICATION_KEY_ID
+        sync: false
+      - key: B2_APPLICATION_KEY
+        sync: false
+      # --- Servicios de Neon (los escribe `neon deploy` en .env.local;
+      # en Render se pegan como secretos con estos mismos nombres) ---
+      # DATABASE_URL ya está arriba (pooled, para la app); esta es la
+      # directa, para migraciones (npm run db:migrate).
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      # AI Gateway: respaldo de inferencia si algún día tiene créditos
+      # (sin tarjeta + créditos no sirve ningún modelo; Groq gratis
+      # sigue siendo el proveedor principal).
+      - key: NEON_AI_GATEWAY_BASE_URL
+        sync: false
+      - key: NEON_AI_GATEWAY_TOKEN
+        sync: false
+      - key: NEON_AI_GATEWAY_VISION_MODEL
+        value: gpt-5-mini
+      - key: NEON_AI_GATEWAY_TEXT_MODEL
+        value: gpt-5-mini
+      # Object Storage (bucket "uploads"): si están puestas, los medios
+      # se sirven desde Neon; si no, desde B2 o disco local.
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: NEON_STORAGE_BUCKET
+        value: uploads
+      - key: INTERNAL_ACTION_SECRET
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      # Mientras MIGRATION_MODE=1 el registro público está CERRADO:
+      # solo se puede entrar con cuentas ya migradas. Se pone a 0
+      # únicamente DESPUÉS de importar las cuentas.
+      - key: MIGRATION_MODE
+        value: "1"

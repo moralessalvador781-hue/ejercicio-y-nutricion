@@ -1,0 +1,1770 @@
+// Acciones del standalone — puerto 1:1 de las 45 acciones del
+// actions.ts de Muse (mismos nombres, mismas reglas, mismas formas
+// de respuesta que el cliente ya usa), sin el SDK de Muse:
+//  - ctx.db                 -> Drizzle sobre Postgres (Neon)
+//  - ctx.agent.spawnTask    -> servicios directos: Resend (correos),
+//                              Stripe (enlaces y comprobación) y la
+//                              detección contra avisos de banco
+//                              verificados (services/detection.ts)
+//  - ctx.inference.complete -> services/inference.ts (proveedor
+//                              compatible con OpenAI, explícito)
+//  - cron de Muse         -> payments-sweep.ts (setInterval 10 min)
+// Las acciones que en Muse solo llamaba el agente del dueño
+// (savePaymentVerification / saveGuestPaymentVerification) aquí exigen
+// el encabezado interno x-internal-key = INTERNAL_ACTION_SECRET.
+import { asc, desc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "./db.js";
+import * as core from "./core.js";
+import {
+  ACCESS_CODE_MS,
+  MEMBERSHIP_PRICE_MXN,
+  OWNER_USERNAME,
+  TRIAL_MS,
+  activateGuestAccess,
+  activateMembership,
+  ensureAccessRow,
+  ensureMembership,
+  issueAccessCode,
+  issueGuestPaymentCode,
+  issueGuestPaymentCodeDetailed,
+  issueIngresoCode,
+  issueIngresoCodeDetailed,
+  issueMemberPaymentCode,
+  issueMemberPaymentCodeDetailed,
+  loadAccessByEmail,
+  loadMembership,
+  membershipOutFor,
+  requireAccess,
+  requireAccount,
+  toGuestOut,
+} from "./core.js";
+import {
+  analyzeFoodImage,
+  translateArray,
+  InferenceNotConfiguredError,
+} from "./services/inference.js";
+import { CARD_TOTALS, createPaymentLink } from "./services/stripe.js";
+import { sendPaymentLinkEmail } from "./services/email.js";
+import { runPaymentSweep } from "./payments-sweep.js";
+
+export interface ActionMeta {
+  internal: boolean; // true si llegó x-internal-key válido
+}
+export type Handler = (args: unknown, meta: ActionMeta) => Promise<unknown>;
+
+/* ------------------------- Métricas (idénticas) ------------------------- */
+
+export interface Metrics {
+  bmi: number;
+  bmiCategory: "bajo_peso" | "normal" | "sobrepeso" | "obesidad";
+  bodyFatPct: number | null;
+  fatMassKg: number | null;
+  leanMassKg: number | null;
+  bmr: number;
+  tdee: number;
+  targetCalories: number;
+  proteinG: number;
+  healthyWeightMinKg: number;
+  healthyWeightMaxKg: number;
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export function computeMetrics(p: {
+  sex: "femenino" | "masculino";
+  age: number;
+  weightKg: number;
+  heightCm: number;
+  waistCm: number | null;
+  neckCm: number | null;
+  hipCm: number | null;
+  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  daysPerWeek: number;
+}): Metrics {
+  const heightM = p.heightCm / 100;
+  const bmi = p.weightKg / (heightM * heightM);
+  const bmiCategory: Metrics["bmiCategory"] =
+    bmi < 18.5 ? "bajo_peso" : bmi < 25 ? "normal" : bmi < 30 ? "sobrepeso" : "obesidad";
+  let bodyFatPct: number | null = null;
+  if (p.waistCm != null && p.neckCm != null && p.waistCm > p.neckCm) {
+    const log10 = (n: number) => Math.log10(n);
+    if (p.sex === "masculino") {
+      const denom =
+        1.0324 - 0.19077 * log10(p.waistCm - p.neckCm) + 0.15456 * log10(p.heightCm);
+      bodyFatPct = 495 / denom - 450;
+    } else if (p.hipCm != null && p.waistCm + p.hipCm > p.neckCm) {
+      const denom =
+        1.29579 -
+        0.35004 * log10(p.waistCm + p.hipCm - p.neckCm) +
+        0.221 * log10(p.heightCm);
+      bodyFatPct = 495 / denom - 450;
+    }
+    if (bodyFatPct != null && (bodyFatPct < 2 || bodyFatPct > 60)) bodyFatPct = null;
+  }
+  const fatMassKg = bodyFatPct != null ? round1((p.weightKg * bodyFatPct) / 100) : null;
+  const leanMassKg = fatMassKg != null ? round1(p.weightKg - fatMassKg) : null;
+  const bmr =
+    10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === "masculino" ? 5 : -161);
+  const factor = p.daysPerWeek <= 2 ? 1.375 : p.daysPerWeek <= 4 ? 1.55 : 1.725;
+  const tdee = bmr * factor;
+  const targetCalories =
+    p.goal === "bajar_grasa"
+      ? Math.max(1200, Math.round(tdee - 400))
+      : p.goal === "ganar_musculo"
+        ? Math.round(tdee + 300)
+        : Math.round(tdee);
+  const proteinPerKg = p.goal === "bajar_grasa" ? 2.0 : p.goal === "ganar_musculo" ? 2.2 : 1.8;
+  return {
+    bmi: round1(bmi),
+    bmiCategory,
+    bodyFatPct: bodyFatPct != null ? round1(bodyFatPct) : null,
+    fatMassKg,
+    leanMassKg,
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    targetCalories,
+    proteinG: Math.round(p.weightKg * proteinPerKg),
+    healthyWeightMinKg: round1(18.5 * heightM * heightM),
+    healthyWeightMaxKg: round1(24.9 * heightM * heightM),
+  };
+}
+
+/* ------------------------------ Validación ------------------------------ */
+
+const usernameField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "El nombre de usuario debe tener al menos 3 caracteres.")
+  .max(30)
+  .regex(/^[a-z0-9_.-]+$/, "Usa solo letras, números, punto, guion o guion bajo.");
+const passwordField = z.string().min(6, "La contraseña debe tener al menos 6 caracteres.").max(200);
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(120)
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Escribe un correo válido.");
+const tokenField = z.string().max(200);
+const codeField = z.string().trim().regex(/^\d{6}$/, "El código son 6 dígitos.");
+
+function parse<S extends z.ZodType>(schemaArg: S, args: unknown): z.infer<S> {
+  const r = schemaArg.safeParse(args);
+  if (!r.success) {
+    throw new Error(r.error.issues[0]?.message ?? "Datos no válidos.");
+  }
+  return r.data;
+}
+
+const ok = { ok: true as const };
+
+async function accountByUsername(username: string) {
+  const rows = await db
+    .select()
+    .from(schema.accounts)
+    .where(eq(schema.accounts.username, username))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Reclamo de las filas sin cuenta (época de un solo usuario): SOLO la
+// cuenta "salvador" al registrarse, igual que en Muse.
+async function claimLegacyRows(accountId: number): Promise<void> {
+  await db
+    .update(schema.profiles)
+    .set({ accountId })
+    .where(isNull(schema.profiles.accountId));
+  await db
+    .update(schema.evaluations)
+    .set({ accountId })
+    .where(isNull(schema.evaluations.accountId));
+  await db
+    .update(schema.workoutLogs)
+    .set({ accountId })
+    .where(isNull(schema.workoutLogs.accountId));
+}
+
+/* -------------------------------- Acciones ------------------------------- */
+
+export const actions: Record<string, Handler> = {
+  /* ------------------------------- Cuentas ------------------------------- */
+
+  register: async (raw) => {
+    const args = parse(
+      z.object({ username: usernameField, password: passwordField }),
+      raw,
+    );
+    // MIGRATION_MODE=1: registro cerrado hasta importar las cuentas
+    // (nadie puede quedarse con el usuario "salvador" en base vacía).
+    if (process.env.MIGRATION_MODE === "1") {
+      throw new Error(
+        "El registro está cerrado mientras se migran las cuentas. Inténtalo más tarde.",
+      );
+    }
+    if (await accountByUsername(args.username)) {
+      throw new Error("Ese nombre de usuario ya existe: elige otro o entra con tu cuenta.");
+    }
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username: args.username,
+        passwordHash: core.hashPassword(salt, args.password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const account = inserted[0];
+    if (!account) throw new Error("No se pudo crear la cuenta.");
+    await ensureMembership(account.id);
+    if (args.username === OWNER_USERNAME) await claimLegacyRows(account.id);
+    const token = await core.createSession(account.id);
+    return { token, username: account.username, membership: await membershipOutFor(account.id) };
+  },
+
+  login: async (raw) => {
+    const args = parse(
+      z.object({ username: usernameField, password: z.string().max(200) }),
+      raw,
+    );
+    const account = await accountByUsername(args.username);
+    if (
+      !account ||
+      account.passwordHash !== core.hashPassword(account.passwordSalt, args.password)
+    ) {
+      throw new Error(
+        "Nombre de usuario o contraseña incorrectos: revisa los datos e inténtalo de nuevo.",
+      );
+    }
+    const token = await core.createSession(account.id);
+    return { token, username: account.username, membership: await membershipOutFor(account.id) };
+  },
+
+  logout: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    await db.delete(schema.sessions).where(eq(schema.sessions.token, args.token));
+    return ok;
+  },
+
+  getSession: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await core.accountForToken(args.token);
+    if (!account) return { username: null, membership: null };
+    await ensureMembership(account.id);
+    // Al abrir sesión se corre la detección en ese momento (sin
+    // esperar al barrido): Stripe y avisos de banco verificados.
+    void runPaymentSweep();
+    return {
+      username: account.username,
+      membership: await membershipOutFor(account.id),
+    };
+  },
+
+  /* ------------------------------ Membresía ------------------------------ */
+  // Sin reporte manual (regla vigente): reportPayment y
+  // reportGuestPayment quedan desactivadas, igual que en Muse.
+
+  reportPayment: async () => {
+    throw new Error(
+      "Ya no se reporta el pago a mano: paga por depósito o transferencia poniendo tu usuario en el concepto y pulsa «Comprobar mi pago»; el servidor detecta tu pago solo.",
+    );
+  },
+
+  reportGuestPayment: async () => {
+    throw new Error(
+      "Ya no se reporta el pago a mano: paga por depósito o transferencia poniendo tu correo en el concepto y pulsa «Comprobar mi pago»; el servidor detecta tu pago solo.",
+    );
+  },
+
+  recheckPayment: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    // «Comprobar mi pago»: corre la detección EN ESE MOMENTO.
+    await runPaymentSweep();
+    return { membership: await membershipOutFor(account.id) };
+  },
+
+  recheckGuestPayment: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200) }),
+      raw,
+    );
+    await requireAccess(args.email, args.guestToken);
+    await runPaymentSweep();
+    const row = await loadAccessByEmail(args.email);
+    if (!row) throw new Error("Tu acceso ya no es válido.");
+    return { guest: await toGuestOut(row) };
+  },
+
+  // Solo servidor (x-internal-key): guarda el veredicto de una
+  // comprobación externa verificable (p. ej. el reenviador de avisos
+  // del banco). En Muse la llamaba el agente del dueño.
+  savePaymentVerification: async (raw, meta) => {
+    if (!meta.internal) throw new Error("Acción interna del servidor.");
+    const args = parse(
+      z.object({
+        username: usernameField,
+        result: z.enum(["confirmado", "no_encontrado", "sin_comprobar"]),
+        detail: z.string().max(500).default(""),
+      }),
+      raw,
+    );
+    const account = await accountByUsername(args.username);
+    if (!account) return ok;
+    const m = await ensureMembership(account.id);
+    if (args.result === "confirmado") {
+      await activateMembership(m, args.detail);
+    } else if (args.result === "no_encontrado") {
+      await db
+        .update(schema.memberships)
+        .set({ paymentStatus: "no_encontrado", paymentDetail: args.detail, updatedAt: new Date() })
+        .where(eq(schema.memberships.id, m.id));
+    }
+    return ok;
+  },
+
+  saveGuestPaymentVerification: async (raw, meta) => {
+    if (!meta.internal) throw new Error("Acción interna del servidor.");
+    const args = parse(
+      z.object({
+        email: emailField,
+        result: z.enum(["confirmado", "no_encontrado", "sin_comprobar"]),
+        detail: z.string().max(500).default(""),
+      }),
+      raw,
+    );
+    const row = await loadAccessByEmail(args.email);
+    if (!row) return ok;
+    if (args.result === "confirmado") {
+      await activateGuestAccess(row, args.detail);
+      const after = await loadAccessByEmail(args.email);
+      if (after) await issueIngresoCode(after);
+    } else if (args.result === "no_encontrado") {
+      await db
+        .update(schema.accessCodes)
+        .set({ paymentStatus: "no_encontrado", paymentDetail: args.detail, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, row.id));
+    }
+    return ok;
+  },
+
+  // Código de respaldo: SOLO con el pago ya confirmado (regla vigente:
+  // nunca se genera ni se envía sin un pago confirmado).
+  requestPaymentCode: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, email: emailField }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const m = await ensureMembership(account.id);
+    if (m.paymentStatus !== "confirmado") {
+      throw new Error(
+        "El código de respaldo solo se envía cuando tu pago ya está confirmado.",
+      );
+    }
+    await issueMemberPaymentCode(m, args.email);
+    return { membership: await membershipOutFor(account.id) };
+  },
+
+  confirmPaymentCode: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, code: codeField }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const m = await ensureMembership(account.id);
+    if (!m.codeHash || !m.codeExpiresAt) {
+      throw new Error("No hay ningún código pendiente: pide uno primero.");
+    }
+    if (m.codeExpiresAt.getTime() < Date.now()) {
+      throw new Error("El código ya venció: pide uno nuevo.");
+    }
+    if (m.codeAttempts >= 5) {
+      throw new Error("Demasiados intentos: pide un código nuevo.");
+    }
+    const expected = core.sha256Hex(`ejercicio-y-nutricion:pago:${m.id}:${args.code}`);
+    if (expected !== m.codeHash) {
+      await db
+        .update(schema.memberships)
+        .set({ codeAttempts: m.codeAttempts + 1, updatedAt: new Date() })
+        .where(eq(schema.memberships.id, m.id));
+      throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+    }
+    if (m.paymentStatus !== "confirmado") {
+      throw new Error("Tu pago todavía no está confirmado.");
+    }
+    await activateMembership(m, m.paymentDetail || "Pago confirmado con código de correo.");
+    return { membership: await membershipOutFor(account.id) };
+  },
+
+  requestGuestPaymentCode: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200) }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    if (row.paymentStatus !== "confirmado") {
+      throw new Error(
+        "El código de respaldo solo se envía cuando tu pago ya está confirmado.",
+      );
+    }
+    await issueGuestPaymentCode(row);
+    const after = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(after ?? row) };
+  },
+
+  confirmGuestPaymentCode: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200), code: codeField }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    if (!row.payCodeHash || !row.payCodeExpiresAt) {
+      throw new Error("No hay ningún código pendiente: pide uno primero.");
+    }
+    if (row.payCodeExpiresAt.getTime() < Date.now()) {
+      throw new Error("El código ya venció: pide uno nuevo.");
+    }
+    if (row.payCodeAttempts >= 5) {
+      throw new Error("Demasiados intentos: pide un código nuevo.");
+    }
+    const expected = core.sha256Hex(
+      `ejercicio-y-nutricion:pago-invitado:${row.id}:${args.code}`,
+    );
+    if (expected !== row.payCodeHash) {
+      await db
+        .update(schema.accessCodes)
+        .set({ payCodeAttempts: row.payCodeAttempts + 1, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, row.id));
+      throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+    }
+    if (row.paymentStatus !== "confirmado") {
+      throw new Error("Tu pago todavía no está confirmado.");
+    }
+    await activateGuestAccess(row, row.paymentDetail || "Pago confirmado con código de correo.");
+    const after = await loadAccessByEmail(args.email);
+    if (after && after.ingresoVerified !== 1) {
+      // Confirmar con el código de respaldo también prueba que el
+      // correo es suyo: el ingreso queda verificado (igual que Muse).
+      await db
+        .update(schema.accessCodes)
+        .set({ ingresoVerified: 1, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, after.id));
+    }
+    const finalRow = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(finalRow ?? row) };
+  },
+
+  /* ------------------------- Acceso por correo ------------------------- */
+
+  requestAccessCode: async (raw) => {
+    const args = parse(z.object({ email: emailField }), raw);
+    const row = await ensureAccessRow(args.email);
+    await issueAccessCode(row);
+    return { sent: true as const, email: args.email };
+  },
+
+  redeemAccessCode: async (raw) => {
+    const args = parse(z.object({ email: emailField, code: codeField }), raw);
+    const row = await ensureAccessRow(args.email);
+    if (!row.codeHash || !row.codeExpiresAt) {
+      throw new Error("No hay ningún código pendiente: pide uno a tu correo primero.");
+    }
+    if (row.codeExpiresAt.getTime() < Date.now()) {
+      throw new Error("El código ya venció: pide uno nuevo.");
+    }
+    if (row.codeAttempts >= 5) {
+      throw new Error("Demasiados intentos: pide un código nuevo.");
+    }
+    const expected = core.sha256Hex(`ejercicio-y-nutricion:acceso:${row.id}:${args.code}`);
+    if (expected !== row.codeHash) {
+      await db
+        .update(schema.accessCodes)
+        .set({ codeAttempts: row.codeAttempts + 1, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, row.id));
+      throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+    }
+    const now = new Date();
+    const guestToken = row.guestToken || core.randomHex(32);
+    // La prueba de 24 horas empieza UNA sola vez por correo.
+    const trialStartedAt = row.trialStartedAt ?? now;
+    const trialEndsAt = row.trialEndsAt ?? new Date(now.getTime() + TRIAL_MS);
+    await db
+      .update(schema.accessCodes)
+      .set({
+        codeHash: "",
+        codeExpiresAt: null,
+        codeAttempts: 0,
+        guestToken,
+        trialStartedAt,
+        trialEndsAt,
+        updatedAt: now,
+      })
+      .where(eq(schema.accessCodes.id, row.id));
+    // Al entrar el invitado se corre la detección de su pago.
+    void runPaymentSweep();
+    const after = await loadAccessByEmail(args.email);
+    return { guestToken, guest: await toGuestOut(after ?? row) };
+  },
+
+  getGuestState: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200) }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    void runPaymentSweep();
+    const fresh = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(fresh ?? row) };
+  },
+
+  confirmIngresoCode: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200), code: codeField }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    if (!row.ingresoCodeHash || !row.ingresoCodeExpiresAt) {
+      throw new Error("No hay ningún código de ingreso pendiente.");
+    }
+    if (row.ingresoCodeExpiresAt.getTime() < Date.now()) {
+      throw new Error("El código ya venció: pulsa «Comprobar mi pago» para recibir uno nuevo.");
+    }
+    if (row.ingresoCodeAttempts >= 5) {
+      throw new Error("Demasiados intentos: pulsa «Comprobar mi pago» para recibir un código nuevo.");
+    }
+    const expected = core.sha256Hex(`ejercicio-y-nutricion:ingreso:${row.id}:${args.code}`);
+    if (expected !== row.ingresoCodeHash) {
+      await db
+        .update(schema.accessCodes)
+        .set({ ingresoCodeAttempts: row.ingresoCodeAttempts + 1, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, row.id));
+      throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+    }
+    await db
+      .update(schema.accessCodes)
+      .set({
+        ingresoVerified: 1,
+        ingresoCodeHash: "",
+        ingresoCodeExpiresAt: null,
+        ingresoCodeAttempts: 0,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.accessCodes.id, row.id));
+    const after = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(after ?? row) };
+  },
+
+  createAccountAfterPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        guestToken: z.string().max(200),
+        username: usernameField,
+        password: passwordField,
+      }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const out = await toGuestOut(row);
+    if (!out.canCreateAccount) {
+      throw new Error(
+        "Todavía no puedes crear tu usuario: primero debe confirmarse tu pago (o que el creador marque tu correo como gratis de por vida).",
+      );
+    }
+    // Si el servidor emitió el código de ingreso, hay que escribirlo
+    // antes de crear el usuario (flujo exacto de Salvador).
+    if (row.ingresoCodeSentAt && row.ingresoVerified !== 1 && out.paidActive) {
+      throw new Error(
+        "Escribe primero el código de confirmación que te llegó a tu correo: con ese código realizas tu ingreso y creas tu usuario.",
+      );
+    }
+    if (await accountByUsername(args.username)) {
+      throw new Error("Ese nombre de usuario ya existe: elige otro.");
+    }
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username: args.username,
+        passwordHash: core.hashPassword(salt, args.password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const account = inserted[0];
+    if (!account) throw new Error("No se pudo crear tu usuario.");
+    const m = await ensureMembership(account.id);
+    // El periodo pagado y las marcas pasan a la membresía nueva.
+    await db
+      .update(schema.memberships)
+      .set({
+        activeUntil: row.activeUntil,
+        paymentStatus: row.paymentStatus,
+        paymentMethod: row.paymentMethod,
+        paymentReference: row.paymentReference,
+        payerName: row.payerName,
+        paymentDetail: row.paymentDetail,
+        paymentReportedAt: row.paymentReportedAt,
+        paymentAmount: row.paymentAmount,
+        freeForever: row.freeForever,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.memberships.id, m.id));
+    await db
+      .update(schema.accessCodes)
+      .set({ accountId: account.id, updatedAt: new Date() })
+      .where(eq(schema.accessCodes.id, row.id));
+    if (args.username === OWNER_USERNAME) await claimLegacyRows(account.id);
+    const token = await core.createSession(account.id);
+    return { token, username: account.username, membership: await membershipOutFor(account.id) };
+  },
+
+  /* --------------------- Tarjeta (Stripe) y Oxxo --------------------- */
+
+  requestCardPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        email: emailField,
+        country: z.string().trim().min(1).max(60),
+        currency: z.string().trim().min(1).max(10),
+        amount: z.number().int().min(1).max(1000000),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const before = await membershipOutFor(account.id);
+    if (before.freeForever) return { membership: before };
+    const link = await createPaymentLink({
+      kind: "tarjeta",
+      email: args.email,
+      accountId: account.id,
+      currencyCode: args.currency,
+      amountMajor: args.amount,
+    });
+    const total = CARD_TOTALS[args.currency.toUpperCase()];
+    await sendPaymentLinkEmail({
+      email: args.email,
+      url: link.url,
+      kind: "tarjeta",
+      totalLabel: total?.label ?? `${args.amount} ${args.currency}`,
+    });
+    const m = await ensureMembership(account.id);
+    await db
+      .update(schema.memberships)
+      .set({
+        paymentStatus: "en_revision",
+        paymentMethod: "tarjeta",
+        paymentReference: `Stripe ${args.currency} · ${args.country}`,
+        paymentAmount: args.amount,
+        codeEmail: args.email,
+        paymentReportedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.memberships.id, m.id));
+    return { membership: await membershipOutFor(account.id) };
+  },
+
+  requestGuestCardPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        guestToken: z.string().max(200),
+        country: z.string().trim().min(1).max(60),
+        currency: z.string().trim().min(1).max(10),
+        amount: z.number().int().min(1).max(1000000),
+      }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const out0 = await toGuestOut(row);
+    if (out0.paidActive || out0.freeForever || out0.hasAccount) return { guest: out0 };
+    const link = await createPaymentLink({
+      kind: "tarjeta",
+      email: args.email,
+      currencyCode: args.currency,
+      amountMajor: args.amount,
+    });
+    const total = CARD_TOTALS[args.currency.toUpperCase()];
+    await sendPaymentLinkEmail({
+      email: args.email,
+      url: link.url,
+      kind: "tarjeta",
+      totalLabel: total?.label ?? `${args.amount} ${args.currency}`,
+    });
+    await db
+      .update(schema.accessCodes)
+      .set({
+        paymentStatus: "en_revision",
+        paymentMethod: "tarjeta",
+        paymentReference: `Stripe ${args.currency} · ${args.country}`,
+        paymentAmount: args.amount,
+        paymentReportedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.accessCodes.id, row.id));
+    const after = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(after ?? row) };
+  },
+
+  requestOxxoPayment: async (raw) => {
+    const args = parse(z.object({ token: tokenField, email: emailField }), raw);
+    const account = await requireAccount(args.token);
+    const before = await membershipOutFor(account.id);
+    if (before.freeForever) return { membership: before };
+    const link = await createPaymentLink({ kind: "oxxo", email: args.email, accountId: account.id });
+    await sendPaymentLinkEmail({ email: args.email, url: link.url, kind: "oxxo", totalLabel: "" });
+    const m = await ensureMembership(account.id);
+    await db
+      .update(schema.memberships)
+      .set({
+        paymentStatus: "en_revision",
+        paymentMethod: "oxxo",
+        paymentReference: "Vale de Oxxo (Stripe)",
+        paymentAmount: MEMBERSHIP_PRICE_MXN,
+        codeEmail: args.email,
+        paymentReportedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.memberships.id, m.id));
+    return { membership: await membershipOutFor(account.id) };
+  },
+
+  requestGuestOxxoPayment: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200) }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const out0 = await toGuestOut(row);
+    if (out0.paidActive || out0.freeForever || out0.hasAccount) return { guest: out0 };
+    const link = await createPaymentLink({ kind: "oxxo", email: args.email });
+    await sendPaymentLinkEmail({ email: args.email, url: link.url, kind: "oxxo", totalLabel: "" });
+    await db
+      .update(schema.accessCodes)
+      .set({
+        paymentStatus: "en_revision",
+        paymentMethod: "oxxo",
+        paymentReference: "Vale de Oxxo (Stripe)",
+        paymentAmount: MEMBERSHIP_PRICE_MXN,
+        paymentReportedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.accessCodes.id, row.id));
+    const after = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(after ?? row) };
+  },
+
+  /* ------------------------- Panel del creador ------------------------- */
+
+  setFreeAccessEmail: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, email: emailField, free: z.boolean() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const row = await ensureAccessRow(args.email);
+    await db
+      .update(schema.accessCodes)
+      .set({ freeForever: args.free ? 1 : 0, updatedAt: new Date() })
+      .where(eq(schema.accessCodes.id, row.id));
+    // Si ese correo ya creó su cuenta, la marca va también a su membresía.
+    if (row.accountId != null) {
+      const m = await ensureMembership(row.accountId);
+      await db
+        .update(schema.memberships)
+        .set({ freeForever: args.free ? 1 : 0, updatedAt: new Date() })
+        .where(eq(schema.memberships.id, m.id));
+    }
+    const all = await db.select().from(schema.accessCodes);
+    return {
+      emails: all
+        .filter((r) => r.freeForever === 1)
+        .map((r) => ({ email: r.email, freeForever: true })),
+    };
+  },
+
+  getFreeAccessEmails: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const all = await db.select().from(schema.accessCodes);
+    return {
+      emails: all
+        .filter((r) => r.freeForever === 1)
+        .map((r) => ({ email: r.email, freeForever: true })),
+    };
+  },
+
+  getFreeAccessAccounts: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const all = await db.select().from(schema.accounts).orderBy(asc(schema.accounts.id));
+    const list: { username: string; freeForever: boolean }[] = [];
+    for (const a of all) {
+      if (a.id === account.id) continue;
+      const m = await loadMembership(a.id);
+      list.push({ username: a.username, freeForever: (m?.freeForever ?? 0) === 1 });
+    }
+    return { accounts: list };
+  },
+
+  setFreeForever: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, username: usernameField, free: z.boolean() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const target = await accountByUsername(args.username);
+    if (!target) {
+      throw new Error(
+        "Esa cuenta todavía no existe: primero tiene que registrarse con ese nombre de usuario.",
+      );
+    }
+    if (target.id === account.id) {
+      throw new Error("Tu propia cuenta ya es gratis de por vida: eres el creador de la página.");
+    }
+    const m = await ensureMembership(target.id);
+    await db
+      .update(schema.memberships)
+      .set({ freeForever: args.free ? 1 : 0, updatedAt: new Date() })
+      .where(eq(schema.memberships.id, m.id));
+    return actions.getFreeAccessAccounts
+      ? await (actions.getFreeAccessAccounts as Handler)({ token: args.token }, { internal: false })
+      : { accounts: [] };
+  },
+
+  getUserStats: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const now = Date.now();
+    const accounts = await db.select().from(schema.accounts);
+    const memberships = await db.select().from(schema.memberships);
+    const guests = await db.select().from(schema.accessCodes);
+    const paidActive = memberships.filter(
+      (m) => m.activeUntil != null && m.activeUntil.getTime() > now && m.freeForever !== 1,
+    ).length;
+    const freeForever =
+      memberships.filter((m) => m.freeForever === 1).length + 1; // + el creador
+    const inTrial = guests.filter(
+      (g) => g.accountId == null && g.trialEndsAt != null && g.trialEndsAt.getTime() > now,
+    ).length;
+    return {
+      totalUsers: accounts.length,
+      activePaid: paidActive,
+      inTrial,
+      freeForever,
+    };
+  },
+
+  runMembershipChecks: async (_raw, meta) => {
+    // En Muse la disparaba el cron del espacio; aquí la corre el
+    // propio proceso cada 10 minutos y también puede llamarse a mano
+    // con la clave interna (p. ej. desde un monitor externo).
+    if (!meta.internal) throw new Error("Acción interna del servidor.");
+    const r = await runPaymentSweep();
+    return { rechecked: r.stripeActivated + r.bankMatched, ...r };
+  },
+
+  /* ------- Pagos por depósito / transferencia (solo el creador) ------- */
+  // El cliente NUNCA reporta su pago (esa opción sigue prohibida:
+  // da margen a reclamos falsos). El flujo es: la persona deja su
+  // correo, ve los datos de pago y paga poniendo su correo (invitado)
+  // o su usuario (miembro) en el concepto. Salvador revisa su banco
+  // en su teléfono y confirma desde aquí. Al confirmar se activan
+  // 30 días y se genera el código de acceso: se envía por correo y,
+  // si no hay correo configurado, el código vuelve en esta respuesta
+  // para que Salvador lo mande a mano por WhatsApp. El código NUNCA
+  // se muestra al cliente sin pago confirmado.
+
+  listPendingDepositPayments: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const now = Date.now();
+    const guests = await db.select().from(schema.accessCodes);
+    const waitingGuests = guests
+      .filter(
+        (g) =>
+          g.accountId == null &&
+          g.freeForever !== 1 &&
+          g.paymentStatus !== "confirmado" &&
+          (g.paymentStatus === "en_revision" || g.trialStartedAt != null),
+      )
+      .map((g) => ({
+        kind: "guest" as const,
+        email: g.email,
+        username: "",
+        paymentStatus: g.paymentStatus,
+        paymentMethod: g.paymentMethod,
+        paymentReference: g.paymentReference,
+        paymentAmount: g.paymentAmount,
+        payerName: g.payerName,
+        paymentReportedAt: g.paymentReportedAt
+          ? g.paymentReportedAt.toISOString()
+          : null,
+        trialEndsAt: g.trialEndsAt ? g.trialEndsAt.toISOString() : null,
+        activeUntil: g.activeUntil ? g.activeUntil.toISOString() : null,
+      }));
+    const accounts = await db.select().from(schema.accounts);
+    const memberships = await db.select().from(schema.memberships);
+    const waitingMembers: {
+      kind: "member";
+      email: string;
+      username: string;
+      paymentStatus: string;
+      paymentMethod: string;
+      paymentReference: string;
+      paymentAmount: number | null;
+      payerName: string;
+      paymentReportedAt: string | null;
+      trialEndsAt: string | null;
+      activeUntil: string | null;
+    }[] = [];
+    for (const a of accounts) {
+      if (a.username === OWNER_USERNAME) continue;
+      const m = memberships.find((x) => x.accountId === a.id);
+      if (!m || m.freeForever === 1) continue;
+      const expired = m.activeUntil == null || m.activeUntil.getTime() <= now;
+      if (m.paymentStatus === "en_revision" || (expired && m.paymentStatus !== "confirmado")) {
+        waitingMembers.push({
+          kind: "member",
+          email: m.codeEmail,
+          username: a.username,
+          paymentStatus: m.paymentStatus,
+          paymentMethod: m.paymentMethod,
+          paymentReference: m.paymentReference,
+          paymentAmount: m.paymentAmount,
+          payerName: m.payerName,
+          paymentReportedAt: m.paymentReportedAt
+            ? m.paymentReportedAt.toISOString()
+            : null,
+          trialEndsAt: null,
+          activeUntil: m.activeUntil ? m.activeUntil.toISOString() : null,
+        });
+      }
+    }
+    return { pending: [...waitingGuests, ...waitingMembers] };
+  },
+
+  confirmDepositPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        kind: z.enum(["guest", "member"]),
+        email: emailField.optional(),
+        username: usernameField.optional(),
+        amount: z.number().min(1).max(100000),
+        reference: z.string().trim().max(200).default(""),
+        method: z.enum(["deposito", "transferencia"]).default("transferencia"),
+      }),
+      raw,
+    );
+    const caller = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(caller.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const detail =
+      `Pago por ${args.method} confirmado por el creador: $${args.amount} MXN` +
+      (args.reference ? ` (ref. ${args.reference})` : "") +
+      ".";
+    let emailSent = false;
+    let code: string | undefined;
+    let activeUntil: string | null = null;
+    let who = "";
+    if (args.kind === "guest") {
+      if (!args.email) throw new Error("Falta el correo del invitado.");
+      const row = await loadAccessByEmail(args.email);
+      if (!row) {
+        throw new Error("Ese correo no tiene acceso registrado en la app.");
+      }
+      if (
+        row.paymentStatus === "confirmado" &&
+        row.activeUntil != null &&
+        row.activeUntil.getTime() > Date.now()
+      ) {
+        throw new Error("Ese pago ya está confirmado y activo.");
+      }
+      await activateGuestAccess(row, detail);
+      const issued = await issueIngresoCodeDetailed(row);
+      emailSent = issued.emailSent;
+      if (!emailSent) code = issued.code;
+      const after = await loadAccessByEmail(args.email);
+      activeUntil = after?.activeUntil ? after.activeUntil.toISOString() : null;
+      who = args.email;
+    } else {
+      if (!args.username) throw new Error("Falta el usuario del miembro.");
+      const target = await accountByUsername(args.username);
+      if (!target) {
+        throw new Error("Esa cuenta no existe.");
+      }
+      const m = await ensureMembership(target.id);
+      if (
+        m.paymentStatus === "confirmado" &&
+        m.activeUntil != null &&
+        m.activeUntil.getTime() > Date.now()
+      ) {
+        throw new Error("Ese pago ya está confirmado y activo.");
+      }
+      await activateMembership(m, detail);
+      // El miembro ya está dentro de la app: el código es su
+      // confirmación de respaldo. Se manda al correo que tenga
+      // registrado; si no hay correo, vuelve al panel del creador.
+      if (m.codeEmail) {
+        const issued = await issueMemberPaymentCodeDetailed(m, m.codeEmail);
+        emailSent = issued.emailSent;
+        if (!emailSent) code = issued.code;
+      } else {
+        const issued = await issueMemberPaymentCodeDetailed(
+          m,
+          args.email ?? "",
+        );
+        // Sin correo registrado no se pudo enviar: el código queda
+        // para que el creador lo pase por WhatsApp si hace falta.
+        code = issued.code;
+        emailSent = false;
+      }
+      const after = await loadMembership(target.id);
+      activeUntil = after?.activeUntil ? after.activeUntil.toISOString() : null;
+      who = args.username;
+    }
+    await db.insert(schema.paymentConfirmations).values({
+      confirmedByAccountId: caller.id,
+      kind: args.kind,
+      guestEmail: args.kind === "guest" ? who : null,
+      memberUsername: args.kind === "member" ? who : null,
+      amountMxn: args.amount,
+      reference: args.reference,
+      method: args.method,
+      detail,
+      emailSent: emailSent ? 1 : 0,
+    });
+    return {
+      confirmed: true as const,
+      kind: args.kind,
+      who,
+      activeUntil,
+      emailSent,
+      ...(code ? { code } : {}),
+    };
+  },
+
+  listPaymentConfirmations: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const rows = await db
+      .select()
+      .from(schema.paymentConfirmations)
+      .orderBy(desc(schema.paymentConfirmations.id))
+      .limit(30);
+    const accounts = await db.select().from(schema.accounts);
+    const nameOf = new Map(accounts.map((a) => [a.id, a.username]));
+    return {
+      confirmations: rows.map((r) => ({
+        id: r.id,
+        confirmedBy: nameOf.get(r.confirmedByAccountId) ?? "",
+        kind: r.kind,
+        guestEmail: r.guestEmail ?? "",
+        memberUsername: r.memberUsername ?? "",
+        amountMxn: r.amountMxn,
+        reference: r.reference,
+        method: r.method,
+        emailSent: r.emailSent === 1,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    };
+  },
+
+  /* ------------------------------ Comida ------------------------------ */
+
+  analyzeFood: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        detail: z.string().trim().max(1200).default(""),
+        image: z
+          .object({ dataBase64: z.string().min(1).max(9_000_000), mimeType: z.string().max(60) })
+          .optional(),
+        // Entrada manual: la persona ya sabe las calorías (etiqueta
+        // del producto, tabla de calorías) y las anota. Se usa cuando
+        // no hay inferencia configurada en el servidor, o cuando la
+        // persona prefiere anotarlas ella misma.
+        manualCalories: z.number().int().min(1).max(6000).optional(),
+        manualProteinG: z.number().int().min(0).max(2000).optional(),
+        manualCarbsG: z.number().int().min(0).max(2000).optional(),
+        manualFatG: z.number().int().min(0).max(2000).optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (
+      !args.image &&
+      args.detail.trim() === "" &&
+      args.manualCalories == null
+    ) {
+      throw new Error(
+        "Toma una foto de tu comida o escribe qué comiste (platillo, ingredientes y porciones) para calcular las calorías, o anota las calorías a mano si ya las sabes.",
+      );
+    }
+    if (
+      args.image &&
+      args.image.mimeType !== "image/jpeg" &&
+      args.image.mimeType !== "image/png"
+    ) {
+      throw new Error("La foto debe ser una imagen JPG o PNG.");
+    }
+    let est: {
+      dish: string;
+      calories: number;
+      proteinG: number | null;
+      carbsG: number | null;
+      fatG: number | null;
+      notes: string;
+    };
+    let source: string;
+    if (args.manualCalories != null) {
+      // Entrada manual: no se llama a la inferencia.
+      est = {
+        dish: args.detail.trim() || "Comida registrada a mano",
+        calories: args.manualCalories,
+        proteinG: args.manualProteinG ?? null,
+        carbsG: args.manualCarbsG ?? null,
+        fatG: args.manualFatG ?? null,
+        notes: "Guardada con las calorías que anotaste.",
+      };
+      source = "manual";
+    } else {
+      try {
+        est = await analyzeFoodImage({
+          imageDataBase64: args.image?.dataBase64,
+          mimeType: args.image?.mimeType,
+          detail: args.detail || undefined,
+        });
+      } catch (err) {
+        if (err instanceof InferenceNotConfiguredError) {
+          throw new Error(
+            "La estimación automática de calorías todavía no está configurada en el servidor. Escribe qué comiste y anota las calorías a mano (las ves en la etiqueta del producto o en una tabla de calorías) para guardarla.",
+          );
+        }
+        throw new Error(
+          "No se pudo calcular las calorías automáticamente. Anota las calorías a mano o inténtalo de nuevo en un momento.",
+        );
+      }
+      source = args.image ? (args.detail.trim() ? "foto_detalle" : "foto") : "escrito";
+    }
+    const calories = Math.max(0, Math.min(6000, Math.round(est.calories)));
+    const macro = (n: number | null) =>
+      n == null ? 0 : Math.max(0, Math.min(2000, Math.round(n)));
+    const detailText = args.detail.trim() !== "" ? args.detail.trim() : est.dish;
+    const inserted = await db
+      .insert(schema.foodLogs)
+      .values({
+        accountId: account.id,
+        date: args.date,
+        detail: detailText,
+        calories,
+        proteinG: macro(est.proteinG),
+        carbsG: macro(est.carbsG),
+        fatG: macro(est.fatG),
+        source,
+      })
+      .returning();
+    const row = inserted[0];
+    if (!row) throw new Error("No se pudo guardar tu comida. Inténtalo de nuevo.");
+    const dayRows = await db
+      .select()
+      .from(schema.foodLogs)
+      .where(eq(schema.foodLogs.accountId, account.id));
+    const dayCalories = dayRows
+      .filter((r) => r.date === args.date)
+      .reduce((sum, r) => sum + r.calories, 0);
+    return {
+      entry: {
+        id: row.id,
+        date: row.date,
+        detail: row.detail,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        source: row.source,
+        createdAt: row.createdAt.toISOString(),
+      },
+      note: est.notes,
+      dayCalories,
+    };
+  },
+
+  getFoodLog: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.foodLogs)
+      .where(eq(schema.foodLogs.accountId, account.id))
+      .orderBy(asc(schema.foodLogs.id));
+    const day = rows.filter((r) => r.date === args.date);
+    const evals = await db
+      .select()
+      .from(schema.evaluations)
+      .where(eq(schema.evaluations.accountId, account.id))
+      .orderBy(desc(schema.evaluations.id))
+      .limit(1);
+    return {
+      entries: day.map((r) => ({
+        id: r.id,
+        date: r.date,
+        detail: r.detail,
+        calories: r.calories,
+        proteinG: r.proteinG,
+        carbsG: r.carbsG,
+        fatG: r.fatG,
+        source: r.source,
+      })),
+      dayCalories: day.reduce((sum, r) => sum + r.calories, 0),
+      targetCalories: evals[0]?.targetCalories ?? null,
+    };
+  },
+
+  deleteFoodLog: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, id: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.foodLogs)
+      .where(eq(schema.foodLogs.id, args.id))
+      .limit(1);
+    if (rows[0] && rows[0].accountId === account.id) {
+      await db.delete(schema.foodLogs).where(eq(schema.foodLogs.id, args.id));
+    }
+    return ok;
+  },
+
+  /* ---------------------------- Sugerencias ---------------------------- */
+
+  submitSuggestion: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        text: z
+          .string()
+          .trim()
+          .min(3, "Escribe tu sugerencia con un poco más de detalle.")
+          .max(500),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const inserted = await db
+      .insert(schema.suggestions)
+      .values({ accountId: account.id, text: args.text })
+      .returning();
+    const row = inserted[0];
+    if (!row) throw new Error("No se pudo guardar tu sugerencia. Inténtalo de nuevo.");
+    // En Muse se avisaba al dueño con spawnTask; aquí queda en el
+    // panel de revisión del creador (listPendingSuggestions).
+    return {
+      suggestion: {
+        id: row.id,
+        text: row.text,
+        status:
+          row.status === "aplicada" || row.status === "no_aplica"
+            ? row.status
+            : "pendiente",
+        reviewNote: row.reviewNote,
+        createdAt: row.createdAt.toISOString(),
+        reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+      },
+    };
+  },
+
+  getMySuggestions: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.suggestions)
+      .where(eq(schema.suggestions.accountId, account.id))
+      .orderBy(desc(schema.suggestions.id));
+    return {
+      suggestions: rows.map((r) => ({
+        id: r.id,
+        text: r.text,
+        status:
+          r.status === "aplicada" || r.status === "no_aplica" ? r.status : "pendiente",
+        reviewNote: r.reviewNote,
+        createdAt: r.createdAt.toISOString(),
+        reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+      })),
+    };
+  },
+
+  listPendingSuggestions: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Solo la cuenta del creador puede ver la revisión de sugerencias.");
+    }
+    const rows = await db
+      .select()
+      .from(schema.suggestions)
+      .where(eq(schema.suggestions.status, "pendiente"))
+      .orderBy(asc(schema.suggestions.id));
+    const accounts = await db.select().from(schema.accounts);
+    const nameOf = new Map(accounts.map((a) => [a.id, a.username]));
+    return {
+      pending: rows
+        .filter((r) => nameOf.has(r.accountId))
+        .map((r) => ({
+          id: r.id,
+          username: nameOf.get(r.accountId) ?? "",
+          text: r.text,
+          createdAt: r.createdAt.toISOString(),
+        })),
+    };
+  },
+
+  saveSuggestionReview: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        username: usernameField,
+        suggestionId: z.number().int().positive(),
+        result: z.enum(["aplicada", "no_aplica"]),
+        note: z.string().trim().max(500).default(""),
+      }),
+      raw,
+    );
+    const caller = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(caller.id))) {
+      throw new Error(
+        "Solo la cuenta del creador puede anotar el resultado de una revisión de sugerencias.",
+      );
+    }
+    const target = await accountByUsername(args.username);
+    if (!target) {
+      throw new Error("Esa cuenta no existe: no se anotó ningún resultado.");
+    }
+    const rows = await db
+      .select()
+      .from(schema.suggestions)
+      .where(eq(schema.suggestions.id, args.suggestionId))
+      .limit(1);
+    const row = rows[0];
+    if (!row || row.accountId !== target.id) {
+      throw new Error("Esa sugerencia no es de esa cuenta: no se anotó ningún resultado.");
+    }
+    await db
+      .update(schema.suggestions)
+      .set({ status: args.result, reviewNote: args.note, reviewedAt: new Date() })
+      .where(eq(schema.suggestions.id, row.id));
+    return ok;
+  },
+
+  /* ---------------------------- Traducciones ---------------------------- */
+
+  translateTexts: async (raw) => {
+    const args = parse(
+      z.object({
+        targetLang: z.enum(["en", "pt", "fr", "de"]),
+        texts: z.array(z.string().max(1500)).min(1).max(40),
+      }),
+      raw,
+    );
+    const translations = await translateArray({
+      texts: args.texts,
+      targetLang: args.targetLang,
+    });
+    return { translations };
+  },
+
+  /* --------------------- Estado, perfil y entrenamientos --------------------- */
+
+  getState: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.profiles)
+      .where(eq(schema.profiles.accountId, account.id))
+      .limit(1);
+    const profile = rows[0];
+    if (!profile) {
+      return { profile: null, metrics: null, evaluations: [], workoutLogs: [] };
+    }
+    const evals = await db
+      .select()
+      .from(schema.evaluations)
+      .where(eq(schema.evaluations.profileId, profile.id))
+      .orderBy(asc(schema.evaluations.id));
+    const logs = await db
+      .select()
+      .from(schema.workoutLogs)
+      .where(eq(schema.workoutLogs.profileId, profile.id))
+      .orderBy(desc(schema.workoutLogs.date))
+      .limit(90);
+    return {
+      profile: {
+        id: profile.id,
+        name: profile.name,
+        sex: profile.sex,
+        age: profile.age,
+        weightKg: profile.weightKg,
+        heightCm: profile.heightCm,
+        waistCm: profile.waistCm,
+        neckCm: profile.neckCm,
+        hipCm: profile.hipCm,
+        goal: profile.goal,
+        level: profile.level,
+        place: profile.place,
+        homeEquipment: profile.homeEquipment,
+        daysPerWeek: profile.daysPerWeek,
+        updatedAt: profile.updatedAt.toISOString(),
+      },
+      metrics: computeMetrics({
+        sex: profile.sex as "femenino" | "masculino",
+        age: profile.age,
+        weightKg: profile.weightKg,
+        heightCm: profile.heightCm,
+        waistCm: profile.waistCm,
+        neckCm: profile.neckCm,
+        hipCm: profile.hipCm,
+        goal: profile.goal as "bajar_grasa" | "ganar_musculo" | "mantenerse",
+        daysPerWeek: profile.daysPerWeek,
+      }),
+      evaluations: evals.map((e) => ({
+        id: e.id,
+        date: e.date,
+        weightKg: e.weightKg,
+        bmi: e.bmi,
+        bodyFatPct: e.bodyFatPct,
+        bmr: e.bmr,
+        tdee: e.tdee,
+        targetCalories: e.targetCalories,
+        proteinG: e.proteinG,
+      })),
+      workoutLogs: logs.map((l) => ({
+        id: l.id,
+        date: l.date,
+        dayLabel: l.dayLabel,
+        focus: l.focus,
+      })),
+    };
+  },
+
+  saveProfile: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        name: z.string().trim().min(1).max(60),
+        sex: z.enum(["femenino", "masculino"]),
+        age: z.number().int().min(10).max(100),
+        weightKg: z.number().min(25).max(350),
+        heightCm: z.number().min(100).max(250),
+        waistCm: z.number().min(40).max(250).nullable(),
+        neckCm: z.number().min(20).max(80).nullable(),
+        hipCm: z.number().min(50).max(250).nullable(),
+        goal: z.enum(["bajar_grasa", "ganar_musculo", "mantenerse"]),
+        level: z.enum(["principiante", "intermedio", "avanzado"]),
+        place: z.enum(["gym", "casa", "ambos"]),
+        homeEquipment: z
+          .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas"])
+          .nullable(),
+        daysPerWeek: z.number().int().min(1).max(6),
+        today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const values = {
+      accountId: account.id,
+      name: args.name,
+      sex: args.sex,
+      age: args.age,
+      weightKg: args.weightKg,
+      heightCm: args.heightCm,
+      waistCm: args.waistCm,
+      neckCm: args.neckCm,
+      hipCm: args.hipCm,
+      goal: args.goal,
+      level: args.level,
+      place: args.place,
+      homeEquipment: args.place === "gym" ? null : args.homeEquipment,
+      daysPerWeek: args.daysPerWeek,
+      updatedAt: new Date(),
+    };
+    const existing = (
+      await db
+        .select()
+        .from(schema.profiles)
+        .where(eq(schema.profiles.accountId, account.id))
+        .limit(1)
+    )[0];
+    let profileId: number;
+    if (existing) {
+      await db.update(schema.profiles).set(values).where(eq(schema.profiles.id, existing.id));
+      profileId = existing.id;
+    } else {
+      const inserted = await db
+        .insert(schema.profiles)
+        .values(values)
+        .returning({ id: schema.profiles.id });
+      const row = inserted[0];
+      if (!row) throw new Error("saveProfile: insert returned no rows");
+      profileId = row.id;
+    }
+    // Snapshot solo cuando cambian las medidas del cuerpo.
+    const measurementsChanged =
+      !existing ||
+      existing.weightKg !== args.weightKg ||
+      existing.heightCm !== args.heightCm ||
+      existing.waistCm !== args.waistCm ||
+      existing.neckCm !== args.neckCm ||
+      existing.hipCm !== args.hipCm;
+    if (measurementsChanged) {
+      const m = computeMetrics(values);
+      await db.insert(schema.evaluations).values({
+        accountId: account.id,
+        profileId,
+        date: args.today,
+        weightKg: args.weightKg,
+        bmi: m.bmi,
+        bodyFatPct: m.bodyFatPct,
+        bmr: m.bmr,
+        tdee: m.tdee,
+        targetCalories: m.targetCalories,
+        proteinG: m.proteinG,
+      });
+    }
+    return ok;
+  },
+
+  deleteProfile: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const existing = (
+      await db
+        .select()
+        .from(schema.profiles)
+        .where(eq(schema.profiles.accountId, account.id))
+        .limit(1)
+    )[0];
+    if (existing) {
+      await db.delete(schema.evaluations).where(eq(schema.evaluations.profileId, existing.id));
+      await db.delete(schema.workoutLogs).where(eq(schema.workoutLogs.profileId, existing.id));
+      await db.delete(schema.profiles).where(eq(schema.profiles.id, existing.id));
+    }
+    return ok;
+  },
+
+  toggleWorkout: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        dayLabel: z.string().min(1).max(20),
+        focus: z.string().min(1).max(60),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const profile = (
+      await db
+        .select()
+        .from(schema.profiles)
+        .where(eq(schema.profiles.accountId, account.id))
+        .limit(1)
+    )[0];
+    if (!profile) return { done: false };
+    const rows = await db
+      .select()
+      .from(schema.workoutLogs)
+      .where(eq(schema.workoutLogs.profileId, profile.id));
+    const found = rows.find((r) => r.date === args.date);
+    if (found) {
+      await db.delete(schema.workoutLogs).where(eq(schema.workoutLogs.id, found.id));
+      return { done: false };
+    }
+    await db.insert(schema.workoutLogs).values({
+      accountId: account.id,
+      profileId: profile.id,
+      date: args.date,
+      dayLabel: args.dayLabel,
+      focus: args.focus,
+    });
+    return { done: true };
+  },
+
+  deleteEvaluation: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, id: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.evaluations)
+      .where(eq(schema.evaluations.id, args.id))
+      .limit(1);
+    if (rows[0] && rows[0].accountId === account.id) {
+      await db.delete(schema.evaluations).where(eq(schema.evaluations.id, args.id));
+    }
+    return ok;
+  },
+
+  // Espejo del estado sin internet del dispositivo (la copia del
+  // dispositivo siempre gana; esto es solo respaldo en la cuenta).
+  syncOfflineState: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, state: z.string().min(2).max(2_000_000) }),
+      raw,
+    );
+    const account = await core.accountForToken(args.token);
+    if (!account) return ok;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(args.state);
+    } catch {
+      return ok;
+    }
+    const syncProfile = z.object({
+      name: z.string().max(60),
+      sex: z.enum(["femenino", "masculino"]),
+      age: z.number().int().min(10).max(100),
+      weightKg: z.number().min(25).max(350),
+      heightCm: z.number().min(100).max(250),
+      waistCm: z.number().nullable(),
+      neckCm: z.number().nullable(),
+      hipCm: z.number().nullable(),
+      goal: z.enum(["bajar_grasa", "ganar_musculo", "mantenerse"]),
+      level: z.enum(["principiante", "intermedio", "avanzado"]),
+      place: z.enum(["gym", "casa", "ambos"]),
+      homeEquipment: z
+        .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas"])
+        .nullable(),
+      daysPerWeek: z.number().int().min(1).max(6),
+      updatedAt: z.string(),
+    });
+    const checked = z
+      .object({
+        profile: syncProfile.nullable(),
+        evaluations: z.array(
+          z.object({
+            id: z.number(),
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            weightKg: z.number(),
+            bmi: z.number(),
+            bodyFatPct: z.number().nullable(),
+            bmr: z.number(),
+            tdee: z.number(),
+            targetCalories: z.number().int(),
+            proteinG: z.number().int(),
+          }),
+        ),
+        workoutLogs: z.array(
+          z.object({
+            id: z.number(),
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            dayLabel: z.string().max(20),
+            focus: z.string().max(60),
+          }),
+        ),
+      })
+      .safeParse(parsed);
+    if (!checked.success) return ok;
+    const s = checked.data;
+    const existingProfile = (
+      await db
+        .select()
+        .from(schema.profiles)
+        .where(eq(schema.profiles.accountId, account.id))
+        .limit(1)
+    )[0];
+    if (existingProfile) {
+      await db.delete(schema.evaluations).where(eq(schema.evaluations.profileId, existingProfile.id));
+      await db.delete(schema.workoutLogs).where(eq(schema.workoutLogs.profileId, existingProfile.id));
+      await db.delete(schema.profiles).where(eq(schema.profiles.id, existingProfile.id));
+    }
+    if (s.profile) {
+      const updated = new Date(s.profile.updatedAt);
+      const inserted = await db
+        .insert(schema.profiles)
+        .values({
+          accountId: account.id,
+          name: s.profile.name,
+          sex: s.profile.sex,
+          age: s.profile.age,
+          weightKg: s.profile.weightKg,
+          heightCm: s.profile.heightCm,
+          waistCm: s.profile.waistCm,
+          neckCm: s.profile.neckCm,
+          hipCm: s.profile.hipCm,
+          goal: s.profile.goal,
+          level: s.profile.level,
+          place: s.profile.place,
+          homeEquipment: s.profile.homeEquipment,
+          daysPerWeek: s.profile.daysPerWeek,
+          updatedAt: Number.isNaN(updated.getTime()) ? new Date() : updated,
+        })
+        .returning({ id: schema.profiles.id });
+      const profileRow = inserted[0];
+      if (profileRow) {
+        for (const e of s.evaluations) {
+          await db.insert(schema.evaluations).values({
+            accountId: account.id,
+            profileId: profileRow.id,
+            date: e.date,
+            weightKg: e.weightKg,
+            bmi: e.bmi,
+            bodyFatPct: e.bodyFatPct,
+            bmr: e.bmr,
+            tdee: e.tdee,
+            targetCalories: e.targetCalories,
+            proteinG: e.proteinG,
+          });
+        }
+        for (const l of s.workoutLogs) {
+          await db.insert(schema.workoutLogs).values({
+            accountId: account.id,
+            profileId: profileRow.id,
+            date: l.date,
+            dayLabel: l.dayLabel,
+            focus: l.focus,
+          });
+        }
+      }
+    }
+    return ok;
+  },
+};
+
+// Tipo que el cliente usa solo para tipos (actionFields/ApiResponse).
+export type Actions = typeof actions;

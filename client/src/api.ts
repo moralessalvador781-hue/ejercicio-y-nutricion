@@ -1,0 +1,99 @@
+// Cliente de acciones del standalone — sustituye al RPC de
+// @hatch/space-sdk. Misma superficie que usaba la app en Muse:
+// `api.nombreDeLaAccion(args)` hace POST /actions {action, args} al
+// servidor Node y devuelve la respuesta JSON; si el servidor responde
+// con {error}, se lanza un Error con ese mensaje (la página lo muestra
+// junto al control, igual que antes).
+
+type AnyArgs = Record<string, unknown>;
+type AnyResult = Record<string, unknown>;
+
+export interface ActionResults {
+  getState: {
+    profile: AnyResult | null;
+    metrics: AnyResult | null;
+    evaluations: AnyResult[];
+    workoutLogs: AnyResult[];
+  };
+  getSession: { username: string | null; membership: AnyResult | null };
+  getFoodLog: {
+    entries: AnyResult[];
+    dayCalories: number;
+    targetCalories: number | null;
+  };
+  getMySuggestions: { suggestions: AnyResult[] };
+  listPendingSuggestions: { pending: AnyResult[] };
+  listPendingDepositPayments: {
+    pending: {
+      kind: "guest" | "member";
+      email: string;
+      username: string;
+      paymentStatus: string;
+      paymentMethod: string;
+      paymentReference: string;
+      paymentAmount: number | null;
+      payerName: string;
+      paymentReportedAt: string | null;
+      trialEndsAt: string | null;
+      activeUntil: string | null;
+    }[];
+  };
+  confirmDepositPayment: {
+    confirmed: boolean;
+    kind: string;
+    who: string;
+    activeUntil: string | null;
+    emailSent: boolean;
+    code?: string;
+  };
+  listPaymentConfirmations: {
+    confirmations: {
+      id: number;
+      confirmedBy: string;
+      kind: string;
+      guestEmail: string;
+      memberUsername: string;
+      amountMxn: number;
+      reference: string;
+      method: string;
+      emailSent: boolean;
+      createdAt: string;
+    }[];
+  };
+  [action: string]: unknown;
+}
+
+export type ApiResponse<_Client, K extends keyof ActionResults> =
+  ActionResults[K];
+export type ApiRequest<_Client, _K> = AnyArgs;
+
+async function call(action: string, args: AnyArgs): Promise<AnyResult> {
+  const res = await fetch("/actions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, args }),
+  });
+  const data = (await res.json().catch(() => ({}))) as AnyResult & {
+    error?: string;
+  };
+  if (!res.ok || typeof data.error === "string") {
+    throw new Error(
+      typeof data.error === "string"
+        ? data.error
+        : "No se pudo completar la acción. Inténtalo de nuevo.",
+    );
+  }
+  return data;
+}
+
+export const api = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      if (typeof prop !== "string") return undefined;
+      return (args: AnyArgs = {}) => call(prop, args);
+    },
+  },
+) as {
+  [K in keyof ActionResults]: (args?: AnyArgs) => Promise<ActionResults[K]>;
+};

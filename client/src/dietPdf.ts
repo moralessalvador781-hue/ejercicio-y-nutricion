@@ -1,0 +1,167 @@
+// Descarga de la dieta en PDF: se arma en el dispositivo (sin internet)
+// con los datos de la evaluación de la persona y su dieta completa —
+// resumen del día, la nota según su IMC, el menú comida por comida con
+// sus opciones y los consejos — bien estructurada, lista para guardar
+// o compartir. Sin el texto de descargo que Salvador pidió quitar de
+// la dieta (2026-11-26): no va ni en pantalla ni en el PDF.
+
+import { buildPdf, wrapText, type PdfBlock } from "./pdf";
+import { buildDiet } from "./diet";
+import type { LocalProfile, Metrics } from "./offline";
+
+const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
+  bajar_grasa: "Bajar grasa",
+  ganar_musculo: "Ganar músculo",
+  mantenerse: "Mantenerme en forma",
+};
+const LEVEL_LABELS: Record<LocalProfile["level"], string> = {
+  principiante: "Principiante",
+  intermedio: "Intermedio",
+  avanzado: "Avanzado",
+};
+const PLACE_LABELS: Record<LocalProfile["place"], string> = {
+  gym: "En el gym",
+  casa: "En casa",
+  ambos: "Gym y casa",
+};
+const BMI_LABELS: Record<Metrics["bmiCategory"], string> = {
+  bajo_peso: "Bajo peso",
+  normal: "Peso normal",
+  sobrepeso: "Sobrepeso",
+  obesidad: "Obesidad",
+};
+
+const BODY = 10.5;
+const BULLET_INDENT = 14;
+
+function paragraph(
+  blocks: PdfBlock[],
+  text: string,
+  opts: {
+    size?: number;
+    bold?: boolean;
+    gapBefore?: number;
+    indent?: number;
+    color?: [number, number, number];
+  } = {},
+): void {
+  const size = opts.size ?? BODY;
+  const indent = opts.indent ?? 0;
+  for (const line of wrapText(text, size, opts.bold ?? false, 504 - indent)) {
+    blocks.push({
+      text: line,
+      size,
+      bold: opts.bold ?? false,
+      indent,
+      gapBefore: opts.gapBefore,
+      color: opts.color,
+    });
+  }
+}
+
+function bullet(blocks: PdfBlock[], text: string): void {
+  const lines = wrapText(text, BODY, false, 504 - BULLET_INDENT - 10);
+  lines.forEach((line, i) => {
+    blocks.push({
+      text: i === 0 ? `•  ${line}` : line,
+      size: BODY,
+      indent: BULLET_INDENT,
+      gapBefore: i === 0 ? 2 : 0,
+    });
+  });
+}
+
+function section(blocks: PdfBlock[], title: string): void {
+  blocks.push({ text: title, size: 14, bold: true, gapBefore: 16 });
+}
+
+export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
+  const diet = buildDiet(profile, metrics);
+  const today = new Date().toLocaleDateString("es-MX", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const blocks: PdfBlock[] = [];
+
+  blocks.push({ text: "Mi dieta personalizada", size: 21, bold: true });
+  blocks.push({
+    text: `Ejercicio y Nutrición · Generada el ${today}`,
+    size: 10,
+    color: [0.42, 0.45, 0.42],
+    gapBefore: 4,
+  });
+
+  section(blocks, "Tus datos");
+  paragraph(blocks, `Nombre: ${profile.name}`);
+  paragraph(
+    blocks,
+    `Edad: ${profile.age} años · Sexo: ${profile.sex === "femenino" ? "Femenino" : "Masculino"}`,
+  );
+  paragraph(
+    blocks,
+    `Peso: ${profile.weightKg} kg · Estatura: ${profile.heightCm} cm`,
+  );
+  paragraph(
+    blocks,
+    `IMC: ${metrics.bmi} (${BMI_LABELS[metrics.bmiCategory]}) · Peso saludable para tu estatura: de ${metrics.healthyWeightMinKg} a ${metrics.healthyWeightMaxKg} kg`,
+  );
+  paragraph(
+    blocks,
+    `Meta: ${GOAL_LABELS[profile.goal]} · Nivel: ${LEVEL_LABELS[profile.level]} · Entrenas ${profile.daysPerWeek} días por semana, ${PLACE_LABELS[profile.place].toLowerCase()}`,
+  );
+  paragraph(
+    blocks,
+    `Tu cuerpo gasta unas ${metrics.tdee} kcal al día (tu metabolismo en reposo es de ${metrics.bmr} kcal).`,
+  );
+
+  section(blocks, "Tu resumen de cada día");
+  paragraph(blocks, `Calorías: ${diet.calories} kcal`, { bold: true });
+  paragraph(blocks, `Proteína: ${diet.proteinG} g, repartida en las 5 comidas`);
+  paragraph(blocks, `Carbohidratos: ${diet.carbsG} g`);
+  paragraph(blocks, `Grasas: ${diet.fatG} g (prefiere aguacate, nueces y aceites vegetales)`);
+  paragraph(blocks, `Agua simple: unos ${diet.waterLiters} litros al día`);
+
+  section(blocks, "Según tu IMC");
+  paragraph(blocks, diet.bmiNote);
+
+  section(blocks, "Tu día, comida por comida");
+  paragraph(
+    blocks,
+    "Cada comida trae opciones para variar; las porciones ya están ajustadas a tus calorías.",
+    { color: [0.42, 0.45, 0.42] },
+  );
+  for (const meal of diet.meals) {
+    blocks.push({
+      text: `${meal.name} — aprox. ${meal.calories} kcal · ${meal.proteinG} g de proteína`,
+      size: 12,
+      bold: true,
+      gapBefore: 12,
+    });
+    for (const option of meal.options) bullet(blocks, option);
+  }
+
+  section(blocks, "Para que funcione");
+  for (const tip of diet.tips) bullet(blocks, tip);
+
+  const bytes = buildPdf(blocks, "Ejercicio y Nutrición — Mi dieta");
+  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+    type: "application/pdf",
+  });
+  const url = URL.createObjectURL(blob);
+  const slug =
+    profile.name
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "mi-dieta";
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `dieta-${slug}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+}

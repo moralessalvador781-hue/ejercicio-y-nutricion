@@ -1,0 +1,6680 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+CartesianGrid,
+Line,
+LineChart,
+ResponsiveContainer,
+Tooltip,
+XAxis,
+YAxis,
+} from "recharts";
+import { actionFields } from "./fields";
+import type { Actions } from "../../server/src/actions";
+import { api, type ApiResponse } from "./api";
+import {
+  applyDeleteEvaluation,
+  applyDeleteProfile,
+  applySaveProfile,
+  applyToggleWorkout,
+  computeMetrics,
+  guestStateKey,
+  loadCachedGuest,
+  loadGuestSession,
+  loadLocalState,
+  loadSession,
+  migrateGuestState,
+  persistCachedGuest,
+  persistGuestSession,
+  persistLocalState,
+  persistSession,
+  useOnlineStatus,
+  type GuestSession,
+  type GuestState,
+  type LocalProfile,
+  type LocalSession,
+  type LocalState,
+  type LocalWorkoutLog,
+  type Metrics,
+  type SaveProfileArgs,
+} from "./offline";
+import {
+EQUIPMENT_LABELS,
+EXERCISES,
+EXERCISE_BY_ID,
+WOMEN_EXERCISE_IDS,
+timerSpecFor,
+womenExercise,
+disciplineExercises,
+type TimerSpec,
+PURPOSE_LABELS,
+PURPOSE_ORDER,
+buildRoutine,
+exercisesForGoal,
+localDateKey,
+purposesOf,
+weekdayIndex,
+type Discipline,
+type Exercise,
+type MuscleGroup,
+type Purpose,
+type RoutineDay,
+} from "./catalog";
+import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
+import { PLAYLISTS } from "./music";
+import {
+ALL_THEMES,
+COLOR_THEMES,
+COUNTRIES,
+LANGS,
+SEASON_THEMES,
+UiContext,
+applyTheme,
+loadTheme,
+loadUiPrefs,
+persistUiPrefs,
+uiText,
+useTranslated,
+useUi,
+type AppTheme,
+type Lang,
+} from "./i18n";
+import { GOAL_GUIDES, GOAL_ORDER } from "./goals";
+import { buildDiet } from "./diet";
+import { downloadDietPdf } from "./dietPdf";
+import gymImg from "./assets/gym.jpg";
+import casaImg from "./assets/casa.jpg";
+import nutriImg from "./assets/nutri.jpg";
+
+const FIELDS = actionFields<typeof Actions>();
+
+type RemoteState = ApiResponse<typeof api, "getState">;
+type Membership = ApiResponse<typeof api, "getSession">["membership"];
+type Profile = LocalProfile;
+
+// Convierte lo que hubiera guardado en la cuenta (versión anterior, con
+// servidor) al estado local del dispositivo, una sola vez.
+function remoteToLocal(remote: RemoteState): LocalState {
+  let maxId = 0;
+  if (remote.profile) maxId = Math.max(maxId, remote.profile.id);
+  for (const e of remote.evaluations) maxId = Math.max(maxId, e.id);
+  for (const l of remote.workoutLogs) maxId = Math.max(maxId, l.id);
+  return {
+    profile: remote.profile,
+    evaluations: remote.evaluations,
+    workoutLogs: remote.workoutLogs,
+    seq: maxId + 1,
+  };
+}
+
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+
+const GOAL_LABELS: Record<Profile["goal"], string> = {
+  bajar_grasa: "Bajar grasa",
+  ganar_musculo: "Ganar músculo",
+  mantenerse: "Mantenerme en forma",
+};
+const LEVEL_LABELS: Record<Profile["level"], string> = {
+  principiante: "Principiante",
+  intermedio: "Intermedio",
+  avanzado: "Avanzado",
+};
+const PLACE_LABELS: Record<Profile["place"], string> = {
+  gym: "En el gym",
+  casa: "En casa",
+  ambos: "Gym y casa",
+};
+const BMI_LABELS: Record<Metrics["bmiCategory"], string> = {
+  bajo_peso: "Bajo peso",
+  normal: "Peso normal",
+  sobrepeso: "Sobrepeso",
+  obesidad: "Obesidad",
+};
+
+function fmtDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return d.toLocaleDateString("es-MX", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// El video de cada ejercicio es una grabación REAL de una persona
+// demostrando el ejercicio; ningún ejercicio se queda sin video:
+// - Archivo guardado dentro de la app (licencia libre, Creative Commons
+//   o dominio público): se reproduce aquí mismo, sin salir y sin
+//   internet; el crédito va bajo el video.
+// - Video de YouTube embebido (exercise.youtube), para los ejercicios
+//   sin grabación con licencia libre: se reproduce DESDE YouTube con el
+//   reproductor oficial, con el crédito del creador y el enlace «Ver en
+//   YouTube» bajo el video. No está descargado en la app: necesita
+//   internet.
+function VideoEmbed({ exercise }: { exercise: Exercise }) {
+  // Reproducción fluida, sin lag — lo que importa es CÓMO se reproduce,
+  // no cuánto pesa el archivo:
+  // 1. El reproductor se monta solo cuando está en pantalla o a punto
+  //    de entrar (IntersectionObserver), para no saturar el teléfono ni
+  //    la computadora con reproductores que nadie está viendo.
+  // 2. En cuanto se monta, el archivo se PRECARGA COMPLETO
+  //    (preload="auto"): son archivos guardados dentro de la app, así
+  //    que cuando la persona toca reproducir el video ya está entero
+  //    en memoria y avanza sin esperar descargas — cero atorones a la
+  //    mitad. Antes se cargaban solo los metadatos y el video empezaba
+  //    a bajar al tocar play: de ahí venía el lag.
+  // 3. Mientras el video se llena de colchón se ve un indicador de
+  //    carga, nunca un cuadro congelado.
+  // 4. Si la reproducción se atora (waiting/stalled) por más de 3
+  //    segundos, el reproductor se recupera solo recargando el archivo
+  //    y retomando en el mismo segundo; si el archivo marca error, lo
+  //    reintenta solo hasta 2 veces y luego ofrece el botón Reintentar.
+  // 5. Nunca hay dos videos a la vez: al reproducir uno se pausan los
+  //    demás, y el que sale de pantalla se pausa solo para liberar el
+  //    decodificador. El video se repite en bucle (loop) sin recargar.
+  // Los 59 archivos se verificaron uno por uno: H.264 yuv420p, 30 fps
+  // constantes, keyframe cada segundo, faststart (moov al inicio) y
+  // decodificación completa sin errores — el formato ya es el que los
+  // teléfonos y computadoras reproducen por hardware, sin trabarse.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const retriesRef = useRef(0);
+  const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [load, setLoad] = useState(false);
+  const [buffering, setBuffering] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const hasVideo = Boolean(exercise.video);
+  // Al cambiar de ejercicio, el reproductor empieza de cero.
+  useEffect(() => {
+    retriesRef.current = 0;
+    setLoad(false);
+    setBuffering(true);
+    setFailed(false);
+  }, [exercise.id]);
+  useEffect(() => {
+    if (!hasVideo || load) return;
+    const el = boxRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setLoad(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setLoad(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasVideo, load, exercise.id]);
+  // El video que sale de pantalla se pausa solo: el decodificador del
+  // teléfono queda libre para el video que sí se está viendo.
+  useEffect(() => {
+    if (!load) return;
+    const v = videoRef.current;
+    if (!v || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => !e.isIntersecting) && !v.paused) v.pause();
+      },
+      { threshold: 0.2 },
+    );
+    obs.observe(v);
+    return () => obs.disconnect();
+  }, [load, exercise.id]);
+  // Limpieza del temporizador anti-atorón al desmontar.
+  useEffect(
+    () => () => {
+      if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
+    },
+    [],
+  );
+  const clearStallTimer = () => {
+    if (stallTimerRef.current) {
+      clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  };
+  // Recuperación automática: recarga el archivo y retoma en el mismo
+  // segundo en el que iba, sin que la persona toque nada.
+  const reloadKeepingTime = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    const t = v.currentTime;
+    const wasPlaying = !v.paused;
+    v.load();
+    const restore = () => {
+      v.removeEventListener("loadedmetadata", restore);
+      try {
+        v.currentTime = t;
+      } catch {
+        // Si el segundo ya no existe, se queda al inicio.
+      }
+      if (wasPlaying) void v.play().catch(() => {});
+    };
+    v.addEventListener("loadedmetadata", restore);
+  };
+  const handleWaiting = () => {
+    setBuffering(true);
+    clearStallTimer();
+    stallTimerRef.current = setTimeout(() => {
+      const v = videoRef.current;
+      if (v && v.readyState < 3 && !v.paused) reloadKeepingTime();
+    }, 3000);
+  };
+  const handleReady = () => {
+    clearStallTimer();
+    setBuffering(false);
+  };
+  const handleError = () => {
+    if (retriesRef.current < 2) {
+      retriesRef.current += 1;
+      reloadKeepingTime();
+    } else {
+      clearStallTimer();
+      setBuffering(false);
+      setFailed(true);
+    }
+  };
+  const handleRetry = () => {
+    retriesRef.current = 0;
+    setFailed(false);
+    setBuffering(true);
+    reloadKeepingTime();
+  };
+  if (exercise.youtube) {
+    // El iframe de YouTube carga de inmediato (loading="eager", sin
+    // IntersectionObserver de por medio) y la página ya trae la
+    // preconexión a youtube-nocookie en index.html: el reproductor
+    // empieza a llenar su colchón en cuanto se abre el ejercicio, sin
+    // el arranque tardío que dejaba los primeros segundos congelados.
+    const yt = exercise.youtube;
+    const src =
+      `https://www.youtube-nocookie.com/embed/${yt.id}?rel=0&playsinline=1` +
+      (yt.start ? `&start=${yt.start}` : "");
+    return (
+      <div>
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
+          <iframe
+            className="h-full w-full"
+            src={src}
+            title={`Video de YouTube: ${yt.title}`}
+            loading="eager"
+            allow="accelerometer; encrypted-media; picture-in-picture"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        </div>
+        {exercise.videoNote && (
+          <p className="mt-1.5 text-xs text-[var(--dim)]">
+            {exercise.videoNote}
+          </p>
+        )}
+        <p className="mt-0.5 text-xs text-[var(--dim)]">{yt.credit}</p>
+        <a
+          href={`https://www.youtube.com/watch?v=${yt.id}`}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 inline-block text-xs font-semibold text-[var(--accent-ink)] underline"
+        >
+          Ver en YouTube
+        </a>
+      </div>
+    );
+  }
+  if (!exercise.video) {
+    return (
+      <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-[#101114] px-4 text-center">
+        <span className="font-display text-xl font-semibold tracking-wide text-white uppercase">
+          {exercise.name}
+        </span>
+        <span className="max-w-sm text-sm text-white/70">
+          {exercise.videoNote ??
+            "Este ejercicio se explica con la técnica escrita paso a paso, aquí abajo."}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div
+        ref={boxRef}
+        className="relative aspect-video w-full overflow-hidden rounded-lg bg-black"
+      >
+        {load ? (
+          <video
+            ref={videoRef}
+            className="h-full w-full"
+            src={exercise.video}
+            controls
+            controlsList="nodownload"
+            disablePictureInPicture
+            disableRemotePlayback
+            playsInline
+            loop
+            preload="auto"
+            onPlay={(e) => {
+              const self = e.currentTarget;
+              document
+                .querySelectorAll("video")
+                .forEach((v) => {
+                  if (v !== self) v.pause();
+                });
+            }}
+            onCanPlayThrough={handleReady}
+            onPlaying={handleReady}
+            onWaiting={handleWaiting}
+            onStalled={handleWaiting}
+            onError={handleError}
+            onContextMenu={(e) => e.preventDefault()}
+            aria-label={`Video de demostración: ${exercise.name}`}
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center px-4 text-center">
+            <span className="font-display text-xl font-semibold tracking-wide text-white uppercase">
+              {exercise.name}
+            </span>
+          </div>
+        )}
+        {/* Mientras el video se precarga o recupera su colchón se ve
+            este indicador: nunca un cuadro congelado sin explicación. */}
+        {load && buffering && !failed && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45"
+          >
+            <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
+            <span className="text-sm font-semibold text-white">
+              Cargando el video…
+            </span>
+          </div>
+        )}
+        {/* Si tras los reintentos automáticos el video no cargó, la
+            persona puede reintentarlo sin salir de la pantalla. */}
+        {load && failed && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 px-4 text-center">
+            <span className="text-sm font-semibold text-white">
+              El video no cargó.
+            </span>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="font-display rounded-full bg-[var(--accent)] px-4 py-1.5 text-base font-bold tracking-wide text-[#16181d] uppercase"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+        {/* Marca de agua visible sobre el video: cualquier captura o
+            grabación de pantalla queda marcada como contenido de la app. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2 bottom-8 rounded bg-black/35 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
+        >
+          Ejercicio y Nutrición · Contenido protegido
+        </div>
+      </div>
+      {exercise.videoNote && (
+        <p className="mt-1.5 text-xs text-[var(--dim)]">{exercise.videoNote}</p>
+      )}
+      {exercise.videoCredit && (
+        <p className="mt-0.5 text-xs text-[var(--dim)]">{exercise.videoCredit}</p>
+      )}
+    </div>
+  );
+}
+
+// Un solo audio suena a la vez en toda la app (guías y música).
+let activeAudio: HTMLAudioElement | null = null;
+function playExclusive(audio: HTMLAudioElement): void {
+  if (activeAudio && activeAudio !== audio) activeAudio.pause();
+  activeAudio = audio;
+  void audio.play().catch(() => {});
+}
+
+function GuideAudioButton({
+  src,
+  label,
+}: {
+  src: string;
+  label: string;
+}) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const toggle = () => {
+    const audio = ref.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+    } else {
+      playExclusive(audio);
+    }
+  };
+  return (
+    <span className="inline-flex">
+      <audio
+        ref={ref}
+        src={src}
+        preload="none"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={playing}
+        className="font-display rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-base font-bold tracking-wide uppercase"
+      >
+        {playing ? "❚❚ Pausar" : `▶ ${label}`}
+      </button>
+    </span>
+  );
+}
+
+// La tarjeta del avatar guía: recibe a la persona, le explica los
+// ejercicios con su voz (botón en cada ejercicio), le da consejos y la
+// anima con su progreso. Marco guía la parte general con voz de hombre;
+// Valeria guía la sección de mujeres con voz de mujer.
+function GuideCard({
+  guia,
+  textoBienvenida,
+  mostrarAnimo,
+}: {
+  guia: Guia;
+  textoBienvenida: string;
+  mostrarAnimo?: boolean;
+}) {
+  const { lang } = useUi();
+  const shown = guiaEnIdioma(
+    guia,
+    guia.nombre === "Valeria" ? "valeria" : "marco",
+    lang,
+  );
+  return (
+    <section
+      aria-label={`Tu guía: ${guia.nombre}`}
+      className="flex items-center gap-3 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <img
+        src={guia.avatar}
+        alt={`Avatar de ${guia.nombre}, tu guía de entrenamiento`}
+        className="h-16 w-16 shrink-0 rounded-full object-cover"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+          {guia.nombre}, tu guía
+        </p>
+        <p className="mt-1 text-sm text-[var(--dim)]">{textoBienvenida}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <GuideAudioButton src={shown.bienvenida} label="Escuchar su saludo" />
+          <GuideAudioButton src={shown.consejo} label="Un consejo" />
+          {mostrarAnimo && (
+            <GuideAudioButton src={shown.animo} label="¡Ánimo!" />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function beep(): void {
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (Ctor) {
+      const ctx = new Ctor();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.value = 0.12;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    }
+  } catch {
+    // Sin sonido: la vibración y la pantalla avisan igual.
+  }
+  try {
+    navigator.vibrate?.(200);
+  } catch {
+    // Sin vibración en este dispositivo.
+  }
+}
+
+function fmtClock(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const sec = totalSeconds % 60;
+  return `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+// El reloj temporizador de cada ejercicio: cuenta el trabajo de la
+// serie y el descanso entre series según lo recomendado para ese
+// ejercicio (su prescripción), serie por serie, sin salir de la app.
+function ExerciseTimer({ spec }: { spec: TimerSpec }) {
+  const [phase, setPhase] = useState<"listo" | "trabajo" | "descanso" | "hecho">("listo");
+  const [set, setSet] = useState(1);
+  const [secondsLeft, setSecondsLeft] = useState(spec.workSeconds);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    setPhase("listo");
+    setSet(1);
+    setSecondsLeft(spec.workSeconds);
+    setRunning(false);
+  }, [spec.sets, spec.workSeconds, spec.restSeconds]);
+
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setSecondsLeft((v) => v - 1), 1000);
+    return () => window.clearInterval(t);
+  }, [running]);
+
+  useEffect(() => {
+    if (secondsLeft > 0 || phase === "listo" || phase === "hecho") return;
+    beep();
+    if (phase === "trabajo") {
+      if (set >= spec.sets) {
+        setPhase("hecho");
+        setRunning(false);
+      } else {
+        setPhase("descanso");
+        setSecondsLeft(spec.restSeconds);
+      }
+    } else if (phase === "descanso") {
+      setSet((v) => v + 1);
+      setPhase("trabajo");
+      setSecondsLeft(spec.workSeconds);
+    }
+  }, [secondsLeft, phase, set, spec]);
+
+  const startPause = () => {
+    if (phase === "listo" || phase === "hecho") {
+      setSet(1);
+      setPhase("trabajo");
+      setSecondsLeft(spec.workSeconds);
+      setRunning(true);
+    } else {
+      setRunning((v) => !v);
+    }
+  };
+  const reset = () => {
+    setPhase("listo");
+    setSet(1);
+    setSecondsLeft(spec.workSeconds);
+    setRunning(false);
+  };
+
+  return (
+    <div className="rounded-lg bg-[var(--surface-alt)] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">
+            Temporizador ·{" "}
+            {phase === "listo" &&
+              `${spec.sets} series · ${fmtClock(spec.workSeconds)} de trabajo · ${fmtClock(spec.restSeconds)} de descanso`}
+            {phase === "trabajo" && `Serie ${set} de ${spec.sets} · ¡A entrenar!`}
+            {phase === "descanso" &&
+              `Descanso · sigue la serie ${set + 1} de ${spec.sets}`}
+            {phase === "hecho" && "¡Listo! Completaste todas las series"}
+          </p>
+          <p
+            className="font-display text-5xl leading-none font-bold"
+            role="timer"
+            aria-label={`Quedan ${fmtClock(Math.max(0, secondsLeft))}`}
+          >
+            {fmtClock(Math.max(0, secondsLeft))}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={startPause}
+            className="font-display rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            {phase === "listo"
+              ? "Iniciar"
+              : phase === "hecho"
+                ? "Otra vez"
+                : running
+                  ? "Pausar"
+                  : "Seguir"}
+          </button>
+          <button
+            type="button"
+            onClick={reset}
+            className="font-display rounded-lg bg-[var(--surface)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+          >
+            Reiniciar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExerciseDetail({
+  exercise,
+  prescription,
+  guia = "marco",
+}: {
+  exercise: Exercise;
+  prescription?: string;
+  guia?: "marco" | "valeria";
+}) {
+  const { lang } = useUi();
+  const guide = guiaEnIdioma(
+    guia === "valeria" ? GUIA_VALERIA : GUIA_MARCO,
+    guia,
+    lang,
+  );
+  const guideClip = guide.ejercicios[exercise.id];
+  const purposeLabels = purposesOf(exercise).map((p) => PURPOSE_LABELS[p]);
+  const texts = useTranslated([
+    exercise.name,
+    exercise.muscles,
+    ...exercise.steps,
+    exercise.commonError,
+    ...purposeLabels,
+  ]);
+  const tName = texts[0] ?? exercise.name;
+  const tMuscles = texts[1] ?? exercise.muscles;
+  const tSteps = exercise.steps.map((_, i) => texts[2 + i] ?? "");
+  const tError = texts[2 + exercise.steps.length] ?? exercise.commonError;
+  const tPurposes = purposeLabels.map(
+    (_, i) => texts[3 + exercise.steps.length + i] ?? "",
+  );
+  const shown: Exercise = { ...exercise, name: tName };
+  return (
+    <div className="space-y-3 pt-1">
+      <VideoEmbed exercise={shown} />
+      <div className="flex flex-wrap items-center gap-2">
+        {guideClip && (
+          <GuideAudioButton
+            src={guideClip}
+            label={`${uiText(lang, "escucharGuia")}: ${guide.nombre}`}
+          />
+        )}
+        <span className="text-sm text-[var(--dim)]">
+          Tu guía te explica la técnica con su voz, sin leer.
+        </span>
+      </div>
+      <ExerciseTimer spec={timerSpecFor(exercise, prescription)} />
+      <p className="text-sm text-[var(--dim)]">
+        <span className="font-semibold text-[var(--text)]">Trabaja:</span>{" "}
+        {tMuscles}
+      </p>
+      {tPurposes.length > 0 && (
+        <p className="text-sm text-[var(--dim)]">
+          <span className="font-semibold text-[var(--text)]">Propósito:</span>{" "}
+          {tPurposes.join(" · ")}
+        </p>
+      )}
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        {tSteps.map((stepText, i) => (
+          <li key={exercise.steps[i] ?? i}>{stepText}</li>
+        ))}
+      </ol>
+      <p className="rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm">
+        <span className="font-semibold">Error común: </span>
+        {tError}
+      </p>
+      {exercise.source && (
+        <p className="text-sm text-[var(--dim)]">
+          <span className="font-semibold text-[var(--text)]">Fuente: </span>
+          <a
+            href={exercise.source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2"
+          >
+            {exercise.source.label}
+          </a>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ExerciseRow({
+  exercise,
+  prescription,
+  guia,
+}: {
+  exercise: Exercise;
+  prescription?: string;
+  guia?: "marco" | "valeria";
+}) {
+  const { lang } = useUi();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-[var(--border)] py-3 last:border-b-0">
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{exercise.name}</span>
+          <span className="block text-sm text-[var(--dim)]">
+            {prescription ?? exercise.muscles}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-[#16181d]">
+          {open ? uiText(lang, "cerrarVideo") : uiText(lang, "verVideo")}
+        </span>
+      </button>
+      {open && (
+        <div className="pt-3">
+          <ExerciseDetail
+            exercise={exercise}
+            prescription={prescription}
+            guia={guia}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="font-display text-3xl font-semibold tracking-wide uppercase">
+      {children}
+    </h2>
+  );
+}
+
+function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-semibold">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-[var(--dim)]">{hint}</span>}
+    </label>
+  );
+}
+
+const inputCls =
+  "w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2";
+
+/* ------------------------------ Entrada ------------------------------ */
+
+// La puerta de la página. Quien todavía no tiene usuario entra con el
+// código o folio de pago que se le envía a su correo: sin ese código no
+// hay acceso, y al escribirlo empieza su prueba gratuita de 24 horas.
+// Quien ya creó su usuario (y el creador y las cuentas gratis de por
+// vida) entra con su nombre de usuario y contraseña, sin código.
+function LandingView({
+  onAuthed,
+  onGuest,
+}: {
+  onAuthed: (session: LocalSession, membership: Membership) => void;
+  onGuest: (session: GuestSession, guest: GuestState) => void;
+}) {
+  const [mode, setMode] = useState<"codigo" | "entrar">("codigo");
+  const online = useOnlineStatus();
+  const { country } = useUi();
+
+  // Flujo del código por correo.
+  const [email, setEmail] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [hasAccount, setHasAccount] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  // Flujo de usuario y contraseña.
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submitEmail(e: FormEvent) {
+    e.preventDefault();
+    if (email.trim() === "") {
+      setError("Escribe tu correo electrónico.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await api.requestAccessCode({ email: email.trim() });
+      setCodeSent(true);
+      setHasAccount(res.hasAccount);
+      setNotice(
+        res.hasAccount
+          ? "Este correo ya creó su usuario: entra con tu nombre de usuario y contraseña. Si quieres, también puedes escribir el código para ver el estado de tu acceso."
+          : "Código enviado: revisa tu correo (también el spam) y escribe aquí el código de 6 dígitos en los próximos 30 minutos. Al escribirlo empieza tu prueba gratuita de 24 horas.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo enviar el código. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCode(e: FormEvent) {
+    e.preventDefault();
+    if (code.trim() === "") {
+      setCodeError("Escribe el código de 6 dígitos que llegó a tu correo.");
+      return;
+    }
+    setCodeError(null);
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await api.redeemAccessCode({
+        email: email.trim(),
+        code: code.trim(),
+      });
+      onGuest({ email: email.trim().toLowerCase(), guestToken: res.guestToken }, res.guest);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo entrar con ese código. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitLogin(e: FormEvent) {
+    e.preventDefault();
+    let ok = true;
+    if (username.trim() === "") {
+      setUsernameError("Escribe tu nombre de usuario.");
+      ok = false;
+    } else {
+      setUsernameError(null);
+    }
+    if (password === "") {
+      setPasswordError("Escribe tu contraseña.");
+      ok = false;
+    } else {
+      setPasswordError(null);
+    }
+    if (!ok) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await api.login({ username: username.trim(), password });
+      onAuthed({ token: res.token, username: res.username }, res.membership);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo entrar. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-md px-4 pt-8 pb-16">
+      <div className="relative overflow-hidden rounded-xl">
+        <img
+          src={gymImg}
+          alt="Persona haciendo remo con mancuernas en un gimnasio"
+          className="h-44 w-full object-cover"
+        />
+        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/25 to-transparent p-5">
+          <h1 className="font-display text-4xl leading-none font-bold text-white uppercase">
+            Ejercicio y Nutrición
+          </h1>
+          <p className="mt-1 text-white/90">
+            Tu evaluación, tu rutina y tu dieta, según tu meta.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <PaisIdiomaSelector />
+        {country.code !== "MX" && (
+          <p className="mt-2 text-sm text-[var(--dim)]">
+            Precio para {country.name}:{" "}
+            <strong className="text-[var(--text)]">
+              {country.priceLabel} al mes
+            </strong>{" "}
+            (ya incluye la comisión del pago internacional, para que el
+            cobro llegue completo). Ya dentro pagas con tarjeta por
+            Stripe o por transferencia internacional.
+          </p>
+        )}
+      </div>
+
+      <div
+        className="mt-6 grid grid-cols-2 gap-2"
+        role="group"
+        aria-label="Cómo quieres entrar"
+      >
+        <button
+          type="button"
+          aria-pressed={mode === "codigo"}
+          onClick={() => setMode("codigo")}
+          className={`font-display rounded-lg py-2 text-xl font-bold tracking-wide uppercase ${
+            mode === "codigo"
+              ? "bg-[var(--text)] text-[var(--bg)]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Empezar mi prueba
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === "entrar"}
+          onClick={() => setMode("entrar")}
+          className={`font-display rounded-lg py-2 text-xl font-bold tracking-wide uppercase ${
+            mode === "entrar"
+              ? "bg-[var(--text)] text-[var(--bg)]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Ya tengo usuario
+        </button>
+      </div>
+
+      {!online && (
+        <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
+          Estás sin internet: para entrar necesitas conexión. Si ya entraste
+          antes en este dispositivo, tu sesión se abre sola cuando vuelva la
+          conexión.
+        </p>
+      )}
+
+      {mode === "codigo" && (
+        <div className="mt-5">
+          <p className="text-sm text-[var(--dim)]">
+            Para empezar se te pide tu correo electrónico: ahí se te envía
+            tu <strong className="text-[var(--text)]">código de acceso</strong>{" "}
+            para entrar a tu{" "}
+            <strong className="text-[var(--text)]">prueba gratuita de 24 horas</strong>{" "}
+            (ese código es solo para entrar a la prueba, no es un código de
+            pago). Al escribirlo empieza tu prueba: pones tus datos, defines
+            tu meta y se te generan tu rutina y tu dieta. Ya dentro, haz tu
+            pago de $89 al mes por depósito o transferencia poniendo tu
+            correo en el concepto y pulsa{" "}
+            <strong className="text-[var(--text)]">«Comprobar mi pago»</strong>:
+            la app busca tu pago en ese momento. Solo cuando tu pago ya
+            esté detectado y confirmado, el servidor te manda a ese mismo
+            correo el código para crear tu usuario. Si todavía no se
+            detecta, espera unos minutos y vuelve a comprobar: no tienes
+            que reportar nada. Al terminar las 24 horas, para seguir
+            necesitas el pago activo.
+          </p>
+          <form onSubmit={submitEmail} className="mt-4 space-y-4">
+            <Field label="Tu correo electrónico">
+              <input
+                {...FIELDS.requestAccessCode.email}
+                type="email"
+                className={inputCls}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nombre@correo.com"
+                autoComplete="email"
+              />
+            </Field>
+            <button
+              type="submit"
+              disabled={busy || !online}
+              className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+            >
+              {busy && !codeSent ? "Enviando…" : codeSent ? "Enviar otro código de acceso" : "Enviar mi código de acceso"}
+            </button>
+          </form>
+
+          {codeSent && (
+            <form onSubmit={submitCode} className="mt-5 space-y-4 border-t border-[var(--border)] pt-5">
+              <Field
+                label="Código de 6 dígitos de tu correo"
+                hint="Al escribirlo empieza tu prueba gratuita de 24 horas."
+              >
+                <input
+                  {...FIELDS.redeemAccessCode.code}
+                  inputMode="numeric"
+                  className={inputCls}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="000000"
+                  autoComplete="one-time-code"
+                />
+              </Field>
+              {codeError && (
+                <span role="alert" className="block text-sm font-semibold text-[var(--accent-2)]">
+                  {codeError}
+                </span>
+              )}
+              <button
+                type="submit"
+                disabled={busy || !online}
+                className="font-display w-full rounded-lg bg-[var(--text)] py-3 text-2xl font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+              >
+                {busy ? "Un momento…" : "Entrar y empezar mi prueba"}
+              </button>
+              {hasAccount && (
+                <p className="text-sm text-[var(--dim)]">
+                  Este correo ya tiene su usuario creado: si prefieres, entra
+                  con tu nombre de usuario y contraseña en «Ya tengo usuario».
+                </p>
+              )}
+            </form>
+          )}
+        </div>
+      )}
+
+      {mode === "entrar" && (
+        <form onSubmit={submitLogin} className="mt-5 space-y-4">
+          <Field label="Nombre de usuario">
+            <input
+              {...FIELDS.login.username}
+              className={inputCls}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="ejemplo: salvador.mg"
+              autoComplete="username"
+              autoCapitalize="none"
+            />
+            {usernameError && (
+              <span role="alert" className="mt-1 block text-sm font-semibold text-[var(--accent-2)]">
+                {usernameError}
+              </span>
+            )}
+          </Field>
+          <Field label="Contraseña">
+            <input
+              {...FIELDS.login.password}
+              type="password"
+              className={inputCls}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Tu contraseña"
+              autoComplete="current-password"
+            />
+            {passwordError && (
+              <span role="alert" className="mt-1 block text-sm font-semibold text-[var(--accent-2)]">
+                {passwordError}
+              </span>
+            )}
+          </Field>
+          <button
+            type="submit"
+            disabled={busy || !online}
+            className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+          >
+            {busy ? "Un momento…" : "Entrar"}
+          </button>
+          <p className="text-sm text-[var(--dim)]">
+            ¿Todavía no tienes usuario? Primero entra con el código de tu
+            correo en «Empezar mi prueba»: ya dentro y con tu pago
+            confirmado, ahí creas tu usuario.
+          </p>
+        </form>
+      )}
+
+      {notice && (
+        <p role="status" className="mt-4 font-semibold">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+      <p className="mt-4 text-sm text-[var(--dim)]">
+        La membresía cuesta $89 al mes: se paga por depósito o transferencia
+        y se activa por 30 días en cuanto se confirma el pago.
+      </p>
+    </div>
+  );
+}
+
+/* --------------------------- Tarjeta de membresía --------------------------- */
+
+// Lo que ve una cuenta sin membresía activa: los datos de cobro, el
+// botón «Comprobar mi pago» (corre la detección en ese momento, desde
+// la notificación real del banco) y, solo cuando el pago ya está
+// confirmado, el respaldo del código por correo. No hay reporte manual
+// de pago. Sin pago activo no hay acceso, ni siquiera sin internet: el
+// acceso sin conexión solo funciona mientras la membresía esté activa
+// y pagada.
+function MembershipView({
+  session,
+  membership,
+  onMembership,
+  onLogout,
+  renewal,
+  onClose,
+}: {
+  session: LocalSession;
+  membership: NonNullable<Membership>;
+  onMembership: (m: Membership) => void;
+  onLogout: () => void;
+  renewal?: boolean;
+  onClose?: () => void;
+}) {
+  const online = useOnlineStatus();
+  const { country } = useUi();
+  const [email, setEmail] = useState("");
+  const [oxxoEmail, setOxxoEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // El botón de pedir el código de respaldo SOLO aparece cuando el
+  // pago ya está confirmado y reflejado: antes de eso no se ofrece,
+  // para que nadie intente confirmar un pago que no se ha reflejado.
+  const confirmed = membership.paymentStatus === "confirmado";
+
+  async function run(key: string, fn: () => Promise<void>) {
+    setBusy(key);
+    setError(null);
+    setNotice(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo completar. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const submitCardIntl = (cardEmail: string) => {
+    if (cardEmail === "") {
+      setError("Escribe el correo al que quieres que llegue el enlace de pago.");
+      return;
+    }
+    void run("card", async () => {
+      const res = await api.requestCardPayment({
+        token: session.token,
+        email: cardEmail,
+        country: country.name,
+        currency: country.currency,
+        amount: country.price,
+      });
+      onMembership(res.membership);
+      setNotice(
+        "Enlace de pago en camino: revisa tu correo y paga con tu tarjeta. En cuanto Stripe confirme el pago, tu membresía se activa sola por 30 días.",
+      );
+    });
+  };
+
+  const submitRecheck = () =>
+    void run("recheck", async () => {
+      const res = await api.recheckPayment({ token: session.token });
+      onMembership(res.membership);
+      setNotice(
+        "Comprobando tu pago en este momento. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
+      );
+    });
+
+  const submitOxxo = () => {
+    if (oxxoEmail.trim() === "") {
+      setError("Escribe el correo al que quieres que llegue tu vale de Oxxo.");
+      return;
+    }
+    void run("oxxo", async () => {
+      const res = await api.requestOxxoPayment({
+        token: session.token,
+        email: oxxoEmail.trim(),
+      });
+      onMembership(res.membership);
+      setNotice(
+        "Tu vale de Oxxo va en camino a tu correo: al abrir el enlace verás tu referencia con código de barras para pagar en efectivo en cualquier Oxxo. Cuando el pago se refleje (tarda unas horas), tu membresía se activa sola y te llega tu código de confirmación a ese correo.",
+      );
+    });
+  };
+
+  const submitCodeRequest = (e: FormEvent) => {
+    e.preventDefault();
+    if (email.trim() === "") {
+      setError("Escribe el correo al que quieres que llegue el código.");
+      return;
+    }
+    void run("code-request", async () => {
+      const res = await api.requestPaymentCode({
+        token: session.token,
+        email: email.trim(),
+      });
+      onMembership(res.membership);
+      setNotice(
+        "Código en camino: revisa tu correo (también el spam) y escríbelo aquí en los próximos 30 minutos.",
+      );
+    });
+  };
+
+  const submitCode = (e: FormEvent) => {
+    e.preventDefault();
+    if (code.trim() === "") {
+      setError("Escribe el código de 6 dígitos que llegó a tu correo.");
+      return;
+    }
+    void run("code-confirm", async () => {
+      const res = await api.confirmPaymentCode({
+        token: session.token,
+        code: code.trim(),
+      });
+      onMembership(res.membership);
+    });
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-md px-4 pt-6 pb-16">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+          Cuenta: <strong>{session.username}</strong>
+        </span>
+        {renewal && onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="font-semibold text-[var(--dim)] underline"
+          >
+            Volver a la app
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onLogout}
+          className="ml-auto font-semibold text-[var(--dim)] underline"
+        >
+          Cerrar sesión
+        </button>
+      </div>
+
+      <div className="mt-5 rounded-xl bg-[var(--surface)] p-5">
+        <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase">
+          {renewal ? "Renueva tu membresía" : "Membresía"}
+        </h1>
+        {renewal && membership.activeUntil && (
+          <p role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
+            Tu membresía sigue activa hasta el{" "}
+            {new Date(membership.activeUntil).toLocaleDateString("es-MX", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+            . Si pagas ahora, los 30 días se suman a tu periodo actual en
+            cuanto se detecte tu pago: renuevas sin perder tu acceso ni
+            un solo día.
+          </p>
+        )}
+        <p className="mt-2">
+          <strong className="text-xl">
+            {country.code === "MX"
+              ? "$89 al mes"
+              : `${country.priceLabel} al mes`}
+          </strong>{" "}
+          — tu evaluación, tu
+          rutina con videos, tu dieta y tu progreso; la app sigue
+          funcionando sin internet mientras tu membresía esté activa (los
+          videos de YouTube sí necesitan conexión).
+        </p>
+
+        {!online && !membership.active && (
+          <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
+            Estás sin internet y tu membresía no está activa: el acceso sin
+            conexión solo funciona mientras la membresía esté activa y
+            pagada. Conéctate para pagar o para comprobar tu pago.
+          </p>
+        )}
+
+        {membership.paymentStatus === "en_revision" && (
+          <div className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
+            <p className="font-semibold">Tu pago está en comprobación.</p>
+            <p className="mt-1 text-sm">
+              Estamos buscando la confirmación real de tu pago (el aviso del banco o el registro de Stripe, según cómo pagaste). En cuanto
+              aparezca, tu membresía se activa sola por 30 días, sin que
+              tengas que hacer nada más.
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null || !online}
+              onClick={submitRecheck}
+              className="font-display mt-3 rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+            >
+              {busy === "recheck" ? "Comprobando…" : "Comprobar mi pago"}
+            </button>
+          </div>
+        )}
+
+        {membership.paymentStatus === "no_encontrado" && (
+          <div className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
+            <p className="font-semibold">
+              Todavía no aparece la notificación de tu pago.
+            </p>
+            <p className="mt-1 text-sm">
+              Revisamos el correo y los mensajes y el aviso del banco no se
+              encontró. Si pagaste hace poco, espera unos minutos y vuelve a
+              comprobar: en cuanto tu pago se refleje, tu acceso se
+              activa solo en ese momento.
+              {membership.paymentDetail
+                ? ` Detalle: ${membership.paymentDetail}`
+                : ""}
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null || !online}
+              onClick={submitRecheck}
+              className="font-display mt-3 rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+            >
+              {busy === "recheck" ? "Comprobando…" : "Comprobar mi pago"}
+            </button>
+          </div>
+        )}
+
+        {membership.paymentStatus === "" && (
+          <div className="mt-3">
+            <p className="text-sm text-[var(--dim)]">
+              Haz tu depósito o transferencia: no tienes que reportar nada.
+              El servidor detecta tu pago solo, desde la notificación real
+              del banco, y tu acceso se activa solo por 30 días en cuanto se
+              detecte. Tú solo ves tu estado.
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null || !online}
+              onClick={submitRecheck}
+              className="font-display mt-3 rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+            >
+              {busy === "recheck" ? "Comprobando…" : "Comprobar mi pago"}
+            </button>
+          </div>
+        )}
+
+        <PaymentStatusBlock
+          status={membership.paymentStatus}
+          method={membership.paymentMethod}
+          reference={membership.paymentReference}
+          amount={membership.paymentAmount}
+          reportedAt={membership.paymentReportedAt}
+          detail={membership.paymentDetail}
+        />
+
+        {country.code === "MX" ? (
+          <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
+            <p>
+              <strong>Depósito</strong> al número de tarjeta:{" "}
+              <strong className="tracking-wide">
+                {membership.paymentCardNumber || "—"}
+              </strong>
+            </p>
+            <p>
+              <strong>Transferencia</strong> a la CLABE:{" "}
+              <strong className="tracking-wide">
+                {membership.paymentClabe || "—"}
+              </strong>
+            </p>
+            {!membership.paymentCardNumber && (
+              <p>Conéctate a internet para ver los datos de cobro.</p>
+            )}
+            <p className="font-semibold">
+              Al pagar, escribe tu nombre de usuario (
+              {session.username}) en el concepto o referencia de la
+              transferencia: así el servidor detecta tu pago solo, sin que
+              reportes nada.
+            </p>
+            <div className="border-t border-[var(--border)] pt-3">
+              <p>
+                <strong>O pago en efectivo en Oxxo:</strong> te enviamos a
+                tu correo el enlace de tu vale con tu referencia y código
+                de barras; pagas en cualquier Oxxo y, cuando el pago se
+                refleje (tarda unas horas), tu membresía se activa sola y
+                te llega tu código de confirmación a ese correo. La
+                comisión de Oxxo la pagas tú, por encima de los $89, para
+                que lleguen íntegros.
+              </p>
+              <div className="mt-2 space-y-2">
+                <Field label="Correo para tu vale de Oxxo">
+                  <input
+                    {...FIELDS.requestOxxoPayment.email}
+                    type="email"
+                    className={inputCls}
+                    value={oxxoEmail}
+                    onChange={(e) => setOxxoEmail(e.target.value)}
+                    placeholder="nombre@correo.com"
+                    autoComplete="email"
+                  />
+                </Field>
+                <button
+                  type="button"
+                  disabled={busy !== null || !online}
+                  onClick={submitOxxo}
+                  className="font-display w-full rounded-lg bg-[var(--surface)] py-2.5 text-xl font-bold tracking-wide uppercase disabled:opacity-60"
+                >
+                  {busy === "oxxo" ? "Generando…" : "Pagar en Oxxo"}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <IntlPaymentPanel
+            clabe={membership.paymentClabe}
+            initialEmail=""
+            emailEditable
+            busy={busy}
+            onCard={submitCardIntl}
+          />
+        )}
+
+        {confirmed && (
+          <div className="mt-6 border-t border-[var(--border)] pt-4">
+            <h2 className="font-display text-xl font-bold tracking-wide uppercase">
+              Respaldo: código por correo
+            </h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              Este código solo se envía cuando tu pago ya está confirmado
+              y reflejado en la cuenta, nunca antes. Si tu pago ya se
+              confirmó y tu acceso no se abrió, pide el código a tu correo
+              y escríbelo aquí.
+            </p>
+            <form onSubmit={submitCodeRequest} className="mt-3 space-y-3">
+              <Field label="Tu correo">
+                <input
+                  {...FIELDS.requestPaymentCode.email}
+                  type="email"
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nombre@correo.com"
+                  autoComplete="email"
+                />
+              </Field>
+              <button
+                type="submit"
+                disabled={busy !== null || !online}
+                className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase disabled:opacity-60"
+              >
+                {busy === "code-request"
+                  ? "Enviando…"
+                  : membership.paymentCodeSentAt
+                    ? "Enviar otro código"
+                    : "Enviar código a mi correo"}
+              </button>
+            </form>
+            {membership.paymentCodeSentAt && (
+              <form onSubmit={submitCode} className="mt-4 space-y-3">
+                <Field
+                  label="Código de 6 dígitos"
+                  hint={`Enviado a ${membership.paymentEmail || "tu correo"}: vence en 30 minutos.`}
+                >
+                  <input
+                    {...FIELDS.confirmPaymentCode.code}
+                    inputMode="numeric"
+                    className={inputCls}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="000000"
+                    autoComplete="one-time-code"
+                  />
+                </Field>
+                <button
+                  type="submit"
+                  disabled={busy !== null || !online}
+                  className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                >
+                  {busy === "code-confirm" ? "Confirmando…" : "Confirmar código"}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {notice && (
+          <p role="status" className="mt-4 font-semibold">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-4 font-semibold text-[var(--accent-2)]">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ----------------- Cuentas gratis de por vida (el creador) ----------------- */
+
+// Solo en la cuenta del creador: la lista de las demás cuentas para
+// marcar cuál entra gratis de por vida (la de Chaparrita, cuando se
+// registre). Marcarla no le pide pago nunca; desmarcarla le vuelve a
+// aplicar la membresía de $89 al mes.
+function OwnerFreePanel({ token }: { token: string }) {
+  const [accounts, setAccounts] = useState<
+    { username: string; freeForever: boolean }[] | null
+  >(null);
+  const [emails, setEmails] = useState<
+    { email: string; freeForever: boolean }[]
+  >([]);
+  const [emailInput, setEmailInput] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const online = useOnlineStatus();
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getFreeAccessAccounts({ token })
+      .then((res) => {
+        if (!cancelled) setAccounts(res.accounts);
+      })
+      .catch(() => {
+        if (!cancelled) setAccounts([]);
+      });
+    api
+      .getFreeAccessEmails({ token })
+      .then((res) => {
+        if (!cancelled) setEmails(res.emails);
+      })
+      .catch(() => {
+        if (!cancelled) setEmails([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const toggle = (username: string, free: boolean) => {
+    setBusy(username);
+    setError(null);
+    api
+      .setFreeForever({ token, username, free })
+      .then((res) => setAccounts(res.accounts))
+      .catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo guardar el cambio. Inténtalo de nuevo.",
+        );
+      })
+      .finally(() => setBusy(null));
+  };
+
+  const toggleEmail = (email: string, free: boolean) => {
+    setBusy(`email:${email}`);
+    setError(null);
+    api
+      .setFreeAccessEmail({ token, email, free })
+      .then((res) => setEmails(res.emails))
+      .catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo guardar el cambio. Inténtalo de nuevo.",
+        );
+      })
+      .finally(() => setBusy(null));
+  };
+
+  const submitEmail = (e: FormEvent) => {
+    e.preventDefault();
+    const email = emailInput.trim().toLowerCase();
+    if (email === "") {
+      setError("Escribe el correo que quieres marcar gratis de por vida.");
+      return;
+    }
+    setEmailInput("");
+    toggleEmail(email, true);
+  };
+
+  return (
+    <section
+      aria-label="Cuentas gratis de por vida"
+      className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Cuentas gratis de por vida
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Marca la cuenta de Chaparrita para que entre gratis de por vida, sin
+        pagar la membresía. Primero tiene que registrarse con su nombre de
+        usuario; en cuanto exista, aparece en esta lista.
+      </p>
+      {accounts === null ? (
+        <p className="mt-3 text-sm">Cargando las cuentas…</p>
+      ) : accounts.length === 0 ? (
+        <p className="mt-3 text-sm">
+          Todavía no hay otras cuentas registradas.
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-[var(--border)]">
+          {accounts.map((a) => (
+            <li
+              key={a.username}
+              className="flex flex-wrap items-center gap-2 py-2.5"
+            >
+              <span className="font-semibold">{a.username}</span>
+              {a.freeForever && (
+                <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-bold text-[#16181d]">
+                  Gratis de por vida
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={busy !== null || !online}
+                onClick={() => toggle(a.username, !a.freeForever)}
+                className="font-display ml-auto rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+              >
+                {busy === a.username
+                  ? "Guardando…"
+                  : a.freeForever
+                    ? "Quitar acceso gratis"
+                    : "Marcar gratis de por vida"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-5 border-t border-[var(--border)] pt-4">
+        <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+          Correos gratis de por vida
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Si Chaparrita todavía no crea su usuario, marca aquí su correo:
+          podrá crearlo desde el acceso por correo sin pagar, y su cuenta
+          nacerá gratis de por vida.
+        </p>
+        <form onSubmit={submitEmail} className="mt-3 flex flex-wrap gap-2">
+          <input
+            {...FIELDS.setFreeAccessEmail.email}
+            type="email"
+            className={`${inputCls} min-w-0 flex-1`}
+            value={emailInput}
+            onChange={(e) => setEmailInput(e.target.value)}
+            placeholder="correo@ejemplo.com"
+            aria-label="Correo para marcar gratis de por vida"
+            autoComplete="email"
+          />
+          <button
+            type="submit"
+            disabled={busy !== null || !online}
+            className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+          >
+            Marcar correo gratis
+          </button>
+        </form>
+        {emails.length > 0 && (
+          <ul className="mt-3 divide-y divide-[var(--border)]">
+            {emails.map((em) => (
+              <li
+                key={em.email}
+                className="flex flex-wrap items-center gap-2 py-2.5"
+              >
+                <span className="font-semibold">{em.email}</span>
+                <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-bold text-[#16181d]">
+                  Gratis de por vida
+                </span>
+                <button
+                  type="button"
+                  disabled={busy !== null || !online}
+                  onClick={() => toggleEmail(em.email, false)}
+                  className="font-display ml-auto rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+                >
+                  {busy === `email:${em.email}`
+                    ? "Guardando…"
+                    : "Quitar acceso gratis"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/* --------------------- País, idioma, color y temas --------------------- */
+
+// Selector de país e idioma: el país define la moneda y el precio que
+// se ve (con la comisión del pago internacional ya incluida, pagada
+// por el cliente por encima de los $89 MXN) y el idioma traduce la app.
+function PaisIdiomaSelector() {
+  const { country, lang, setCountryCode, setLang } = useUi();
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Field label={uiText(lang, "pais")}>
+        <select
+          className={inputCls}
+          value={country.code}
+          onChange={(e) => setCountryCode(e.target.value)}
+          aria-label={uiText(lang, "pais")}
+        >
+          {COUNTRIES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={uiText(lang, "idioma")}>
+        <select
+          className={inputCls}
+          value={lang}
+          onChange={(e) => setLang(e.target.value as Lang)}
+          aria-label={uiText(lang, "idioma")}
+        >
+          {LANGS.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </div>
+  );
+}
+
+function ThemePicker() {
+  const { lang, theme, setThemeId } = useUi();
+  const chip = (t: AppTheme) => (
+    <button
+      key={t.id}
+      type="button"
+      aria-pressed={theme.id === t.id}
+      onClick={() => setThemeId(t.id)}
+      className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${
+        theme.id === t.id
+          ? "bg-[var(--text)] text-[var(--bg)]"
+          : "bg-[var(--surface-alt)]"
+      }`}
+    >
+      <span
+        aria-hidden
+        className="h-4 w-4 shrink-0 rounded-full border border-black/25"
+        style={{ background: t.accent }}
+      />
+      {t.name}
+    </button>
+  );
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="mb-2 text-sm font-semibold">{uiText(lang, "colorFavorito")}</p>
+        <div className="flex flex-wrap gap-2">{COLOR_THEMES.map(chip)}</div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-semibold">{uiText(lang, "temporadas")}</p>
+        <div className="flex flex-wrap gap-2">{SEASON_THEMES.map(chip)}</div>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          {theme.detail} · Tu elección se guarda en este dispositivo y la
+          app se ve siempre con tu color.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Recordatorios ---------------------------- */
+
+// Recordatorios de agua y de ejercicio: la persona elige sus horarios
+// y los puede apagar. Quedan guardados en el dispositivo, por cuenta.
+// La app avisa a esas horas mientras la app está abierta (y con el
+// permiso de notificaciones del navegador, también como notificación
+// del sistema mientras la app sigue abierta en el dispositivo).
+export interface ReminderSettings {
+  waterOn: boolean;
+  waterStart: string; // "08:00"
+  waterEnd: string; // "20:00"
+  waterEveryH: number; // cada cuántas horas
+  exerciseOn: boolean;
+  exerciseTime: string; // "07:00"
+}
+
+const REMINDER_DEFAULTS: ReminderSettings = {
+  waterOn: true,
+  waterStart: "08:00",
+  waterEnd: "20:00",
+  waterEveryH: 2,
+  exerciseOn: true,
+  exerciseTime: "07:00",
+};
+
+function remindersKey(username: string): string {
+  return `ejercicio-y-nutricion:recordatorios:${username}`;
+}
+
+export function loadReminders(username: string): ReminderSettings {
+  try {
+    const raw = window.localStorage.getItem(remindersKey(username));
+    if (raw) return { ...REMINDER_DEFAULTS, ...(JSON.parse(raw) as Partial<ReminderSettings>) };
+  } catch {
+    // Sin almacenamiento: valores por defecto.
+  }
+  return REMINDER_DEFAULTS;
+}
+
+function saveReminders(username: string, s: ReminderSettings): void {
+  try {
+    window.localStorage.setItem(remindersKey(username), JSON.stringify(s));
+  } catch {
+    // Sin almacenamiento: el ajuste dura la visita.
+  }
+}
+
+// Las horas de agua del día: desde waterStart hasta waterEnd, cada
+// waterEveryH horas, como minutos desde medianoche.
+function waterMinutes(s: ReminderSettings): number[] {
+  const toMin = (t: string) => {
+    const [h = 0, m = 0] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const out: number[] = [];
+  const step = Math.max(1, s.waterEveryH) * 60;
+  for (let t = toMin(s.waterStart); t <= toMin(s.waterEnd); t += step) out.push(t);
+  return out;
+}
+
+function RemindersPanel({ username }: { username: string }) {
+  const [s, setS] = useState<ReminderSettings>(() => loadReminders(username));
+  const [notice, setNotice] = useState<string | null>(null);
+  const update = (patch: Partial<ReminderSettings>) => {
+    const next = { ...s, ...patch };
+    setS(next);
+    saveReminders(username, next);
+  };
+  const askPermission = async () => {
+    if (!("Notification" in window)) {
+      setNotice("Este navegador no admite notificaciones del sistema; los avisos se mostrarán dentro de la app.");
+      return;
+    }
+    const r = await Notification.requestPermission();
+    setNotice(
+      r === "granted"
+        ? "Permiso concedido: los avisos también llegarán como notificación."
+        : "Sin permiso: los avisos se mostrarán dentro de la app, en una franja arriba.",
+    );
+  };
+  return (
+    <section aria-label="Recordatorios" className="rounded-xl bg-[var(--surface)] p-4">
+      <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+        Recordatorios
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        La app te avisa para tomar agua durante el día y te recuerda tu
+        ejercicio. Ajusta los horarios o apágalos; quedan guardados en
+        este dispositivo. Los avisos llegan mientras la app está abierta.
+      </p>
+      <div className="mt-3 space-y-4">
+        <div>
+          <label className="flex items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              checked={s.waterOn}
+              onChange={(e) => update({ waterOn: e.target.checked })}
+              className="h-5 w-5"
+            />
+            Recordarme tomar agua
+          </label>
+          {s.waterOn && (
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <Field label="Desde">
+                <input type="time" className={inputCls} value={s.waterStart} onChange={(e) => update({ waterStart: e.target.value })} aria-label="Hora de inicio del agua" />
+              </Field>
+              <Field label="Hasta">
+                <input type="time" className={inputCls} value={s.waterEnd} onChange={(e) => update({ waterEnd: e.target.value })} aria-label="Hora final del agua" />
+              </Field>
+              <Field label="Cada (horas)">
+                <input type="number" min={1} max={6} className={inputCls} value={s.waterEveryH} onChange={(e) => update({ waterEveryH: Number(e.target.value) || 2 })} aria-label="Cada cuántas horas tomar agua" />
+              </Field>
+            </div>
+          )}
+        </div>
+        <div>
+          <label className="flex items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              checked={s.exerciseOn}
+              onChange={(e) => update({ exerciseOn: e.target.checked })}
+              className="h-5 w-5"
+            />
+            Recordarme mi ejercicio del día
+          </label>
+          {s.exerciseOn && (
+            <div className="mt-2 max-w-44">
+              <Field label="Hora del aviso">
+                <input type="time" className={inputCls} value={s.exerciseTime} onChange={(e) => update({ exerciseTime: e.target.value })} aria-label="Hora del recordatorio de ejercicio" />
+              </Field>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={askPermission}
+          className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+        >
+          Permitir notificaciones
+        </button>
+        {notice && (
+          <p role="status" className="text-sm font-semibold">
+            {notice}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PersonalizarView({ username }: { username: string }) {
+  const { lang } = useUi();
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>{uiText(lang, "personalizar")}</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Tu país, tu idioma y tu color: todo queda guardado en este
+          dispositivo y la app se abre siempre como tú la dejaste.
+        </p>
+      </div>
+      <section className="rounded-xl bg-[var(--surface)] p-4">
+        <PaisIdiomaSelector />
+      </section>
+      <section className="rounded-xl bg-[var(--surface)] p-4">
+        <ThemePicker />
+      </section>
+      <RemindersPanel username={username} />
+    </div>
+  );
+}
+
+/* ------------------------- Estado claro del pago ------------------------- */
+
+// El estado del pago, claro y en todo momento: el método, la
+// referencia y el monto, cuándo se registró y en qué va la
+// comprobación.
+function PaymentStatusBlock({
+  status,
+  method,
+  reference,
+  amount,
+  reportedAt,
+  detail,
+}: {
+  status: string;
+  method: string;
+  reference: string;
+  amount: number | null;
+  reportedAt: string | null;
+  detail: string;
+}) {
+  if (!method && !reportedAt) return null;
+  const estado =
+    status === "en_revision"
+      ? "En revisión"
+      : status === "confirmado"
+        ? "Confirmado"
+        : status === "no_encontrado"
+          ? "No encontrado todavía"
+          : "En espera";
+  const metodoLabel =
+    method === "deposito"
+      ? "Depósito"
+      : method === "transferencia"
+        ? "Transferencia"
+        : method === "tarjeta"
+          ? "Tarjeta por Stripe"
+          : method === "oxxo"
+            ? "Oxxo (efectivo)"
+            : method;
+  return (
+    <div className="mt-4 rounded-lg border border-[var(--border)] px-4 py-3">
+      <p className="flex flex-wrap items-center gap-2 font-semibold">
+        Tu pago
+        <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-bold text-[#16181d]">
+          {estado}
+        </span>
+      </p>
+      <ul className="mt-1 space-y-0.5 text-sm text-[var(--dim)]">
+        {metodoLabel && <li>Método: {metodoLabel}</li>}
+        {reference && <li>Referencia: {reference}</li>}
+        {amount != null && <li>Monto: {amount}</li>}
+        {reportedAt && <li>Registrado el {fmtDateTime(reportedAt)}</li>}
+        {detail && <li>{detail}</li>}
+      </ul>
+    </div>
+  );
+}
+
+/* --------------------- Pago desde otros países --------------------- */
+
+// Fuera de México el depósito local no aplica: se paga con tarjeta por
+// Stripe (la app manda el enlace de pago al correo) o por transferencia
+// internacional a la CLABE. El precio que se ve ya incluye la comisión
+// del pago internacional: la paga el cliente por encima, para que al
+// dueño le lleguen los $89 MXN completos. La cuenta receptora es de
+// Spin by OXXO, que no tiene un código SWIFT/BIC público: la app lo
+// dice tal cual en vez de inventar uno, y ofrece la tarjeta como vía.
+function IntlPaymentPanel({
+  clabe,
+  initialEmail,
+  emailEditable,
+  busy,
+  onCard,
+}: {
+  clabe: string;
+  initialEmail: string;
+  emailEditable: boolean;
+  busy: string | null;
+  onCard: (email: string) => void;
+}) {
+  const { country } = useUi();
+  const online = useOnlineStatus();
+  const [email, setEmail] = useState(initialEmail);
+  return (
+    <div className="mt-4 space-y-4">
+      <div className="rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
+        <p>
+          <strong>
+            Precio para {country.name}: {country.priceLabel} al mes.
+          </strong>{" "}
+          Ese total ya incluye la comisión del pago internacional: la
+          comisión va por encima y la pagas tú, para que el cobro llegue
+          completo (los $89 MXN íntegros). Fuera de México no aplica el
+          depósito local: paga con tarjeta o por transferencia
+          internacional.
+        </p>
+      </div>
+
+      <div className="rounded-lg border border-[var(--border)] px-4 py-3">
+        <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+          Tarjeta, por Stripe
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Te enviamos a tu correo el enlace seguro de pago con tarjeta.
+          En cuanto Stripe confirme tu pago, tu acceso se activa solo.
+        </p>
+        {emailEditable ? (
+          <div className="mt-3">
+            <Field label="Correo para el enlace de pago">
+              <input
+                type="email"
+                className={inputCls}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nombre@correo.com"
+                autoComplete="email"
+              />
+            </Field>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm">
+            El enlace llega a tu correo: <strong>{initialEmail}</strong>
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={busy !== null || !online}
+          onClick={() => onCard(email.trim())}
+          className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {busy === "card" ? "Enviando…" : "Pagar con tarjeta (Stripe)"}
+        </button>
+      </div>
+
+      <div className="rounded-lg border border-[var(--border)] px-4 py-3">
+        <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+          Transferencia internacional
+        </h3>
+        <ul className="mt-2 space-y-1 text-sm">
+          <li>
+            CLABE: <strong className="tracking-wide">{clabe || "—"}</strong>
+          </li>
+          <li>Institución: Spin by OXXO (Compropago)</li>
+          <li>
+            Código SWIFT/BIC: esta cuenta no tiene un código SWIFT/BIC
+            público. Si tu banco te lo exige para poder enviar, paga con
+            tarjeta aquí mismo.
+          </li>
+          <li>Moneda en que pagas: {country.currency} (llega en pesos mexicanos).</li>
+        </ul>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Ojo: la transferencia internacional tarda varios días, tu banco
+          puede cobrar su comisión (ya va incluida en el precio que ves)
+          y el monto en pesos varía con el tipo de cambio del día. La
+          comprobación acepta esa variación normal al confirmar tu monto.
+        </p>
+        <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
+          No tienes que reportar nada: al hacer la transferencia escribe
+          tu correo en el concepto o referencia, y el servidor detecta tu
+          pago solo, desde la notificación real del banco. Tú solo ves tu
+          estado: esperando pago, pago detectado, código enviado e
+          ingreso listo.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* --------------- Flujo exacto del invitado, paso a paso --------------- */
+
+// Los 5 pasos del ingreso del invitado, visibles en todo momento:
+// correo registrado → esperando pago → pago detectado → código
+// enviado → ingreso listo. El código de confirmación solo se envía
+// cuando el pago ya quedó detectado.
+function GuestSteps({ guest }: { guest: GuestState }) {
+  const paid = guest.paymentStatus === "confirmado" || guest.paidActive;
+  const codeSent = guest.ingresoCodeSentAt != null;
+  const listo = guest.ingresoVerified;
+  const done = [true, paid, paid, codeSent || listo, listo];
+  const current = done.findIndex((d) => !d);
+  const labels = [
+    "Correo registrado",
+    "Esperando pago",
+    "Pago detectado",
+    "Código enviado",
+    "Ingreso listo",
+  ];
+  return (
+    <ol aria-label="Tu avance de ingreso" className="mt-3 space-y-1.5">
+      {labels.map((label, i) => (
+        <li key={label} className="flex items-center gap-2 text-sm">
+          <span
+            aria-hidden
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              done[i]
+                ? "bg-[var(--accent)] text-[#16181d]"
+                : i === current
+                  ? "bg-[var(--text)] text-[var(--bg)]"
+                  : "bg-[var(--surface-alt)] text-[var(--dim)]"
+            }`}
+          >
+            {done[i] ? "✓" : i + 1}
+          </span>
+          <span
+            className={
+              done[i]
+                ? "font-semibold"
+                : i === current
+                  ? "font-semibold"
+                  : "text-[var(--dim)]"
+            }
+          >
+            {label}
+            {i === current && !done[i] ? " · vas aquí" : ""}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// El código de confirmación de ingreso: llegó al correo solo cuando el
+// pago quedó detectado. Al escribirlo, el ingreso queda listo y se
+// puede crear el usuario.
+function IngresoCodeForm({
+  guestSession,
+  onGuest,
+}: {
+  guestSession: GuestSession;
+  onGuest: (g: GuestState) => void;
+}) {
+  const online = useOnlineStatus();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (code.trim() === "") {
+      setError("Escribe el código de confirmación que llegó a tu correo.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    api
+      .confirmIngresoCode({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+        code: code.trim(),
+      })
+      .then((res) => onGuest(res.guest))
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo confirmar el código. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3">
+      <p className="text-sm">
+        Tu pago ya se detectó y te enviamos el{" "}
+        <strong>código de confirmación</strong> a {guestSession.email}.
+        Escríbelo aquí para dejar tu ingreso listo y crear tu usuario.
+      </p>
+      <Field
+        label="Código de confirmación de 6 dígitos"
+        hint="Llegó a tu correo cuando se detectó tu pago: vence en 30 minutos."
+      >
+        <input
+          {...FIELDS.confirmIngresoCode.code}
+          inputMode="numeric"
+          className={inputCls}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="000000"
+          autoComplete="one-time-code"
+        />
+      </Field>
+      {error && (
+        <p role="alert" className="font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy || !online}
+        className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+      >
+        {busy ? "Confirmando…" : "Confirmar mi ingreso"}
+      </button>
+    </form>
+  );
+}
+
+/* ----------------- Conteo de usuarios (solo el creador) ----------------- */
+
+// Solo la cuenta del creador («salvador») ve este conteo: el servidor
+// lo rechaza para cualquier otra cuenta.
+function OwnerStatsPanel({ token }: { token: string }) {
+  const [stats, setStats] = useState<{
+    totalUsers: number;
+    activePaid: number;
+    inTrial: number;
+    freeForever: number;
+  } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getUserStats({ token })
+      .then((res) => {
+        if (!cancelled) setStats(res);
+      })
+      .catch(() => {
+        // Sin conteo disponible: el panel simplemente no se muestra.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+  if (!stats) return null;
+  const items: { label: string; value: number }[] = [
+    { label: "Usuarios registrados", value: stats.totalUsers },
+    { label: "Con suscripción pagada activa", value: stats.activePaid },
+    { label: "En prueba de 24 horas", value: stats.inTrial },
+    { label: "Gratis de por vida", value: stats.freeForever },
+  ];
+  return (
+    <section
+      aria-label="Conteo de usuarios"
+      className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Usuarios de la app
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Solo tú ves este conteo, desde tu cuenta de creador.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {items.map((it) => (
+          <div
+            key={it.label}
+            className="rounded-lg bg-[var(--surface-alt)] px-3 py-2 text-center"
+          >
+            <p className="font-display text-3xl leading-none font-bold">
+              {it.value}
+            </p>
+            <p className="mt-1 text-xs font-semibold">{it.label}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ------------- Pagos por depósito / transferencia (creador) ------------- */
+
+type PendingDepositPayment = ApiResponse<
+  typeof api,
+  "listPendingDepositPayments"
+>["pending"][number];
+
+type PaymentConfirmation = ApiResponse<
+  typeof api,
+  "listPaymentConfirmations"
+>["confirmations"][number];
+
+// Solo la cuenta del creador («salvador») ve este panel: el servidor
+// lo rechaza para cualquier otra cuenta. El cliente NUNCA reporta su
+// pago: aquí Salvador ve quién está esperando pago (invitados con su
+// correo y miembros por renovar), revisa su banco en su teléfono y
+// confirma con el monto y la referencia que vio. Al confirmar se
+// activan 30 días y se envía el código de acceso por correo; si el
+// correo no está configurado, el código aparece aquí para mandarlo a
+// mano por WhatsApp.
+function OwnerDepositPaymentsPanel({ token }: { token: string }) {
+  const [pending, setPending] = useState<PendingDepositPayment[]>([]);
+  const [history, setHistory] = useState<PaymentConfirmation[]>([]);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [references, setReferences] = useState<Record<string, string>>({});
+  const [methods, setMethods] = useState<Record<string, "deposito" | "transferencia">>({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<{
+    who: string;
+    activeUntil: string | null;
+    emailSent: boolean;
+    code?: string;
+  } | null>(null);
+
+  const keyOf = (p: PendingDepositPayment) =>
+    p.kind === "guest" ? `guest:${p.email}` : `member:${p.username}`;
+
+  const load = () => {
+    api
+      .listPendingDepositPayments({ token })
+      .then((res) => setPending(res.pending))
+      .catch(() => {});
+    api
+      .listPaymentConfirmations({ token })
+      .then((res) => setHistory(res.confirmations))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const confirm = (p: PendingDepositPayment) => {
+    const key = keyOf(p);
+    const amount = Number(amounts[key] ?? p.paymentAmount ?? 89);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Escribe el monto que viste en tu banco.");
+      return;
+    }
+    setBusyKey(key);
+    setError(null);
+    setDone(null);
+    api
+      .confirmDepositPayment({
+        token,
+        kind: p.kind,
+        ...(p.kind === "guest"
+          ? { email: p.email }
+          : { username: p.username }),
+        amount,
+        reference: (references[key] ?? p.paymentReference ?? "").trim(),
+        method: methods[key] ?? "transferencia",
+      })
+      .then((res) => {
+        setPending((prev) => prev.filter((x) => keyOf(x) !== key));
+        setDone({
+          who: res.who as string,
+          activeUntil: (res.activeUntil as string | null) ?? null,
+          emailSent: res.emailSent as boolean,
+          code: res.code as string | undefined,
+        });
+        load();
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo confirmar el pago. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusyKey(null));
+  };
+
+  return (
+    <section
+      aria-label="Pagos por depósito o transferencia"
+      className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Pagos por depósito · Solo tú
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Quién está esperando pago por depósito o transferencia. Revisa tu
+        banco en tu teléfono y confirma con el monto y la referencia que
+        viste: al confirmar se activan 30 días y se manda el código de
+        acceso por correo.
+      </p>
+      {done && (
+        <div role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3">
+          <p className="text-sm font-semibold">
+            Pago de {done.who} confirmado
+            {done.activeUntil
+              ? ` · activo hasta ${new Date(done.activeUntil).toLocaleDateString("es-MX")}`
+              : ""}
+            .
+          </p>
+          {done.emailSent ? (
+            <p className="mt-1 text-sm">
+              El código de acceso se envió a su correo.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm font-semibold">
+              El correo no está configurado: manda este código por
+              WhatsApp:{" "}
+              <span className="text-lg tracking-[0.3em]">{done.code}</span>
+            </p>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+      {pending.length === 0 ? (
+        <p className="mt-3 text-sm text-[var(--dim)]">
+          Nadie esperando pago por depósito o transferencia.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {pending.map((p) => {
+            const key = keyOf(p);
+            return (
+              <li
+                key={key}
+                className="rounded-lg bg-[var(--surface-alt)] p-3"
+              >
+                <p className="font-semibold">
+                  {p.kind === "guest" ? p.email : p.username}
+                  <span className="ml-2 text-sm font-normal text-[var(--dim)]">
+                    {p.kind === "guest" ? "invitado" : "miembro"}
+                    {p.paymentMethod ? ` · ${p.paymentMethod}` : ""}
+                    {p.paymentAmount ? ` · $${p.paymentAmount}` : ""}
+                  </span>
+                </p>
+                {p.paymentReference && (
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    Referencia que dejó: {p.paymentReference}
+                  </p>
+                )}
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <label className="text-xs font-semibold">
+                    Monto visto en tu banco ($)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      className={`${inputCls} mt-1`}
+                      value={amounts[key] ?? p.paymentAmount ?? 89}
+                      onChange={(e) =>
+                        setAmounts((prev) => ({ ...prev, [key]: e.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="text-xs font-semibold">
+                    Referencia del banco
+                    <input
+                      type="text"
+                      className={`${inputCls} mt-1`}
+                      value={references[key] ?? p.paymentReference ?? ""}
+                      onChange={(e) =>
+                        setReferences((prev) => ({ ...prev, [key]: e.target.value }))
+                      }
+                      placeholder="Folio o referencia"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold">
+                    Método
+                    <select
+                      className={`${inputCls} mt-1`}
+                      value={methods[key] ?? "transferencia"}
+                      onChange={(e) =>
+                        setMethods((prev) => ({
+                          ...prev,
+                          [key]: e.target.value as "deposito" | "transferencia",
+                        }))
+                      }
+                    >
+                      <option value="transferencia">Transferencia</option>
+                      <option value="deposito">Depósito</option>
+                    </select>
+                  </label>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      disabled={busyKey === key}
+                      onClick={() => confirm(p)}
+                      className="font-display w-full rounded-lg bg-[var(--accent)] py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                    >
+                      {busyKey === key ? "Confirmando…" : "Confirmar pago"}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {history.length > 0 && (
+        <div className="mt-4 border-t border-[var(--border)] pt-3">
+          <h3 className="font-display text-lg font-bold tracking-wide uppercase">
+            Confirmaciones recientes
+          </h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            {history.slice(0, 5).map((h) => (
+              <li key={h.id} className="text-[var(--dim)]">
+                {new Date(h.createdAt).toLocaleDateString("es-MX")} ·{" "}
+                {h.kind === "guest" ? h.guestEmail : h.memberUsername} · $
+                {h.amountMxn} · {h.method}
+                {h.reference ? ` · ref. ${h.reference}` : ""} ·{" "}
+                {h.emailSent ? "código por correo" : "código por WhatsApp"}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* -------------------------------- En casa -------------------------------- */
+
+const HOME_GROUP_ORDER: MuscleGroup[] = [
+  "Pecho",
+  "Espalda",
+  "Piernas",
+  "Brazos",
+  "Hombros",
+  "Abdomen",
+  "Glúteos",
+];
+
+// Toda la información para ejercitarse en casa, con el mismo orden que
+// el resto de la app: ejercicios y videos para casa, un ejemplo por
+// cada grupo muscular, con su técnica escrita, su video dentro de la
+// app sin internet y su propósito (todo eso vive en el detalle de cada
+// ejercicio, igual que en la biblioteca).
+function CasaView() {
+  const home = EXERCISES.filter((e) => e.place !== "gym" && !e.discipline);
+  return (
+    <div className="space-y-6 pt-2">
+      <div className="relative overflow-hidden rounded-xl">
+        <img
+          src={casaImg}
+          alt="Persona entrenando en casa con mancuernas"
+          className="h-40 w-full object-cover"
+        />
+        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-black/20 to-transparent p-4">
+          <h2 className="font-display text-3xl leading-none font-bold text-white uppercase">
+            Entrena en casa
+          </h2>
+          <p className="mt-1 text-sm text-white/90">
+            Sin salir de la app: técnica paso a paso, temporizador y
+            video real en cada ejercicio.
+          </p>
+        </div>
+      </div>
+      <p className="text-[var(--dim)]">
+        Todos los ejercicios que puedes hacer en casa, ordenados por grupo
+        muscular: pecho, espalda, piernas, brazos, hombros, abdomen y
+        glúteos. Toca un ejercicio para ver su técnica paso a paso, su
+        propósito, su temporizador y su video real: guardado en la app
+        o reproducido desde YouTube, sin salir de la app.
+      </p>
+      {HOME_GROUP_ORDER.map((g) => {
+        const list = home.filter((e) => e.group === g);
+        if (list.length === 0) return null;
+        return (
+          <section key={g} aria-label={`Ejercicios de ${g} en casa`}>
+            <SectionTitle>{g}</SectionTitle>
+            <div className="mt-2 rounded-xl bg-[var(--surface)] px-4">
+              {list.map((e) => (
+                <ExerciseRow key={e.id} exercise={e} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------ Disciplinas ------------------------------ */
+
+// Cada disciplina (Jump, Pilates, Spinning) tiene su propia sección, sin
+// mezclarse con la biblioteca general: su equipo, su propósito, su
+// técnica escrita, su video guardado en la app (sin internet) y su
+// temporizador, ejercicio por ejercicio.
+const DISCIPLINE_INTRO: Record<
+  Discipline,
+  { titulo: string; equipo: string; proposito: string; descripcion: string }
+> = {
+  jump: {
+    titulo: "Jump · Mini trampolín",
+    equipo: "Mini trampolín (fitness rebounder)",
+    proposito:
+      "Cardio de bajo impacto para bajar de peso, mejorar el equilibrio y activar la circulación y el sistema linfático sin castigar las rodillas.",
+    descripcion:
+      "Todos los procedimientos del Jump: el rebote básico, los pasos, la técnica y las rutinas sobre el mini trampolín. Empieza siempre con el rebote básico para calentar y sube la intensidad poco a poco.",
+  },
+  pilates: {
+    titulo: "Pilates",
+    equipo: "Tapete (sin equipo)",
+    proposito:
+      "Fortalecer el abdomen profundo (el «powerhouse»), mejorar la postura, la respiración y la movilidad de la columna, con movimientos lentos y controlados.",
+    descripcion:
+      "El método Pilates completo en su propia sección: el cien, el roll up, el criss cross y la plancha, con la respiración como parte de cada ejercicio. La calidad del movimiento manda sobre la cantidad.",
+  },
+  spinning: {
+    titulo: "Spinning · Ciclismo indoor",
+    equipo: "Bicicleta estática de spinning",
+    proposito:
+      "Cardio intenso para bajar de peso y fortalecer piernas y glúteos, con bloques de escalada, sprints y recuperación activa, sin impacto en las articulaciones.",
+    descripcion:
+      "Todos los procedimientos del ciclismo indoor: el ajuste de la bicicleta, el pedaleo base sentado, la escalada de pie, los sprints y la recuperación activa. Ajusta el asiento a la altura de tu cadera antes de empezar.",
+  },
+};
+
+function DisciplineView({ discipline }: { discipline: Discipline }) {
+  const intro = DISCIPLINE_INTRO[discipline];
+  const list = disciplineExercises(discipline);
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>{intro.titulo}</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">{intro.descripcion}</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <p className="rounded-lg bg-[var(--surface)] px-3 py-2 text-sm">
+            <span className="font-semibold">Equipo: </span>
+            {intro.equipo}
+          </p>
+          <p className="rounded-lg bg-[var(--surface)] px-3 py-2 text-sm">
+            <span className="font-semibold">Propósito: </span>
+            {intro.proposito}
+          </p>
+        </div>
+      </div>
+      <section aria-label={`Ejercicios de ${intro.titulo}`}>
+        <div className="rounded-xl bg-[var(--surface)] px-4">
+          {list.map((e) => (
+            <ExerciseRow key={e.id} exercise={e} />
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Toca un ejercicio para ver su técnica paso a paso, su propósito,
+          su temporizador y su video real: guardado en la app (sin
+          internet) o reproducido desde YouTube.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/* --------------------------------- Música --------------------------------- */
+
+function TrackPlayer({
+  titulo,
+  src,
+  duracion,
+}: {
+  titulo: string;
+  src: string;
+  duracion: string;
+}) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const toggle = () => {
+    const audio = ref.current;
+    if (!audio) return;
+    if (playing) audio.pause();
+    else playExclusive(audio);
+  };
+  return (
+    <div className="flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-b-0">
+      <audio
+        ref={ref}
+        src={src}
+        preload="none"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={playing}
+        aria-label={`${playing ? "Pausar" : "Reproducir"} ${titulo}`}
+        className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]"
+      >
+        {playing ? "❚❚" : "▶"}
+      </button>
+      <span className="min-w-0 flex-1 truncate font-semibold">{titulo}</span>
+      <span className="shrink-0 text-sm text-[var(--dim)]">{duracion}</span>
+    </div>
+  );
+}
+
+/* --------------------- Foto de comida y calorías --------------------- */
+
+type FoodEntry = ApiResponse<typeof api, "getFoodLog">["entries"][number];
+
+// Convierte la foto elegida a JPEG (máx. 1024 px) antes de analizarla:
+// el análisis acepta JPG o PNG y así la foto pesa poco al enviarla.
+function fileToJpeg(
+  file: File,
+): Promise<{ dataBase64: string; mimeType: string; preview: string }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("no-canvas");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        URL.revokeObjectURL(url);
+        resolve({
+          dataBase64: dataUrl.split(",")[1] ?? "",
+          mimeType: "image/jpeg",
+          preview: dataUrl,
+        });
+      } catch (e) {
+        reject(e instanceof Error ? e : new Error("img"));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("img"));
+    };
+    img.src = url;
+  });
+}
+
+// La sección de foto de comida: la persona le toma una foto a su
+// comida y la app calcula las calorías (el análisis es con internet).
+// También puede escribir con detalle qué comió — platillo,
+// ingredientes, porciones y cómo está preparado — para que el cálculo
+// sea lo más exacto posible. Cada resultado se guarda en su registro
+// diario de calorías, con el total del día frente a su meta.
+function ComidaView({ token }: { token: string }) {
+  const online = useOnlineStatus();
+  const today = localDateKey(new Date());
+  const [entries, setEntries] = useState<FoodEntry[]>([]);
+  const [dayCalories, setDayCalories] = useState(0);
+  const [target, setTarget] = useState<number | null>(null);
+  const [image, setImage] = useState<{
+    dataBase64: string;
+    mimeType: string;
+    preview: string;
+  } | null>(null);
+  const [detail, setDetail] = useState("");
+  const [manualCalories, setManualCalories] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getFoodLog({ token, date: today })
+      .then((res) => {
+        if (cancelled) return;
+        setEntries(res.entries);
+        setDayCalories(res.dayCalories);
+        setTarget(res.targetCalories);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token, today]);
+
+  const onFile = (f: File | undefined) => {
+    if (!f) return;
+    setError(null);
+    fileToJpeg(f)
+      .then(setImage)
+      .catch(() =>
+        setError("No se pudo leer esa foto. Prueba con otra imagen."),
+      );
+  };
+
+  const submit = () => {
+    if (!image && detail.trim() === "" && manualCalories.trim() === "") {
+      setError(
+        "Toma una foto de tu comida o escribe qué comiste: platillo, ingredientes, porciones y cómo está preparado. O anota las calorías a mano si ya las sabes.",
+      );
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    api
+      .analyzeFood({
+        token,
+        date: today,
+        detail: detail.trim(),
+        ...(image
+          ? { image: { dataBase64: image.dataBase64, mimeType: image.mimeType } }
+          : {}),
+        ...(manualCalories.trim() !== "" &&
+        Number(manualCalories) > 0
+          ? { manualCalories: Math.round(Number(manualCalories)) }
+          : {}),
+      })
+      .then((res) => {
+        setEntries((prev) => [...prev, res.entry]);
+        setDayCalories(res.dayCalories);
+        setNote(res.note);
+        setImage(null);
+        setDetail("");
+        setManualCalories("");
+        if (fileRef.current) fileRef.current.value = "";
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo calcular. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const remove = (id: number) => {
+    api
+      .deleteFoodLog({ token, id })
+      .then(() =>
+        api.getFoodLog({ token, date: today }).then((res) => {
+          setEntries(res.entries);
+          setDayCalories(res.dayCalories);
+          setTarget(res.targetCalories);
+        }),
+      )
+      .catch(() => {});
+  };
+
+  const remaining = target != null ? target - dayCalories : null;
+
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>Foto de comida y calorías</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Tómale una foto a tu comida y la app calcula sus calorías. Si
+          además escribes qué es — platillo, ingredientes, porciones y
+          cómo está preparado — el cálculo sale más exacto. Cada comida
+          se guarda en tu registro diario de calorías.
+        </p>
+      </div>
+
+      <section
+        aria-label="Calcular las calorías de una comida"
+        className="rounded-xl bg-[var(--surface)] p-4"
+      >
+        <Field label="Foto de tu comida">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            aria-label="Foto de tu comida"
+            onChange={(e) => onFile(e.target.files?.[0])}
+            className={inputCls}
+          />
+        </Field>
+        {image && (
+          <img
+            src={image.preview}
+            alt="Foto de tu comida lista para analizar"
+            className="mt-3 max-h-64 w-full rounded-lg object-cover"
+          />
+        )}
+        <div className="mt-3">
+          <Field
+            label="¿Qué comiste? (opcional, mejora el cálculo)"
+            hint="Platillo, ingredientes, porciones y cómo está preparado. Ejemplo: «2 tacos de pollo con tortilla de maíz, cebolla y cilantro, con 1 cucharada de crema»."
+          >
+            <textarea
+              {...FIELDS.analyzeFood.detail}
+              className={inputCls}
+              rows={3}
+              value={detail}
+              onChange={(e) => setDetail(e.target.value)}
+              placeholder="Escribe aquí el detalle de tu comida…"
+            />
+          </Field>
+        </div>
+        <div className="mt-3">
+          <Field
+            label="Calorías que calculaste (opcional)"
+            hint="Si ya sabes las calorías — por la etiqueta del producto o una tabla de calorías — anótalas y se guardan sin calcular. Sirve también cuando la estimación automática no está disponible."
+          >
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={6000}
+              className={inputCls}
+              value={manualCalories}
+              onChange={(e) => setManualCalories(e.target.value)}
+              placeholder="Ej.: 450"
+            />
+          </Field>
+        </div>
+        {!online && (
+          <p role="status" className="mt-3 text-sm font-semibold">
+            Estás sin internet: el análisis de la foto necesita conexión.
+            Tu registro de hoy sí se ve aquí abajo.
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={busy || !online}
+          onClick={submit}
+          className="font-display mt-4 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {busy ? "Calculando…" : "Calcular calorías"}
+        </button>
+        {note && (
+          <p role="status" className="mt-3 text-sm font-semibold">
+            {note}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+            {error}
+          </p>
+        )}
+      </section>
+
+      <section
+        aria-label="Tu registro de calorías de hoy"
+        className="rounded-xl bg-[var(--surface)] p-4"
+      >
+        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+          Hoy: {dayCalories} kcal
+        </h3>
+        {target != null && (
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Tu meta diaria es {target} kcal:{" "}
+            {remaining != null && remaining >= 0
+              ? `te quedan ${remaining} kcal.`
+              : `ya la pasaste por ${Math.abs(remaining ?? 0)} kcal.`}
+          </p>
+        )}
+        {entries.length === 0 ? (
+          <p className="mt-2 text-sm text-[var(--dim)]">
+            Todavía no registras comidas hoy. Calcula la primera con su
+            foto o su descripción.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {entries.map((e) => (
+              <li
+                key={e.id}
+                className="flex items-start gap-3 border-t border-[var(--border)] pt-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{e.detail}</p>
+                  <p className="text-sm text-[var(--dim)]">
+                    {e.calories} kcal
+                    {e.proteinG != null &&
+                      ` · ${e.proteinG} g proteína · ${e.carbsG} g carbos · ${e.fatG} g grasa`}
+                    {" · "}
+                    {e.source === "foto"
+                      ? "desde la foto"
+                      : e.source === "foto_detalle"
+                        ? "foto y descripción"
+                        : e.source === "manual"
+                          ? "anotadas a mano"
+                          : "desde tu descripción"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(e.id)}
+                  aria-label={`Borrar ${e.detail}`}
+                  className="shrink-0 font-semibold text-[var(--dim)] underline"
+                >
+                  Borrar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-sm text-[var(--dim)]">
+          Las calorías son una estimación a partir de tu foto y tu
+          descripción: sirven para llevar tu conteo diario, no sustituyen
+          la valoración de un nutriólogo.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+type Suggestion = ApiResponse<typeof api, "getMySuggestions">["suggestions"][number];
+
+const SUGGESTION_STATUS_LABELS: Record<Suggestion["status"], string> = {
+  pendiente: "En revisión",
+  aplicada: "Aplicada solo para ti",
+  no_aplica: "No se pudo aplicar",
+};
+
+type PendingSuggestion = ApiResponse<
+  typeof api,
+  "listPendingSuggestions"
+>["pending"][number];
+
+// El panel de revisión del creador: solo lo ve la cuenta «salvador»
+// dentro de su propia sección «Sugerencias». Lista las sugerencias
+// pendientes de los clientes (cada una con la cuenta que la pidió) y
+// anota el resultado de la revisión — «aplicada» o «no_aplica», con
+// su nota — para que cada cliente lo vea en su cuenta. Las acciones
+// del servidor solo aceptan la sesión del creador: nadie más puede
+// ver ni anotar esta lista.
+function OwnerReviewPanel({ token }: { token: string }) {
+  const [pending, setPending] = useState<PendingSuggestion[]>([]);
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [doneMsg, setDoneMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listPendingSuggestions({ token })
+      .then((res) => {
+        if (!cancelled) setPending(res.pending);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const review = (item: PendingSuggestion, result: "aplicada" | "no_aplica") => {
+    setBusyId(item.id);
+    setError(null);
+    setDoneMsg(null);
+    api
+      .saveSuggestionReview({
+        token,
+        username: item.username,
+        suggestionId: item.id,
+        result,
+        note: (notes[item.id] ?? "").trim(),
+      })
+      .then(() => {
+        setPending((prev) => prev.filter((p) => p.id !== item.id));
+        setDoneMsg(
+          result === "aplicada"
+            ? `La sugerencia de ${item.username} quedó marcada como aplicada solo en su cuenta.`
+            : `La sugerencia de ${item.username} quedó marcada como no aplicable, con tu nota en su cuenta.`,
+        );
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo guardar el resultado. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusyId(null));
+  };
+
+  return (
+    <section
+      aria-label="Revisión de sugerencias de los clientes"
+      className="rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+        Revisión de sugerencias · Solo tú
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Las sugerencias pendientes de los clientes. Cada una se aplica
+        solo en la cuenta de quien la pidió; aquí anotas el resultado
+        para que la persona lo vea en su sección.
+      </p>
+      {doneMsg && (
+        <p role="status" className="mt-3 text-sm font-semibold">
+          {doneMsg}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+      {pending.length === 0 ? (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          No hay sugerencias pendientes de revisión.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {pending.map((s) => (
+            <li key={s.id} className="border-t border-[var(--border)] pt-3">
+              <p className="font-semibold">{s.text}</p>
+              <p className="mt-0.5 text-sm text-[var(--dim)]">
+                Cuenta: <strong>{s.username}</strong> ·{" "}
+                {new Date(s.createdAt).toLocaleDateString("es-MX", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </p>
+              <label className="mt-2 block text-sm font-semibold">
+                Nota para el cliente (opcional)
+                <input
+                  {...FIELDS.saveSuggestionReview.note}
+                  className={`${inputCls} mt-1`}
+                  value={notes[s.id] ?? ""}
+                  onChange={(e) =>
+                    setNotes((prev) => ({ ...prev, [s.id]: e.target.value }))
+                  }
+                  placeholder="Qué se hizo o por qué no se pudo…"
+                />
+              </label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busyId === s.id}
+                  onClick={() => review(s, "aplicada")}
+                  aria-label={`Marcar como aplicada la sugerencia de ${s.username}`}
+                  className="font-display rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                >
+                  Ya se aplicó
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === s.id}
+                  onClick={() => review(s, "no_aplica")}
+                  aria-label={`Marcar como no aplicable la sugerencia de ${s.username}`}
+                  className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+                >
+                  No aplica
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// La sección de sugerencias: la persona pide cambios para SU app
+// (por ejemplo «agregar más ejercicios») y la orden le llega al
+// equipo de la app, que la revisa periódicamente y la aplica SOLO en
+// su cuenta: lo que pida aquí no cambia nada para los demás usuarios.
+// Sus sugerencias y el resultado de cada revisión se guardan en su
+// cuenta y se ven aquí mismo.
+function SugerenciasView({
+  token,
+  isOwner,
+}: {
+  token: string;
+  isOwner?: boolean;
+}) {
+  const online = useOnlineStatus();
+  const [items, setItems] = useState<Suggestion[]>([]);
+  const [text, setText] = useState("");
+  const [textError, setTextError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getMySuggestions({ token })
+      .then((res) => {
+        if (!cancelled) setItems(res.suggestions);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const examples = [
+    "Agregar más ejercicios",
+    "Quiero una rutina más corta",
+    "Más recetas en mi dieta",
+  ];
+
+  const submit = () => {
+    if (text.trim().length < 3) {
+      setTextError(
+        "Escribe tu sugerencia: qué quieres que cambie en tu app, con un poco de detalle.",
+      );
+      return;
+    }
+    setTextError(null);
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    api
+      .submitSuggestion({ token, text: text.trim() })
+      .then((res) => {
+        setItems((prev) => [res.suggestion, ...prev]);
+        setText("");
+        setNote(
+          "Tu sugerencia quedó guardada y ya le llegó al equipo de la app. Entra a la revisión periódica y, si se aplica, el cambio se hace solo en tu cuenta.",
+        );
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo enviar tu sugerencia. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>Sugerencias: la app a tu manera</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Pide el cambio que quieras para tu app — por ejemplo, «agregar
+          más ejercicios» — y esa orden le llega al equipo de la app. Se
+          revisa periódicamente y se aplica <strong>solo en tu
+          cuenta</strong>: lo que pidas aquí no cambia nada para los
+          demás usuarios.
+        </p>
+      </div>
+
+      <section
+        aria-label="Enviar una sugerencia"
+        className="rounded-xl bg-[var(--surface)] p-4"
+      >
+        <Field
+          label="¿Qué quieres que cambie en tu app?"
+          hint="Escríbelo con tus palabras: qué te gustaría agregar, quitar o ajustar. Solo se aplica a tu cuenta."
+        >
+          <textarea
+            {...FIELDS.submitSuggestion.text}
+            className={inputCls}
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Ejemplo: agregar más ejercicios de pierna para hacer en casa…"
+          />
+        </Field>
+        {textError && (
+          <p role="alert" className="mt-2 text-sm font-semibold text-[var(--accent-2)]">
+            {textError}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {examples.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => setText(ex)}
+              className="rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-semibold"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+        {!online && (
+          <p role="status" className="mt-3 text-sm font-semibold">
+            Estás sin internet: para enviar tu sugerencia necesitas
+            conexión. Tus sugerencias anteriores se ven aquí abajo.
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={busy || !online}
+          onClick={submit}
+          className="font-display mt-4 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {busy ? "Enviando…" : "Enviar mi sugerencia"}
+        </button>
+        {note && (
+          <p role="status" className="mt-3 text-sm font-semibold">
+            {note}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+            {error}
+          </p>
+        )}
+      </section>
+
+      <section
+        aria-label="Mis sugerencias"
+        className="rounded-xl bg-[var(--surface)] p-4"
+      >
+        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+          Mis sugerencias
+        </h3>
+        {items.length === 0 ? (
+          <p className="mt-2 text-sm text-[var(--dim)]">
+            Todavía no envías ninguna sugerencia. La primera que mandes
+            queda guardada aquí, con el resultado de su revisión.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {items.map((s) => (
+              <li
+                key={s.id}
+                className="border-t border-[var(--border)] pt-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 font-semibold">{s.text}</p>
+                  <span
+                    className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                      s.status === "aplicada"
+                        ? "bg-[var(--accent)] text-[#16181d]"
+                        : "bg-[var(--surface-alt)]"
+                    }`}
+                  >
+                    {SUGGESTION_STATUS_LABELS[s.status]}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-[var(--dim)]">
+                  Enviada el{" "}
+                  {new Date(s.createdAt).toLocaleDateString("es-MX", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                  {s.status === "pendiente" &&
+                    " · entra a la próxima revisión periódica"}
+                </p>
+                {s.reviewNote && (
+                  <p className="mt-1 text-sm">
+                    <strong>Resultado:</strong> {s.reviewNote}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {isOwner && <OwnerReviewPanel token={token} />}
+    </div>
+  );
+}
+
+const SPOTIFY_KEY = "ejercicio-y-nutricion:spotify:v1";
+
+// La sección de música, con las dos opciones en el mismo lugar:
+// (1) música libre de derechos guardada dentro de la app, que suena
+// sin internet, en listas para entrenar; (2) tu Spotify: pegas el
+// enlace de tu lista y la escuchas aquí con tu cuenta (sí necesita
+// internet).
+function MusicaView() {
+  const online = useOnlineStatus();
+  const [link, setLink] = useState(() => {
+    try {
+      return window.localStorage.getItem(SPOTIFY_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [saved, setSaved] = useState(link);
+  const [notice, setNotice] = useState<string | null>(null);
+  const embed = useMemo(() => {
+    const m = saved.match(
+      /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|episode|show)\/([A-Za-z0-9]+)/,
+    );
+    return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null;
+  }, [saved]);
+  const saveLink = () => {
+    const value = link.trim();
+    try {
+      window.localStorage.setItem(SPOTIFY_KEY, value);
+    } catch {
+      // Sin almacenamiento: el enlace dura la visita.
+    }
+    setSaved(value);
+    setNotice(
+      value === ""
+        ? "Enlace borrado."
+        : "Tu lista de Spotify quedó guardada en este dispositivo.",
+    );
+  };
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>Música para entrenar</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Dos opciones en un solo lugar: las listas guardadas en la app
+          suenan sin internet, y con Spotify escuchas tus propias listas
+          con tu cuenta.
+        </p>
+      </div>
+
+      <section aria-label="Listas guardadas en la app" className="space-y-4">
+        {PLAYLISTS.map((pl) => (
+          <div key={pl.id} className="rounded-xl bg-[var(--surface)] p-4">
+            <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+              {pl.nombre}
+            </h3>
+            <p className="mt-1 text-sm text-[var(--dim)]">{pl.descripcion}</p>
+            <div className="mt-1">
+              {pl.tracks.map((t) => (
+                <TrackPlayer
+                  key={t.titulo}
+                  titulo={t.titulo}
+                  src={t.src}
+                  duracion={t.duracion}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="text-sm text-[var(--dim)]">
+          132 canciones guardadas en la app, de muchos artistas
+          (NEFFEX, Antti Luode, LEMMiNO, Sascha Ende, Kevin MacLeod,
+          Stellardrone y artistas del Free Music Archive, entre otros),
+          todas con licencia libre de uso comercial (CC BY, CC BY-SA,
+          CC0 o dominio público, vía Wikimedia Commons). Están dentro
+          de la app: suenan también sin internet, y cada lista trae la
+          intensidad de su entrenamiento.
+        </p>
+      </section>
+
+      <section
+        aria-label="Listas de Spotify para entrenar"
+        className="rounded-xl bg-[var(--surface)] p-4"
+      >
+        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+          Listas de Spotify para entrenar
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Más de 100 canciones listas para entrenar, de artistas en
+          español y en inglés: «Beast Mode» trae 150 canciones de
+          entrenamiento (hip hop, electrónica y rock), y «Baila
+          Reggaetón» trae el reguetón para el cardio. Suenan con tu
+          cuenta de Spotify y necesitan internet.
+        </p>
+        <div className="mt-3 space-y-4">
+          <div>
+            <p className="mb-1 font-semibold">Beast Mode · Spotify (150 canciones)</p>
+            {online ? (
+              <iframe
+                title="Lista Beast Mode de Spotify"
+                src="https://open.spotify.com/embed/playlist/37i9dQZF1DX76Wlfdnj7AP"
+                className="h-[352px] w-full rounded-xl"
+                loading="lazy"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              />
+            ) : (
+              <p role="status" className="text-sm font-semibold">
+                Estás sin internet: esta lista necesita conexión.
+              </p>
+            )}
+            <p className="mt-1 text-sm">
+              <a
+                href="https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline underline-offset-2"
+              >
+                Abrir Beast Mode en Spotify
+              </a>
+            </p>
+          </div>
+          <div>
+            <p className="mb-1 font-semibold">Baila Reggaetón · Spotify (reguetón en español)</p>
+            {online ? (
+              <iframe
+                title="Lista Baila Reggaetón de Spotify"
+                src="https://open.spotify.com/embed/playlist/37i9dQZF1DWZI5fbMaBtko"
+                className="h-[352px] w-full rounded-xl"
+                loading="lazy"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              />
+            ) : (
+              <p role="status" className="text-sm font-semibold">
+                Estás sin internet: esta lista necesita conexión.
+              </p>
+            )}
+            <p className="mt-1 text-sm">
+              <a
+                href="https://open.spotify.com/playlist/37i9dQZF1DWZI5fbMaBtko"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline underline-offset-2"
+              >
+                Abrir Baila Reggaetón en Spotify
+              </a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-label="Tu Spotify"
+        className="rounded-xl bg-[var(--surface)] p-4"
+      >
+        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+          Tu Spotify
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Pega el enlace de tu lista de reproducción de Spotify y
+          escúchala aquí mismo, con tu cuenta. Esta opción sí necesita
+          internet.
+        </p>
+        <div className="mt-3 space-y-3">
+          <Field label="Enlace de tu lista de Spotify">
+            <input
+              className={inputCls}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://open.spotify.com/playlist/…"
+              inputMode="url"
+            />
+          </Field>
+          <button
+            type="button"
+            onClick={saveLink}
+            className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase"
+          >
+            Guardar mi lista
+          </button>
+          {notice && (
+            <p role="status" className="text-sm font-semibold">
+              {notice}
+            </p>
+          )}
+        </div>
+        {saved !== "" && !embed && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+            Ese enlace no parece de Spotify: copia el enlace de una lista
+            desde tu app de Spotify («Compartir» → «Copiar enlace»).
+          </p>
+        )}
+        {embed && online && (
+          <div className="mt-4">
+            <iframe
+              title="Tu lista de Spotify"
+              src={embed}
+              className="h-[352px] w-full rounded-xl"
+              loading="lazy"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            />
+            <p className="mt-2 text-sm">
+              <a
+                href={saved}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline underline-offset-2"
+              >
+                Abrir en Spotify
+              </a>{" "}
+              con tu cuenta, para escuchar las canciones completas.
+            </p>
+          </div>
+        )}
+        {embed && !online && (
+          <p role="status" className="mt-3 text-sm font-semibold">
+            Estás sin internet: tu lista de Spotify necesita conexión.
+            Mientras tanto, las listas guardadas en la app sí suenan.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* -------------------------------- Mujeres -------------------------------- */
+
+const WOMEN_GROUP_ORDER: MuscleGroup[] = [
+  "Pecho",
+  "Espalda",
+  "Piernas",
+  "Brazos",
+  "Hombros",
+  "Abdomen",
+  "Glúteos",
+];
+
+const WOMEN_GOAL_NOTES: Record<string, string> = {
+  bajar_grasa:
+    "Para ti: el cuerpo de la mujer defiende más la grasa por las hormonas, así que la constancia manda y los recortes extremos salen caros. Si tu ciclo cambia tu energía, entrena más fuerte en tus semanas buenas y baja el ritmo sin dejar de moverte en los días difíciles.",
+  ganar_musculo:
+    "Para ti: la mujer responde muy bien a la fuerza progresiva, sobre todo en pierna y glúteo. Come suficiente proteína y no le tengas miedo a las pesas: el resultado es firmeza y fuerza, no volumen de más.",
+  mantenerse:
+    "Para ti: mantenerte es moverte con regularidad y cuidar tu suelo pélvico. Si notas presión o escapes al saltar o al cargar peso, baja el impacto y fortalece el abdomen profundo con planchas y respiración.",
+};
+
+// La sección dedicada a mujeres, con la misma estructura de la parte
+// general: ejercicios, videos, dieta, metas con sus guías y
+// temporizador — todo adaptado para ellas. TODOS los videos de esta
+// sección muestran a mujeres demostrando cada ejercicio, y Valeria,
+// la guía con voz de mujer, explica la técnica de cada uno.
+function MujeresView({
+  profile,
+  metrics,
+  goEval,
+  goDieta,
+}: {
+  profile: LocalProfile | null;
+  metrics: Metrics | null;
+  goEval: () => void;
+  goDieta: () => void;
+}) {
+  const women = WOMEN_EXERCISE_IDS.map((id) => EXERCISE_BY_ID.get(id))
+    .filter((e): e is Exercise => e != null)
+    .map(womenExercise);
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>Para mujeres</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Tu espacio: los mismos ejercicios, videos, dieta, metas y
+          temporizador de la app, adaptados para ti. Cada video de esta
+          sección lo demuestra una mujer, y tu guía Valeria te explica la
+          técnica con su voz.
+        </p>
+      </div>
+
+      <GuideCard
+        guia={GUIA_VALERIA}
+        textoBienvenida="Este es tu espacio. Escucha mi saludo y dale play a cualquier ejercicio: te explico la técnica con mi voz, paso a paso."
+        mostrarAnimo
+      />
+
+      <section aria-label="Ejercicios para mujeres" className="space-y-5">
+        {WOMEN_GROUP_ORDER.map((g) => {
+          const list = women.filter((e) => e.group === g);
+          if (list.length === 0) return null;
+          return (
+            <div key={g}>
+              <SectionTitle>{g}</SectionTitle>
+              <div className="mt-2 rounded-xl bg-[var(--surface)] px-4">
+                {list.map((e) => (
+                  <ExerciseRow key={e.id} exercise={e} guia="valeria" />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section aria-label="Tu dieta">
+        <SectionTitle>Tu dieta</SectionTitle>
+        <div className="mt-2 rounded-xl bg-[var(--surface-alt)] px-4 py-3 text-sm">
+          <p className="font-semibold">Pensando en ti:</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li>
+              Hierro: en edad fértil se pierde hierro cada mes. Acompaña
+              tus comidas con fuentes de hierro (carne, frijoles,
+              lentejas) y algo con vitamina C para absorberlo mejor.
+            </li>
+            <li>
+              Calcio: lácteos o alternativas fortificadas, para cuidar
+              tus huesos hoy y siempre.
+            </li>
+            <li>
+              Si estás embarazada o en lactancia, tu dieta y tu
+              entrenamiento los debe ajustar tu médico.
+            </li>
+          </ul>
+        </div>
+        {profile && metrics ? (
+          <div className="mt-3">
+            <DietaView profile={profile} metrics={metrics} goEval={goEval} />
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-[var(--dim)]">
+            Haz tu evaluación y tu dieta se genera con tus datos, igual
+            que en la parte general.{" "}
+            <button
+              type="button"
+              onClick={goEval}
+              className="font-semibold text-[var(--text)] underline"
+            >
+              Hacer mi evaluación
+            </button>
+          </p>
+        )}
+      </section>
+
+      <section aria-label="Tus metas y guías" className="space-y-4">
+        <SectionTitle>Tus metas, con su guía</SectionTitle>
+        {GOAL_ORDER.map((goal) => {
+          const guide = GOAL_GUIDES[goal];
+          return (
+            <article key={goal} className="rounded-xl bg-[var(--surface)] p-4">
+              <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+                {guide.title}
+              </h3>
+              <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
+                {guide.short}
+              </p>
+              <p className="mt-2 text-sm">{guide.intro}</p>
+              <p className="mt-2 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm">
+                {WOMEN_GOAL_NOTES[goal]}
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <p className="text-sm font-semibold">Cómo se entrena</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+                    {guide.entrenamiento.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">Cómo se come</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+                    {guide.alimentacion.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <p className="mt-3 text-sm">
+                <span className="font-semibold">Tu semana: </span>
+                {guide.semana}
+              </p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                {guide.consejos.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
+        <button
+          type="button"
+          onClick={goDieta}
+          className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase"
+        >
+          Ver mi dieta según mi meta
+        </button>
+      </section>
+    </div>
+  );
+}
+
+/* --------------------------------- App --------------------------------- */
+
+const MEMBERSHIP_CACHE_KEY = "ejercicio-y-nutricion:membresia:v1";
+
+function loadCachedMembership(username: string): Membership {
+  try {
+    const raw = window.localStorage.getItem(`${MEMBERSHIP_CACHE_KEY}:${username}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as Membership;
+  } catch {
+    return null;
+  }
+}
+
+function persistCachedMembership(username: string, m: Membership): void {
+  try {
+    if (m) {
+      window.localStorage.setItem(
+        `${MEMBERSHIP_CACHE_KEY}:${username}`,
+        JSON.stringify(m),
+      );
+    }
+  } catch {
+    // Sin almacenamiento: la membresía se vuelve a pedir al servidor.
+  }
+}
+
+// Membresía sin datos todavía (recién abierta la sesión y sin copia
+// guardada en el dispositivo): se muestra la tarjeta de membresía
+// mientras el servidor confirma el estado real.
+const UNKNOWN_ACCESS: NonNullable<Membership> = {
+  priceMxn: 89,
+  paymentCardNumber: "",
+  paymentClabe: "",
+  active: false,
+  activeUntil: null,
+  isOwner: false,
+  freeForever: false,
+  paymentStatus: "",
+  paymentMethod: "",
+  paymentReference: "",
+  payerName: "",
+  paymentDetail: "",
+  paymentReportedAt: null,
+  paymentAmount: null,
+  paymentEmail: "",
+  paymentCodeSentAt: null,
+};
+
+// El acceso se decide en el dispositivo con el estado guardado de la
+// membresía: gratis de por vida (dueño o cuenta marcada) siempre entra;
+// la membresía pagada entra solo mientras su periodo siga vigente
+// (activeUntil en el futuro). Así, sin internet el suscriptor sigue
+// viendo sus ejercicios con sus datos del dispositivo, pero solo
+// mientras su suscripción esté activa y pagada: si ya venció, ni con
+// los datos guardados hay acceso hasta renovar.
+function localAccess(m: Membership): NonNullable<Membership> | null {
+  if (!m) return null;
+  const active =
+    m.isOwner ||
+    m.freeForever ||
+    (m.activeUntil != null && new Date(m.activeUntil).getTime() > Date.now());
+  return { ...m, active };
+}
+
+/* --------------------- Acceso por correo (invitado) --------------------- */
+
+// El acceso del invitado se decide en el dispositivo con el estado
+// guardado, igual que la membresía: la prueba de 24 horas entra
+// mientras trialEndsAt siga en el futuro y el periodo pagado mientras
+// activeUntil siga vigente. Así también abre sin internet dentro de su
+// prueba o de su periodo pagado, y fuera de ellos no hay acceso.
+function localGuestAccess(g: GuestState | null): GuestState | null {
+  if (!g) return null;
+  const now = Date.now();
+  return {
+    ...g,
+    trialActive:
+      g.trialEndsAt != null && new Date(g.trialEndsAt).getTime() > now,
+    paidActive:
+      g.activeUntil != null && new Date(g.activeUntil).getTime() > now,
+  };
+}
+
+function fmtDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("es-MX", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+// Los formularios de pago del invitado: datos de cobro, el botón
+// «Comprobar mi pago» (la detección corre en ese momento, desde la
+// notificación real del banco) y, solo con el pago ya confirmado, el
+// respaldo del código por correo. Es el mismo flujo de la membresía,
+// antes de tener usuario.
+function GuestPaymentForms({
+  guest,
+  guestSession,
+  onGuest,
+}: {
+  guest: GuestState;
+  guestSession: GuestSession;
+  onGuest: (g: GuestState) => void;
+}) {
+  const online = useOnlineStatus();
+  const { country } = useUi();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // El botón de pedir el código de respaldo SOLO aparece cuando el
+  // pago ya está confirmado y reflejado: antes de eso no se ofrece,
+  // para que nadie intente confirmar un pago que no se ha reflejado.
+  const confirmed = guest.paymentStatus === "confirmado";
+
+  async function run(key: string, fn: () => Promise<void>) {
+    setBusy(key);
+    setError(null);
+    setNotice(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo completar. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const submitCardIntl = () =>
+    void run("card", async () => {
+      const res = await api.requestGuestCardPayment({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+        country: country.name,
+        currency: country.currency,
+        amount: country.price,
+      });
+      onGuest(res.guest);
+      setNotice(
+        "Enlace de pago en camino a tu correo: paga con tu tarjeta y, en cuanto Stripe confirme el pago, se detecta solo y te llega tu código de confirmación para crear tu usuario.",
+      );
+    });
+
+  const submitRecheck = () =>
+    void run("recheck", async () => {
+      const res = await api.recheckGuestPayment({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+      });
+      onGuest(res.guest);
+      setNotice(
+        "Comprobando tu pago en este momento. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
+      );
+    });
+
+  const submitOxxo = () =>
+    void run("oxxo", async () => {
+      const res = await api.requestGuestOxxoPayment({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+      });
+      onGuest(res.guest);
+      setNotice(
+        "Tu vale de Oxxo va en camino a tu correo: al abrir el enlace verás tu referencia con código de barras para pagar en efectivo en cualquier Oxxo. Cuando el pago se refleje (tarda unas horas), se detecta solo y te llega tu código de confirmación para crear tu usuario.",
+      );
+    });
+
+  const submitCodeRequest = () =>
+    void run("code-request", async () => {
+      const res = await api.requestGuestPaymentCode({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+      });
+      onGuest(res.guest);
+      setNotice(
+        "Código en camino a tu correo: escríbelo aquí en los próximos 30 minutos para confirmar tu pago.",
+      );
+    });
+
+  const submitCode = (e: FormEvent) => {
+    e.preventDefault();
+    if (code.trim() === "") {
+      setError("Escribe el código de 6 dígitos que llegó a tu correo.");
+      return;
+    }
+    void run("code-confirm", async () => {
+      const res = await api.confirmGuestPaymentCode({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+        code: code.trim(),
+      });
+      onGuest(res.guest);
+    });
+  };
+
+  return (
+    <div>
+      {guest.paymentStatus === "en_revision" && (
+        <div className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
+          <p className="font-semibold">Tu pago está en comprobación.</p>
+          <p className="mt-1 text-sm">
+            Estamos buscando la confirmación real de tu pago (el aviso del banco o el registro de Stripe, según cómo pagaste). En cuanto
+            aparezca, tu pago se confirma solo por 30 días y podrás crear tu
+            usuario, sin hacer nada más.
+          </p>
+          <button
+            type="button"
+            disabled={busy !== null || !online}
+            onClick={submitRecheck}
+            className="font-display mt-3 rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+          >
+            {busy === "recheck" ? "Comprobando…" : "Comprobar mi pago"}
+          </button>
+        </div>
+      )}
+
+      {guest.paymentStatus === "no_encontrado" && (
+        <div className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
+          <p className="font-semibold">
+            Todavía no aparece la notificación de tu pago.
+          </p>
+          <p className="mt-1 text-sm">
+            Revisamos el correo y los mensajes y el aviso del banco no se
+            encontró. Si pagaste hace poco, espera unos minutos y vuelve a
+            comprobar: en cuanto tu pago se refleje, queda confirmado
+            solo en ese momento.
+            {guest.paymentDetail ? ` Detalle: ${guest.paymentDetail}` : ""}
+          </p>
+          <button
+            type="button"
+            disabled={busy !== null || !online}
+            onClick={submitRecheck}
+            className="font-display mt-3 rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+          >
+            {busy === "recheck" ? "Comprobando…" : "Comprobar mi pago"}
+          </button>
+        </div>
+      )}
+
+      {guest.paymentStatus === "" && (
+        <div className="mt-3">
+          <p className="text-sm text-[var(--dim)]">
+            Haz tu depósito o transferencia: no tienes que reportar nada.
+            El servidor detecta tu pago solo, desde la notificación real
+            del banco; en cuanto se detecte te llega tu código de
+            confirmación y podrás crear tu usuario, con tu acceso activo
+            por 30 días.
+          </p>
+          <button
+            type="button"
+            disabled={busy !== null || !online}
+            onClick={submitRecheck}
+            className="font-display mt-3 rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase disabled:opacity-60"
+          >
+            {busy === "recheck" ? "Comprobando…" : "Comprobar mi pago"}
+          </button>
+        </div>
+      )}
+
+      <PaymentStatusBlock
+        status={guest.paymentStatus}
+        method={guest.paymentMethod}
+        reference={guest.paymentReference}
+        amount={guest.paymentAmount}
+        reportedAt={guest.paymentReportedAt}
+        detail={guest.paymentDetail}
+      />
+
+      {country.code === "MX" ? (
+        <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
+          <p>
+            <strong>Depósito</strong> al número de tarjeta:{" "}
+            <strong className="tracking-wide">
+              {guest.paymentCardNumber || "—"}
+            </strong>
+          </p>
+          <p>
+            <strong>Transferencia</strong> a la CLABE:{" "}
+            <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
+          </p>
+          {!guest.paymentCardNumber && (
+            <p>Conéctate a internet para ver los datos de cobro.</p>
+          )}
+          <p className="font-semibold">
+            Al pagar, escribe tu correo ({guestSession.email}) en el
+            concepto o referencia de la transferencia: así el servidor
+            detecta tu pago solo, sin que reportes nada.
+          </p>
+          <div className="border-t border-[var(--border)] pt-3">
+            <p>
+              <strong>O pago en efectivo en Oxxo:</strong> te enviamos a
+              tu correo el enlace de tu vale con tu referencia y código
+              de barras; pagas en cualquier Oxxo y, cuando el pago se
+              refleje (tarda unas horas), se detecta solo y te llega tu
+              código de confirmación para crear tu usuario. La comisión
+              de Oxxo la pagas tú, por encima de los $89, para que
+              lleguen íntegros.
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null || !online}
+              onClick={submitOxxo}
+              className="font-display mt-2 w-full rounded-lg bg-[var(--surface)] py-2.5 text-xl font-bold tracking-wide uppercase disabled:opacity-60"
+            >
+              {busy === "oxxo" ? "Generando…" : "Pagar en Oxxo"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <IntlPaymentPanel
+          clabe={guest.paymentClabe}
+          initialEmail={guestSession.email}
+          emailEditable={false}
+          busy={busy}
+          onCard={() => submitCardIntl()}
+        />
+      )}
+
+      {confirmed && (
+        <div className="mt-6 border-t border-[var(--border)] pt-4">
+          <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+            Respaldo: código por correo
+          </h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Este código solo se envía cuando tu pago ya está confirmado
+            y reflejado en la cuenta, nunca antes. Si tu pago ya se
+            confirmó y tu acceso no se abrió, pide el código a tu correo
+            ({guestSession.email}) y escríbelo aquí.
+          </p>
+          <button
+            type="button"
+            disabled={busy !== null || !online}
+            onClick={submitCodeRequest}
+            className="font-display mt-3 w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase disabled:opacity-60"
+          >
+            {busy === "code-request"
+              ? "Enviando…"
+              : guest.paymentCodeSentAt
+                ? "Enviar otro código"
+                : "Enviar código a mi correo"}
+          </button>
+          {guest.paymentCodeSentAt && (
+            <form onSubmit={submitCode} className="mt-4 space-y-3">
+              <Field
+                label="Código de 6 dígitos"
+                hint="Enviado a tu correo: vence en 30 minutos."
+              >
+                <input
+                  {...FIELDS.confirmGuestPaymentCode.code}
+                  inputMode="numeric"
+                  className={inputCls}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="000000"
+                  autoComplete="one-time-code"
+                />
+              </Field>
+              <button
+                type="submit"
+                disabled={busy !== null || !online}
+                className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+              >
+                {busy === "code-confirm" ? "Confirmando…" : "Confirmar código"}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {notice && (
+        <p role="status" className="mt-4 font-semibold">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Crear el usuario ya dentro y con el pago confirmado: el periodo
+// pagado pasa a la membresía de la cuenta y lo capturado en la prueba
+// se queda, ahora bajo el nombre de usuario.
+function CreateAccountForm({
+  guestSession,
+  onAuthed,
+}: {
+  guestSession: GuestSession;
+  onAuthed: (session: LocalSession, membership: Membership) => void;
+}) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const online = useOnlineStatus();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    let ok = true;
+    if (username.trim() === "") {
+      setUsernameError("Escribe tu nombre de usuario.");
+      ok = false;
+    } else {
+      setUsernameError(null);
+    }
+    if (password === "") {
+      setPasswordError("Escribe tu contraseña.");
+      ok = false;
+    } else {
+      setPasswordError(null);
+    }
+    if (!ok) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.createAccountAfterPayment({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+        username: username.trim(),
+        password,
+      });
+      onAuthed({ token: res.token, username: res.username }, res.membership);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo crear tu usuario. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-4">
+      <Field
+        label="Nombre de usuario"
+        hint="Con este nombre entrarás siempre, sin código. Debe ser diferente al de los demás: si ya está en uso, elige otro."
+      >
+        <input
+          {...FIELDS.createAccountAfterPayment.username}
+          className={inputCls}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="ejemplo: salvador.mg"
+          autoComplete="username"
+          autoCapitalize="none"
+        />
+        {usernameError && (
+          <span role="alert" className="mt-1 block text-sm font-semibold text-[var(--accent-2)]">
+            {usernameError}
+          </span>
+        )}
+      </Field>
+      <Field
+        label="Contraseña"
+        hint="Mínimo 6 caracteres. Guárdala: con ella entras desde cualquier dispositivo."
+      >
+        <input
+          {...FIELDS.createAccountAfterPayment.password}
+          type="password"
+          className={inputCls}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Tu contraseña"
+          autoComplete="new-password"
+        />
+        {passwordError && (
+          <span role="alert" className="mt-1 block text-sm font-semibold text-[var(--accent-2)]">
+            {passwordError}
+          </span>
+        )}
+      </Field>
+      {error && (
+        <p role="alert" className="font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy || !online}
+        className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+      >
+        {busy ? "Creando…" : "Crear mi usuario"}
+      </button>
+    </form>
+  );
+}
+
+// La raíz del acceso por correo: con la prueba activa (o el periodo
+// pagado vigente) la persona usa la app completa con sus datos
+// guardados bajo su correo, con el panel de su acceso arriba (pagar y,
+// ya pagado, crear su usuario). Sin prueba ni pago activo, solo ve la
+// tarjeta para pagar y crear su usuario en cuanto se confirme.
+function GuestRoot({
+  guestSession,
+  onAuthed,
+  onExit,
+}: {
+  guestSession: GuestSession;
+  onAuthed: (session: LocalSession, membership: Membership) => void;
+  onExit: () => void;
+}) {
+  const { country } = useUi();
+  const [guest, setGuest] = useState<GuestState | null>(() =>
+    loadCachedGuest(guestSession.email),
+  );
+  const online = useOnlineStatus();
+
+  const handleGuest = (g: GuestState) => {
+    setGuest(g);
+    persistCachedGuest(guestSession.email, g);
+  };
+
+  const handleExit = () => {
+    persistGuestSession(null);
+    persistCachedGuest(guestSession.email, null);
+    onExit();
+  };
+
+  const handleAuthed = (s: LocalSession, m: Membership) => {
+    // Lo capturado en la prueba pasa a la cuenta nueva y el acceso por
+    // correo se cierra: de aquí en adelante entra con su usuario.
+    migrateGuestState(guestSession.email, s.username);
+    persistGuestSession(null);
+    persistCachedGuest(guestSession.email, null);
+    onAuthed(s, m);
+  };
+
+  // Al abrir (y al volver la conexión) se confirma el acceso con el
+  // servidor: si el token ya no es válido, se sale solo.
+  useEffect(() => {
+    if (!online) return;
+    let cancelled = false;
+    api
+      .getGuestState({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.guest) {
+          handleExit();
+          return;
+        }
+        handleGuest(res.guest);
+      })
+      .catch(() => {
+        // Sin respuesta: manda el estado guardado en el dispositivo.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guestSession, online]);
+
+  // Mientras se espera un pago (en comprobación o todavía sin
+  // detectar), el estado se vuelve a pedir cada 15 segundos: en cuanto
+  // se confirma, el panel se abre solo para crear el usuario, en ese
+  // momento y sin esperar ningún barrido.
+  useEffect(() => {
+    if (
+      !online ||
+      !guest ||
+      guest.paidActive ||
+      guest.freeForever ||
+      guest.hasAccount
+    )
+      return;
+    const t = window.setInterval(() => {
+      api
+        .getGuestState({
+          email: guestSession.email,
+          guestToken: guestSession.guestToken,
+        })
+        .then((res) => {
+          if (res.guest) handleGuest(res.guest);
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guestSession, online, guest]);
+
+  const access = localGuestAccess(guest);
+
+  if (access?.hasAccount) {
+    return (
+      <div className="mx-auto w-full max-w-md px-4 pt-10 pb-16">
+        <div className="rounded-xl bg-[var(--surface)] p-5">
+          <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase">
+            Ya tienes tu usuario
+          </h1>
+          <p className="mt-2">
+            El correo <strong>{guestSession.email}</strong> ya creó su
+            usuario. Sal y entra con tu nombre de usuario y contraseña en
+            «Ya tengo usuario».
+          </p>
+          <button
+            type="button"
+            onClick={handleExit}
+            className="font-display mt-4 w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            Salir y entrar con mi usuario
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (access && (access.trialActive || access.paidActive)) {
+    const pseudoSession: LocalSession = {
+      token: guestSession.guestToken,
+      username: guestStateKey(guestSession.email),
+    };
+    const guestMembership: NonNullable<Membership> = {
+      priceMxn: access.priceMxn,
+      paymentCardNumber: access.paymentCardNumber,
+      paymentClabe: access.paymentClabe,
+      active: true,
+      activeUntil: access.paidActive ? access.activeUntil : null,
+      isOwner: false,
+      freeForever: access.freeForever,
+      paymentStatus: "",
+      paymentMethod: "",
+      paymentReference: "",
+      payerName: "",
+      paymentDetail: "",
+      paymentReportedAt: null,
+      paymentAmount: null,
+      paymentEmail: "",
+      paymentCodeSentAt: null,
+    };
+    return (
+      <div>
+        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
+          <section
+            aria-label="Tu acceso"
+            className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+          >
+            <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+              {access.canCreateAccount
+                ? "Tu pago está confirmado: crea tu usuario"
+                : access.paidActive
+                  ? "Tu acceso está pagado"
+                  : "Estás en tu prueba gratuita"}
+            </h2>
+            {access.freeForever ? (
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Tu correo está marcado gratis de por vida: crea tu usuario
+                y entras siempre sin pagar.
+              </p>
+            ) : access.paidActive && access.activeUntil ? (
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Tu pago está activo hasta el{" "}
+                {new Date(access.activeUntil).toLocaleDateString("es-MX", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+                . Crea tu usuario para entrar de aquí en adelante con tu
+                nombre y contraseña, sin código.
+              </p>
+            ) : access.trialEndsAt ? (
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Tu prueba gratuita de 24 horas termina el{" "}
+                {fmtDateTime(access.trialEndsAt)}. Pon tus datos en tu
+                evaluación, define tu meta y tu rutina y tu dieta se
+                generan solas. Para seguir después de la prueba, haz tu
+                pago de{" "}
+                {country.code === "MX" ? "$89" : country.priceLabel} al mes
+                aquí mismo y, en cuanto se confirme,
+                podrás crear tu usuario.
+              </p>
+            ) : null}
+            <GuestSteps guest={access} />
+            {access.canCreateAccount &&
+            access.ingresoCodeSentAt &&
+            !access.ingresoVerified ? (
+              <IngresoCodeForm
+                guestSession={guestSession}
+                onGuest={handleGuest}
+              />
+            ) : access.canCreateAccount ? (
+              <CreateAccountForm
+                guestSession={guestSession}
+                onAuthed={handleAuthed}
+              />
+            ) : (
+              <GuestPaymentForms
+                guest={access}
+                guestSession={guestSession}
+                onGuest={handleGuest}
+              />
+            )}
+          </section>
+        </div>
+        <AccountApp
+          key={pseudoSession.username}
+          session={pseudoSession}
+          membership={guestMembership}
+          onLogout={handleExit}
+        />
+      </div>
+    );
+  }
+
+  // Sin prueba activa ni pago vigente: solo la tarjeta de pago.
+  return (
+    <div className="mx-auto w-full max-w-md px-4 pt-6 pb-16">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+          Correo: <strong>{guestSession.email}</strong>
+        </span>
+        <button
+          type="button"
+          onClick={handleExit}
+          className="ml-auto font-semibold text-[var(--dim)] underline"
+        >
+          Salir
+        </button>
+      </div>
+
+      <div className="mt-5 rounded-xl bg-[var(--surface)] p-5">
+        <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase">
+          {access?.canCreateAccount
+            ? "Crea tu usuario"
+            : "Tu prueba terminó"}
+        </h1>
+        {access?.canCreateAccount ? (
+          <>
+            <p className="mt-2">
+              Tu acceso ya está pagado y activo
+              {access.activeUntil
+                ? ` hasta el ${new Date(access.activeUntil).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}`
+                : ""}
+              . Crea tu usuario para entrar de aquí en adelante con tu
+              nombre y contraseña, sin código.
+            </p>
+            <GuestSteps guest={access} />
+            {access.ingresoCodeSentAt && !access.ingresoVerified ? (
+              <IngresoCodeForm
+                guestSession={guestSession}
+                onGuest={handleGuest}
+              />
+            ) : (
+              <CreateAccountForm
+                guestSession={guestSession}
+                onAuthed={handleAuthed}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <p className="mt-2">
+              <strong className="text-xl">
+                {country.code === "MX" ? "$89 al mes" : `${country.priceLabel} al mes`}
+              </strong>{" "}
+              — para seguir
+              usando tu evaluación, tu rutina con videos, tu dieta y tu
+              progreso necesitas el pago activo.
+            </p>
+            {!online && (
+              <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
+                Estás sin internet y tu prueba ya terminó: conéctate para
+                pagar o para comprobar tu pago.
+              </p>
+            )}
+            {access ? (
+              <GuestPaymentForms
+                guest={access}
+                guestSession={guestSession}
+                onGuest={handleGuest}
+              />
+            ) : (
+              <p role="status" className="mt-4 text-sm font-semibold">
+                {online
+                  ? "Cargando el estado de tu acceso…"
+                  : "Estás sin internet y todavía no hay datos de tu acceso guardados en este dispositivo: conéctate para continuar."}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const [uiPrefs, setUiPrefs] = useState(loadUiPrefs);
+  const [theme, setTheme] = useState<AppTheme>(() => loadTheme());
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+  const uiCountry =
+    COUNTRIES.find((c) => c.code === uiPrefs.countryCode) ?? COUNTRIES[0]!;
+  const uiValue = useMemo(
+    () => ({
+      country: uiCountry,
+      lang: uiPrefs.lang,
+      setCountryCode: (code: string) => {
+        const c = COUNTRIES.find((x) => x.code === code);
+        if (!c) return;
+        // Al cambiar de país, la app pasa al idioma de ese país (la
+        // persona puede cambiarlo después con el selector de idioma).
+        persistUiPrefs(code, c.lang);
+        setUiPrefs({ countryCode: code, lang: c.lang });
+      },
+      setLang: (lang: Lang) => {
+        persistUiPrefs(uiPrefs.countryCode, lang);
+        setUiPrefs({ countryCode: uiPrefs.countryCode, lang });
+      },
+      theme,
+      setThemeId: (id: string) => {
+        const t = ALL_THEMES.find((x) => x.id === id);
+        if (t) setTheme(t);
+      },
+    }),
+    [uiCountry, uiPrefs, theme],
+  );
+  const withUi = (node: ReactNode) => (
+    <UiContext.Provider value={uiValue}>{node}</UiContext.Provider>
+  );
+  const [session, setSession] = useState<LocalSession | null>(() => loadSession());
+  const [guestSession, setGuestSession] = useState<GuestSession | null>(() =>
+    loadGuestSession(),
+  );
+  const [membership, setMembership] = useState<Membership>(() => {
+    const s = loadSession();
+    return s ? loadCachedMembership(s.username) : null;
+  });
+  const [renewing, setRenewing] = useState(false);
+  const online = useOnlineStatus();
+
+  // Al abrir (y al volver la conexión) se confirma la sesión con el
+  // servidor: si la sesión ya no es válida, se cierra sola.
+  useEffect(() => {
+    if (!session || !online) return;
+    let cancelled = false;
+    api
+      .getSession({ token: session.token })
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.username) {
+          persistSession(null);
+          setSession(null);
+          setMembership(null);
+          return;
+        }
+        setMembership(res.membership);
+        persistCachedMembership(res.username, res.membership);
+      })
+      .catch(() => {
+        // Sin respuesta: manda el estado guardado en el dispositivo.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, online]);
+
+  // Mientras se espera un pago (en comprobación o todavía sin
+  // detectar), el estado se vuelve a pedir cada 15 segundos: en cuanto
+  // la notificación real del banco o Stripe confirma el pago, la
+  // membresía se activa sola en ese momento y la app se abre sin que
+  // la persona haga nada más ni espere ningún barrido.
+  useEffect(() => {
+    if (
+      !session ||
+      !online ||
+      !membership ||
+      membership.active ||
+      membership.freeForever
+    )
+      return;
+    const t = window.setInterval(() => {
+      api
+        .getSession({ token: session.token })
+        .then((res) => {
+          if (!res.username) return;
+          setMembership(res.membership);
+          persistCachedMembership(res.username, res.membership);
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => window.clearInterval(t);
+  }, [session, online, membership]);
+
+  const handleAuthed = (s: LocalSession, m: Membership) => {
+    // Al entrar con usuario se cierra cualquier acceso por correo que
+    // hubiera en este dispositivo: la cuenta manda.
+    persistGuestSession(null);
+    setGuestSession(null);
+    persistSession(s);
+    persistCachedMembership(s.username, m);
+    setSession(s);
+    setMembership(m);
+  };
+
+  if (!session && guestSession) {
+    return withUi(
+      <GuestRoot
+        key={guestSession.email}
+        guestSession={guestSession}
+        onAuthed={handleAuthed}
+        onExit={() => setGuestSession(null)}
+      />,
+    );
+  }
+
+  if (!session) {
+    return withUi(
+      <LandingView
+        onAuthed={handleAuthed}
+        onGuest={(gs, g) => {
+          persistGuestSession(gs);
+          persistCachedGuest(gs.email, g);
+          setGuestSession(gs);
+        }}
+      />,
+    );
+  }
+
+  const handleLogout = () => {
+    const token = session.token;
+    persistSession(null);
+    setSession(null);
+    setMembership(null);
+    void api.logout({ token }).catch(() => {});
+  };
+
+  const handleMembership = (m: Membership) => {
+    setMembership(m);
+    persistCachedMembership(session.username, m);
+  };
+
+  const access = localAccess(membership);
+  if (!access || !access.active) {
+    return withUi(
+      <MembershipView
+        session={session}
+        membership={access ?? UNKNOWN_ACCESS}
+        onMembership={handleMembership}
+        onLogout={handleLogout}
+      />,
+    );
+  }
+
+  // Renovación anticipada: la persona paga con los mismos métodos
+  // (tarjeta, transferencia u Oxxo) y los 30 días se suman a su
+  // periodo actual en cuanto el pago se detecta, sin perder acceso.
+  if (renewing) {
+    return withUi(
+      <MembershipView
+        session={session}
+        membership={access}
+        onMembership={handleMembership}
+        onLogout={handleLogout}
+        renewal
+        onClose={() => setRenewing(false)}
+      />,
+    );
+  }
+
+  return withUi(
+    <AccountApp
+      key={session.username}
+      session={session}
+      membership={access}
+      onLogout={handleLogout}
+      onRenew={() => setRenewing(true)}
+    />,
+  );
+}
+
+// La app de siempre (hoy, rutina, dieta, evaluación, ejercicios, progreso),
+// ya dentro de una cuenta con la membresía activa (pagada y vigente, o
+// gratis de por vida). Los datos se guardan en el dispositivo (funciona
+// sin internet mientras la membresía esté activa) y se respaldan en el
+// servidor, bajo la cuenta de la sesión.
+function AccountApp({
+  session,
+  membership,
+  onLogout,
+  onRenew,
+}: {
+  session: LocalSession;
+  membership: NonNullable<Membership>;
+  onLogout: () => void;
+  onRenew?: () => void;
+}) {
+  const { lang } = useUi();
+  const [tab, setTab] = useState<Tab>("hoy");
+  // Candado anticopia y anticaptura: el contenido no se puede
+  // seleccionar ni copiar (los campos de texto sí se pueden editar), el
+  // menú contextual queda desactivado sobre el contenido, y cuando la
+  // ventana pierde el foco o la pestaña se oculta —como pasa al abrir
+  // herramientas de captura— el contenido se tapa con el aviso de
+  // contenido protegido. Los videos llevan además marca de agua
+  // visible y el botón de descarga desactivado.
+  const [shielded, setShielded] = useState(false);
+  useEffect(() => {
+    const onVis = () => setShielded(document.hidden);
+    const onBlur = () => setShielded(true);
+    const onFocus = () => setShielded(false);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+  // Vigilante de recordatorios: revisa la hora cada 30 segundos y
+  // avisa cuando toca agua o el ejercicio del día (una vez por aviso y
+  // día), con franja dentro de la app y notificación del sistema si la
+  // persona dio el permiso.
+  const [reminderMsg, setReminderMsg] = useState<string | null>(null);
+  const firedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const check = () => {
+      const s = loadReminders(session.username);
+      const now = new Date();
+      const mins = now.getHours() * 60 + now.getMinutes();
+      const day = localDateKey(now);
+      const fire = (key: string, msg: string) => {
+        const k = `${day}:${key}`;
+        if (firedRef.current.has(k)) return;
+        firedRef.current.add(k);
+        setReminderMsg(msg);
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("Ejercicio y Nutrición", { body: msg });
+          } catch {
+            // La franja dentro de la app ya muestra el aviso.
+          }
+        }
+      };
+      if (s.waterOn && waterMinutes(s).includes(mins)) {
+        fire(`agua-${mins}`, "Es hora de tomar agua: un vaso ahora te ayuda a rendir mejor en el día.");
+      }
+      if (s.exerciseOn) {
+        const [h = 0, m = 0] = s.exerciseTime.split(":").map(Number);
+        if (mins === h * 60 + m) {
+          fire("ejercicio", "Es tu hora de ejercitarte: revisa tu rutina de hoy y a moverte.");
+        }
+      }
+    };
+    check();
+    const id = window.setInterval(check, 30_000);
+    return () => window.clearInterval(id);
+  }, [session.username]);
+  const [initial] = useState(() => loadLocalState(session.username));
+  const [local, setLocal] = useState<LocalState>(initial.state);
+  // "hydrated": ya sabemos que el estado local es el bueno — porque ya
+  // había datos de esta cuenta en este dispositivo, porque ya se trajo lo
+  // guardado en el servidor, o porque la persona ya empezó a capturar aquí.
+  const [hydrated, setHydrated] = useState(initial.stored);
+  const online = useOnlineStatus();
+
+  const profile = local.profile;
+  const metrics = useMemo(
+    () => (profile ? computeMetrics(profile) : null),
+    [profile],
+  );
+
+  // Cada cambio se guarda al momento en este dispositivo.
+  useEffect(() => {
+    if (hydrated) persistLocalState(session.username, local);
+  }, [local, hydrated, session.username]);
+
+  // Primera vez de esta cuenta en este dispositivo: si en el servidor ya
+  // había datos suyos, se traen una sola vez y quedan guardados aquí.
+  useEffect(() => {
+    if (hydrated || !online) return;
+    let cancelled = false;
+    api
+      .getState({ token: session.token })
+      .then((remote) => {
+        if (cancelled) return;
+        if (remote.profile) setLocal(remoteToLocal(remote));
+        setHydrated(true);
+      })
+      .catch(() => {
+        // Sin respuesta: se reintenta cuando vuelva la conexión.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, online, session.token]);
+
+  // Espejo en el servidor: con conexión, una copia del estado queda
+  // guardada bajo la cuenta. Sin internet no pasa nada: el dispositivo
+  // manda y la copia se actualiza cuando vuelva la conexión.
+  useEffect(() => {
+    if (!hydrated || !online) return;
+    const t = window.setTimeout(() => {
+      void api
+        .syncOfflineState({ token: session.token, state: JSON.stringify(local) })
+        .catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [local, hydrated, online, session.token]);
+
+  const update = (fn: (prev: LocalState) => LocalState) => {
+    setHydrated(true);
+    setLocal(fn);
+  };
+  const handleSaveProfile = (args: SaveProfileArgs) =>
+    update((prev) => applySaveProfile(prev, args));
+  const handleDeleteProfile = () => update((prev) => applyDeleteProfile(prev));
+  const handleToggleWorkout = (args: {
+    date: string;
+    dayLabel: string;
+    focus: string;
+  }) => update((prev) => applyToggleWorkout(prev, args));
+  const handleDeleteEvaluation = (id: number) =>
+    update((prev) => applyDeleteEvaluation(prev, id));
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "hoy", label: uiText(lang, "hoy") },
+    { id: "rutina", label: uiText(lang, "rutina") },
+    { id: "metas", label: uiText(lang, "metas") },
+    { id: "dieta", label: uiText(lang, "dieta") },
+    { id: "comida", label: uiText(lang, "comida") },
+    { id: "evaluacion", label: uiText(lang, "evaluacion") },
+    { id: "ejercicios", label: uiText(lang, "ejercicios") },
+    { id: "casa", label: uiText(lang, "casa") },
+    { id: "mujeres", label: uiText(lang, "mujeres") },
+    { id: "jump", label: "Jump" },
+    { id: "pilates", label: "Pilates" },
+    { id: "spinning", label: "Spinning" },
+    { id: "musica", label: uiText(lang, "musica") },
+    { id: "progreso", label: uiText(lang, "progreso") },
+    { id: "personalizar", label: uiText(lang, "personalizar") },
+    { id: "sugerencias", label: "Sugerencias" },
+  ];
+
+  return (
+    <div
+      className="relative mx-auto w-full max-w-5xl px-4 pb-16 select-none sm:px-6 [&_input]:select-text [&_textarea]:select-text"
+      onCopy={(e) => {
+        const t = e.target as HTMLElement;
+        if (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA") e.preventDefault();
+      }}
+      onContextMenu={(e) => {
+        const t = e.target as HTMLElement;
+        if (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA") e.preventDefault();
+      }}
+    >
+      {shielded && (
+        <div
+          role="alert"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-[var(--bg)] px-6 text-center"
+        >
+          <p className="font-display text-3xl font-bold tracking-wide uppercase">
+            Contenido protegido
+          </p>
+          <p className="max-w-sm text-sm text-[var(--dim)]">
+            Las rutinas, dietas, textos y videos de Ejercicio y Nutrición
+            solo se pueden ver dentro de la app: no se pueden copiar,
+            descargar ni capturar. Vuelve a esta ventana para seguir
+            viéndolos.
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-3 text-sm">
+        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+          Cuenta: <strong>{session.username}</strong>
+        </span>
+        {membership.isOwner ? (
+          <span className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[#16181d]">
+            Acceso libre de por vida · Creador
+          </span>
+        ) : membership.freeForever ? (
+          <span className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[#16181d]">
+            Acceso libre de por vida
+          </span>
+        ) : membership.activeUntil ? (
+          <span className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[#16181d]">
+            Membresía activa hasta el{" "}
+            {new Date(membership.activeUntil).toLocaleDateString("es-MX", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={onLogout}
+          className="ml-auto font-semibold text-[var(--dim)] underline"
+        >
+          Cerrar sesión
+        </button>
+      </div>
+      {reminderMsg && (
+        <div
+          role="alert"
+          className="mt-3 flex items-center gap-3 rounded-xl bg-[var(--accent)] px-4 py-3 font-semibold text-[#16181d]"
+        >
+          <span className="flex-1">{reminderMsg}</span>
+          <button
+            type="button"
+            onClick={() => setReminderMsg(null)}
+            aria-label="Cerrar recordatorio"
+            className="rounded-full bg-black/10 px-3 py-1"
+          >
+            Entendido
+          </button>
+        </div>
+      )}
+      {membership.isOwner && <OwnerFreePanel token={session.token} />}
+      {membership.isOwner && <OwnerStatsPanel token={session.token} />}
+      {membership.isOwner && (
+        <OwnerDepositPaymentsPanel token={session.token} />
+      )}
+      {(() => {
+        // Aviso de renovación: 5 días antes de que venza el mes, la
+        // app avisa para renovar a tiempo y no perder el acceso.
+        const daysLeft =
+          membership.activeUntil &&
+          !membership.freeForever &&
+          !membership.isOwner
+            ? Math.ceil(
+                (new Date(membership.activeUntil).getTime() - Date.now()) /
+                  86400000,
+              )
+            : null;
+        if (daysLeft == null || daysLeft < 0 || daysLeft > 5 || !onRenew) return null;
+        return (
+          <div className="mt-3 rounded-xl bg-[var(--accent)] p-4 text-[#16181d]">
+            <p className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+              Tu membresía vence{" "}
+              {daysLeft === 0
+                ? "hoy"
+                : daysLeft === 1
+                  ? "mañana"
+                  : `en ${daysLeft} días`}
+            </p>
+            <p className="mt-1 text-sm">
+              Renueva a tiempo para no perder tu acceso: paga con los
+              mismos métodos de siempre (tarjeta, transferencia u Oxxo) y
+              tu acceso se activa de inmediato, sumando 30 días a tu
+              periodo actual.
+            </p>
+            <button
+              type="button"
+              onClick={onRenew}
+              className="font-display mt-3 rounded-lg bg-[#16181d] px-4 py-2 text-lg font-bold tracking-wide text-white uppercase"
+            >
+              Renovar ahora
+            </button>
+          </div>
+        );
+      })()}
+      {tab !== "mujeres" && (
+        <div className="mt-3">
+          <GuideCard
+            guia={GUIA_MARCO}
+            textoBienvenida="Te recibo en tu entrenamiento. Escucha mi saludo, y en cada ejercicio dale play a mi explicación: te digo la técnica con mi voz, sin que tengas que leer."
+            mostrarAnimo={tab === "progreso"}
+          />
+        </div>
+      )}
+      <nav
+        aria-label={uiText(lang, "secciones")}
+        className="sticky top-0 z-20 -mx-4 overflow-x-auto bg-[var(--bg)]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
+      >
+        <div className="flex gap-2">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`font-display shrink-0 rounded-full px-4 py-1.5 text-lg font-semibold tracking-wide uppercase ${
+                tab === t.id
+                  ? "bg-[var(--text)] text-[var(--bg)]"
+                  : "bg-[var(--surface-alt)] text-[var(--text)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {!online && (
+        <p
+          role="status"
+          className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold"
+        >
+          Estás sin internet: la app sigue funcionando y tus datos están
+          guardados en este dispositivo; se respaldan en tu cuenta cuando
+          vuelva la conexión. Los videos guardados en la app y la música
+          de la app también funcionan sin internet; los videos de YouTube
+          y Spotify necesitan conexión.
+        </p>
+      )}
+
+      {tab === "hoy" && (
+        <HoyView
+          profile={profile}
+          metrics={metrics}
+          logs={local.workoutLogs}
+          onToggle={handleToggleWorkout}
+          goEval={() => setTab("evaluacion")}
+          goRutina={() => setTab("rutina")}
+        />
+      )}
+      {tab === "rutina" && (
+        <RutinaView profile={profile} goEval={() => setTab("evaluacion")} />
+      )}
+      {tab === "metas" && (
+        <MetasView
+          profile={profile}
+          metrics={metrics}
+          goEval={() => setTab("evaluacion")}
+          goRutina={() => setTab("rutina")}
+          goDieta={() => setTab("dieta")}
+        />
+      )}
+      {tab === "dieta" && (
+        <DietaView
+          profile={profile}
+          metrics={metrics}
+          goEval={() => setTab("evaluacion")}
+        />
+      )}
+      {tab === "evaluacion" && (
+        <EvaluacionView
+          profile={profile}
+          metrics={metrics}
+          onSaveProfile={handleSaveProfile}
+          onDeleteProfile={handleDeleteProfile}
+          onSaved={() => setTab("hoy")}
+        />
+      )}
+      {tab === "ejercicios" && <EjerciciosView />}
+      {tab === "casa" && <CasaView />}
+      {tab === "mujeres" && (
+        <MujeresView
+          profile={profile}
+          metrics={metrics}
+          goEval={() => setTab("evaluacion")}
+          goDieta={() => setTab("dieta")}
+        />
+      )}
+      {tab === "comida" && <ComidaView token={session.token} />}
+      {tab === "jump" && <DisciplineView discipline="jump" />}
+      {tab === "pilates" && <DisciplineView discipline="pilates" />}
+      {tab === "spinning" && <DisciplineView discipline="spinning" />}
+      {tab === "musica" && <MusicaView />}
+      {tab === "personalizar" && <PersonalizarView username={session.username} />}
+      {tab === "sugerencias" && (
+        <SugerenciasView token={session.token} isOwner={membership.isOwner} />
+      )}
+      {tab === "progreso" && (
+        <ProgresoView
+          evaluations={local.evaluations}
+          logs={local.workoutLogs}
+          hasProfile={profile != null}
+          onDeleteEvaluation={handleDeleteEvaluation}
+          goEval={() => setTab("evaluacion")}
+        />
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------- Metas --------------------------------- */
+
+// La sección de metas y objetivos: cada meta con su guía completa
+// (cómo se entrena, cómo se come, cómo se organiza la semana y sus
+// consejos) y los ejercicios adecuados para esa meta, con su video y
+// su técnica escrita. La meta de la persona —la que definió en su
+// evaluación— va primero con sus números personales: su rutina y su
+// dieta ya se generan desde esa meta.
+function MetasView({
+  profile,
+  metrics,
+  goEval,
+  goRutina,
+  goDieta,
+}: {
+  profile: Profile | null;
+  metrics: Metrics | null;
+  goEval: () => void;
+  goRutina: () => void;
+  goDieta: () => void;
+}) {
+  const [openGoal, setOpenGoal] = useState<Profile["goal"] | null>(
+    profile?.goal ?? null,
+  );
+
+  // Sin evaluación todavía no hay lugar ni equipo conocidos: los
+  // ejercicios de cada meta se muestran con un perfil general (gym y
+  // casa) y la guía invita a hacer la evaluación para personalizar.
+  const baseProfile = {
+    level: profile?.level ?? ("principiante" as const),
+    place: profile?.place ?? ("ambos" as const),
+    homeEquipment: profile?.homeEquipment ?? null,
+    daysPerWeek: profile?.daysPerWeek ?? 3,
+  };
+
+  return (
+    <div className="space-y-8 pt-2">
+      <div>
+        <SectionTitle>Metas y objetivos</SectionTitle>
+        <p className="mt-1 max-w-prose text-[var(--dim)]">
+          Cada meta se entrena y se come distinto. Aquí tienes la guía de
+          cada una y sus ejercicios adecuados, con técnica escrita y video
+          real en cada ejercicio.
+          Al poner tus datos y definir tu meta en tu evaluación, tu rutina
+          y tu dieta se generan personalizadas para esa meta.
+        </p>
+      </div>
+
+      {profile && metrics ? (
+        <section
+          aria-label="Tu meta actual"
+          className="rounded-xl bg-[var(--surface)] p-5"
+        >
+          <p className="text-sm font-semibold text-[var(--dim)]">
+            Tu meta actual
+          </p>
+          <h3 className="font-display mt-1 text-3xl leading-none font-bold tracking-wide uppercase">
+            {GOAL_GUIDES[profile.goal].title}
+          </h3>
+          <p className="mt-2 max-w-prose">
+            {GOAL_GUIDES[profile.goal].short}. Con tus datos, tu plan es:{" "}
+            <strong>{metrics.targetCalories} kcal al día</strong>,{" "}
+            <strong>{metrics.proteinG} g de proteína</strong>, entrenando{" "}
+            <strong>
+              {profile.daysPerWeek}{" "}
+              {profile.daysPerWeek === 1 ? "día" : "días"} por semana
+            </strong>{" "}
+            en {PLACE_LABELS[profile.place].toLowerCase()}.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={goRutina}
+              className="font-display rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase"
+            >
+              Ver mi rutina de esta meta
+            </button>
+            <button
+              type="button"
+              onClick={goDieta}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+            >
+              Ver mi dieta de esta meta
+            </button>
+            <button
+              type="button"
+              onClick={goEval}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+            >
+              Cambiar mi meta
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Define tu meta"
+          className="rounded-xl bg-[var(--surface)] p-5"
+        >
+          <h3 className="font-display text-3xl leading-none font-bold tracking-wide uppercase">
+            Primero define tu meta
+          </h3>
+          <p className="mt-2 max-w-prose">
+            Haz tu evaluación, elige tu meta y la app te genera tu rutina
+            de ejercicios y tu dieta personalizadas para esa meta, con tus
+            datos. Mientras tanto, revisa aquí la guía de cada meta y sus
+            ejercicios.
+          </p>
+          <button
+            type="button"
+            onClick={goEval}
+            className="font-display mt-4 rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            Hacer mi evaluación y definir mi meta
+          </button>
+        </section>
+      )}
+
+      {GOAL_ORDER.map((goalId) => {
+        const guide = GOAL_GUIDES[goalId];
+        const isOpen = openGoal === goalId;
+        const isMine = profile?.goal === goalId;
+        const exercises = exercisesForGoal(goalId, {
+          ...baseProfile,
+          goal: goalId,
+        });
+        return (
+          <section
+            key={goalId}
+            aria-label={`Guía: ${guide.title}`}
+            className="rounded-xl bg-[var(--surface)] p-5"
+          >
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpenGoal(isOpen ? null : goalId)}
+              className="flex w-full items-start gap-3 text-left"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="font-display block text-3xl leading-none font-bold tracking-wide uppercase">
+                  {guide.title}
+                  {isMine && (
+                    <span className="ml-2 align-middle rounded-full bg-[var(--accent)] px-2.5 py-0.5 font-sans text-xs font-bold text-[#16181d]">
+                      Tu meta
+                    </span>
+                  )}
+                </span>
+                <span className="mt-1 block text-[var(--dim)]">
+                  {guide.short}
+                </span>
+              </span>
+              <span className="font-display shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1 text-base font-bold tracking-wide uppercase">
+                {isOpen ? "Cerrar guía" : "Ver guía"}
+              </span>
+            </button>
+
+            {isOpen && (
+              <div className="mt-4 space-y-5">
+                <p className="max-w-prose">{guide.intro}</p>
+
+                <div>
+                  <h4 className="font-display text-xl font-bold tracking-wide uppercase">
+                    Cómo se entrena
+                  </h4>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5">
+                    {guide.entrenamiento.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <h4 className="font-display text-xl font-bold tracking-wide uppercase">
+                    Cómo se come
+                  </h4>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5">
+                    {guide.alimentacion.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <h4 className="font-display text-xl font-bold tracking-wide uppercase">
+                    Tu semana
+                  </h4>
+                  <p className="mt-2 max-w-prose">{guide.semana}</p>
+                </div>
+
+                <div>
+                  <h4 className="font-display text-xl font-bold tracking-wide uppercase">
+                    Consejos que sí funcionan
+                  </h4>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5">
+                    {guide.consejos.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <h4 className="font-display text-xl font-bold tracking-wide uppercase">
+                    Ejercicios adecuados para esta meta
+                  </h4>
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    {profile
+                      ? "Filtrados para tu lugar y tu equipo, con las series y repeticiones de esta meta. Toca uno para ver su técnica escrita y su video real."
+                      : "Toca un ejercicio para ver su técnica escrita y su video real. Al hacer tu evaluación, esta lista se ajusta a tu lugar y tu equipo."}
+                  </p>
+                  <div className="mt-1">
+                    {exercises.map((re) => (
+                      <ExerciseRow
+                        key={re.exercise.id}
+                        exercise={re.exercise}
+                        prescription={re.prescription}
+                      />
+                    ))}
+                    {exercises.length === 0 && (
+                      <p className="py-4 text-[var(--dim)]">
+                        Con tu lugar y equipo actuales no hay ejercicios de
+                        esta lista: ajusta tu equipo en tu evaluación.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {!isMine && (
+                  <button
+                    type="button"
+                    onClick={goEval}
+                    className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+                  >
+                    {profile
+                      ? "Cambiar mi meta a esta"
+                      : "Definir esta como mi meta"}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------- Hoy ---------------------------------- */
+
+function HoyView({
+  profile,
+  metrics,
+  logs,
+  onToggle,
+  goEval,
+  goRutina,
+}: {
+  profile: Profile | null;
+  metrics: Metrics | null;
+  logs: LocalWorkoutLog[];
+  onToggle: (args: { date: string; dayLabel: string; focus: string }) => void;
+  goEval: () => void;
+  goRutina: () => void;
+}) {
+
+  if (!profile || !metrics) {
+    return (
+      <div className="space-y-8 pt-2">
+        <div className="relative overflow-hidden rounded-xl">
+          <img
+            src={gymImg}
+            alt="Persona haciendo remo con mancuernas en un gimnasio"
+            className="h-64 w-full object-cover sm:h-80"
+          />
+          <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/25 to-transparent p-5">
+            <h1 className="font-display text-4xl leading-none font-bold text-white uppercase sm:text-5xl">
+              Tu rutina, hecha a tu medida
+            </h1>
+            <p className="mt-2 max-w-md text-white/90">
+              Evaluación como la de un nutriólogo —IMC, grasa corporal y
+              calorías— y una rutina personalizada para el gym o para tu casa,
+              con videos reales de los ejercicios y la técnica escrita
+              completa de cada uno.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={goEval}
+          className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Hacer mi evaluación
+        </button>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <figure>
+            <img
+              src={casaImg}
+              alt="Mujer haciendo sentadillas con mancuernas en la sala de su casa"
+              className="h-44 w-full rounded-lg object-cover"
+            />
+            <figcaption className="pt-2 font-semibold">
+              En casa, sin aparatos: con tu peso corporal, mancuernas o bandas.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src={nutriImg}
+              alt="Nutrióloga midiendo una manzana con cinta métrica durante una consulta"
+              className="h-44 w-full rounded-lg object-cover"
+            />
+            <figcaption className="pt-2 font-semibold">
+              El mismo proceso de evaluación que sigue un nutriólogo, paso a
+              paso.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    );
+  }
+
+  const routine = buildRoutine(profile);
+  const todayIdx = weekdayIndex(new Date());
+  const todayKey = localDateKey(new Date());
+  const todayDay = routine.find((d) => d.weekday === todayIdx) ?? null;
+  const doneToday = logs.some((l) => l.date === todayKey);
+  const nextDay = routine.find((d) => d.weekday > todayIdx) ?? routine[0] ?? null;
+
+  return (
+    <div className="space-y-8 pt-2">
+      <header>
+        <p className="text-[var(--dim)]">
+          {new Date().toLocaleDateString("es-MX", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
+        </p>
+        <h1 className="font-display text-4xl leading-none font-bold uppercase">
+          Hola, {profile.name.split(" ")[0]}
+        </h1>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            IMC <strong>{metrics.bmi}</strong> · {BMI_LABELS[metrics.bmiCategory]}
+          </span>
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            Meta: <strong>{GOAL_LABELS[profile.goal]}</strong>
+          </span>
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            <strong>{metrics.targetCalories}</strong> kcal al día
+          </span>
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            {PLACE_LABELS[profile.place]} · {profile.daysPerWeek}{" "}
+            {profile.daysPerWeek === 1 ? "día" : "días"} por semana
+          </span>
+        </div>
+      </header>
+
+      {todayDay ? (
+        <section aria-label="Rutina de hoy">
+          <SectionTitle>Hoy toca: {todayDay.focus}</SectionTitle>
+          <p className="mt-1 text-[var(--dim)]">
+            Toca un ejercicio para ver la técnica paso a paso y su video
+            real.
+          </p>
+          <div className="mt-2">
+            {todayDay.exercises.map((re) => (
+              <ExerciseRow
+                key={re.exercise.id}
+                exercise={re.exercise}
+                prescription={re.prescription}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onToggle({
+                date: todayKey,
+                dayLabel: todayDay.dayLabel,
+                focus: todayDay.focus,
+              })
+            }
+            className={`font-display mt-4 w-full rounded-lg py-3 text-2xl font-bold tracking-wide uppercase ${
+              doneToday
+                ? "bg-[var(--surface-alt)] text-[var(--text)]"
+                : "bg-[var(--accent)] text-[#16181d]"
+            }`}
+          >
+            {doneToday
+              ? "✓ Entrenamiento hecho (desmarcar)"
+              : "Marcar entrenamiento hecho"}
+          </button>
+        </section>
+      ) : (
+        <section aria-label="Día de descanso">
+          <SectionTitle>Hoy toca descansar</SectionTitle>
+          <p className="mt-1 max-w-prose text-[var(--dim)]">
+            El descanso también es parte del plan: el músculo se repara y crece
+            entre sesiones.{" "}
+            {nextDay && (
+              <>
+                Tu próximo entrenamiento es el{" "}
+                <strong className="text-[var(--text)]">
+                  {nextDay.dayLabel.toLowerCase()}
+                </strong>
+                : {nextDay.focus.toLowerCase()}.
+              </>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={goRutina}
+            className="mt-4 rounded-lg bg-[var(--surface-alt)] px-5 py-2.5 font-semibold"
+          >
+            Ver mi semana completa
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------- Rutina --------------------------------- */
+
+function RutinaView({
+  profile,
+  goEval,
+}: {
+  profile: Profile | null;
+  goEval: () => void;
+}) {
+  if (!profile) {
+    return (
+      <div className="space-y-4 pt-6">
+        <SectionTitle>Mi rutina</SectionTitle>
+        <p className="max-w-prose text-[var(--dim)]">
+          Tu rutina se arma con tus datos: objetivo, nivel, dónde entrenas y
+          cuántos días puedes entrenar. Primero haz tu evaluación.
+        </p>
+        <button
+          type="button"
+          onClick={goEval}
+          className="font-display rounded-lg bg-[var(--accent)] px-6 py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Hacer mi evaluación
+        </button>
+      </div>
+    );
+  }
+  const routine = buildRoutine(profile);
+  const todayIdx = weekdayIndex(new Date());
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>Mi rutina semanal</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Generada según tu evaluación: {GOAL_LABELS[profile.goal].toLowerCase()},
+          nivel {LEVEL_LABELS[profile.level].toLowerCase()},{" "}
+          {PLACE_LABELS[profile.place].toLowerCase()}, {profile.daysPerWeek}{" "}
+          {profile.daysPerWeek === 1 ? "día" : "días"} por semana. Si un día no
+          puedes, muévelo: lo importante es completar la semana.
+        </p>
+      </div>
+      {routine.map((day) => (
+        <RoutineDayBlock
+          key={day.weekday}
+          day={day}
+          isToday={day.weekday === todayIdx}
+        />
+      ))}
+    </div>
+  );
+}
+
+function RoutineDayBlock({ day, isToday }: { day: RoutineDay; isToday: boolean }) {
+  const [open, setOpen] = useState(isToday);
+  return (
+    <section
+      className={`rounded-lg border p-4 ${
+        isToday
+          ? "border-[var(--accent-ink)] bg-[var(--surface)]"
+          : "border-[var(--border)] bg-[var(--surface)]"
+      }`}
+      aria-label={`Rutina del ${day.dayLabel}`}
+    >
+      <button
+        type="button"
+        className="flex w-full items-baseline gap-3 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="font-display text-2xl font-bold tracking-wide uppercase">
+          {day.dayLabel}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[var(--dim)]">{day.focus}</span>
+        {isToday && (
+          <span className="shrink-0 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-bold text-[#16181d]">
+            HOY
+          </span>
+        )}
+        <span aria-hidden className="text-[var(--dim)]">
+          {open ? "−" : "+"}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-1">
+          {day.exercises.map((re) => (
+            <ExerciseRow
+              key={re.exercise.id}
+              exercise={re.exercise}
+              prescription={re.prescription}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* --------------------------------- Dieta --------------------------------- */
+
+// La dieta se genera con los datos de la evaluación: el IMC y su categoría,
+// las calorías según la meta y la proteína diaria. Se recalcula sola cada
+// vez que la persona actualiza su evaluación.
+function DietaView({
+  profile,
+  metrics,
+  goEval,
+}: {
+  profile: Profile | null;
+  metrics: Metrics | null;
+  goEval: () => void;
+}) {
+  if (!profile || !metrics) {
+    return (
+      <div className="space-y-4 pt-6">
+        <SectionTitle>Mi dieta</SectionTitle>
+        <p className="max-w-prose text-[var(--dim)]">
+          Tu dieta se genera con los datos de tu evaluación: tu IMC, tus
+          calorías según tu meta y tu proteína diaria. Primero haz tu
+          evaluación.
+        </p>
+        <button
+          type="button"
+          onClick={goEval}
+          className="font-display rounded-lg bg-[var(--accent)] px-6 py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Hacer mi evaluación
+        </button>
+      </div>
+    );
+  }
+  const diet = buildDiet(profile, metrics);
+  return (
+    <div className="space-y-8 pt-2">
+      <div>
+        <SectionTitle>Mi dieta</SectionTitle>
+        <p className="mt-1 max-w-prose text-[var(--dim)]">
+          Generada con tu evaluación: IMC {metrics.bmi} (
+          {BMI_LABELS[metrics.bmiCategory].toLowerCase()}), meta de{" "}
+          {GOAL_LABELS[profile.goal].toLowerCase()} y {metrics.targetCalories}{" "}
+          kcal al día. Si actualizas tu peso o tu meta en la evaluación, la
+          dieta se recalcula sola.
+        </p>
+        <button
+          type="button"
+          onClick={() => downloadDietPdf(profile, metrics)}
+          className="font-display mt-4 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Descargar mi dieta en PDF
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat
+          label="Calorías al día"
+          value={`${diet.calories} kcal`}
+          hint={GOAL_LABELS[profile.goal]}
+        />
+        <Stat
+          label="Proteína"
+          value={`${diet.proteinG} g`}
+          hint="Repartida en las 5 comidas"
+        />
+        <Stat
+          label="Carbohidratos"
+          value={`${diet.carbsG} g`}
+          hint="El resto de tu energía del día"
+        />
+        <Stat
+          label="Grasas"
+          value={`${diet.fatG} g`}
+          hint="Prefiere aguacate, nueces y aceites vegetales"
+        />
+      </div>
+
+      <p className="max-w-prose rounded-lg bg-[var(--surface)] p-4">
+        <strong>Según tu IMC: </strong>
+        {diet.bmiNote}
+      </p>
+
+      <section aria-label="Menú de ejemplo del día">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Tu día, comida por comida
+        </h3>
+        <p className="mt-1 text-[var(--dim)]">
+          Agua simple en el día: unos {diet.waterLiters} litros. Cada comida
+          trae opciones para variar; las porciones ya están ajustadas a tus
+          calorías.
+        </p>
+        <div className="mt-4 space-y-4">
+          {diet.meals.map((meal) => (
+            <article key={meal.name} className="rounded-lg bg-[var(--surface)] p-4">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h4 className="font-display text-2xl font-semibold tracking-wide">
+                  {meal.name}
+                </h4>
+                <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-sm">
+                  ≈ {meal.calories} kcal · {meal.proteinG} g de proteína
+                </span>
+              </div>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5">
+                {meal.options.map((o) => (
+                  <li key={o}>{o}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Consejos para tu dieta">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Para que funcione
+        </h3>
+        <ul className="mt-3 list-disc space-y-2 pl-5">
+          {diet.tips.map((t) => (
+            <li key={t} className="max-w-prose">
+              {t}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------ Evaluación ------------------------------- */
+
+function BmiScale({ bmi }: { bmi: number }) {
+  const pct = Math.min(100, Math.max(0, (bmi / 40) * 100));
+  return (
+    <div aria-label={`Tu IMC es ${bmi}`} className="pt-1">
+      <div className="relative flex h-3 overflow-hidden rounded-full">
+        <div style={{ width: "46.25%", background: "#7fb2d9" }} />
+        <div style={{ width: "16.25%", background: "#8bc34a" }} />
+        <div style={{ width: "12.5%", background: "#f2b234" }} />
+        <div style={{ width: "25%", background: "#e4572e" }} />
+      </div>
+      <div
+        className="relative h-0"
+        aria-hidden
+      >
+        <div
+          className="absolute -top-4 h-5 w-1 -translate-x-1/2 rounded bg-[var(--text)]"
+          style={{ left: `${pct}%` }}
+        />
+      </div>
+      <div className="mt-2 flex justify-between text-xs text-[var(--dim)]">
+        <span>Bajo peso &lt;18.5</span>
+        <span>Normal 18.5–24.9</span>
+        <span>Sobrepeso 25–29.9</span>
+        <span>Obesidad ≥30</span>
+      </div>
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-lg bg-[var(--surface)] p-4">
+      <p className="text-sm text-[var(--dim)]">{label}</p>
+      <p className="font-display text-4xl font-bold">{value}</p>
+      {hint && <p className="mt-1 text-sm text-[var(--dim)]">{hint}</p>}
+    </div>
+  );
+}
+
+function EvaluacionView({
+  profile,
+  metrics,
+  onSaveProfile,
+  onDeleteProfile,
+  onSaved,
+}: {
+  profile: Profile | null;
+  metrics: Metrics | null;
+  onSaveProfile: (args: SaveProfileArgs) => void;
+  onDeleteProfile: () => void;
+  onSaved: () => void;
+}) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const steps: { title: string; body: string; yours?: string }[] = [
+    {
+      title: "1. Historia clínica y hábitos",
+      body: "El nutriólogo empieza preguntando: antecedentes de salud, medicamentos, horarios, cómo comes hoy, cuánto te mueves y qué quieres lograr. Sin esta foto completa, cualquier plan es adivinar.",
+      yours: profile
+        ? `Tu objetivo declarado: ${GOAL_LABELS[profile.goal].toLowerCase()}, entrenando ${profile.daysPerWeek} ${profile.daysPerWeek === 1 ? "día" : "días"} por semana ${PLACE_LABELS[profile.place].toLowerCase()}.`
+        : undefined,
+    },
+    {
+      title: "2. Peso y estatura",
+      body: "Se pesa sin zapatos y con ropa ligera, y se mide la estatura. Son los dos datos base de casi todo lo demás.",
+      yours: profile
+        ? `Tus datos: ${profile.weightKg} kg y ${profile.heightCm} cm.`
+        : undefined,
+    },
+    {
+      title: "3. Índice de masa corporal (IMC)",
+      body: "IMC = peso (kg) ÷ estatura (m)². La OMS lo clasifica: bajo peso menos de 18.5, normal 18.5–24.9, sobrepeso 25–29.9 y obesidad desde 30. Es un primer filtro, no un diagnóstico: no distingue músculo de grasa, por eso sigue el paso 4.",
+      yours: metrics
+        ? `Tu IMC: ${metrics.bmi} (${BMI_LABELS[metrics.bmiCategory].toLowerCase()}). Para tu estatura, el rango de peso normal es ${metrics.healthyWeightMinKg}–${metrics.healthyWeightMaxKg} kg.`
+        : undefined,
+    },
+    {
+      title: "4. Composición corporal",
+      body: "Para saber cuánto de tu peso es grasa y cuánto músculo se usan pliegues, bioimpedancia o la cinta métrica. Aquí se estima tu % de grasa con el método de la Marina de EE. UU., que usa cuello, cintura (y cadera en mujeres).",
+      yours: metrics
+        ? metrics.bodyFatPct != null
+          ? `Tu grasa corporal estimada: ${metrics.bodyFatPct}% (unos ${metrics.fatMassKg} kg de grasa y ${metrics.leanMassKg} kg de masa magra).`
+          : "Agrega tus medidas de cuello y cintura (y cadera si eres mujer) en el formulario para calcularla."
+        : undefined,
+    },
+    {
+      title: "5. Gasto de energía",
+      body: "Se calcula tu metabolismo basal (lo que quemas en reposo) con la fórmula de Mifflin-St Jeor y se multiplica por tu nivel de actividad para obtener tus calorías de mantenimiento (TDEE).",
+      yours: metrics
+        ? `Tu metabolismo basal: ${metrics.bmr} kcal. Tu gasto total estimado: ${metrics.tdee} kcal al día.`
+        : undefined,
+    },
+    {
+      title: "6. Plan y seguimiento",
+      body: "Con todo lo anterior se fijan las calorías según tu objetivo (un déficit moderado para bajar grasa, un superávit ligero para ganar músculo) y la proteína diaria, que protege el músculo. Después se revisa cada cierto tiempo: pesarse y medirse de nuevo y ajustar.",
+      yours: metrics
+        ? `Tu meta diaria: ${metrics.targetCalories} kcal y ${metrics.proteinG} g de proteína. Tu rutina de la semana ya está armada con estos datos, y tu dieta también: revísala en la pestaña «Mi dieta».`
+        : undefined,
+    },
+  ];
+
+  return (
+    <div className="space-y-10 pt-2">
+      {profile && metrics && (
+        <section aria-label="Resultados de tu evaluación">
+          <SectionTitle>Tus resultados</SectionTitle>
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="col-span-2 rounded-lg bg-[var(--surface)] p-4">
+              <p className="text-sm text-[var(--dim)]">Índice de masa corporal</p>
+              <p className="font-display text-6xl leading-none font-bold">
+                {metrics.bmi}
+                <span className="ml-2 align-middle text-xl font-semibold text-[var(--accent-ink)]">
+                  {BMI_LABELS[metrics.bmiCategory]}
+                </span>
+              </p>
+              <div className="mt-3">
+                <BmiScale bmi={metrics.bmi} />
+              </div>
+            </div>
+            <Stat
+              label="Grasa corporal estimada"
+              value={metrics.bodyFatPct != null ? `${metrics.bodyFatPct}%` : "—"}
+              hint={
+                metrics.bodyFatPct != null
+                  ? `${metrics.fatMassKg} kg de grasa · ${metrics.leanMassKg} kg de masa magra`
+                  : "Faltan medidas de cinta (cuello y cintura)"
+              }
+            />
+            <Stat
+              label="Peso normal para tu estatura"
+              value={`${metrics.healthyWeightMinKg}–${metrics.healthyWeightMaxKg} kg`}
+              hint={`Hoy pesas ${profile.weightKg} kg`}
+            />
+            <Stat
+              label="Metabolismo basal (TMB)"
+              value={`${metrics.bmr} kcal`}
+              hint="Lo que tu cuerpo quema en reposo"
+            />
+            <Stat
+              label="Gasto total (TDEE)"
+              value={`${metrics.tdee} kcal`}
+              hint="Tus calorías de mantenimiento al día"
+            />
+            <Stat
+              label="Calorías según tu meta"
+              value={`${metrics.targetCalories} kcal`}
+              hint={GOAL_LABELS[profile.goal]}
+            />
+            <Stat
+              label="Proteína diaria"
+              value={`${metrics.proteinG} g`}
+              hint="Repartida en tus comidas del día"
+            />
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Cómo evalúa un nutriólogo">
+        <div className="relative overflow-hidden rounded-xl">
+          <img
+            src={nutriImg}
+            alt="Nutrióloga en consulta midiendo una manzana con cinta métrica"
+            className="h-44 w-full object-cover sm:h-56"
+          />
+          <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 to-transparent p-5">
+            <h2 className="font-display text-3xl font-semibold tracking-wide text-white uppercase">
+              Así evalúa un nutriólogo
+            </h2>
+          </div>
+        </div>
+        <div className="mt-4 space-y-4">
+          {steps.map((s) => (
+            <article
+              key={s.title}
+              className="rounded-lg bg-[var(--surface)] p-4"
+            >
+              <h3 className="font-display text-2xl font-semibold tracking-wide">
+                {s.title}
+              </h3>
+              <p className="mt-1 max-w-prose">{s.body}</p>
+              {s.yours && (
+                <p className="mt-2 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm">
+                  <strong>En tu caso: </strong>
+                  {s.yours}
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-[var(--dim)]">
+          Todo lo de esta página son estimaciones educativas hechas con las
+          fórmulas estándar. No sustituyen la valoración de un nutriólogo o un
+          médico, sobre todo si tienes alguna condición de salud.
+        </p>
+      </section>
+
+      <ProfileForm
+        key={profile ? `${profile.id}-${profile.updatedAt}` : "nuevo"}
+        profile={profile}
+        onSave={onSaveProfile}
+        onSaved={onSaved}
+      />
+
+      {profile && (
+        <section aria-label="Borrar mis datos" className="border-t border-[var(--border)] pt-6">
+          {confirmDelete ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="font-semibold">
+                ¿Borrar tu perfil, tu historial y tus entrenamientos?
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteProfile();
+                  setConfirmDelete(false);
+                }}
+                className="rounded-lg bg-[var(--accent-2)] px-4 py-2 font-semibold text-white"
+              >
+                Sí, borrar todo
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 font-semibold"
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="font-semibold text-[var(--accent-2)] underline"
+            >
+              Borrar mi perfil y mis datos
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function parseNum(v: string): number | null {
+  const n = Number(v.replace(",", "."));
+  return v.trim() === "" || Number.isNaN(n) ? null : n;
+}
+
+function ProfileForm({
+  profile,
+  onSave,
+  onSaved,
+}: {
+  profile: Profile | null;
+  onSave: (args: SaveProfileArgs) => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(profile?.name ?? "");
+  const [sex, setSex] = useState<Profile["sex"]>(profile?.sex ?? "masculino");
+  const [age, setAge] = useState(profile ? String(profile.age) : "");
+  const [weight, setWeight] = useState(profile ? String(profile.weightKg) : "");
+  const [height, setHeight] = useState(profile ? String(profile.heightCm) : "");
+  const [waist, setWaist] = useState(profile?.waistCm != null ? String(profile.waistCm) : "");
+  const [neck, setNeck] = useState(profile?.neckCm != null ? String(profile.neckCm) : "");
+  const [hip, setHip] = useState(profile?.hipCm != null ? String(profile.hipCm) : "");
+  const [goal, setGoal] = useState<Profile["goal"]>(profile?.goal ?? "bajar_grasa");
+  const [level, setLevel] = useState<Profile["level"]>(profile?.level ?? "principiante");
+  const [place, setPlace] = useState<Profile["place"]>(profile?.place ?? "gym");
+  const [homeEq, setHomeEq] = useState<NonNullable<Profile["homeEquipment"]>>(
+    profile?.homeEquipment ?? "ninguno",
+  );
+  const [days, setDays] = useState(profile?.daysPerWeek ?? 3);
+  const [error, setError] = useState<string | null>(null);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const ageN = parseNum(age);
+    const weightN = parseNum(weight);
+    const heightN = parseNum(height);
+    if (name.trim() === "") return setError("Escribe tu nombre.");
+    if (ageN == null || ageN < 10 || ageN > 100)
+      return setError("La edad debe estar entre 10 y 100 años.");
+    if (weightN == null || weightN < 25 || weightN > 350)
+      return setError("El peso debe estar entre 25 y 350 kg.");
+    if (heightN == null || heightN < 100 || heightN > 250)
+      return setError("La estatura debe estar entre 100 y 250 cm.");
+    const waistN = parseNum(waist);
+    const neckN = parseNum(neck);
+    const hipN = parseNum(hip);
+    if (waistN != null && (waistN < 40 || waistN > 250))
+      return setError("La cintura debe estar entre 40 y 250 cm.");
+    if (neckN != null && (neckN < 20 || neckN > 80))
+      return setError("El cuello debe estar entre 20 y 80 cm.");
+    if (hipN != null && (hipN < 50 || hipN > 250))
+      return setError("La cadera debe estar entre 50 y 250 cm.");
+    setError(null);
+    onSave({
+      name: name.trim(),
+      sex,
+      age: Math.round(ageN),
+      weightKg: weightN,
+      heightCm: heightN,
+      waistCm: waistN,
+      neckCm: neckN,
+      hipCm: hipN,
+      goal,
+      level,
+      place,
+      homeEquipment: place === "gym" ? null : homeEq,
+      daysPerWeek: days,
+      today: localDateKey(new Date()),
+    });
+    onSaved();
+  }
+
+  return (
+    <section aria-label="Formulario de evaluación">
+      <SectionTitle>{profile ? "Actualizar mi evaluación" : "Tu evaluación"}</SectionTitle>
+      <p className="mt-1 max-w-prose text-[var(--dim)]">
+        Con estos datos se calcula tu IMC, tu grasa corporal y tus calorías, y
+        se arman tu rutina y tu dieta. Las medidas con cinta son opcionales,
+        pero sin ellas no se puede estimar tu % de grasa. Tus datos se guardan
+        en tu cuenta, en el servidor, y también en este dispositivo para que
+        puedas usar la app aunque no tengas internet.
+      </p>
+      <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Nombre">
+          <input
+            {...FIELDS.saveProfile.name}
+            className={inputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Tu nombre"
+            autoComplete="name"
+          />
+        </Field>
+        <Field label="Sexo">
+          <select
+            className={inputCls}
+            value={sex}
+            onChange={(e) => setSex(e.target.value as Profile["sex"])}
+          >
+            <option value="masculino">Masculino</option>
+            <option value="femenino">Femenino</option>
+          </select>
+        </Field>
+        <Field label="Edad (años)">
+          <input
+            {...FIELDS.saveProfile.age}
+            className={inputCls}
+            inputMode="numeric"
+            value={age}
+            onChange={(e) => setAge(e.target.value)}
+            placeholder="35"
+          />
+        </Field>
+        <Field label="Peso (kg)">
+          <input
+            {...FIELDS.saveProfile.weightKg}
+            className={inputCls}
+            inputMode="decimal"
+            value={weight}
+            onChange={(e) => setWeight(e.target.value)}
+            placeholder="82.5"
+          />
+        </Field>
+        <Field label="Estatura (cm)">
+          <input
+            {...FIELDS.saveProfile.heightCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={height}
+            onChange={(e) => setHeight(e.target.value)}
+            placeholder="175"
+          />
+        </Field>
+        <Field label="Cintura (cm, opcional)" hint="A la altura del ombligo, sin apretar la cinta.">
+          <input
+            {...FIELDS.saveProfile.waistCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={waist}
+            onChange={(e) => setWaist(e.target.value)}
+            placeholder="90"
+          />
+        </Field>
+        <Field label="Cuello (cm, opcional)" hint="Justo debajo de la nuez de Adán.">
+          <input
+            {...FIELDS.saveProfile.neckCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={neck}
+            onChange={(e) => setNeck(e.target.value)}
+            placeholder="38"
+          />
+        </Field>
+        <Field
+          label="Cadera (cm, opcional)"
+          hint={sex === "femenino" ? "Necesaria para estimar tu % de grasa: mídela en la parte más ancha." : "En hombres no se usa para el % de grasa."}
+        >
+          <input
+            {...FIELDS.saveProfile.hipCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={hip}
+            onChange={(e) => setHip(e.target.value)}
+            placeholder="100"
+          />
+        </Field>
+        <Field label="¿Cuál es tu objetivo?">
+          <select
+            className={inputCls}
+            value={goal}
+            onChange={(e) => setGoal(e.target.value as Profile["goal"])}
+          >
+            <option value="bajar_grasa">Bajar grasa</option>
+            <option value="ganar_musculo">Ganar músculo</option>
+            <option value="mantenerse">Mantenerme en forma</option>
+          </select>
+        </Field>
+        <Field label="Tu nivel">
+          <select
+            className={inputCls}
+            value={level}
+            onChange={(e) => setLevel(e.target.value as Profile["level"])}
+          >
+            <option value="principiante">Principiante (menos de 6 meses)</option>
+            <option value="intermedio">Intermedio (6 meses a 2 años)</option>
+            <option value="avanzado">Avanzado (más de 2 años)</option>
+          </select>
+        </Field>
+        <Field label="¿Dónde vas a entrenar?">
+          <select
+            className={inputCls}
+            value={place}
+            onChange={(e) => setPlace(e.target.value as Profile["place"])}
+          >
+            <option value="gym">En el gym</option>
+            <option value="casa">En casa</option>
+            <option value="ambos">Gym y casa</option>
+          </select>
+        </Field>
+        {place !== "gym" && (
+          <Field label="¿Qué tienes en casa?">
+            <select
+              className={inputCls}
+              value={homeEq}
+              onChange={(e) =>
+                setHomeEq(e.target.value as NonNullable<Profile["homeEquipment"]>)
+              }
+            >
+              <option value="ninguno">Nada, solo mi peso corporal</option>
+              <option value="mancuernas">Mancuernas</option>
+              <option value="bandas">Bandas elásticas</option>
+              <option value="mancuernas_bandas">Mancuernas y bandas</option>
+            </select>
+          </Field>
+        )}
+        <Field label="¿Cuántos días por semana puedes entrenar?">
+          <select
+            className={inputCls}
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+          >
+            {[1, 2, 3, 4, 5, 6].map((d) => (
+              <option key={d} value={d}>
+                {d} {d === 1 ? "día" : "días"}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {error && (
+          <p role="alert" className="font-semibold text-[var(--accent-2)] sm:col-span-2">
+            {error}
+          </p>
+        )}
+        <div className="sm:col-span-2">
+          <button
+            type="submit"
+            className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            {profile ? "Guardar y recalcular" : "Calcular y crear mi rutina"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/* ------------------------------ Ejercicios ------------------------------- */
+
+const GROUPS: ("Todos" | MuscleGroup)[] = [
+  "Todos",
+  "Piernas",
+  "Glúteos",
+  "Pecho",
+  "Espalda",
+  "Hombros",
+  "Brazos",
+  "Abdomen",
+];
+
+function EjerciciosView() {
+  const [placeFilter, setPlaceFilter] = useState<"todos" | "gym" | "casa">("todos");
+  const [group, setGroup] = useState<(typeof GROUPS)[number]>("Todos");
+  const [purpose, setPurpose] = useState<Purpose | "todos">("todos");
+
+  const filtered = useMemo(
+    () =>
+      EXERCISES.filter((e) => {
+        if (e.discipline) return false;
+        if (placeFilter === "gym" && e.place === "casa") return false;
+        if (placeFilter === "gym" && e.place !== "gym" && e.place !== "ambos") return false;
+        if (placeFilter === "casa" && e.place === "gym") return false;
+        if (group !== "Todos" && e.group !== group) return false;
+        if (purpose !== "todos" && !purposesOf(e).includes(purpose)) return false;
+        return true;
+      }),
+    [placeFilter, group, purpose],
+  );
+
+  return (
+    <div className="space-y-5 pt-2">
+      <div>
+        <SectionTitle>Biblioteca de ejercicios</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Cada ejercicio con su propósito, los pasos de la técnica, su
+          temporizador y el error más común; y con video real de cada
+          ejercicio, que se ve aquí mismo, sin salir de la app: guardado
+          en la app (sin internet) cuando hay grabación con licencia libre
+          y reproducido desde YouTube en los demás. Filtra por propósito,
+          por dónde entrenas o por grupo muscular.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por propósito">
+        <button
+          type="button"
+          aria-pressed={purpose === "todos"}
+          onClick={() => setPurpose("todos")}
+          className={`rounded-full px-4 py-1.5 font-semibold ${
+            purpose === "todos"
+              ? "bg-[var(--text)] text-[var(--bg)]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Todos los propósitos
+        </button>
+        {PURPOSE_ORDER.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={purpose === p}
+            onClick={() => setPurpose(p)}
+            className={`rounded-full px-4 py-1.5 font-semibold ${
+              purpose === p
+                ? "bg-[var(--text)] text-[var(--bg)]"
+                : "bg-[var(--surface-alt)]"
+            }`}
+          >
+            {PURPOSE_LABELS[p]}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por lugar">
+        {(
+          [
+            ["todos", "Todos"],
+            ["gym", "Gym"],
+            ["casa", "Casa"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={placeFilter === id}
+            onClick={() => setPlaceFilter(id)}
+            className={`rounded-full px-4 py-1.5 font-semibold ${
+              placeFilter === id
+                ? "bg-[var(--text)] text-[var(--bg)]"
+                : "bg-[var(--surface-alt)]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por grupo muscular">
+        {GROUPS.map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={group === g}
+            onClick={() => setGroup(g)}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              group === g
+                ? "bg-[var(--accent)] text-[#16181d]"
+                : "bg-[var(--surface-alt)]"
+            }`}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+      <div>
+        {filtered.map((e) => (
+          <div key={e.id} className="border-b border-[var(--border)]">
+            <ExerciseRow exercise={e} />
+            <p className="-mt-2 pb-1 text-xs text-[var(--dim)]">
+              {e.group} ·{" "}
+              {e.place === "gym" ? "Gym" : e.place === "casa" ? "Casa" : "Gym y casa"} ·{" "}
+              {e.equipment.map((eq) => EQUIPMENT_LABELS[eq]).join(" + ")}
+              {purposesOf(e).length > 0 &&
+                ` · ${purposesOf(e)
+                  .map((p) => PURPOSE_LABELS[p])
+                  .join(", ")}`}
+            </p>
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <p className="py-6 text-[var(--dim)]">
+            No hay ejercicios con ese filtro todavía.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------- Progreso -------------------------------- */
+
+function ProgresoView({
+  evaluations,
+  logs,
+  hasProfile,
+  onDeleteEvaluation,
+  goEval,
+}: {
+  evaluations: LocalState["evaluations"];
+  logs: LocalWorkoutLog[];
+  hasProfile: boolean;
+  onDeleteEvaluation: (id: number) => void;
+  goEval: () => void;
+}) {
+
+  if (!hasProfile) {
+    return (
+      <div className="space-y-4 pt-6">
+        <SectionTitle>Progreso</SectionTitle>
+        <p className="max-w-prose text-[var(--dim)]">
+          Aquí verás cómo cambian tu peso y tu IMC con cada evaluación, y los
+          entrenamientos que vas completando. Primero haz tu evaluación.
+        </p>
+        <button
+          type="button"
+          onClick={goEval}
+          className="font-display rounded-lg bg-[var(--accent)] px-6 py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Hacer mi evaluación
+        </button>
+      </div>
+    );
+  }
+
+  const chartData = evaluations.map((e) => ({
+    fecha: fmtDate(e.date),
+    Peso: e.weightKg,
+    IMC: e.bmi,
+  }));
+  const first = evaluations[0];
+  const last = evaluations[evaluations.length - 1];
+  const weightDelta =
+    first && last && evaluations.length > 1
+      ? Math.round((last.weightKg - first.weightKg) * 10) / 10
+      : null;
+
+  return (
+    <div className="space-y-8 pt-2">
+      <section aria-label="Gráfica de progreso">
+        <SectionTitle>Tu progreso</SectionTitle>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            Entrenamientos completados: <strong>{logs.length}</strong>
+          </span>
+          {weightDelta != null && (
+            <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+              Cambio de peso:{" "}
+              <strong>
+                {weightDelta > 0 ? "+" : ""}
+                {weightDelta} kg
+              </strong>{" "}
+              desde tu primera evaluación
+            </span>
+          )}
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            Evaluaciones guardadas: <strong>{evaluations.length}</strong>
+          </span>
+        </div>
+        {chartData.length >= 2 ? (
+          <div className="mt-4 h-64 w-full rounded-lg bg-[var(--surface)] p-3">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="fecha" tick={{ fontSize: 12 }} />
+                <YAxis
+                  yAxisId="peso"
+                  domain={["auto", "auto"]}
+                  tick={{ fontSize: 12 }}
+                  label={{ value: "kg", position: "insideTopLeft", fontSize: 12 }}
+                />
+                <YAxis
+                  yAxisId="imc"
+                  orientation="right"
+                  domain={["auto", "auto"]}
+                  tick={{ fontSize: 12 }}
+                />
+                <Tooltip />
+                <Line
+                  yAxisId="peso"
+                  type="monotone"
+                  dataKey="Peso"
+                  stroke="#4c6b00"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                  unit=" kg"
+                />
+                <Line
+                  yAxisId="imc"
+                  type="monotone"
+                  dataKey="IMC"
+                  stroke="#e4572e"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+            <p className="pt-1 text-xs text-[var(--dim)]">
+              Línea verde: peso en kg (eje izquierdo). Línea naranja: IMC (eje
+              derecho).
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 max-w-prose text-[var(--dim)]">
+            La gráfica aparece cuando tengas dos evaluaciones. Vuelve a pesarte
+            y actualiza tu evaluación en unos días para ver tu avance.
+          </p>
+        )}
+      </section>
+
+      <section aria-label="Historial de evaluaciones">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Historial de evaluaciones
+        </h3>
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {[...evaluations].reverse().map((e) => (
+            <div key={e.id} className="flex items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{fmtDate(e.date)}</p>
+                <p className="text-sm text-[var(--dim)]">
+                  {e.weightKg} kg · IMC {e.bmi}
+                  {e.bodyFatPct != null ? ` · Grasa ${e.bodyFatPct}%` : ""} ·{" "}
+                  {e.targetCalories} kcal · {e.proteinG} g proteína
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={`Borrar evaluación del ${fmtDate(e.date)}`}
+                onClick={() => onDeleteEvaluation(e.id)}
+                className="shrink-0 rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-semibold"
+              >
+                Borrar
+              </button>
+            </div>
+          ))}
+          {evaluations.length === 0 && (
+            <p className="py-4 text-[var(--dim)]">Aún no hay evaluaciones guardadas.</p>
+          )}
+        </div>
+      </section>
+
+      <section aria-label="Entrenamientos completados">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Entrenamientos completados
+        </h3>
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {logs.slice(0, 12).map((l) => (
+            <p key={l.id} className="py-2.5">
+              <span className="font-semibold">{fmtDate(l.date)}</span>{" "}
+              <span className="text-[var(--dim)]">
+                · {l.dayLabel} — {l.focus}
+              </span>
+            </p>
+          ))}
+          {logs.length === 0 && (
+            <p className="py-4 text-[var(--dim)]">
+              Todavía no marcas ningún entrenamiento. En la pestaña “Hoy” puedes
+              marcar el de hoy cuando lo termines.
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

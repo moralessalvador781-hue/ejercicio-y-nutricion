@@ -1,0 +1,1 @@
+ALTER TABLE memberships ADD COLUMN free_forever INTEGER NOT NULL DEFAULT 0;

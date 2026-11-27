@@ -1,0 +1,265 @@
+// Servidor Node normal de Ejercicio y Nutrición (fuera de Muse).
+//
+// Rutas:
+//  POST /actions                  {action, args} -> la misma superficie
+//                                 de acciones que usaba el cliente con
+//                                 el SDK de Muse, ahora sobre HTTP.
+//  POST /webhooks/stripe          Webhook FIRMADO de Stripe: activa la
+//                                 membresía/el periodo del invitado en
+//                                 cuanto un pago de tarjeta u Oxxo se
+//                                 completa (verificación por firma).
+//  POST /webhooks/bank-notification
+//                                 Avisos reales del banco (depósito /
+//                                 transferencia SPEI) reenviados con el
+//                                 secreto BANK_WEBHOOK_SECRET; quedan
+//                                 guardados y la revisión de 10
+//                                 minutos los cruza (detection.ts).
+//  GET  /api/cron/sweep           Revisión de pagos inmediata,
+//                                 protegida por CRON_SECRET (o
+//                                 INTERNAL_ACTION_SECRET): es el
+//                                 objetivo del pinger externo
+//                                 (UptimeRobot / cron-job.org) para
+//                                 mantener Render despierto y correr
+//                                 el barrido aunque el proceso duerma.
+//  GET  /media/*                  Medios (videos, música, audios):
+//                                 redirige a una URL firmada de
+//                                 Backblaze B2 (bucket privado) o,
+//                                 sin B2, sirve el archivo local de
+//                                 MEDIA_LOCAL_DIR (respaldo Render).
+//  GET  /health                   Para el health check de Render.
+//  GET  /*                        El cliente compilado (client/dist).
+//
+// Al arrancar se programa la revisión de pagos cada 10 minutos
+// DENTRO de este proceso (payments-sweep.ts): sin cron externo.
+import express from "express";
+import { timingSafeEqual } from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { actions } from "./actions.js";
+import { db, schema } from "./db.js";
+import { runPaymentSweep, startPaymentSweep } from "./payments-sweep.js";
+import { activateStripePayment } from "./services/detection.js";
+import { storageConfigured, presignedMediaUrl } from "./services/media.js";
+import { markStripePaymentPaid, stripe } from "./services/stripe.js";
+const app = express();
+const PORT = Number(process.env.PORT ?? 8080);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const clientDistCandidates = [
+    path.resolve(here, "../../client/dist"),
+    path.resolve(here, "../../../../client/dist"),
+];
+const clientDist = clientDistCandidates.find((p) => existsSync(p)) ?? clientDistCandidates[0];
+function secretMatches(given, expected) {
+    if (!given || !expected)
+        return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+}
+/* ------------------------- Webhook de Stripe ------------------------- */
+// Necesita el cuerpo CRUDO para verificar la firma: va ANTES del
+// parser JSON general.
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (req, res) => {
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET ?? "";
+    if (!stripe || !webhookSecret) {
+        res.status(503).json({ error: "Stripe no está configurado." });
+        return;
+    }
+    let event;
+    try {
+        event = stripe.webhooks.constructEvent(req.body, req.header("stripe-signature") ?? "", webhookSecret);
+    }
+    catch {
+        res.status(400).json({ error: "Firma del webhook no válida." });
+        return;
+    }
+    try {
+        if (event.type === "checkout.session.completed" ||
+            event.type === "checkout.session.async_payment_succeeded") {
+            const session = event.data.object;
+            // Oxxo: el pago en efectivo se confirma con async_payment_succeeded
+            // (puede tardar horas); tarjeta llega en completed ya pagada.
+            if (session.payment_status === "paid" || event.type.endsWith("async_payment_succeeded")) {
+                const row = await markStripePaymentPaid({
+                    sessionId: session.id,
+                    paymentIntentId: typeof session.payment_intent === "string"
+                        ? session.payment_intent
+                        : undefined,
+                });
+                if (row) {
+                    await activateStripePayment(row, row.kind === "oxxo"
+                        ? "Pago en Oxxo confirmado en Stripe (webhook)."
+                        : "Pago con tarjeta confirmado en Stripe (webhook).");
+                }
+            }
+        }
+        else if (event.type === "payment_intent.succeeded") {
+            const pi = event.data.object;
+            const row = await markStripePaymentPaid({ paymentIntentId: pi.id });
+            if (row) {
+                await activateStripePayment(row, "Pago confirmado en Stripe (webhook).");
+            }
+        }
+        res.json({ received: true });
+    }
+    catch (err) {
+        console.error("[stripe webhook]", err);
+        // 200 igual: Stripe reintenta los !=2xx y la revisión de 10
+        // minutos recoge lo que este intento no pudo activar.
+        res.json({ received: true, warning: "activation deferred to sweep" });
+    }
+});
+/* --------------------- Webhook de avisos del banco --------------------- */
+// Vía verificable para depósitos/transferencias SIN banco conectado:
+// el aviso real del banco llega al correo del dueño; un reenviador
+// (filtro de Gmail + Pipedream/Make, o similar) extrae monto,
+// concepto, remitente y referencia y hace este POST con el secreto.
+// Sin el secreto correcto, el aviso no se guarda ni confirma nada.
+app.post("/webhooks/bank-notification", express.json({ limit: "64kb" }), async (req, res) => {
+    if (!secretMatches(req.header("x-bank-webhook-secret"), process.env.BANK_WEBHOOK_SECRET)) {
+        res.status(401).json({ error: "Secreto no válido." });
+        return;
+    }
+    const body = (req.body ?? {});
+    const amount = Number(body.amountMxn ?? body.amount ?? NaN);
+    if (!Number.isFinite(amount) || amount <= 0) {
+        res.status(400).json({ error: "Falta el monto del abono (amountMxn)." });
+        return;
+    }
+    await db.insert(schema.bankNotifications).values({
+        amountMxn: amount,
+        concept: String(body.concept ?? "").slice(0, 300),
+        senderName: String(body.senderName ?? body.sender ?? "").slice(0, 200),
+        bankReference: String(body.reference ?? body.bankReference ?? "").slice(0, 200),
+        raw: JSON.stringify(body).slice(0, 4000),
+    });
+    // El cruce con miembros/invitados lo hace la revisión de 10
+    // minutos (y los disparadores al entrar/comprobar).
+    res.json({ saved: true });
+});
+/* ------------------------------ Acciones ------------------------------ */
+app.use(express.json({ limit: "12mb" }));
+app.post("/actions", async (req, res) => {
+    const body = (req.body ?? {});
+    const name = body.action ?? "";
+    const handler = actions[name];
+    if (!handler) {
+        res.status(404).json({ error: `Acción desconocida: ${name}` });
+        return;
+    }
+    const internal = secretMatches(req.header("x-internal-key") ?? undefined, process.env.INTERNAL_ACTION_SECRET ?? process.env.BANK_WEBHOOK_SECRET);
+    try {
+        const result = await handler((body.args ?? {}), { internal });
+        res.json(result ?? {});
+    }
+    catch (err) {
+        res.status(400).json({
+            error: err instanceof Error ? err.message : "Algo salió mal. Inténtalo de nuevo.",
+        });
+    }
+});
+app.get("/health", (_req, res) => {
+    res.json({ ok: true, app: "ejercicio-y-nutricion" });
+});
+/* ---------------- Revisión de pagos por pinger externo ---------------- */
+// GET /api/cron/sweep — corre la revisión de pagos (Stripe + avisos
+// de banco) EN ESE MOMENTO y responde ok. Es el objetivo del pinger
+// externo gratuito: UptimeRobot (cada 5 min) o cron-job.org (cada
+// 10 min) pegan aquí para mantener Render despierto y para que el
+// barrido corra aunque el proceso se haya dormido. El setInterval
+// interno de 10 minutos (payments-sweep.ts) se queda como está.
+// Protección: encabezado x-cron-secret o parámetro ?key= con el
+// valor de CRON_SECRET (si no está definido, INTERNAL_ACTION_SECRET).
+// UptimeRobot gratis no puede mandar encabezados: usar ?key=.
+// OJO: con ?key= el secreto va en la URL — solo dárselo al pinger.
+app.get("/api/cron/sweep", async (req, res) => {
+    const secret = process.env.CRON_SECRET ?? process.env.INTERNAL_ACTION_SECRET ?? "";
+    const given = req.header("x-cron-secret") ??
+        (typeof req.query.key === "string" ? req.query.key : undefined);
+    if (!secretMatches(given, secret)) {
+        res.status(401).json({ error: "Secreto no válido." });
+        return;
+    }
+    try {
+        const r = await runPaymentSweep();
+        res.json({ ok: true, ...r });
+    }
+    catch (err) {
+        console.error("[cron sweep]", err);
+        res.status(500).json({
+            ok: false,
+            error: "La revisión de pagos falló; se reintentará en el siguiente barrido.",
+        });
+    }
+});
+/* ------------------------------ Medios ------------------------------ */
+// GET /media/assets/... — los medios NO viajan en el bundle del
+// cliente: el plugin de Vite (client/vite.config.ts) los resuelve a
+// /media/... (MEDIA_BASE_URL, por defecto mismo origen).
+//  1. Con almacenamiento configurado (Neon Object Storage o B2):
+//     redirige (302) a una URL firmada del bucket privado (24 h).
+//     El video/música se descarga desde el almacenamiento, no desde
+//     Render: el ancho de banda de Render (5 GB/mes) no se quema.
+//  2. Sin almacenamiento pero con los archivos en MEDIA_LOCAL_DIR
+//     (por defecto ./media): los sirve directos desde disco
+//     (respaldo Render).
+//  3. Sin ninguno: 503, sin romperse.
+const mediaLocalDir = process.env.MEDIA_LOCAL_DIR ?? path.resolve(here, "../../media");
+app.get("/media/*", async (req, res) => {
+    const key = req.params[0] ?? "";
+    const clean = key.replace(/^\/+/, "");
+    if (!clean.startsWith("assets/") ||
+        clean.includes("..") ||
+        clean.includes("\\")) {
+        res.status(404).json({ error: "Medio no encontrado." });
+        return;
+    }
+    if (storageConfigured()) {
+        try {
+            const url = await presignedMediaUrl(clean);
+            if (url) {
+                res.redirect(url);
+                return;
+            }
+        }
+        catch (err) {
+            console.error("[media] No se pudo firmar la URL del medio:", err);
+        }
+    }
+    const localPath = path.join(mediaLocalDir, clean);
+    if (existsSync(localPath)) {
+        res.sendFile(localPath);
+        return;
+    }
+    res.status(503).json({
+        error: "Medio no disponible: el almacenamiento de videos no está configurado en el servidor.",
+    });
+});
+/* ------------------------------- Cliente ------------------------------- */
+if (existsSync(clientDist)) {
+    app.use(express.static(clientDist, {
+        maxAge: "1h",
+        setHeaders(res, filePath) {
+            // Los medios NO se sirven desde aquí (van por /media/* con
+            // URLs firmadas de B2, o desde el disco local como respaldo);
+            // esto es solo el cascarón de la app.
+            if (filePath.endsWith("index.html"))
+                res.setHeader("Cache-Control", "no-cache");
+        },
+    }));
+    app.get("*", (_req, res) => {
+        res.sendFile(path.join(clientDist, "index.html"));
+    });
+}
+else {
+    app.get("/", (_req, res) => {
+        res
+            .status(503)
+            .send("El cliente todavía no está compilado (npm run build).");
+    });
+}
+app.listen(PORT, () => {
+    console.log(`Ejercicio y Nutrición escuchando en :${PORT}`);
+    startPaymentSweep();
+});
