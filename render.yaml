@@ -14,7 +14,10 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm run build
+    # Instala también las devDependencies (vite, typescript): con
+    # NODE_ENV=production npm las poda y la construcción falla con
+    # "vite: not found" (salida 127).
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
     envVars:
