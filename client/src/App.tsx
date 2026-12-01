@@ -1011,7 +1011,7 @@ function LandingView({
           Prueba 24 h gratis.
           <br />
           {country.code === "MX"
-            ? "Pago por depósito o transferencia. Sin tarjeta."
+            ? "Pago por transferencia a la CLABE."
             : "Paga con tarjeta por Stripe o transferencia internacional."}
         </p>
       </div>
@@ -1233,7 +1233,6 @@ function MembershipView({
   const online = useOnlineStatus();
   const { country } = useUi();
   const [email, setEmail] = useState("");
-  const [oxxoEmail, setOxxoEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1289,23 +1288,6 @@ function MembershipView({
         "Comprobando tu pago en este momento. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
       );
     });
-
-  const submitOxxo = () => {
-    if (oxxoEmail.trim() === "") {
-      setError("Escribe el correo al que quieres que llegue tu vale de Oxxo.");
-      return;
-    }
-    void run("oxxo", async () => {
-      const res = await api.requestOxxoPayment({
-        token: session.token,
-        email: oxxoEmail.trim(),
-      });
-      onMembership(res.membership);
-      setNotice(
-        "Tu vale de Oxxo va en camino a tu correo: al abrir el enlace verás tu referencia con código de barras para pagar en efectivo en cualquier Oxxo. Cuando el pago se refleje (tarda unas horas), tu membresía se activa sola y te llega tu código de confirmación a ese correo.",
-      );
-    });
-  };
 
   const submitCodeRequest = (e: FormEvent) => {
     e.preventDefault();
@@ -1476,58 +1458,17 @@ function MembershipView({
         {country.code === "MX" ? (
           <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
             <p>
-              <strong>Depósito</strong> al número de tarjeta:{" "}
-              <strong className="tracking-wide">
-                {membership.paymentCardNumber || "—"}
-              </strong>
-            </p>
-            <p>
               <strong>Transferencia</strong> a la CLABE:{" "}
               <strong className="tracking-wide">
                 {membership.paymentClabe || "—"}
               </strong>
             </p>
-            {!membership.paymentCardNumber && (
-              <p>Conéctate a internet para ver los datos de cobro.</p>
-            )}
             <p className="font-semibold">
               Al pagar, escribe tu nombre de usuario (
               {session.username}) en el concepto o referencia de la
               transferencia: así el servidor detecta tu pago solo, sin que
               reportes nada.
             </p>
-            <div className="border-t border-[var(--border)] pt-3">
-              <p>
-                <strong>O pago en efectivo en Oxxo:</strong> te enviamos a
-                tu correo el enlace de tu vale con tu referencia y código
-                de barras; pagas en cualquier Oxxo y, cuando el pago se
-                refleje (tarda unas horas), tu membresía se activa sola y
-                te llega tu código de confirmación a ese correo. La
-                comisión de Oxxo la pagas tú, por encima de los $89, para
-                que lleguen íntegros.
-              </p>
-              <div className="mt-2 space-y-2">
-                <Field label="Correo para tu vale de Oxxo">
-                  <input
-                    {...FIELDS.requestOxxoPayment.email}
-                    type="email"
-                    className={inputCls}
-                    value={oxxoEmail}
-                    onChange={(e) => setOxxoEmail(e.target.value)}
-                    placeholder="nombre@correo.com"
-                    autoComplete="email"
-                  />
-                </Field>
-                <button
-                  type="button"
-                  disabled={busy !== null || !online}
-                  onClick={submitOxxo}
-                  className="font-display w-full rounded-lg bg-[var(--surface)] py-2.5 text-xl font-bold tracking-wide uppercase disabled:opacity-60"
-                >
-                  {busy === "oxxo" ? "Generando…" : "Pagar en Oxxo"}
-                </button>
-              </div>
-            </div>
           </div>
         ) : (
           <IntlPaymentPanel
@@ -4051,18 +3992,6 @@ function GuestPaymentForms({
       );
     });
 
-  const submitOxxo = () =>
-    void run("oxxo", async () => {
-      const res = await api.requestGuestOxxoPayment({
-        email: guestSession.email,
-        guestToken: guestSession.guestToken,
-      });
-      onGuest(res.guest);
-      setNotice(
-        "Tu vale de Oxxo va en camino a tu correo: al abrir el enlace verás tu referencia con código de barras para pagar en efectivo en cualquier Oxxo. Cuando el pago se refleje (tarda unas horas), se detecta solo y te llega tu código de confirmación para crear tu usuario.",
-      );
-    });
-
   const submitCodeRequest = () =>
     void run("code-request", async () => {
       const res = await api.requestGuestPaymentCode({
@@ -4166,43 +4095,15 @@ function GuestPaymentForms({
 
       {country.code === "MX" ? (
         <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
-          <p>
-            <strong>Depósito</strong> al número de tarjeta:{" "}
-            <strong className="tracking-wide">
-              {guest.paymentCardNumber || "—"}
-            </strong>
-          </p>
-          <p>
-            <strong>Transferencia</strong> a la CLABE:{" "}
-            <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
-          </p>
-          {!guest.paymentCardNumber && (
-            <p>Conéctate a internet para ver los datos de cobro.</p>
-          )}
+            <p>
+              <strong>Transferencia</strong> a la CLABE:{" "}
+              <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
+            </p>
           <p className="font-semibold">
             Al pagar, escribe tu correo ({guestSession.email}) en el
             concepto o referencia de la transferencia: así el servidor
             detecta tu pago solo, sin que reportes nada.
           </p>
-          <div className="border-t border-[var(--border)] pt-3">
-            <p>
-              <strong>O pago en efectivo en Oxxo:</strong> te enviamos a
-              tu correo el enlace de tu vale con tu referencia y código
-              de barras; pagas en cualquier Oxxo y, cuando el pago se
-              refleje (tarda unas horas), se detecta solo y te llega tu
-              código de confirmación para crear tu usuario. La comisión
-              de Oxxo la pagas tú, por encima de los $89, para que
-              lleguen íntegros.
-            </p>
-            <button
-              type="button"
-              disabled={busy !== null || !online}
-              onClick={submitOxxo}
-              className="font-display mt-2 w-full rounded-lg bg-[var(--surface)] py-2.5 text-xl font-bold tracking-wide uppercase disabled:opacity-60"
-            >
-              {busy === "oxxo" ? "Generando…" : "Pagar en Oxxo"}
-            </button>
-          </div>
         </div>
       ) : (
         <IntlPaymentPanel
@@ -5142,10 +5043,9 @@ function AccountApp({
                   : `en ${daysLeft} días`}
             </p>
             <p className="mt-1 text-sm">
-              Renueva a tiempo para no perder tu acceso: paga con los
-              mismos métodos de siempre (tarjeta, transferencia u Oxxo) y
-              tu acceso se activa de inmediato, sumando 30 días a tu
-              periodo actual.
+              Renueva a tiempo para no perder tu acceso: paga por
+              transferencia a la CLABE y tu acceso se activa de inmediato,
+              sumando 30 días a tu periodo actual.
             </p>
             <button
               type="button"
