@@ -186,6 +186,26 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
     for (const option of meal.options) bullet(blocks, option);
   }
 
+  section(blocks, "Arma tu plato");
+  paragraph(
+    blocks,
+    "¿No te gusta el menú del día? Arma tu plato con lo que tengas: elige una opción de cada grupo. Todas las opciones de un grupo valen parecido, así que cualquier combinación te sirve.",
+  );
+  diet.plateRule.forEach((step, i) =>
+    paragraph(blocks, `${i + 1}. ${step}`),
+  );
+  paragraph(blocks, diet.plateExtra);
+  for (const group of diet.foodGroups) {
+    blocks.push({
+      text: group.name,
+      size: 12,
+      bold: true,
+      gapBefore: 12,
+    });
+    paragraph(blocks, group.blurb, { color: [0.42, 0.45, 0.42] });
+    for (const option of group.options) bullet(blocks, option);
+  }
+
   section(blocks, "Para que funcione");
   // Las notas por condición ya van en "Tus datos para esta dieta": aquí
   // no se repiten.

@@ -37,6 +37,12 @@ export interface DietMeal {
   options: string[];
 }
 
+export interface FoodGroup {
+  name: string;
+  blurb: string;
+  options: string[];
+}
+
 export interface DietPlan {
   calories: number;
   proteinG: number;
@@ -49,6 +55,12 @@ export interface DietPlan {
   // Notas por condición de salud y medicamentos: van dentro de `tips`
   // y el PDF las muestra también en la sección de datos de la dieta.
   conditionNotes: string[];
+  // Arma tu plato: grupos de alimentos con opciones que valen parecido
+  // entre sí, para que la persona elija libremente. La regla del plato
+  // en 3 pasos y la línea extra se muestran con los grupos.
+  foodGroups: FoodGroup[];
+  plateRule: string[];
+  plateExtra: string;
 }
 
 const MEAL_SPLITS: Record<number, { name: string; pct: number }[]> = {
@@ -314,6 +326,123 @@ function mealOptions(
   }
 }
 
+/* ------------------------- Arma tu plato ------------------------- */
+// Grupos de alimentos con opciones que valen parecido entre sí
+// (equivalentes): la persona elige una opción de cada grupo y arma su
+// plato en la comida y en la cena. Lenguaje sencillo, medidas caseras
+// (taza, pieza, cucharada, puño) y porciones aproximadas. Las opciones
+// se filtran igual que el menú (alergias, lo que no come, condiciones)
+// y con presupuesto económico las proteínas baratas van primero.
+
+export const PLATE_RULE: string[] = [
+  "Medio plato de verduras.",
+  "Un cuarto de proteína.",
+  "Un cuarto de carbohidratos.",
+];
+export const PLATE_EXTRA =
+  "Suma 1 fruta al día y 1 grasa buena por comida.";
+
+// Cuando un grupo se queda sin opciones tras filtrar (p. ej. Lácteos
+// con alergia a la lactosa), se intenta con estas alternativas seguras
+// antes de dejar la línea genérica.
+const GROUP_FALLBACKS: Record<string, string[]> = {
+  Lácteos: ["1 vaso de bebida de soya", "1 taza de yogur de soya"],
+};
+const GROUP_EMPTY_LINE =
+  "Elige otra opción de este grupo que sí puedas comer.";
+
+function foodGroupOptions(
+  profile: LocalProfile,
+  mainMealProteinG: number,
+): FoodGroup[] {
+  // La porción de proteína es la de una comida principal: se escala con
+  // la proteína del usuario, con la misma lógica de gramos del menú
+  // (pollo/pescado/res cocidos ≈ 30 g de proteína por cada 100 g).
+  const prot = proteinGrams(mainMealProteinG);
+  const eggs = Math.min(4, Math.max(2, Math.round(mainMealProteinG / 12)));
+  const defs: { name: string; blurb: string; options: string[] }[] = [
+    {
+      name: "Proteínas",
+      blurb:
+        "Te ayudan a mantener y crear músculo. Elige una en cada comida principal.",
+      options: [
+        `Pechuga de pollo a la plancha, ${prot} g`,
+        `Pescado a la plancha o al horno, ${prot} g`,
+        `Carne de res magra a la plancha, ${prot} g`,
+        `${eggs} huevos cocidos o revueltos`,
+      ],
+    },
+    {
+      name: "Carbohidratos",
+      blurb:
+        "Te dan energía para el día. Elige uno en cada comida principal.",
+      options: [
+        "1 taza de arroz cocido",
+        "2 tortillas de maíz",
+        "1 papa cocida mediana",
+        "2 rebanadas de pan integral",
+      ],
+    },
+    {
+      name: "Verduras",
+      blurb:
+        "Llenan el plato sin muchas calorías: come las que quieras.",
+      options: [
+        "1 taza de ensalada verde (lechuga, jitomate y pepino)",
+        "1 taza de verduras cocidas (calabaza, zanahoria y brócoli)",
+        "1 taza de nopales con jitomate y cebolla",
+        "1 taza de sopa de verduras",
+      ],
+    },
+    {
+      name: "Frutas",
+      blurb:
+        "El postre natural: 1 o 2 piezas al día, mejor entera que en jugo.",
+      options: [
+        "1 pieza de manzana o pera",
+        "1 plátano",
+        "1 taza de papaya o melón en cubos",
+        "1 naranja o 2 mandarinas",
+      ],
+    },
+    {
+      name: "Grasas buenas",
+      blurb:
+        "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+      options: [
+        "1 cucharada de aceite de oliva",
+        "¼ de aguacate",
+        "1 puñado de nueces o almendras (30 g)",
+        "1 cucharada de crema de cacahuate",
+      ],
+    },
+    {
+      name: "Lácteos",
+      blurb: "Aportan proteína y calcio. Elige uno al día.",
+      options: [
+        "1 vaso de leche (240 ml)",
+        "1 taza de yogur natural sin azúcar",
+        "30 g de queso panela (2 rebanadas delgadas)",
+        "½ taza de queso cottage",
+      ],
+    },
+  ];
+  const blocked = blockedKeywords(profile);
+  return defs.map((d) => {
+    let options = d.options.filter((o) => isSafe(o, blocked));
+    if (options.length === 0 && GROUP_FALLBACKS[d.name]) {
+      options = GROUP_FALLBACKS[d.name].filter((o) => isSafe(o, blocked));
+    }
+    if (options.length === 0) {
+      options = [GROUP_EMPTY_LINE];
+    }
+    if (d.name === "Proteínas" && profile.budget === "economico") {
+      options = cheapFirst(options);
+    }
+    return { name: d.name, blurb: d.blurb, options };
+  });
+}
+
 const BMI_NOTES: Record<Metrics["bmiCategory"], string> = {
   bajo_peso:
     "Tu IMC está en bajo peso: el plan suma un superávit moderado sobre tu gasto diario y reparte la comida en 5 tiempos para que sea más fácil comer lo suficiente. Prioriza alimentos con energía y proteína en cada comida (huevo, leche, queso, aguacate, crema de cacahuate) y no te saltes las colaciones.",
@@ -366,6 +495,15 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
 
   const conditionNotes = buildConditionNotes(profile);
 
+  // Arma tu plato: la porción de proteína es la de la comida principal
+  // (la del menú), para que los grupos valgan lo mismo que el menú.
+  const mainMeal =
+    meals.find((m) => m.name === "Comida") ?? meals[0];
+  const foodGroups = foodGroupOptions(
+    profile,
+    mainMeal ? mainMeal.proteinG : Math.round(proteinG / 3),
+  );
+
   const tips: string[] = [
     `Reparte la proteína del día entre las ${mealCount} comidas: así se aprovecha mejor para mantener y crear músculo.`,
     "En comida y cena, llena la mitad del plato con verduras, un cuarto con proteína y un cuarto con cereales o leguminosas (el método del plato).",
@@ -395,5 +533,8 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     meals,
     tips,
     conditionNotes,
+    foodGroups,
+    plateRule: PLATE_RULE,
+    plateExtra: PLATE_EXTRA,
   };
 }

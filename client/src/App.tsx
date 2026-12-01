@@ -5801,6 +5801,45 @@ function DietaView({
         </div>
       </section>
 
+      <section aria-label="Arma tu plato">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Arma tu plato
+        </h3>
+        <p className="mt-1 max-w-prose text-[var(--dim)]">
+          ¿No te gusta el menú del día? Arma tu plato con lo que tengas:
+          elige una opción de cada grupo. Todas las opciones de un grupo
+          valen parecido, así que cualquier combinación te sirve.
+        </p>
+        <ol className="mt-3 list-decimal space-y-1 pl-5">
+          {diet.plateRule.map((step) => (
+            <li key={step} className="max-w-prose">
+              {step}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-2 max-w-prose text-[var(--dim)]">
+          {diet.plateExtra}
+        </p>
+        <div className="mt-4 space-y-4">
+          {diet.foodGroups.map((group) => (
+            <article
+              key={group.name}
+              className="rounded-lg bg-[var(--surface)] p-4"
+            >
+              <h4 className="font-display text-2xl font-semibold tracking-wide">
+                {group.name}
+              </h4>
+              <p className="mt-1 text-[var(--dim)]">{group.blurb}</p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5">
+                {group.options.map((o) => (
+                  <li key={o}>{o}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section aria-label="Consejos para tu dieta">
         <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
           Para que funcione
