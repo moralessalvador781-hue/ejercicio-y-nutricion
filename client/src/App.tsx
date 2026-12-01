@@ -941,15 +941,49 @@ function LandingView({
         <img
           src={gymImg}
           alt="Persona haciendo remo con mancuernas en un gimnasio"
-          className="h-44 w-full object-cover"
+          className="h-64 w-full object-cover"
         />
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/25 to-transparent p-5">
+          <span className="mb-2 self-start rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold tracking-wide text-[#16181d] uppercase">
+            Prueba 24 h gratis
+          </span>
           <h1 className="font-display text-4xl leading-none font-bold text-white uppercase">
             Ejercicio y Nutrición
           </h1>
           <p className="mt-1 text-white/90">
             Tu evaluación, tu rutina y tu dieta, según tu meta.
           </p>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[13px] leading-snug font-semibold">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-[18px] w-[18px] shrink-0"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.5 2.5M16.5 16.5L19 19M19 5l-2.5 2.5M7.5 16.5L5 19"/></svg>
+          Rutina personalizada para gym y casa
+        </div>
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[13px] leading-snug font-semibold">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-[18px] w-[18px] shrink-0"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+          Dieta en PDF según tu IMC
+        </div>
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[13px] leading-snug font-semibold">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-[18px] w-[18px] shrink-0"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
+          Videos reales, también sin internet
+        </div>
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[13px] leading-snug font-semibold">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-[18px] w-[18px] shrink-0"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="var(--accent-ink)"/></svg>
+          Metas con guía y temporizador
+        </div>
+      </div>
+
+      <div className="mt-3 rounded-xl bg-[#16181d] p-4">
+        <p className="font-display text-xl font-bold tracking-wide text-[var(--accent)] uppercase">
+          Si te pasa esto, aquí se resuelve
+        </p>
+        <div className="mt-1 divide-y divide-white/15 text-sm leading-snug text-white">
+          <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin tiempo?</strong> Entrena en casa, a tu hora.</p>
+          <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin internet?</strong> Videos descargados dentro de la app.</p>
+          <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin saber qué comer?</strong> Dieta lista según tus metas.</p>
+          <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin saber por dónde empezar?</strong> Te evaluamos y te guiamos paso a paso.</p>
         </div>
       </div>
 
@@ -966,6 +1000,20 @@ function LandingView({
             Stripe o por transferencia internacional.
           </p>
         )}
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+        <p className="font-display text-3xl leading-none font-bold">
+          {country.priceLabel}
+          <span className="font-sans text-base font-semibold"> /mes</span>
+        </p>
+        <p className="text-right text-[13px] leading-snug text-[var(--dim)]">
+          Prueba 24 h gratis.
+          <br />
+          {country.code === "MX"
+            ? "Pago por depósito o transferencia. Sin tarjeta."
+            : "Paga con tarjeta por Stripe o transferencia internacional."}
+        </p>
       </div>
 
       <div
@@ -1009,24 +1057,24 @@ function LandingView({
 
       {mode === "codigo" && (
         <div className="mt-5">
-          <p className="text-sm text-[var(--dim)]">
-            Para empezar se te pide tu correo electrónico: ahí se te envía
-            tu <strong className="text-[var(--text)]">código de acceso</strong>{" "}
-            para entrar a tu{" "}
-            <strong className="text-[var(--text)]">prueba gratuita de 24 horas</strong>{" "}
-            (ese código es solo para entrar a la prueba, no es un código de
-            pago). Al escribirlo empieza tu prueba: pones tus datos, defines
-            tu meta y se te generan tu rutina y tu dieta. Ya dentro, haz tu
-            pago de $89 al mes por depósito o transferencia poniendo tu
-            correo en el concepto y pulsa{" "}
-            <strong className="text-[var(--text)]">«Comprobar mi pago»</strong>:
-            la app busca tu pago en ese momento. Solo cuando tu pago ya
-            esté detectado y confirmado, el servidor te manda a ese mismo
-            correo el código para crear tu usuario. Si todavía no se
-            detecta, espera unos minutos y vuelve a comprobar: no tienes
-            que reportar nada. Al terminar las 24 horas, para seguir
-            necesitas el pago activo.
-          </p>
+          <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 py-3">
+            <summary className="cursor-pointer font-bold">¿Cómo funciona?</summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
+              <li>
+                <strong className="text-[var(--text)]">Escribe tu correo</strong>{" "}
+                y recibe tu código de acceso.
+              </li>
+              <li>
+                <strong className="text-[var(--text)]">Prueba 24 horas gratis:</strong>{" "}
+                pones tus datos, defines tu meta y se generan tu rutina y tu dieta.
+              </li>
+              <li>
+                <strong className="text-[var(--text)]">Ya dentro, pagas {country.priceLabel} al mes</strong>{" "}
+                por depósito o transferencia y la app detecta tu pago sola. Sin
+                reportar nada.
+              </li>
+            </ol>
+          </details>
           <form onSubmit={submitEmail} className="mt-4 space-y-4">
             <Field label="Tu correo electrónico">
               <input
@@ -1046,6 +1094,10 @@ function LandingView({
             >
               {busy && !codeSent ? "Enviando…" : codeSent ? "Enviar otro código de acceso" : "Enviar mi código de acceso"}
             </button>
+            <p className="text-center text-[13px] text-[var(--dim)]">
+              Te llega un código de 6 dígitos. Al escribirlo empieza tu prueba
+              gratuita de 24 horas.
+            </p>
           </form>
 
           {codeSent && (
