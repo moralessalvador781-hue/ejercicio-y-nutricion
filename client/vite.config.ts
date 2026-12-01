@@ -16,6 +16,7 @@
 // Para cambiar de B2 a Render (o a otro almacenamiento público) sin
 // tocar código, basta cambiar esta variable y las del servidor.
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
@@ -46,7 +47,7 @@ export default defineConfig(({ mode }) => {
   const mediaBase = env.MEDIA_BASE_URL ?? "/media";
   return {
     root: fileURLToPath(new URL(".", import.meta.url)),
-    plugins: [mediaPlugin(mediaBase), react()],
+    plugins: [tailwindcss(), mediaPlugin(mediaBase), react()],
     build: {
       outDir: "dist",
       emptyOutDir: true,

@@ -4,6 +4,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1178.0",
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
+    "@smithy/fetch-http-handler": "^5.8.1",
     "@tanstack/react-query": "5.100.10",
     "drizzle-orm": "0.45.2",
     "express": "^4.19.2",
@@ -14,11 +15,11 @@
     "recharts": "2.15.3",
     "resend": "^3.5.0",
     "stripe": "^16.0.0",
-    "zod": "4.4.3",
-    "@smithy/fetch-http-handler": "^5.8.1"
+    "zod": "4.4.3"
   },
   "description": "Ejercicio y Nutrición fuera de Muse: servidor Node normal (sin SDK de Muse), Postgres (Neon), medios en Neon Object Storage o Backblaze B2, correos con Brevo y pagos con Stripe.",
   "devDependencies": {
+    "@tailwindcss/vite": "^4.1.13",
     "@types/express": "^4.17.21",
     "@types/node": "^20.14.0",
     "@types/pg": "^8.11.6",
