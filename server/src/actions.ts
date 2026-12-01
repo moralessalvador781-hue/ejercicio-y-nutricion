@@ -1447,6 +1447,12 @@ export const actions: Record<string, Handler> = {
         place: profile.place,
         homeEquipment: profile.homeEquipment,
         daysPerWeek: profile.daysPerWeek,
+        allergies: profile.allergies ?? null,
+        conditions: profile.conditions ?? null,
+        medications: profile.medications ?? null,
+        dislikes: profile.dislikes ?? null,
+        budget: profile.budget ?? "normal",
+        mealsPerDay: profile.mealsPerDay ?? 5,
         updatedAt: profile.updatedAt.toISOString(),
       },
       metrics: computeMetrics({
@@ -1500,6 +1506,13 @@ export const actions: Record<string, Handler> = {
           .nullable(),
         daysPerWeek: z.number().int().min(1).max(6),
         today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        // Datos que completan la dieta (opcionales; perfiles viejos no los tienen).
+        allergies: z.string().trim().max(200).nullable().optional(),
+        conditions: z.string().trim().max(300).nullable().optional(),
+        medications: z.string().trim().max(200).nullable().optional(),
+        dislikes: z.string().trim().max(200).nullable().optional(),
+        budget: z.enum(["economico", "normal", "sin_limite"]).nullable().optional(),
+        mealsPerDay: z.number().int().min(3).max(5).nullable().optional(),
       }),
       raw,
     );
@@ -1519,6 +1532,12 @@ export const actions: Record<string, Handler> = {
       place: args.place,
       homeEquipment: args.place === "gym" ? null : args.homeEquipment,
       daysPerWeek: args.daysPerWeek,
+      allergies: args.allergies ?? null,
+      conditions: args.conditions ?? null,
+      medications: args.medications ?? null,
+      dislikes: args.dislikes ?? null,
+      budget: args.budget ?? "normal",
+      mealsPerDay: args.mealsPerDay ?? 5,
       updatedAt: new Date(),
     };
     const existing = (
@@ -1671,6 +1690,15 @@ export const actions: Record<string, Handler> = {
         .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas"])
         .nullable(),
       daysPerWeek: z.number().int().min(1).max(6),
+      // Datos que completan la dieta: si el cliente no los manda, Zod los
+      // quita del objeto y el insert usa los valores por defecto de abajo.
+      // Sin esto, el espejo borraría estos datos del servidor en cada sync.
+      allergies: z.string().trim().max(200).nullable().optional(),
+      conditions: z.string().trim().max(300).nullable().optional(),
+      medications: z.string().trim().max(200).nullable().optional(),
+      dislikes: z.string().trim().max(200).nullable().optional(),
+      budget: z.enum(["economico", "normal", "sin_limite"]).nullable().optional(),
+      mealsPerDay: z.number().int().min(3).max(5).nullable().optional(),
       updatedAt: z.string(),
     });
     const checked = z
@@ -1732,6 +1760,12 @@ export const actions: Record<string, Handler> = {
           place: s.profile.place,
           homeEquipment: s.profile.homeEquipment,
           daysPerWeek: s.profile.daysPerWeek,
+          allergies: s.profile.allergies ?? null,
+          conditions: s.profile.conditions ?? null,
+          medications: s.profile.medications ?? null,
+          dislikes: s.profile.dislikes ?? null,
+          budget: s.profile.budget ?? "normal",
+          mealsPerDay: s.profile.mealsPerDay ?? 5,
           updatedAt: Number.isNaN(updated.getTime()) ? new Date() : updated,
         })
         .returning({ id: schema.profiles.id });

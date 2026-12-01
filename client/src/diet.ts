@@ -7,12 +7,25 @@
 // - Grasas: ~30% de las calorías en mantenimiento o superávit, ~25% en
 //   déficit (para dejar más espacio a proteína y carbohidratos que sacian).
 // - Carbohidratos: el resto de las calorías.
-// - El día se reparte en 5 comidas: desayuno 25%, colación 10%, comida
-//   30%, colación 10% y cena 25%.
+// - El día se reparte según las comidas que la persona hace: 5 comidas
+//   (desayuno 25%, colación 10%, comida 30%, colación 10%, cena 25%),
+//   4 comidas (desayuno 30%, comida 35%, colación 10%, cena 25%) o
+//   3 comidas (desayuno 30%, comida 40%, cena 30%).
 // Los menús de ejemplo usan alimentos comunes en México y las porciones se
 // ajustan a las calorías de cada comida. Son ejemplos educativos con
 // cantidades aproximadas, no una dieta clínica: un nutriólogo ajusta el
 // plan a gustos, presupuesto, horarios y salud de cada persona.
+//
+// Lo que la evaluación agrega ahora se usa aquí (sin cambiar calorías ni
+// proteína, que siguen saliendo de la evaluación):
+// - Alergias y alimentos que no come: las opciones que los contengan se
+//   quitan del menú; si una comida se queda sin opciones, se usa una
+//   opción segura genérica.
+// - Condiciones de salud: consejos específicos y la nota de llevar el
+//   plan con su médico o nutriólogo. Es orientación, no tratamiento.
+// - Presupuesto económico: las proteínas baratas (huevo, pollo, frijol,
+//   lentejas, atún) van primero y se agrega el consejo de comprar de
+//   temporada y a granel.
 
 import type { LocalProfile, Metrics } from "./offline";
 
@@ -33,15 +46,213 @@ export interface DietPlan {
   bmiNote: string;
   meals: DietMeal[];
   tips: string[];
+  // Notas por condición de salud y medicamentos: van dentro de `tips`
+  // y el PDF las muestra también en la sección de datos de la dieta.
+  conditionNotes: string[];
 }
 
-const MEAL_SPLIT: { name: string; pct: number }[] = [
-  { name: "Desayuno", pct: 25 },
-  { name: "Colación de media mañana", pct: 10 },
-  { name: "Comida", pct: 30 },
-  { name: "Colación de la tarde", pct: 10 },
-  { name: "Cena", pct: 25 },
+const MEAL_SPLITS: Record<number, { name: string; pct: number }[]> = {
+  5: [
+    { name: "Desayuno", pct: 25 },
+    { name: "Colación de media mañana", pct: 10 },
+    { name: "Comida", pct: 30 },
+    { name: "Colación de la tarde", pct: 10 },
+    { name: "Cena", pct: 25 },
+  ],
+  4: [
+    { name: "Desayuno", pct: 30 },
+    { name: "Comida", pct: 35 },
+    { name: "Colación de la tarde", pct: 10 },
+    { name: "Cena", pct: 25 },
+  ],
+  3: [
+    { name: "Desayuno", pct: 30 },
+    { name: "Comida", pct: 40 },
+    { name: "Cena", pct: 30 },
+  ],
+};
+
+/* ----------------- Filtrado por alergias y gustos ----------------- */
+
+// Comparación sin tildes ni mayúsculas: "atún" y "atun" son lo mismo.
+function norm(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+// Un término de alergia o disgusto se expande a las palabras que lo
+// delatan en el menú (p. ej. "lactosa" → leche, queso, yogur...). Si el
+// término no está en el mapa, se usa tal cual (y cada palabra larga
+// que lo compone), así cualquier alimento escrito libremente también
+// se filtra cuando aparece en una opción.
+const ALLERGY_KEYWORDS: Record<string, string[]> = {
+  nuez: ["nuez", "nueces", "almendra", "cacahuate"],
+  lactosa: ["leche", "queso", "yogur", "yogurt", "crema", "mantequilla", "cottage", "panela"],
+  leche: ["leche", "queso", "yogur", "yogurt", "crema", "mantequilla", "cottage", "panela"],
+  huevo: ["huevo", "omelette"],
+  gluten: ["pan", "avena", "tostada", "sandwich", "harina", "galleta"],
+  trigo: ["pan", "avena", "tostada", "sandwich", "harina", "galleta"],
+  pescado: ["pescado", "atun", "salmon", "marisco", "camaron"],
+  mariscos: ["pescado", "atun", "salmon", "marisco", "camaron"],
+  atun: ["atun"],
+  soya: ["soya", "soja"],
+  soja: ["soya", "soja"],
+  aguacate: ["aguacate"],
+  frijol: ["frijol", "frijoles", "lenteja", "lentejas", "garbanzo"],
+  lenteja: ["lenteja", "lentejas"],
+  pollo: ["pollo", "pechuga", "pavo"],
+  res: ["res", "carne"],
+  carne: ["res", "carne"],
+  cerdo: ["cerdo", "jamon", "tocino"],
+  jamon: ["jamon"],
+  picante: ["chile", "picante"],
+  chile: ["chile", "picante"],
+  cafe: ["cafe"],
+  citrico: ["limon", "naranja", "toronja", "pina", "citrico"],
+  citricos: ["limon", "naranja", "toronja", "pina", "citrico"],
+  limon: ["limon"],
+  azucar: ["azucar", "miel", "refresco", "jugo"],
+  jitomate: ["jitomate", "tomate"],
+  tomate: ["jitomate", "tomate"],
+  cebolla: ["cebolla"],
+  champinon: ["champinon", "champinones", "hongo"],
+  hongo: ["champinon", "champinones", "hongo"],
+  espinaca: ["espinaca"],
+  platano: ["platano", "banana"],
+  arroz: ["arroz"],
+  papa: ["papa"],
+  tortilla: ["tortilla", "maiz"],
+  maiz: ["maiz", "tortilla"],
+  brocoli: ["brocoli"],
+  zanahoria: ["zanahoria"],
+  calabaza: ["calabaza"],
+};
+
+function blockedKeywords(profile: LocalProfile): string[] {
+  const out = new Set<string>();
+  for (const raw of [profile.allergies, profile.dislikes]) {
+    if (!raw) continue;
+    for (const part of raw.split(",")) {
+      const t = norm(part.trim());
+      if (!t) continue;
+      out.add(t);
+      for (const w of t.split(/\s+/)) {
+        if (w.length >= 4) out.add(w);
+        const mapped = ALLERGY_KEYWORDS[w];
+        if (mapped) for (const k of mapped) out.add(k);
+      }
+      const mapped = ALLERGY_KEYWORDS[t];
+      if (mapped) for (const k of mapped) out.add(k);
+    }
+  }
+  // Condiciones que también quitan alimentos del menú (además del consejo).
+  for (const key of conditionKeys(profile)) {
+    if (key === "diabetes")
+      for (const k of ["azucar", "miel", "refresco", "jugo"]) out.add(k);
+    if (key === "gastritis")
+      for (const k of ["chile", "picante", "cafe", "limon"]) out.add(k);
+    if (key === "colesterol")
+      for (const k of ["fritura", "mantequilla", "mayonesa", "tocino", "embutido"]) out.add(k);
+  }
+  return [...out];
+}
+
+function isSafe(option: string, blocked: string[]): boolean {
+  // "crema de cacahuate" no es lácteo: se quita la palabra "crema" de esa
+  // frase antes de filtrar, para que una alergia a la lactosa no quite
+  // la crema de cacahuate (y la alergia a la nuez igual la quita por "cacahuate").
+  const text = norm(option).replace(/crema de cacahuate/g, "cacahuate");
+  const words = text.split(/[^a-z0-9]+/).filter(Boolean);
+  return !blocked.some((k) => {
+    if (!k) return false;
+    // Frases libres del usuario ("queso panela"): coincidencia de frase.
+    if (k.includes(" ")) return text.includes(k);
+    // Palabra completa, con plural ("tostada" quita "tostadas"), pero sin
+    // subcadenas: "pan" no quita "panela" (queso panela) ni "queso" quita
+    // "quesadillas".
+    return words.some(
+      (w) =>
+        w === k ||
+        (w.startsWith(k) && (w.slice(k.length) === "s" || w.slice(k.length) === "es")),
+    );
+  });
+}
+
+// Opciones de respaldo cuando el filtro deja una comida vacía: también
+// se filtran; si ni estas pasan, queda la línea genérica de "arma tu plato".
+const SAFE_FALLBACK_OPTIONS = [
+  "Pollo a la plancha con arroz y verduras.",
+  "Pescado a la plancha con arroz y verduras.",
+  "Huevo cocido con frijoles de la olla y tortillas de maíz.",
+  "Atún con verduras picadas y arroz.",
 ];
+const GENERIC_PLATE =
+  "Arma tu plato: proteína a la plancha + arroz o tortillas de maíz + verduras.";
+
+// Con presupuesto económico, las proteínas baratas van primero.
+const CHEAP_PROTEINS = ["huevo", "pollo", "frijol", "lenteja", "atun"];
+function cheapFirst(options: string[]): string[] {
+  const hasCheap = (o: string) =>
+    CHEAP_PROTEINS.some((k) => norm(o).includes(k));
+  return [...options].sort((a, b) => Number(hasCheap(b)) - Number(hasCheap(a)));
+}
+
+/* ------------------- Notas por condición de salud ------------------- */
+
+// `conditions` se guarda como claves coma-separadas (diabetes,
+// hipertension, colesterol, gastritis, renal) y, si escribió otra,
+// "otra: <texto>".
+export function conditionKeys(profile: LocalProfile): string[] {
+  if (!profile.conditions) return [];
+  return profile.conditions
+    .split(",")
+    .map((s) => norm(s.trim()))
+    .filter(Boolean);
+}
+
+export const CONDITION_LABELS: Record<string, string> = {
+  diabetes: "Diabetes",
+  hipertension: "Hipertensión",
+  colesterol: "Colesterol alto",
+  gastritis: "Gastritis o reflujo",
+  renal: "Enfermedad renal",
+};
+
+const CONDITION_TIPS: Record<string, string> = {
+  diabetes:
+    "Tienes diabetes registrada: evita azúcar, miel y refrescos; prefiere la fruta entera y no en jugos, y cuida las porciones de arroz, tortilla y pan.",
+  hipertension:
+    "Tienes hipertensión registrada: cocina con poca sal y evita embutidos, sopas instantáneas y alimentos muy procesados.",
+  colesterol:
+    "Tienes colesterol alto registrado: prefiere pollo, pescado y claras; limita frituras, embutidos y carnes grasas.",
+  gastritis:
+    "Tienes gastritis o reflujo registrado: come porciones pequeñas y frecuentes; evita el picante, el café y los cítricos en ayunas.",
+  renal:
+    "Tienes enfermedad renal registrada: lleva esta dieta con tu médico o nutriólogo, sobre todo por la proteína y los líquidos.",
+};
+
+function buildConditionNotes(profile: LocalProfile): string[] {
+  const keys = conditionKeys(profile);
+  if (keys.length === 0 && !profile.medications) return [];
+  const notes: string[] = [];
+  for (const key of keys) {
+    const tip = CONDITION_TIPS[key];
+    if (tip) notes.push(tip);
+  }
+  if (keys.length > 0) {
+    notes.push(
+      "Tienes una condición registrada: este plan es educativo, llévalo con tu médico o nutriólogo.",
+    );
+  }
+  if (profile.medications) {
+    notes.push(
+      "Registraste medicamentos: avisa a tu médico o nutriólogo antes de cambiar tu alimentación.",
+    );
+  }
+  return notes;
+}
 
 function round5(n: number): number {
   return Math.round(n / 5) * 5;
@@ -126,26 +337,49 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   // Agua: ~35 ml por kilo de peso al día.
   const waterLiters = Math.round(profile.weightKg * 0.035 * 10) / 10;
 
-  const meals: DietMeal[] = MEAL_SPLIT.map((m) => {
+  const mealCount = profile.mealsPerDay ?? 5;
+  const split = MEAL_SPLITS[mealCount] ?? MEAL_SPLITS[5];
+  const blocked = blockedKeywords(profile);
+  const meals: DietMeal[] = split.map((m) => {
     const mealKcal = Math.round((calories * m.pct) / 100);
     const mealProtein = Math.round((proteinG * m.pct) / 100);
+    let options = mealOptions(m.name, mealKcal, mealProtein, profile).filter(
+      (o) => isSafe(o, blocked),
+    );
+    if (options.length === 0) {
+      options = SAFE_FALLBACK_OPTIONS.filter((o) => isSafe(o, blocked));
+    }
+    if (options.length === 0) {
+      options = [GENERIC_PLATE];
+    }
+    if (profile.budget === "economico") {
+      options = cheapFirst(options);
+    }
     return {
       name: m.name,
       pct: m.pct,
       calories: mealKcal,
       proteinG: mealProtein,
-      options: mealOptions(m.name, mealKcal, mealProtein, profile),
+      options,
     };
   });
 
+  const conditionNotes = buildConditionNotes(profile);
+
   const tips: string[] = [
-    "Reparte la proteína del día entre las 5 comidas: así se aprovecha mejor para mantener y crear músculo.",
+    `Reparte la proteína del día entre las ${mealCount} comidas: así se aprovecha mejor para mantener y crear músculo.`,
     "En comida y cena, llena la mitad del plato con verduras, un cuarto con proteína y un cuarto con cereales o leguminosas (el método del plato).",
     profile.goal === "bajar_grasa"
       ? "Evita las calorías líquidas: refresco, jugos y aguas azucaradas suman sin saciar. Agua simple es la base."
       : "Si te cuesta llegar a tus calorías, agrega una colación más o suma aguacate, aceite de oliva o frutos secos a las comidas.",
     "Pésate una vez por semana, el mismo día y a la misma hora, y actualiza tu evaluación: la dieta se recalcula sola con tus datos nuevos.",
     "Cocina con poca grasa añadida (a la plancha, al horno, cocido) y mide el aceite: una cucharada tiene unas 120 kcal.",
+    ...(profile.budget === "economico"
+      ? [
+          "Presupuesto económico: compra huevos, pollo, frijoles, lentejas y atún; elige frutas y verduras de temporada y compra a granel.",
+        ]
+      : []),
+    ...conditionNotes,
   ];
 
   return {
@@ -154,8 +388,12 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     fatG,
     carbsG,
     waterLiters,
-    bmiNote: BMI_NOTES[metrics.bmiCategory],
+    bmiNote: BMI_NOTES[metrics.bmiCategory].replace(
+      "5 tiempos",
+      `${mealCount} tiempos`,
+    ),
     meals,
     tips,
+    conditionNotes,
   };
 }

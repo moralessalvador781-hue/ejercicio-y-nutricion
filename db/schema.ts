@@ -115,6 +115,14 @@ export const profiles = pgTable("profiles", {
   place: text("place").notNull(), // gym | casa | ambos
   homeEquipment: text("home_equipment"), // ninguno | mancuernas | bandas | mancuernas_bandas
   daysPerWeek: integer("days_per_week").notNull(),
+  // Datos que completan la dieta (migración 0003): opcionales, los
+  // perfiles viejos los tienen en null y la app usa valores por defecto.
+  allergies: text("allergies"), // texto libre: "nuez, lactosa"
+  conditions: text("conditions"), // claves coma-separadas + "otra: ..." libre
+  medications: text("medications"), // texto libre
+  dislikes: text("dislikes"), // texto libre: alimentos que no come
+  budget: text("budget"), // economico | normal | sin_limite
+  mealsPerDay: integer("meals_per_day"), // 3 | 4 | 5
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

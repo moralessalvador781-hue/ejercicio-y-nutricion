@@ -6,7 +6,7 @@
 // la dieta (2026-11-26): no va ni en pantalla ni en el PDF.
 
 import { buildPdf, wrapText, type PdfBlock } from "./pdf";
-import { buildDiet } from "./diet";
+import { buildDiet, conditionKeys, CONDITION_LABELS } from "./diet";
 import type { LocalProfile, Metrics } from "./offline";
 
 const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
@@ -115,9 +115,54 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
     `Tu cuerpo gasta unas ${metrics.tdee} kcal al día (tu metabolismo en reposo es de ${metrics.bmr} kcal).`,
   );
 
+  // Datos nuevos de la dieta: solo se muestra la sección si el usuario
+  // llenó algo de esto o cambió el presupuesto o las comidas al día.
+  const conditionsText = conditionKeys(profile)
+    .map((k) =>
+      k.startsWith("otra:")
+        ? k.slice(5).trim()
+        : (CONDITION_LABELS[k] ?? k),
+    )
+    .filter(Boolean)
+    .join(", ");
+  const budgetLabel =
+    profile.budget === "economico"
+      ? "Económico"
+      : profile.budget === "sin_limite"
+        ? "Sin límite"
+        : "Normal";
+  const mealsPerDay = profile.mealsPerDay ?? 5;
+  const hasDietData =
+    !!profile.allergies ||
+    !!profile.conditions ||
+    !!profile.medications ||
+    !!profile.dislikes ||
+    profile.budget === "economico" ||
+    profile.budget === "sin_limite" ||
+    mealsPerDay !== 5;
+  if (hasDietData) {
+    section(blocks, "Tus datos para esta dieta");
+    if (profile.allergies)
+      paragraph(blocks, `Alergias o intolerancias: ${profile.allergies}`);
+    if (conditionsText)
+      paragraph(blocks, `Condiciones de salud: ${conditionsText}`);
+    if (profile.medications)
+      paragraph(blocks, `Medicamentos: ${profile.medications}`);
+    if (profile.dislikes)
+      paragraph(blocks, `Alimentos que no comes: ${profile.dislikes}`);
+    if (profile.budget && profile.budget !== "normal")
+      paragraph(blocks, `Presupuesto: ${budgetLabel}`);
+    if (mealsPerDay !== 5)
+      paragraph(blocks, `Comidas al día: ${mealsPerDay}`);
+    for (const note of diet.conditionNotes) paragraph(blocks, note);
+  }
+
   section(blocks, "Tu resumen de cada día");
   paragraph(blocks, `Calorías: ${diet.calories} kcal`, { bold: true });
-  paragraph(blocks, `Proteína: ${diet.proteinG} g, repartida en las 5 comidas`);
+  paragraph(
+    blocks,
+    `Proteína: ${diet.proteinG} g, repartida en las ${diet.meals.length} comidas`,
+  );
   paragraph(blocks, `Carbohidratos: ${diet.carbsG} g`);
   paragraph(blocks, `Grasas: ${diet.fatG} g (prefiere aguacate, nueces y aceites vegetales)`);
   paragraph(blocks, `Agua simple: unos ${diet.waterLiters} litros al día`);
@@ -142,7 +187,12 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
   }
 
   section(blocks, "Para que funcione");
-  for (const tip of diet.tips) bullet(blocks, tip);
+  // Las notas por condición ya van en "Tus datos para esta dieta": aquí
+  // no se repiten.
+  for (const tip of diet.tips.filter(
+    (t) => !diet.conditionNotes.includes(t),
+  ))
+    bullet(blocks, tip);
 
   const bytes = buildPdf(blocks, "Ejercicio y Nutrición — Mi dieta");
   const blob = new Blob([bytes.buffer as ArrayBuffer], {

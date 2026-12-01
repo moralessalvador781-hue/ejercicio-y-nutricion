@@ -32,6 +32,14 @@ export interface LocalProfile {
   place: "gym" | "casa" | "ambos";
   homeEquipment: "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas" | null;
   daysPerWeek: number;
+  // Datos que completan la dieta (opcionales: los perfiles guardados
+  // antes de esta versión no los tienen y la dieta usa valores por defecto).
+  allergies?: string | null;
+  conditions?: string | null;
+  medications?: string | null;
+  dislikes?: string | null;
+  budget?: "economico" | "normal" | "sin_limite";
+  mealsPerDay?: number;
   updatedAt: string;
 }
 
@@ -391,6 +399,12 @@ export interface SaveProfileArgs {
   place: LocalProfile["place"];
   homeEquipment: LocalProfile["homeEquipment"];
   daysPerWeek: number;
+  allergies: string | null;
+  conditions: string | null;
+  medications: string | null;
+  dislikes: string | null;
+  budget: "economico" | "normal" | "sin_limite";
+  mealsPerDay: number;
   today: string;
 }
 
@@ -414,6 +428,12 @@ export function applySaveProfile(prev: LocalState, args: SaveProfileArgs): Local
     place: args.place,
     homeEquipment: args.place === "gym" ? null : args.homeEquipment,
     daysPerWeek: args.daysPerWeek,
+    allergies: args.allergies,
+    conditions: args.conditions,
+    medications: args.medications,
+    dislikes: args.dislikes,
+    budget: args.budget,
+    mealsPerDay: args.mealsPerDay,
     updatedAt: new Date().toISOString(),
   };
   const measurementsChanged =

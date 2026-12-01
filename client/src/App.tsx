@@ -5752,7 +5752,7 @@ function DietaView({
         <Stat
           label="Proteína"
           value={`${diet.proteinG} g`}
-          hint="Repartida en las 5 comidas"
+          hint={`Repartida en las ${diet.meals.length} comidas`}
         />
         <Stat
           label="Carbohidratos"
@@ -6075,6 +6075,38 @@ function parseNum(v: string): number | null {
   return v.trim() === "" || Number.isNaN(n) ? null : n;
 }
 
+// Condiciones de salud del formulario: se guardan como claves
+// coma-separadas y, si escribió otra, "otra: <texto>".
+const CONDITION_OPTIONS = [
+  { key: "diabetes", label: "Diabetes" },
+  { key: "hipertension", label: "Hipertensión" },
+  { key: "colesterol", label: "Colesterol alto" },
+  { key: "gastritis", label: "Gastritis o reflujo" },
+  { key: "renal", label: "Enfermedad renal" },
+] as const;
+
+function parseConditions(raw: string | null | undefined): {
+  keys: string[];
+  other: string;
+} {
+  const keys: string[] = [];
+  let other = "";
+  if (raw) {
+    for (const part of raw.split(",")) {
+      const p = part.trim();
+      if (p.toLowerCase().startsWith("otra:")) other = p.slice(5).trim();
+      else if (p) keys.push(p);
+    }
+  }
+  return { keys, other };
+}
+
+function joinConditions(keys: string[], other: string): string | null {
+  const parts = [...keys];
+  if (other.trim()) parts.push(`otra: ${other.trim()}`);
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
 function ProfileForm({
   profile,
   onSave,
@@ -6100,6 +6132,17 @@ function ProfileForm({
   );
   const [days, setDays] = useState(profile?.daysPerWeek ?? 3);
   const [error, setError] = useState<string | null>(null);
+  // Datos que completan la dieta (opcionales).
+  const parsedCond = parseConditions(profile?.conditions);
+  const [allergies, setAllergies] = useState(profile?.allergies ?? "");
+  const [condKeys, setCondKeys] = useState<string[]>(parsedCond.keys);
+  const [condOther, setCondOther] = useState(parsedCond.other);
+  const [medications, setMedications] = useState(profile?.medications ?? "");
+  const [dislikes, setDislikes] = useState(profile?.dislikes ?? "");
+  const [budget, setBudget] = useState<"economico" | "normal" | "sin_limite">(
+    profile?.budget ?? "normal",
+  );
+  const [mealsPerDay, setMealsPerDay] = useState(profile?.mealsPerDay ?? 5);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -6123,6 +6166,8 @@ function ProfileForm({
     if (hipN != null && (hipN < 50 || hipN > 250))
       return setError("La cadera debe estar entre 50 y 250 cm.");
     setError(null);
+    const textOrNull = (v: string) =>
+      v.trim() === "" ? null : v.trim().slice(0, 200);
     onSave({
       name: name.trim(),
       sex,
@@ -6137,6 +6182,12 @@ function ProfileForm({
       place,
       homeEquipment: place === "gym" ? null : homeEq,
       daysPerWeek: days,
+      allergies: textOrNull(allergies),
+      conditions: joinConditions(condKeys, condOther),
+      medications: textOrNull(medications),
+      dislikes: textOrNull(dislikes),
+      budget,
+      mealsPerDay,
       today: localDateKey(new Date()),
     });
     onSaved();
@@ -6296,6 +6347,104 @@ function ProfileForm({
                 {d} {d === 1 ? "día" : "días"}
               </option>
             ))}
+          </select>
+        </Field>
+        <div className="sm:col-span-2">
+          <p className="font-display text-xl font-semibold tracking-wide uppercase">
+            Para que tu dieta sea completa (opcional)
+          </p>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Con esto la dieta quita lo que no puedes o no quieres comer, te
+            da consejos según tu salud y se ajusta a tu presupuesto y a las
+            comidas que haces al día. Si lo dejas en blanco, la dieta se arma
+            igual que antes.
+          </p>
+        </div>
+        <Field
+          label="Alergias o intolerancias (opcional)"
+          hint="La dieta quita del menú los alimentos que las contengan."
+        >
+          <input
+            className={inputCls}
+            value={allergies}
+            maxLength={200}
+            onChange={(e) => setAllergies(e.target.value)}
+            placeholder="Ej. nuez, lactosa, gluten"
+          />
+        </Field>
+        <Field label="¿Tienes alguna condición de salud? (opcional)">
+          <div className="flex flex-col gap-2 pt-1">
+            {CONDITION_OPTIONS.map((c) => (
+              <label key={c.key} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={condKeys.includes(c.key)}
+                  onChange={(e) =>
+                    setCondKeys(
+                      e.target.checked
+                        ? [...condKeys, c.key]
+                        : condKeys.filter((k) => k !== c.key),
+                    )
+                  }
+                />
+                {c.label}
+              </label>
+            ))}
+            <input
+              className={inputCls}
+              value={condOther}
+              maxLength={100}
+              onChange={(e) => setCondOther(e.target.value)}
+              placeholder="Otra condición (opcional)"
+            />
+          </div>
+        </Field>
+        <Field
+          label="Medicamentos que tomas (opcional)"
+          hint="La dieta no cambia por esto, pero tu médico o nutriólogo debe saberlo."
+        >
+          <input
+            className={inputCls}
+            value={medications}
+            maxLength={200}
+            onChange={(e) => setMedications(e.target.value)}
+            placeholder="Ej. metformina"
+          />
+        </Field>
+        <Field
+          label="Alimentos que no te gustan o no comes (opcional)"
+          hint="La dieta quita esos alimentos del menú."
+        >
+          <input
+            className={inputCls}
+            value={dislikes}
+            maxLength={200}
+            onChange={(e) => setDislikes(e.target.value)}
+            placeholder="Ej. aguacate, frijoles"
+          />
+        </Field>
+        <Field label="¿Cuál es tu presupuesto para comer?">
+          <select
+            className={inputCls}
+            value={budget}
+            onChange={(e) =>
+              setBudget(e.target.value as "economico" | "normal" | "sin_limite")
+            }
+          >
+            <option value="economico">Económico (proteínas baratas primero)</option>
+            <option value="normal">Normal</option>
+            <option value="sin_limite">Sin límite</option>
+          </select>
+        </Field>
+        <Field label="¿Cuántas comidas haces al día?">
+          <select
+            className={inputCls}
+            value={mealsPerDay}
+            onChange={(e) => setMealsPerDay(Number(e.target.value))}
+          >
+            <option value={5}>5 comidas (con 2 colaciones)</option>
+            <option value={4}>4 comidas (con 1 colación)</option>
+            <option value={3}>3 comidas (sin colaciones)</option>
           </select>
         </Field>
         {error && (
