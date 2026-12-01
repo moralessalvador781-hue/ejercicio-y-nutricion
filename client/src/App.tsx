@@ -1070,7 +1070,7 @@ function LandingView({
               </li>
               <li>
                 <strong className="text-[var(--text)]">Ya dentro, pagas {country.priceLabel} al mes</strong>{" "}
-                por depósito o transferencia y la app detecta tu pago sola. Sin
+                por transferencia a la CLABE y la app detecta tu pago sola. Sin
                 reportar nada.
               </li>
             </ol>
@@ -1199,7 +1199,7 @@ function LandingView({
         </p>
       )}
       <p className="mt-4 text-sm text-[var(--dim)]">
-        La membresía cuesta $89 al mes: se paga por depósito o transferencia
+        La membresía cuesta $89 al mes: se paga por transferencia a la CLABE
         y se activa por 30 días en cuanto se confirma el pago.
       </p>
     </div>
@@ -1430,7 +1430,7 @@ function MembershipView({
         {membership.paymentStatus === "" && (
           <div className="mt-3">
             <p className="text-sm text-[var(--dim)]">
-              Haz tu depósito o transferencia: no tienes que reportar nada.
+              Haz tu transferencia a la CLABE: no tienes que reportar nada.
               El servidor detecta tu pago solo, desde la notificación real
               del banco, y tu acceso se activa solo por 30 días en cuanto se
               detecte. Tú solo ves tu estado.
@@ -2459,14 +2459,14 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
 
   return (
     <section
-      aria-label="Pagos por depósito o transferencia"
+      aria-label="Pagos por transferencia a la CLABE"
       className="mt-4 rounded-xl bg-[var(--surface)] p-4"
     >
       <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
-        Pagos por depósito · Solo tú
+        Pagos por transferencia · Solo tú
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Quién está esperando pago por depósito o transferencia. Revisa tu
+        Quién está esperando pago por transferencia a la CLABE. Revisa tu
         banco en tu teléfono y confirma con el monto y la referencia que
         viste: al confirmar se activan 30 días y se manda el código de
         acceso por correo.
@@ -2500,7 +2500,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
       )}
       {pending.length === 0 ? (
         <p className="mt-3 text-sm text-[var(--dim)]">
-          Nadie esperando pago por depósito o transferencia.
+          Nadie esperando pago por transferencia a la CLABE.
         </p>
       ) : (
         <ul className="mt-3 space-y-3">
@@ -4067,7 +4067,7 @@ function GuestPaymentForms({
       {guest.paymentStatus === "" && (
         <div className="mt-3">
           <p className="text-sm text-[var(--dim)]">
-            Haz tu depósito o transferencia: no tienes que reportar nada.
+            Haz tu transferencia a la CLABE: no tienes que reportar nada.
             El servidor detecta tu pago solo, desde la notificación real
             del banco; en cuanto se detecte te llega tu código de
             confirmación y podrás crear tu usuario, con tu acceso activo
