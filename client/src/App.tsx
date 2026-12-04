@@ -2944,6 +2944,7 @@ function ComidaView({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const cameraRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -3002,6 +3003,7 @@ function ComidaView({ token }: { token: string }) {
         setDetail("");
         setManualCalories("");
         if (fileRef.current) fileRef.current.value = "";
+        if (cameraRef.current) cameraRef.current.value = "";
       })
       .catch((err: unknown) =>
         setError(
@@ -3044,16 +3046,42 @@ function ComidaView({ token }: { token: string }) {
         aria-label="Calcular las calorías de una comida"
         className="rounded-xl bg-[var(--surface)] p-4"
       >
-        <Field label="Foto de tu comida">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            aria-label="Foto de tu comida"
-            onChange={(e) => onFile(e.target.files?.[0])}
-            className={inputCls}
-          />
-        </Field>
+        <div>
+          <span className="mb-1 block text-sm font-semibold">
+            Foto de tu comida
+          </span>
+          <div className="space-y-3">
+            <div>
+              <span className="mb-1 block text-sm">Tomar foto</span>
+              <input
+                ref={cameraRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                aria-label="Tomar foto de tu comida"
+                onChange={(e) => onFile(e.target.files?.[0])}
+                className={inputCls}
+              />
+              <span className="mt-1 block text-xs text-[var(--dim)]">
+                Abre la cámara y tómala ahora.
+              </span>
+            </div>
+            <div>
+              <span className="mb-1 block text-sm">Cargar foto</span>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                aria-label="Cargar foto de tu comida"
+                onChange={(e) => onFile(e.target.files?.[0])}
+                className={inputCls}
+              />
+              <span className="mt-1 block text-xs text-[var(--dim)]">
+                Sube una foto que ya tengas guardada.
+              </span>
+            </div>
+          </div>
+        </div>
         {image && (
           <img
             src={image.preview}
