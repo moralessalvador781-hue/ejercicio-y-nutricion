@@ -3771,7 +3771,7 @@ const WOMEN_GROUP_ORDER: MuscleGroup[] = [
 
 const WOMEN_GOAL_NOTES: Record<string, string> = {
   bajar_grasa:
-    "Para ti: el cuerpo de la mujer defiende más la grasa por las hormonas, así que la constancia manda y los recortes extremos salen caros. Si tu ciclo cambia tu energía, entrena más fuerte en tus semanas buenas y baja el ritmo sin dejar de moverte en los días difíciles.",
+    "Para ti: tu plan se centra en unas 1600 kcal al día, con la proteína primero, luego los carbohidratos y después las grasas: tilapia, atún en agua, pollo sin piel, claras, jamón de pavo y res, con tortilla, arroz, tostadas y elote, verduras, fruta y grasas buenas. El cuerpo de la mujer defiende más la grasa por las hormonas, así que la constancia manda y los recortes extremos salen caros. Si tu ciclo cambia tu energía, entrena más fuerte en tus semanas buenas y baja el ritmo sin dejar de moverte en los días difíciles.",
   ganar_musculo:
     "Para ti: la mujer responde muy bien a la fuerza progresiva, sobre todo en pierna y glúteo. Come suficiente proteína y no le tengas miedo a las pesas: el resultado es firmeza y fuerza, no volumen de más.",
   mantenerse:
@@ -6082,7 +6082,7 @@ function EvaluacionView({
     },
     {
       title: "6. Plan y seguimiento",
-      body: "Con todo lo anterior se fijan las calorías según tu objetivo (un déficit moderado para bajar grasa, un superávit ligero para ganar músculo) y la proteína diaria, que protege el músculo. Después se revisa cada cierto tiempo: pesarse y medirse de nuevo y ajustar.",
+      body: "Con todo lo anterior se fijan las calorías según tu objetivo (un déficit moderado para bajar grasa — en mujeres, un estimado de 1600 kcal —, un superávit ligero para ganar músculo) y la proteína diaria, que protege el músculo. Después se revisa cada cierto tiempo: pesarse y medirse de nuevo y ajustar.",
       yours: metrics
         ? `Tu meta diaria: ${metrics.targetCalories} kcal y ${metrics.proteinG} g de proteína. Tu rutina de la semana ya está armada con estos datos, y tu dieta también: revísala en la pestaña «Mi dieta».`
         : undefined,

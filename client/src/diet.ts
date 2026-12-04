@@ -26,6 +26,12 @@
 // - Presupuesto económico: las proteínas baratas (huevo, pollo, frijol,
 //   lentejas, atún) van primero y se agrega el consejo de comprar de
 //   temporada y a granel.
+//
+// Plan de la nutrióloga (Fernanda) para mujer que quiere bajar de peso:
+// el plan se centra en un estimado de 1600 kcal, con la proteína primero,
+// luego los carbohidratos y después las grasas. El menú y "Arma tu plato"
+// de ese perfil usan solo sus alimentos y sus porciones exactas (ver
+// FERNANDA_MEALS y FERNANDA_DEFS); los demás perfiles no cambian.
 
 import type { LocalProfile, Metrics } from "./offline";
 
@@ -207,6 +213,44 @@ const SAFE_FALLBACK_OPTIONS = [
 const GENERIC_PLATE =
   "Arma tu plato: proteína a la plancha + arroz o tortillas de maíz + verduras.";
 
+// Perfil del plan de Fernanda: mujer que quiere bajar de peso.
+function isFernandaPlan(profile: LocalProfile): boolean {
+  return profile.sex === "femenino" && profile.goal === "bajar_grasa";
+}
+
+// Menú de Fernanda: solo sus alimentos y sus porciones exactas, con la
+// proteína primero en cada comida. Las porciones son fijas (no se
+// escalan con las calorías de la comida): así las dio la nutrióloga.
+// Se filtran igual que el menú general (alergias, lo que no come,
+// condiciones) en buildDiet.
+const FERNANDA_MEALS: Record<string, string[]> = {
+  Desayuno: [
+    "Claras de huevo (2 pzas) con calabacita (1 pza) y 1 tortilla.",
+    "Yogur griego natural (3 cdas) con fresas (8 pzas) y 2 tostadas horneadas.",
+    "Jamón de pavo (2 reb) con 1/2 manzana verde y 1 tortilla.",
+  ],
+  "Colación de media mañana": [
+    "Naranja (2 pzas).",
+    "Yogur griego natural (3 cdas) con fresas (8 pzas).",
+    "Leche descremada (1/2 taza) con 1/2 manzana verde.",
+  ],
+  Comida: [
+    "Filete de pollo sin piel (30 g) con arroz (1/4 de taza), brócoli (1 taza) y 1 tortilla.",
+    "Pescado de tilapia (40 g) con chayote (1/2 pza), zanahoria (1 pza) y 1/3 de aguacate.",
+    "Filete de res (30 g) con elote (1 pza) y calabacita (1 pza).",
+  ],
+  "Colación de la tarde": [
+    "Atún enlatado en agua (1/3 de lata) en 2 tostadas horneadas.",
+    "Leche descremada (1/2 taza) con fresas (8 pzas).",
+    "1/2 manzana verde con yogur griego natural (3 cdas).",
+  ],
+  Cena: [
+    "Claras de huevo (2 pzas) con brócoli (1 taza) y 2 tostadas horneadas.",
+    "Pescado de tilapia (40 g) con chayote (1/2 pza) y 1 cdita de aceite de oliva.",
+    "Jamón de pavo (2 reb) con calabacita (1 pza) y 1 tortilla.",
+  ],
+};
+
 // Con presupuesto económico, las proteínas baratas van primero.
 const CHEAP_PROTEINS = ["huevo", "pollo", "frijol", "lenteja", "atun"];
 function cheapFirst(options: string[]): string[] {
@@ -323,6 +367,10 @@ function mealOptions(
   proteinG: number,
   profile: LocalProfile,
 ): string[] {
+  // Plan de Fernanda: menú fijo con sus alimentos y porciones exactas.
+  if (isFernandaPlan(profile)) {
+    return FERNANDA_MEALS[mealName] ?? [];
+  }
   const prot = proteinGrams(proteinG);
   const tortillas = Math.max(1, Math.round(kcal / 300));
   const light = profile.goal === "bajar_grasa";
@@ -391,6 +439,75 @@ const GROUP_FALLBACKS: Record<string, string[]> = {
 const GROUP_EMPTY_LINE =
   "Elige otra opción de este grupo que sí puedas comer.";
 
+// "Arma tu plato" de Fernanda: sus alimentos y porciones exactas.
+// Se filtran igual que los grupos generales (alergias, lo que no come,
+// condiciones) en foodGroupOptions.
+const FERNANDA_DEFS: { name: string; blurb: string; options: string[] }[] = [
+  {
+    name: "Proteínas",
+    blurb:
+      "Te ayudan a mantener y crear músculo. Elige una en cada comida principal.",
+    options: [
+      "Pescado de tilapia (40 g)",
+      "Atún enlatado en agua (1/3 de lata)",
+      "Filete de pollo sin piel (30 g)",
+      "Claras de huevo (2 pzas)",
+      "Jamón de pavo (2 reb)",
+      "Filete de res (30 g)",
+    ],
+  },
+  {
+    name: "Carbohidratos",
+    blurb:
+      "Te dan energía para el día. Elige uno en cada comida principal.",
+    options: [
+      "Tortillas (1 pza)",
+      "Arroz (1/4 de taza)",
+      "Tostadas horneadas (2 pzas)",
+      "Elote (1 pza)",
+    ],
+  },
+  {
+    name: "Verduras",
+    blurb:
+      "Llenan el plato sin muchas calorías: come las que quieras.",
+    options: [
+      "Calabacita (1 pza)",
+      "Brócoli (1 taza)",
+      "Chayote (1/2 pza)",
+      "Zanahoria (1 pza)",
+    ],
+  },
+  {
+    name: "Frutas",
+    blurb:
+      "El postre natural: 1 o 2 piezas al día, mejor entera que en jugo.",
+    options: [
+      "Manzana verde (1/2 pza)",
+      "Naranja (2 pzas)",
+      "Fresas (8 pzas)",
+    ],
+  },
+  {
+    name: "Grasas buenas",
+    blurb:
+      "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+    options: [
+      "Aguacate (1/3 de pza)",
+      "Crema (1 cda)",
+      "Aceite de oliva (1 cdita)",
+    ],
+  },
+  {
+    name: "Lácteos",
+    blurb: "Aportan proteína y calcio. Elige uno al día.",
+    options: [
+      "Leche descremada (1/2 taza)",
+      "Yogur griego natural (3 cdas)",
+    ],
+  },
+];
+
 function foodGroupOptions(
   profile: LocalProfile,
   mainMealProteinG: number,
@@ -400,7 +517,7 @@ function foodGroupOptions(
   // (pollo/pescado/res cocidos ≈ 30 g de proteína por cada 100 g).
   const prot = proteinGrams(mainMealProteinG);
   const eggs = Math.min(4, Math.max(2, Math.round(mainMealProteinG / 12)));
-  const defs: { name: string; blurb: string; options: string[] }[] = [
+  const genericDefs: { name: string; blurb: string; options: string[] }[] = [
     {
       name: "Proteínas",
       blurb:
@@ -467,6 +584,8 @@ function foodGroupOptions(
       ],
     },
   ];
+  // Plan de Fernanda: los grupos usan sus alimentos y porciones exactas.
+  const defs = isFernandaPlan(profile) ? FERNANDA_DEFS : genericDefs;
   const blocked = blockedKeywords(profile);
   return defs.map((d) => {
     let options = d.options.filter((o) => isSafe(o, blocked));
@@ -560,6 +679,20 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
       );
   }
 
+  // Plan de Fernanda: con sobrepeso u obesidad la nota ya no habla de
+  // un déficit de 400 kcal, porque el plan de mujeres se centra en unas
+  // 1600 kcal al día.
+  if (isFernandaPlan(profile)) {
+    bmiNote = bmiNote
+      .replace(
+        "el plan usa un déficit moderado (unas 400 kcal menos que tu gasto) con proteína alta para cuidar el músculo mientras bajas grasa",
+        "tu plan se centra en unas 1600 kcal al día, con proteína alta para cuidar el músculo mientras bajas grasa",
+      )
+      .replace(
+        "el plan usa un déficit moderado con proteína alta y comidas con mucha verdura y fibra para saciar",
+        "tu plan se centra en unas 1600 kcal al día, con proteína suficiente y comidas con mucha verdura y fibra para saciar",
+      );
+  }
   // Arma tu plato: la porción de proteína es la de la comida principal
   // (la del menú), para que los grupos valgan lo mismo que el menú.
   const mainMeal =
@@ -570,6 +703,11 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   );
 
   const tips: string[] = [
+    ...(isFernandaPlan(profile)
+      ? [
+          "Tu plan se centra en unas 1600 kcal al día, con la proteína primero, luego los carbohidratos y después las grasas.",
+        ]
+      : []),
     `Reparte la proteína del día entre las ${mealCount} comidas: así se aprovecha mejor para mantener y crear músculo.`,
     "En comida y cena, llena la mitad del plato con verduras, un cuarto con proteína y un cuarto con cereales o leguminosas (el método del plato).",
     profile.goal === "bajar_grasa" || profile.goal === "diabetes"

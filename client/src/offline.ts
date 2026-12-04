@@ -147,12 +147,17 @@ export function computeMetrics(p: {
   const factor = p.daysPerWeek <= 2 ? 1.375 : p.daysPerWeek <= 4 ? 1.55 : 1.725;
   const tdee = bmr * factor;
 
+  // Plan de la nutrióloga (Fernanda): para mujer que quiere bajar de
+  // peso, el objetivo calórico es un estimado de 1600 kcal, no el
+  // déficit de 400 kcal. El TMB y el TDEE reales se siguen mostrando.
   const targetCalories =
-    p.goal === "bajar_grasa"
-      ? Math.max(1200, Math.round(tdee - 400))
-      : p.goal === "ganar_musculo" || p.goal === "subir_peso"
-        ? Math.round(tdee + 300)
-        : Math.round(tdee);
+    p.sex === "femenino" && p.goal === "bajar_grasa"
+      ? 1600
+      : p.goal === "bajar_grasa"
+        ? Math.max(1200, Math.round(tdee - 400))
+        : p.goal === "ganar_musculo" || p.goal === "subir_peso"
+          ? Math.round(tdee + 300)
+          : Math.round(tdee);
 
   const proteinPerKg =
     p.goal === "bajar_grasa" || p.goal === "subir_peso"

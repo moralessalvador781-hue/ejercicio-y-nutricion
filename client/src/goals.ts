@@ -2,7 +2,9 @@
 // organiza la semana. Los números de calorías y proteína son los mismos
 // que calcula la evaluación de la app, para que la guía y el plan
 // personal de cada quien digan lo mismo:
-// - bajar de peso: déficit de ~400 kcal y 2.0 g/kg;
+// - bajar de peso: en mujeres, estimado de 1600 kcal (plan de la
+//   nutrióloga Fernanda); en hombres, déficit de ~400 kcal; proteína
+//   2.0 g/kg en ambos;
 // - subir de peso: superávit de ~300 kcal y 2.0 g/kg;
 // - ganar músculo: superávit de ~300 kcal y 2.2 g/kg;
 // - mantenerse, diabetes y digestión: mantenimiento (TDEE) y 1.8 g/kg.
@@ -36,8 +38,9 @@ export const GOAL_GUIDES: Record<Goal, GoalGuide> = {
       "Cierra cada sesión con abdomen (plancha) y muévete durante el día: caminar más es el gasto que no se nota y más suma en la semana.",
     ],
     alimentacion: [
-      "Tu dieta se genera con unas 400 kcal menos que tu gasto diario (TDEE): un déficit moderado que se puede sostener.",
+      "Tu dieta se genera con un déficit moderado: en mujeres, el plan se centra en un estimado de 1600 kcal con la proteína primero; en hombres, unas 400 kcal menos que tu gasto diario (TDEE).",
       "Proteína alta: 2.0 g por kilo de tu peso al día, repartida en las comidas, para no perder músculo mientras bajas.",
+      "En el plan de mujeres, los alimentos sugeridos son tilapia, atún en agua, pollo sin piel, claras, jamón de pavo y res, con tortilla, arroz, tostadas y elote, verduras, fruta y grasas buenas en las porciones de tu dieta.",
       "Llena la mitad del plato con verduras y proteína; los carbohidratos se ajustan a tus calorías, no se eliminan.",
       "Agua: cerca de 35 ml por kilo de tu peso al día; muchas veces la 'hambre' entre comidas es sed.",
     ],
