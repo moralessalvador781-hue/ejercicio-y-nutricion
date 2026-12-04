@@ -109,9 +109,12 @@ function remoteToLocal(remote: RemoteState): LocalState {
 type Tab = "hoy" | "rutina" | "metas" | "dieta" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
-  bajar_grasa: "Bajar grasa",
+  bajar_grasa: "Bajar de peso",
+  subir_peso: "Subir de peso",
   ganar_musculo: "Ganar músculo",
   mantenerse: "Mantenerme en forma",
+  diabetes: "Controlar mi diabetes",
+  gastrointestinal: "Cuidar mi digestión",
 };
 const LEVEL_LABELS: Record<Profile["level"], string> = {
   principiante: "Principiante",
@@ -3676,6 +3679,12 @@ const WOMEN_GOAL_NOTES: Record<string, string> = {
     "Para ti: la mujer responde muy bien a la fuerza progresiva, sobre todo en pierna y glúteo. Come suficiente proteína y no le tengas miedo a las pesas: el resultado es firmeza y fuerza, no volumen de más.",
   mantenerse:
     "Para ti: mantenerte es moverte con regularidad y cuidar tu suelo pélvico. Si notas presión o escapes al saltar o al cargar peso, baja el impacto y fortalece el abdomen profundo con planchas y respiración.",
+  subir_peso:
+    "Para ti: subir de peso sanamente es subir músculo, no solo kilos. Come suficiente en cada comida y entrena fuerza progresiva; si tu ciclo te quita el apetito algunos días, apóyate en las colaciones con proteína.",
+  diabetes:
+    "Para ti: con diabetes, comer a tus horas y repartir los carbohidratos en el día ayuda a que el azúcar se mantenga estable. Lleva este plan con tu médico o nutriólogo.",
+  gastrointestinal:
+    "Para ti: come porciones pequeñas y frecuentes y evita lo que te irrita; si notas presión o malestar al cargar peso, baja la carga y fortalece el abdomen profundo con planchas y respiración.",
 };
 
 // La sección dedicada a mujeres, con la misma estructura de la parte
@@ -6332,9 +6341,12 @@ function ProfileForm({
             value={goal}
             onChange={(e) => setGoal(e.target.value as Profile["goal"])}
           >
-            <option value="bajar_grasa">Bajar grasa</option>
+            <option value="bajar_grasa">Bajar de peso</option>
+            <option value="subir_peso">Subir de peso</option>
             <option value="ganar_musculo">Ganar músculo</option>
             <option value="mantenerse">Mantenerme en forma</option>
+            <option value="diabetes">Controlar mi diabetes</option>
+            <option value="gastrointestinal">Cuidar mi digestión</option>
           </select>
         </Field>
         <Field label="Tu nivel">

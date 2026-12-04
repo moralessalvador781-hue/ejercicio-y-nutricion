@@ -110,7 +110,7 @@ export const profiles = pgTable("profiles", {
   waistCm: doublePrecision("waist_cm"),
   neckCm: doublePrecision("neck_cm"),
   hipCm: doublePrecision("hip_cm"),
-  goal: text("goal").notNull(), // bajar_grasa | ganar_musculo | mantenerse
+  goal: text("goal").notNull(), // bajar_grasa | subir_peso | ganar_musculo | mantenerse | diabetes | gastrointestinal
   level: text("level").notNull(), // principiante | intermedio | avanzado
   place: text("place").notNull(), // gym | casa | ambos
   homeEquipment: text("home_equipment"), // ninguno | mancuernas | bandas | mancuernas_bandas

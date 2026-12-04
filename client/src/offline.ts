@@ -27,7 +27,13 @@ export interface LocalProfile {
   waistCm: number | null;
   neckCm: number | null;
   hipCm: number | null;
-  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  goal:
+    | "bajar_grasa"
+    | "subir_peso"
+    | "ganar_musculo"
+    | "mantenerse"
+    | "diabetes"
+    | "gastrointestinal";
   level: "principiante" | "intermedio" | "avanzado";
   place: "gym" | "casa" | "ambos";
   homeEquipment: "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas" | null;
@@ -95,7 +101,13 @@ export function computeMetrics(p: {
   waistCm: number | null;
   neckCm: number | null;
   hipCm: number | null;
-  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  goal:
+    | "bajar_grasa"
+    | "subir_peso"
+    | "ganar_musculo"
+    | "mantenerse"
+    | "diabetes"
+    | "gastrointestinal";
   daysPerWeek: number;
 }): Metrics {
   const heightM = p.heightCm / 100;
@@ -138,12 +150,16 @@ export function computeMetrics(p: {
   const targetCalories =
     p.goal === "bajar_grasa"
       ? Math.max(1200, Math.round(tdee - 400))
-      : p.goal === "ganar_musculo"
+      : p.goal === "ganar_musculo" || p.goal === "subir_peso"
         ? Math.round(tdee + 300)
         : Math.round(tdee);
 
   const proteinPerKg =
-    p.goal === "bajar_grasa" ? 2.0 : p.goal === "ganar_musculo" ? 2.2 : 1.8;
+    p.goal === "bajar_grasa" || p.goal === "subir_peso"
+      ? 2.0
+      : p.goal === "ganar_musculo"
+        ? 2.2
+        : 1.8;
 
   return {
     bmi: round1(bmi),

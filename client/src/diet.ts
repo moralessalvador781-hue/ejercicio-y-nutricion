@@ -160,11 +160,15 @@ function blockedKeywords(profile: LocalProfile): string[] {
     }
   }
   // Condiciones que también quitan alimentos del menú (además del consejo).
-  for (const key of conditionKeys(profile)) {
+  // El objetivo suma sus propias reglas: con diabetes, las de diabetes;
+  // con problemas digestivos, las de "gastrointestinal".
+  for (const key of [...conditionKeys(profile), ...goalConditionKeys(profile)]) {
     if (key === "diabetes")
       for (const k of ["azucar", "miel", "refresco", "jugo"]) out.add(k);
     if (key === "gastritis")
       for (const k of ["chile", "picante", "cafe", "limon"]) out.add(k);
+    if (key === "gastrointestinal")
+      for (const k of ["chile", "picante", "cafe", "limon", "fritura", "frito", "mantequilla", "mayonesa"]) out.add(k);
     if (key === "colesterol")
       for (const k of ["fritura", "mantequilla", "mayonesa", "tocino", "embutido"]) out.add(k);
   }
@@ -229,6 +233,7 @@ export const CONDITION_LABELS: Record<string, string> = {
   hipertension: "Hipertensión",
   colesterol: "Colesterol alto",
   gastritis: "Gastritis o reflujo",
+  gastrointestinal: "Problemas digestivos",
   renal: "Enfermedad renal",
 };
 
@@ -241,21 +246,56 @@ const CONDITION_TIPS: Record<string, string> = {
     "Tienes colesterol alto registrado: prefiere pollo, pescado y claras; limita frituras, embutidos y carnes grasas.",
   gastritis:
     "Tienes gastritis o reflujo registrado: come porciones pequeñas y frecuentes; evita el picante, el café y los cítricos en ayunas.",
+  gastrointestinal:
+    "Tu objetivo es cuidar tu digestión: come porciones pequeñas y frecuentes; evita el picante, el café y los cítricos en ayunas, y las frituras y las grasas.",
   renal:
     "Tienes enfermedad renal registrada: lleva esta dieta con tu médico o nutriólogo, sobre todo por la proteína y los líquidos.",
 };
 
+// El objetivo también activa reglas de dieta, con las mismas claves de
+// arriba: con diabetes, las de diabetes; con problemas digestivos, las
+// de "gastrointestinal". Así el menú y "Arma tu plato" usan las reglas
+// sin que la persona tenga que registrar la condición aparte.
+function goalConditionKeys(profile: LocalProfile): string[] {
+  if (profile.goal === "diabetes") return ["diabetes"];
+  if (profile.goal === "gastrointestinal") return ["gastrointestinal"];
+  return [];
+}
+
+// Cuando la clave viene del objetivo y no de una condición registrada,
+// el consejo se dice como objetivo, no como condición registrada.
+const GOAL_CONDITION_TIPS: Record<string, string> = {
+  diabetes:
+    "Tu objetivo es controlar tu diabetes: evita azúcar, miel y refrescos; prefiere la fruta entera y no en jugos, y cuida las porciones de arroz, tortilla y pan.",
+};
+
 function buildConditionNotes(profile: LocalProfile): string[] {
   const keys = conditionKeys(profile);
-  if (keys.length === 0 && !profile.medications) return [];
+  // Claves que vienen del objetivo y no están registradas aparte: se
+  // suman para los consejos, sin decir que es una condición registrada.
+  const goalKeys = goalConditionKeys(profile).filter((k) => !keys.includes(k));
+  const allKeys = [...keys, ...goalKeys];
+  if (allKeys.length === 0 && !profile.medications) return [];
   const notes: string[] = [];
-  for (const key of keys) {
-    const tip = CONDITION_TIPS[key];
+  for (const key of allKeys) {
+    const tip = goalKeys.includes(key)
+      ? (GOAL_CONDITION_TIPS[key] ?? CONDITION_TIPS[key])
+      : CONDITION_TIPS[key];
     if (tip) notes.push(tip);
+  }
+  if (profile.goal === "diabetes") {
+    notes.push(
+      `Reparte los carbohidratos en tus ${profile.mealsPerDay ?? 5} comidas en porciones parecidas, en vez de concentrarlos en una sola comida.`,
+    );
   }
   if (keys.length > 0) {
     notes.push(
       "Tienes una condición registrada: este plan es educativo, llévalo con tu médico o nutriólogo.",
+    );
+  }
+  if (goalKeys.length > 0) {
+    notes.push(
+      "Tu objetivo necesita cuidado especial: este plan es educativo, llévalo con tu médico o nutriólogo.",
     );
   }
   if (profile.medications) {
@@ -495,6 +535,31 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
 
   const conditionNotes = buildConditionNotes(profile);
 
+  // La nota de IMC habla del plan: con sobrepeso u obesidad menciona
+  // un déficit de 400 kcal, que solo es verdad con el objetivo de
+  // bajar de peso. Con los demás objetivos, el plan mantiene las
+  // calorías cerca del gasto diario (o un superávit pequeño), así que
+  // la nota dice eso.
+  let bmiNote = BMI_NOTES[metrics.bmiCategory].replace(
+    "5 tiempos",
+    `${mealCount} tiempos`,
+  );
+  if (profile.goal !== "bajar_grasa") {
+    bmiNote = bmiNote
+      .replace(
+        "el plan usa un déficit moderado (unas 400 kcal menos que tu gasto) con proteína alta para cuidar el músculo mientras bajas grasa",
+        "el plan mantiene tus calorías cerca de tu gasto diario, con proteína suficiente para cuidar el músculo",
+      )
+      .replace(
+        "Las verduras y la fibra de cada comida ayudan a sentirte satisfecho con menos calorías.",
+        "Las verduras y la fibra de cada comida ayudan a sentirte satisfecho con tu plan.",
+      )
+      .replace(
+        "el plan usa un déficit moderado con proteína alta y comidas con mucha verdura y fibra para saciar",
+        "el plan mantiene tus calorías cerca de tu gasto diario, con proteína suficiente y comidas con mucha verdura y fibra para saciar",
+      );
+  }
+
   // Arma tu plato: la porción de proteína es la de la comida principal
   // (la del menú), para que los grupos valgan lo mismo que el menú.
   const mainMeal =
@@ -507,7 +572,7 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   const tips: string[] = [
     `Reparte la proteína del día entre las ${mealCount} comidas: así se aprovecha mejor para mantener y crear músculo.`,
     "En comida y cena, llena la mitad del plato con verduras, un cuarto con proteína y un cuarto con cereales o leguminosas (el método del plato).",
-    profile.goal === "bajar_grasa"
+    profile.goal === "bajar_grasa" || profile.goal === "diabetes"
       ? "Evita las calorías líquidas: refresco, jugos y aguas azucaradas suman sin saciar. Agua simple es la base."
       : "Si te cuesta llegar a tus calorías, agrega una colación más o suma aguacate, aceite de oliva o frutos secos a las comidas.",
     "Pésate una vez por semana, el mismo día y a la misma hora, y actualiza tu evaluación: la dieta se recalcula sola con tus datos nuevos.",
@@ -526,10 +591,7 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     fatG,
     carbsG,
     waterLiters,
-    bmiNote: BMI_NOTES[metrics.bmiCategory].replace(
-      "5 tiempos",
-      `${mealCount} tiempos`,
-    ),
+    bmiNote,
     meals,
     tips,
     conditionNotes,

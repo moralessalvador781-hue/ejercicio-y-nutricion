@@ -1,9 +1,14 @@
 // Guía de cada meta: qué busca, cómo se entrena, cómo se come y cómo se
 // organiza la semana. Los números de calorías y proteína son los mismos
-// que calcula la evaluación de la app (déficit de ~400 kcal y 2.0 g/kg
-// para bajar grasa; superávit de ~300 kcal y 2.2 g/kg para ganar
-// músculo; mantenimiento y 1.8 g/kg para mantenerse), para que la guía y
-// el plan personal de cada quien digan lo mismo.
+// que calcula la evaluación de la app, para que la guía y el plan
+// personal de cada quien digan lo mismo:
+// - bajar de peso: déficit de ~400 kcal y 2.0 g/kg;
+// - subir de peso: superávit de ~300 kcal y 2.0 g/kg;
+// - ganar músculo: superávit de ~300 kcal y 2.2 g/kg;
+// - mantenerse, diabetes y digestión: mantenimiento (TDEE) y 1.8 g/kg.
+// Las guías de diabetes y digestión son orientación general y segura:
+// la dieta aconseja, no receta, y siempre remiten al médico o
+// nutriólogo de la persona.
 
 import type { Goal } from "./catalog";
 
@@ -21,7 +26,7 @@ export interface GoalGuide {
 export const GOAL_GUIDES: Record<Goal, GoalGuide> = {
   bajar_grasa: {
     id: "bajar_grasa",
-    title: "Bajar grasa",
+    title: "Bajar de peso",
     short: "Perder grasa cuidando el músculo",
     intro:
       "La meta es bajar la grasa corporal sin perder el músculo que ya tienes. Eso se logra con un déficit moderado de calorías, proteína suficiente y entrenamiento de fuerza: el músculo es lo que mantiene tu gasto diario alto y lo que hace que el cambio se note.",
@@ -95,6 +100,91 @@ export const GOAL_GUIDES: Record<Goal, GoalGuide> = {
       "Varía el lugar si te aburres: tu rutina puede ser en el gym, en casa o en ambos, con el equipo que tengas.",
     ],
   },
+  subir_peso: {
+    id: "subir_peso",
+    title: "Subir de peso",
+    short: "Subir de peso sano, con músculo y comida suficiente",
+    intro:
+      "Subir de peso de forma sana es subir músculo, no solo kilos: comer un poco más de lo que gastas, proteína suficiente todos los días y entrenamiento de fuerza progresivo. Si comes poco, el cuerpo no tiene con qué construir.",
+    entrenamiento: [
+      "Los ejercicios básicos mandan: sentadilla, peso muerto, press de banca, remo y dominadas son la base de tu rutina.",
+      "El primer ejercicio del día va pesado: 4 series de 6 a 8 repeticiones; el resto, de 8 a 12 para acumular trabajo.",
+      "Progresión: cuando completes todas las series con buena técnica, sube un poco el peso la siguiente semana. Anota tus marcas en tu progreso.",
+      "Descansos de 60 a 90 segundos entre series: el músculo crece entrenando fuerte y recuperándote entre series.",
+    ],
+    alimentacion: [
+      "Tu dieta se genera con unas 300 kcal más que tu gasto diario (TDEE): un superávit pequeño, para subir sin acumular grasa de más.",
+      "Proteína: 2.0 g por kilo de tu peso al día, repartida en 4 o 5 comidas.",
+      "No te saltes comidas: si te cuesta comer más, agrega una colación con proteína (yogur, huevos, licuado de leche con avena y plátano).",
+      "Agua: cerca de 35 ml por kilo de tu peso al día, y un poco más los días de entrenamiento.",
+    ],
+    semana:
+      "Entrena cada grupo muscular con intensidad los días de tu rutina y deja al menos un día de descanso entre sesiones del mismo grupo. El aumento pasa fuera del gym: durmiendo y comiendo.",
+    consejos: [
+      "Sube de peso poco a poco: si la báscula sube muy rápido, casi todo es grasa; si no sube en 2 o 3 semanas, agrega una colación.",
+      "La constancia gana: 4 semanas seguidas del plan valen más que una semana perfecta y dos de abandono.",
+      "Duerme 7 a 9 horas: la mayor parte de la recuperación muscular pasa de noche.",
+    ],
+  },
+  diabetes: {
+    id: "diabetes",
+    title: "Controlar mi diabetes",
+    short: "Comer y moverse para cuidar el azúcar",
+    intro:
+      "Con diabetes, el objetivo es que el azúcar en sangre se mantenga lo más estable posible: comer en horarios parecidos, repartir los carbohidratos en las comidas, moverse todos los días y cuidar las porciones. Este plan es educativo: llévalo con tu médico o nutriólogo.",
+    entrenamiento: [
+      "Actividad regular y moderada todos los días: fuerza de todo el cuerpo con series de 10 a 12 repeticiones y descansos de 60 a 90 segundos.",
+      "Camina después de comer: es el movimiento más sencillo y ayuda a que el azúcar no suba tanto después de la comida.",
+      "Si tomas medicamento para el azúcar, pregúntale a tu médico a qué hora te conviene entrenar y qué hacer si te sientes mareado.",
+    ],
+    alimentacion: [
+      "Tu dieta se genera con las calorías de tu gasto diario (TDEE): comes lo que gastas, sin déficit ni superávit.",
+      "Proteína: 1.8 g por kilo de tu peso al día, repartida en tus comidas.",
+      "Reparte los carbohidratos en tus comidas en porciones parecidas, sin concentrarlos en una sola comida: así el azúcar sube menos de golpe.",
+      "Sin azúcar, miel ni refrescos; prefiere la fruta entera y no en jugos, y cuida las porciones de arroz, tortilla y pan.",
+      "Agua: cerca de 35 ml por kilo de tu peso al día; el agua simple es la base, no las bebidas azucaradas.",
+    ],
+    semana:
+      "Entrena los días de tu rutina y camina los demás días: la regularidad vale más que un solo día intenso. Revisa tu evaluación una vez al mes y lleva tus números a tu médico o nutriólogo.",
+    consejos: [
+      "No te saltes comidas: comer a tus horas ayuda a que el azúcar no suba ni baje de más.",
+      "Si al entrenar te sientes mareado o con sudor frío, para y descansa, y coméntalo con tu médico.",
+      "Lleva este plan con tu médico o nutriólogo: ellos conocen tus medicamentos y tus estudios.",
+    ],
+  },
+  gastrointestinal: {
+    id: "gastrointestinal",
+    title: "Cuidar mi digestión",
+    short: "Comer suave y en porciones pequeñas",
+    intro:
+      "Con el estómago o el intestino sensible, la meta es comer sin que la comida te caiga pesada: porciones pequeñas y frecuentes, comida suave, masticar despacio y evitar lo que irrita. Este plan es educativo: llévalo con tu médico o nutriólogo.",
+    entrenamiento: [
+      "Actividad suave y de bajo impacto: fuerza de todo el cuerpo con series de 10 a 12 repeticiones y descansos de 60 a 90 segundos, sin cargar muy pesado.",
+      "Evita los esfuerzos que aprietan mucho el abdomen: si un ejercicio te cae mal, cámbialo por otro suave.",
+      "Camina después de comer: ayuda a la digestión y es el movimiento más sencillo.",
+    ],
+    alimentacion: [
+      "Tu dieta se genera con las calorías de tu gasto diario (TDEE): comes lo que gastas, sin déficit ni superávit.",
+      "Proteína: 1.8 g por kilo de tu peso al día, repartida en tus comidas.",
+      "Comidas pequeñas y frecuentes: las comidas del día en porciones chicas, sin dejar pasar muchas horas entre una y otra.",
+      "Evita el picante, el café y los cítricos en ayunas, y las frituras y las grasas; prefiere la comida cocida, a la plancha o al horno.",
+      "Agua en sorbos durante el día, cerca de 35 ml por kilo de tu peso, sin tomar grandes cantidades de golpe con la comida.",
+    ],
+    semana:
+      "Entrena suave los días de tu rutina y descansa los demás. Anota qué comidas te caen bien y cuáles no, para ajustar tu menú con lo que tu cuerpo te dice.",
+    consejos: [
+      "Come despacio y mastica bien: la digestión empieza en la boca.",
+      "No te acuestes recién comido: deja pasar un rato después de cenar.",
+      "Lleva este plan con tu médico o nutriólogo: ellos conocen tu caso y lo que te cae mal.",
+    ],
+  },
 };
 
-export const GOAL_ORDER: Goal[] = ["bajar_grasa", "ganar_musculo", "mantenerse"];
+export const GOAL_ORDER: Goal[] = [
+  "bajar_grasa",
+  "subir_peso",
+  "ganar_musculo",
+  "mantenerse",
+  "diabetes",
+  "gastrointestinal",
+];

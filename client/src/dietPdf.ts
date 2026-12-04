@@ -10,9 +10,12 @@ import { buildDiet, conditionKeys, CONDITION_LABELS } from "./diet";
 import type { LocalProfile, Metrics } from "./offline";
 
 const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
-  bajar_grasa: "Bajar grasa",
+  bajar_grasa: "Bajar de peso",
+  subir_peso: "Subir de peso",
   ganar_musculo: "Ganar músculo",
   mantenerse: "Mantenerme en forma",
+  diabetes: "Controlar mi diabetes",
+  gastrointestinal: "Cuidar mi digestión",
 };
 const LEVEL_LABELS: Record<LocalProfile["level"], string> = {
   principiante: "Principiante",

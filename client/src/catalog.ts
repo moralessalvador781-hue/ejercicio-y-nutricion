@@ -1106,7 +1106,13 @@ export function purposesOf(ex: Exercise): Purpose[] {
 export type HomeEquipment = "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas";
 
 export interface RoutineProfile {
-  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  goal:
+    | "bajar_grasa"
+    | "subir_peso"
+    | "ganar_musculo"
+    | "mantenerse"
+    | "diabetes"
+    | "gastrointestinal";
   level: "principiante" | "intermedio" | "avanzado";
   place: Place;
   homeEquipment: HomeEquipment | null;
@@ -1257,11 +1263,15 @@ function prescription(p: RoutineProfile, ex: Exercise, slot: number): string {
       ? `3 series de ${secs} segundos por lado`
       : `3 series de ${secs} segundos`;
   }
-  const series = p.goal === "ganar_musculo" && p.level !== "principiante" ? 4 : 3;
+  // Subir de peso entrena como ganar músculo: fuerza progresiva con
+  // el primer ejercicio pesado. Diabetes y digestión usan el formato
+  // general: actividad regular y moderada, 10 a 12 repeticiones.
+  const strengthGoal = p.goal === "ganar_musculo" || p.goal === "subir_peso";
+  const series = strengthGoal && p.level !== "principiante" ? 4 : 3;
   const reps =
     p.goal === "bajar_grasa"
       ? "12–15 repeticiones"
-      : p.goal === "ganar_musculo"
+      : strengthGoal
         ? slot === 0
           ? "6–8 repeticiones"
           : "8–12 repeticiones"
@@ -1321,6 +1331,54 @@ const GOAL_POOLS: Record<Goal, string[]> = {
     "curl-biceps",
     "lagartijas-hombros",
     "plancha",
+    "superman",
+    "abdominales",
+  ],
+  // Subir de peso: fuerza progresiva como ganar músculo, con superávit
+  // moderado y proteína suficiente para construir.
+  subir_peso: [
+    "sentadilla-barra",
+    "peso-muerto",
+    "press-banca-mancuernas",
+    "remo-barra",
+    "dominadas",
+    "hip-thrust",
+    "press-hombros",
+    "peso-muerto-rumano",
+    "remo-mancuerna",
+    "curl-biceps",
+    "elevaciones-laterales",
+    "sentadilla-bulgara",
+  ],
+  // Diabetes: actividad regular y moderada, de todo el cuerpo, sin
+  // esfuerzos extremos: fuerza suave y caminar todos los días.
+  diabetes: [
+    "sentadilla-corporal",
+    "flexiones",
+    "remo-mancuerna",
+    "zancadas",
+    "press-hombros",
+    "peso-muerto-rumano",
+    "puente-gluteo",
+    "curl-biceps",
+    "lagartijas-hombros",
+    "plancha",
+    "superman",
+    "abdominales",
+  ],
+  // Digestión: bajo impacto y suave, sin cargar muy pesado ni apretar
+  // el abdomen; caminar después de comer ayuda a la digestión.
+  gastrointestinal: [
+    "sentadilla-corporal",
+    "flexiones",
+    "remo-mancuerna",
+    "puente-gluteo",
+    "press-hombros",
+    "lagartijas-hombros",
+    "curl-biceps",
+    "elevaciones-laterales",
+    "plancha",
+    "plancha-lateral",
     "superman",
     "abdominales",
   ],

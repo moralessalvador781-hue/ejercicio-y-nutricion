@@ -81,7 +81,13 @@ export function computeMetrics(p: {
   waistCm: number | null;
   neckCm: number | null;
   hipCm: number | null;
-  goal: "bajar_grasa" | "ganar_musculo" | "mantenerse";
+  goal:
+    | "bajar_grasa"
+    | "subir_peso"
+    | "ganar_musculo"
+    | "mantenerse"
+    | "diabetes"
+    | "gastrointestinal";
   daysPerWeek: number;
 }): Metrics {
   const heightM = p.heightCm / 100;
@@ -113,10 +119,15 @@ export function computeMetrics(p: {
   const targetCalories =
     p.goal === "bajar_grasa"
       ? Math.max(1200, Math.round(tdee - 400))
-      : p.goal === "ganar_musculo"
+      : p.goal === "ganar_musculo" || p.goal === "subir_peso"
         ? Math.round(tdee + 300)
         : Math.round(tdee);
-  const proteinPerKg = p.goal === "bajar_grasa" ? 2.0 : p.goal === "ganar_musculo" ? 2.2 : 1.8;
+  const proteinPerKg =
+    p.goal === "bajar_grasa" || p.goal === "subir_peso"
+      ? 2.0
+      : p.goal === "ganar_musculo"
+        ? 2.2
+        : 1.8;
   return {
     bmi: round1(bmi),
     bmiCategory,
@@ -1463,7 +1474,13 @@ export const actions: Record<string, Handler> = {
         waistCm: profile.waistCm,
         neckCm: profile.neckCm,
         hipCm: profile.hipCm,
-        goal: profile.goal as "bajar_grasa" | "ganar_musculo" | "mantenerse",
+        goal: profile.goal as
+          | "bajar_grasa"
+          | "subir_peso"
+          | "ganar_musculo"
+          | "mantenerse"
+          | "diabetes"
+          | "gastrointestinal",
         daysPerWeek: profile.daysPerWeek,
       }),
       evaluations: evals.map((e) => ({
@@ -1498,7 +1515,14 @@ export const actions: Record<string, Handler> = {
         waistCm: z.number().min(40).max(250).nullable(),
         neckCm: z.number().min(20).max(80).nullable(),
         hipCm: z.number().min(50).max(250).nullable(),
-        goal: z.enum(["bajar_grasa", "ganar_musculo", "mantenerse"]),
+        goal: z.enum([
+          "bajar_grasa",
+          "subir_peso",
+          "ganar_musculo",
+          "mantenerse",
+          "diabetes",
+          "gastrointestinal",
+        ]),
         level: z.enum(["principiante", "intermedio", "avanzado"]),
         place: z.enum(["gym", "casa", "ambos"]),
         homeEquipment: z
@@ -1683,7 +1707,14 @@ export const actions: Record<string, Handler> = {
       waistCm: z.number().nullable(),
       neckCm: z.number().nullable(),
       hipCm: z.number().nullable(),
-      goal: z.enum(["bajar_grasa", "ganar_musculo", "mantenerse"]),
+      goal: z.enum([
+        "bajar_grasa",
+        "subir_peso",
+        "ganar_musculo",
+        "mantenerse",
+        "diabetes",
+        "gastrointestinal",
+      ]),
       level: z.enum(["principiante", "intermedio", "avanzado"]),
       place: z.enum(["gym", "casa", "ambos"]),
       homeEquipment: z

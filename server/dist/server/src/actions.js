@@ -51,10 +51,14 @@ export function computeMetrics(p) {
     const tdee = bmr * factor;
     const targetCalories = p.goal === "bajar_grasa"
         ? Math.max(1200, Math.round(tdee - 400))
-        : p.goal === "ganar_musculo"
+        : p.goal === "ganar_musculo" || p.goal === "subir_peso"
             ? Math.round(tdee + 300)
             : Math.round(tdee);
-    const proteinPerKg = p.goal === "bajar_grasa" ? 2.0 : p.goal === "ganar_musculo" ? 2.2 : 1.8;
+    const proteinPerKg = p.goal === "bajar_grasa" || p.goal === "subir_peso"
+        ? 2.0
+        : p.goal === "ganar_musculo"
+            ? 2.2
+            : 1.8;
     return {
         bmi: round1(bmi),
         bmiCategory,
@@ -1214,6 +1218,12 @@ export const actions = {
                 place: profile.place,
                 homeEquipment: profile.homeEquipment,
                 daysPerWeek: profile.daysPerWeek,
+                allergies: profile.allergies ?? null,
+                conditions: profile.conditions ?? null,
+                medications: profile.medications ?? null,
+                dislikes: profile.dislikes ?? null,
+                budget: profile.budget ?? "normal",
+                mealsPerDay: profile.mealsPerDay ?? 5,
                 updatedAt: profile.updatedAt.toISOString(),
             },
             metrics: computeMetrics({
@@ -1257,7 +1267,14 @@ export const actions = {
             waistCm: z.number().min(40).max(250).nullable(),
             neckCm: z.number().min(20).max(80).nullable(),
             hipCm: z.number().min(50).max(250).nullable(),
-            goal: z.enum(["bajar_grasa", "ganar_musculo", "mantenerse"]),
+            goal: z.enum([
+                "bajar_grasa",
+                "subir_peso",
+                "ganar_musculo",
+                "mantenerse",
+                "diabetes",
+                "gastrointestinal",
+            ]),
             level: z.enum(["principiante", "intermedio", "avanzado"]),
             place: z.enum(["gym", "casa", "ambos"]),
             homeEquipment: z
@@ -1265,6 +1282,13 @@ export const actions = {
                 .nullable(),
             daysPerWeek: z.number().int().min(1).max(6),
             today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            // Datos que completan la dieta (opcionales; perfiles viejos no los tienen).
+            allergies: z.string().trim().max(200).nullable().optional(),
+            conditions: z.string().trim().max(300).nullable().optional(),
+            medications: z.string().trim().max(200).nullable().optional(),
+            dislikes: z.string().trim().max(200).nullable().optional(),
+            budget: z.enum(["economico", "normal", "sin_limite"]).nullable().optional(),
+            mealsPerDay: z.number().int().min(3).max(5).nullable().optional(),
         }), raw);
         const account = await requireAccount(args.token);
         const values = {
@@ -1282,6 +1306,12 @@ export const actions = {
             place: args.place,
             homeEquipment: args.place === "gym" ? null : args.homeEquipment,
             daysPerWeek: args.daysPerWeek,
+            allergies: args.allergies ?? null,
+            conditions: args.conditions ?? null,
+            medications: args.medications ?? null,
+            dislikes: args.dislikes ?? null,
+            budget: args.budget ?? "normal",
+            mealsPerDay: args.mealsPerDay ?? 5,
             updatedAt: new Date(),
         };
         const existing = (await db
@@ -1412,13 +1442,29 @@ export const actions = {
             waistCm: z.number().nullable(),
             neckCm: z.number().nullable(),
             hipCm: z.number().nullable(),
-            goal: z.enum(["bajar_grasa", "ganar_musculo", "mantenerse"]),
+            goal: z.enum([
+                "bajar_grasa",
+                "subir_peso",
+                "ganar_musculo",
+                "mantenerse",
+                "diabetes",
+                "gastrointestinal",
+            ]),
             level: z.enum(["principiante", "intermedio", "avanzado"]),
             place: z.enum(["gym", "casa", "ambos"]),
             homeEquipment: z
                 .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas"])
                 .nullable(),
             daysPerWeek: z.number().int().min(1).max(6),
+            // Datos que completan la dieta: si el cliente no los manda, Zod los
+            // quita del objeto y el insert usa los valores por defecto de abajo.
+            // Sin esto, el espejo borraría estos datos del servidor en cada sync.
+            allergies: z.string().trim().max(200).nullable().optional(),
+            conditions: z.string().trim().max(300).nullable().optional(),
+            medications: z.string().trim().max(200).nullable().optional(),
+            dislikes: z.string().trim().max(200).nullable().optional(),
+            budget: z.enum(["economico", "normal", "sin_limite"]).nullable().optional(),
+            mealsPerDay: z.number().int().min(3).max(5).nullable().optional(),
             updatedAt: z.string(),
         });
         const checked = z
@@ -1475,6 +1521,12 @@ export const actions = {
                 place: s.profile.place,
                 homeEquipment: s.profile.homeEquipment,
                 daysPerWeek: s.profile.daysPerWeek,
+                allergies: s.profile.allergies ?? null,
+                conditions: s.profile.conditions ?? null,
+                medications: s.profile.medications ?? null,
+                dislikes: s.profile.dislikes ?? null,
+                budget: s.profile.budget ?? "normal",
+                mealsPerDay: s.profile.mealsPerDay ?? 5,
                 updatedAt: Number.isNaN(updated.getTime()) ? new Date() : updated,
             })
                 .returning({ id: schema.profiles.id });
