@@ -49,17 +49,17 @@ export function computeMetrics(p) {
     const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === "masculino" ? 5 : -161);
     const factor = p.daysPerWeek <= 2 ? 1.375 : p.daysPerWeek <= 4 ? 1.55 : 1.725;
     const tdee = bmr * factor;
-    // Plan de la nutrióloga (Fernanda): para mujer que quiere bajar de
-    // peso, el objetivo calórico es un estimado de 1600 kcal, no el
-    // déficit de 400 kcal. El TMB y el TDEE reales se siguen mostrando.
+    // Plan de la nutrióloga (Fernanda) para quien quiere bajar de peso:
+    // la referencia es un estimado de 1600 kcal en mujeres y 1900 kcal
+    // en hombres, pero se ajusta a cada paciente: nunca por arriba de su
+    // gasto menos el déficit (TDEE − 400), con piso de 1200 kcal. El TMB
+    // y el TDEE reales se siguen mostrando.
     // Idéntico al cálculo del cliente (client/src/offline.ts).
-    const targetCalories = p.sex === "femenino" && p.goal === "bajar_grasa"
-        ? 1600
-        : p.goal === "bajar_grasa"
-            ? Math.max(1200, Math.round(tdee - 400))
-            : p.goal === "ganar_musculo" || p.goal === "subir_peso"
-                ? Math.round(tdee + 300)
-                : Math.round(tdee);
+    const targetCalories = p.goal === "bajar_grasa"
+        ? Math.max(1200, Math.min(p.sex === "femenino" ? 1600 : 1900, Math.round(tdee - 400)))
+        : p.goal === "ganar_musculo" || p.goal === "subir_peso"
+            ? Math.round(tdee + 300)
+            : Math.round(tdee);
     const proteinPerKg = p.goal === "bajar_grasa" || p.goal === "subir_peso"
         ? 2.0
         : p.goal === "ganar_musculo"

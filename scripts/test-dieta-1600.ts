@@ -1,15 +1,17 @@
-// Prueba del plan 1600 kcal (Fernanda) para mujer que baja de peso.
+// Prueba del plan de Fernanda para bajar de peso (mujer y hombre).
 // Uso: npx tsx scripts/test-dieta-1600.ts
-// Verifica: calorías objetivo 1600 solo para mujer + bajar_grasa,
-// proteína 2.0 g/kg, menú y "Arma tu plato" con los alimentos y
-// porciones exactas de Fernanda, filtros de alergias/condiciones,
-// nota de IMC y tip; hombre y otros objetivos SIN cambio; el espejo
-// del servidor dice los mismos números que el cliente.
+// Verifica: calorías objetivo = máx(1200, mín(1600 mujeres / 1900
+// hombres, TDEE−400)), ajustado a cada paciente; proteína 2.0 g/kg y
+// menú con las porciones de proteína escaladas por paciente para
+// acercarse a su meta diaria; "Arma tu plato" sigue con las porciones
+// base exactas de Fernanda; filtros de alergias/condiciones; nota de
+// IMC y tip; otros objetivos SIN cambio; el espejo del servidor dice
+// los mismos números que el cliente.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeMetrics as clientMetrics } from "../client/src/offline.ts";
-import { buildDiet } from "../client/src/diet.ts";
+import { buildDiet, estimateFernandaOptionProtein } from "../client/src/diet.ts";
 import type { LocalProfile } from "../client/src/offline.ts";
 
 let pass = 0;
@@ -58,15 +60,48 @@ check("mujer bajar: objetivo 1600 kcal", m.targetCalories === 1600, `fue ${m.tar
 check("mujer bajar: proteína 2.0 g/kg (140 g)", m.proteinG === 140, `fue ${m.proteinG}`);
 check("mujer bajar: TMB/TDEE reales se siguen calculando", m.bmr > 1000 && m.tdee > m.bmr, `bmr ${m.bmr} tdee ${m.tdee}`);
 
-const hombreBajar = profile({ sex: "masculino", weightKg: 90, heightCm: 175, age: 35 });
+// Proteína del menú: la primera opción de cada comida (la sugerida)
+// suma cerca de la meta diaria; tolerancia del 20% por el redondeo de
+// las porciones a medidas caseras.
+function menuProtein(diet: ReturnType<typeof buildDiet>): number {
+  return Math.round(
+    diet.meals.reduce((s, x) => s + estimateFernandaOptionProtein(x.options[0] ?? ""), 0),
+  );
+}
+function nearGoal(name: string, got: number, goal: number) {
+  check(name, Math.abs(got - goal) <= goal * 0.2, `fue ${got} g, meta ${goal} g`);
+}
+
+const hombreBajar = profile({ sex: "masculino", weightKg: 90, heightCm: 175, age: 35, daysPerWeek: 5 });
 const h = clientMetrics(hombreBajar);
 console.log("Hombre 90 kg bajar:", JSON.stringify(h));
-check(
-  "hombre bajar: SIN CAMBIO (TDEE-400)",
-  h.targetCalories === Math.max(1200, Math.round(h.tdee - 400)),
-  `fue ${h.targetCalories}, tdee ${h.tdee}`,
-);
+check("hombre bajar: objetivo 1900 kcal", h.targetCalories === 1900, `fue ${h.targetCalories}, tdee ${h.tdee}`);
 check("hombre bajar: proteína 2.0 g/kg (180 g)", h.proteinG === 180, `fue ${h.proteinG}`);
+
+// Pacientes chicos y sedentarios: el objetivo baja de la referencia
+// (su TDEE−400), nunca por arriba de su gasto menos el déficit.
+const mujerChica = profile({ weightKg: 55, heightCm: 160, age: 35, daysPerWeek: 2 });
+const mc = clientMetrics(mujerChica);
+console.log("Mujer 55 kg sedentaria bajar:", JSON.stringify(mc));
+check(
+  "mujer chica: objetivo por debajo de 1600 (su TDEE-400)",
+  mc.targetCalories === Math.max(1200, Math.round(mc.tdee - 400)) && mc.targetCalories < 1600,
+  `fue ${mc.targetCalories}, tdee ${mc.tdee}`,
+);
+check("mujer chica: proteína 2.0 g/kg (110 g)", mc.proteinG === 110, `fue ${mc.proteinG}`);
+const mujerPiso = profile({ weightKg: 50, heightCm: 155, age: 40, daysPerWeek: 1 });
+const mp = clientMetrics(mujerPiso);
+console.log("Mujer 50 kg sedentaria bajar:", JSON.stringify(mp));
+check("mujer chica: piso de 1200 kcal", mp.targetCalories === 1200, `fue ${mp.targetCalories}, tdee ${mp.tdee}`);
+const hombreChico = profile({ sex: "masculino", weightKg: 60, heightCm: 165, age: 45, daysPerWeek: 2 });
+const hc = clientMetrics(hombreChico);
+console.log("Hombre 60 kg sedentario bajar:", JSON.stringify(hc));
+check(
+  "hombre chico: objetivo por debajo de 1900 (su TDEE-400)",
+  hc.targetCalories === Math.max(1200, Math.round(hc.tdee - 400)) && hc.targetCalories < 1900,
+  `fue ${hc.targetCalories}, tdee ${hc.tdee}`,
+);
+check("hombre chico: proteína 2.0 g/kg (120 g)", hc.proteinG === 120, `fue ${hc.proteinG}`);
 
 const mujerMantener = profile({ goal: "mantenerse" });
 const mm = clientMetrics(mujerMantener);
@@ -75,32 +110,34 @@ const mujerSubir = profile({ goal: "subir_peso" });
 const ms = clientMetrics(mujerSubir);
 check("mujer subir: SIN CAMBIO (TDEE+300)", ms.targetCalories === Math.round(ms.tdee + 300), `fue ${ms.targetCalories}`);
 
-// --- Menú de Fernanda ---
+// --- Menú de Fernanda (porciones de proteína escaladas por paciente) ---
 const diet = buildDiet(mujerBajar, m);
 const allOptions = diet.meals.flatMap((x) => x.options).join(" | ");
-console.log("Menú mujer bajar:", JSON.stringify(diet.meals.map((x) => x.name), null, 0));
+console.log("Menú mujer bajar:", JSON.stringify(diet.meals.map((x) => x.options[0]), null, 0));
 check("menú: 5 comidas", diet.meals.length === 5);
 check("menú: 3 opciones por comida", diet.meals.every((x) => x.options.length === 3));
-const exactPortions = [
-  "Pescado de tilapia (40 g)",
-  "Atún enlatado en agua (1/3 de lata)",
-  "Filete de pollo sin piel (30 g)",
-  "Claras de huevo (2 pzas)",
-  "Jamón de pavo (2 reb)",
-  "Filete de res (30 g)",
-  // Carbohidratos, verduras y frutas se verifican abajo en su forma
-  // real dentro de la frase (minúsculas y otro orden).
-  "Naranja (2 pzas)",
-  "1/3 de aguacate",
-  "1 cdita de aceite de oliva",
-  "Leche descremada (1/2 taza)",
-  "Yogur griego natural (3 cdas)",
-];
-for (const p of exactPortions) {
-  check(`menú: porción exacta "${p}"`, allOptions.includes(p));
+nearGoal("menú mujer: proteína cerca de su meta (140 g)", menuProtein(diet), 140);
+// Las porciones de proteína ya no son las base: se escalaron para
+// acercarse a la meta (tilapia y pollo en más gramos, claras en más
+// piezas, atún en más de 1/3 de lata, yogur y leche en más cantidad).
+function scaledQty(food: string, unit: string): number {
+  const mm = allOptions.match(new RegExp(`${food} \\(([^)]+)\\)`));
+  if (!mm) return 0;
+  const n = mm[1].match(/^(\d+)/);
+  return n ? Number(n[1]) : 0;
+}
+check("menú: tilapia escalada a más de 40 g", scaledQty("Pescado de tilapia", "g") > 40, allOptions);
+check("menú: pollo escalado a más de 30 g", scaledQty("Filete de pollo sin piel", "g") > 30, allOptions);
+check("menú: claras escaladas a más de 2 pzas", scaledQty("Claras de huevo", "pzas") > 2, allOptions);
+check("menú: atún escalado a más de 1/3 de lata", /Atún enlatado en agua \((1 lata|[^)]*latas|2\/3 de lata)\)/.test(allOptions), allOptions);
+check("menú: yogur escalado a más de 3 cdas", scaledQty("Yogur griego natural", "cdas") > 3, allOptions);
+check("menú: leche escalada a más de 1/2 taza", /Leche descremada \((1 taza|[^)]*tazas)\)/.test(allOptions), allOptions);
+for (const p of ["Naranja (2 pzas)", "1/3 de aguacate", "1 cdita de aceite de oliva"]) {
+  check(`menú: acompañamiento sin cambio "${p}"`, allOptions.includes(p));
 }
 // En el menú las verduras, carbohidratos y frutas van dentro de la
 // frase (minúsculas y otro orden): se verifican en su forma real.
+// Tampoco se escalan: solo la proteína se ajusta por paciente.
 const menuLower = allOptions.toLowerCase();
 for (const p of [
   "arroz (1/4 de taza)",
@@ -115,6 +152,26 @@ for (const p of [
 ]) {
   check(`menú: porción exacta "${p}"`, menuLower.includes(p));
 }
+// Proteína del menú en los demás casos.
+nearGoal("menú hombre: proteína cerca de su meta (180 g)", menuProtein(buildDiet(hombreBajar, h)), 180);
+nearGoal("menú mujer chica: proteína cerca de su meta (110 g)", menuProtein(buildDiet(mujerChica, mc)), 110);
+nearGoal("menú mujer piso: proteína cerca de su meta (100 g)", menuProtein(buildDiet(mujerPiso, mp)), 100);
+nearGoal("menú hombre chico: proteína cerca de su meta (120 g)", menuProtein(buildDiet(hombreChico, hc)), 120);
+// Con 3 comidas al día el factor sube (menos comidas, misma meta).
+const diet3 = buildDiet(profile({ mealsPerDay: 3 }), m);
+check("menú 3 comidas: 3 comidas", diet3.meals.length === 3);
+nearGoal("menú 3 comidas: proteína cerca de su meta (140 g)", menuProtein(diet3), 140);
+// "Arma tu plato" sigue con las porciones base exactas de Fernanda.
+const exactPortions = [
+  "Pescado de tilapia (40 g)",
+  "Atún enlatado en agua (1/3 de lata)",
+  "Filete de pollo sin piel (30 g)",
+  "Claras de huevo (2 pzas)",
+  "Jamón de pavo (2 reb)",
+  "Filete de res (30 g)",
+  "Leche descremada (1/2 taza)",
+  "Yogur griego natural (3 cdas)",
+];
 const genericLeftovers = ["Avena cocida", "Quesadillas", "pechuga de pollo a la plancha", "carne molida magra", "Sopa de verduras con", "miel", "mayonesa"];
 for (const g of genericLeftovers) {
   check(`menú: sin genérico "${g}"`, !allOptions.includes(g));
@@ -151,14 +208,23 @@ const dietLactosa = buildDiet(profile({ allergies: "lactosa" }), m);
 const allLactosa = [...dietLactosa.meals.flatMap((x) => x.options), ...dietLactosa.foodGroups.flatMap((g) => g.options)].join(" ");
 check("filtro: alergia a lactosa quita leche/yogur/crema", !/leche|yogur|yogurt|crema/i.test(allLactosa));
 const dietDiabetes = buildDiet(profile({ conditions: "diabetes" }), m);
-check("filtro: con diabetes el menú sigue siendo el de Fernanda", dietDiabetes.meals.flatMap((x) => x.options).join(" ").includes("Pescado de tilapia (40 g)"));
+check("filtro: con diabetes el menú sigue siendo el de Fernanda", dietDiabetes.meals.flatMap((x) => x.options).join(" ").includes("Pescado de tilapia"));
 check("filtro: con diabetes hay nota de condición", dietDiabetes.conditionNotes.length > 0);
 
-// --- Hombre: menú genérico sin cambio ---
+// --- Hombre: mismo plan de Fernanda, referencia 1900 kcal ---
 const dietHombre = buildDiet(hombreBajar, h);
 check(
-  "hombre: menú genérico (sin plan de Fernanda)",
-  dietHombre.meals.flatMap((x) => x.options).join(" ").includes("pechuga de pollo a la plancha"),
+  "hombre: menú de Fernanda (no genérico)",
+  dietHombre.meals.flatMap((x) => x.options).join(" ").includes("Pescado de tilapia"),
+);
+check(
+  "hombre: tip 1900 con proteína primero",
+  dietHombre.tips.some((t) => t.includes("1900") && t.includes("proteína primero")),
+);
+check(
+  "hombre: nota IMC con 1900 y sin déficit de 400",
+  dietHombre.bmiNote.includes("1900") && !dietHombre.bmiNote.includes("400 kcal menos"),
+  dietHombre.bmiNote,
 );
 check("hombre: sin tip 1600", !dietHombre.tips.some((t) => t.includes("1600")));
 
@@ -177,8 +243,16 @@ const sm = server.computeMetrics(mujerBajar);
 check("servidor: mujer bajar 1600 kcal", sm.targetCalories === 1600, `fue ${sm.targetCalories}`);
 check("servidor: mujer bajar proteína 140 g", sm.proteinG === 140);
 const sh = server.computeMetrics(hombreBajar);
-check("servidor: hombre bajar TDEE-400", sh.targetCalories === Math.max(1200, Math.round(sh.tdee - 400)));
+check("servidor: hombre bajar 1900 kcal", sh.targetCalories === 1900, `fue ${sh.targetCalories}`);
+check("servidor: hombre bajar proteína 180 g", sh.proteinG === 180);
+const smc = server.computeMetrics(mujerChica);
+check("servidor: mujer chica por debajo de 1600", smc.targetCalories === mc.targetCalories && smc.targetCalories < 1600, `fue ${smc.targetCalories}`);
+const shc = server.computeMetrics(hombreChico);
+check("servidor: hombre chico por debajo de 1900", shc.targetCalories === hc.targetCalories && shc.targetCalories < 1900, `fue ${shc.targetCalories}`);
+const smp = server.computeMetrics(mujerPiso);
+check("servidor: mujer piso 1200 kcal", smp.targetCalories === 1200, `fue ${smp.targetCalories}`);
 check("servidor: mismos números que el cliente (mujer)", sm.targetCalories === m.targetCalories && sm.proteinG === m.proteinG && sm.tdee === m.tdee);
+check("servidor: mismos números que el cliente (hombre)", sh.targetCalories === h.targetCalories && sh.proteinG === h.proteinG && sh.tdee === h.tdee);
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
