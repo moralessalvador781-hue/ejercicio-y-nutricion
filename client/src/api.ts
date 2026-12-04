@@ -23,6 +23,10 @@ export interface ActionResults {
   };
   getMySuggestions: { suggestions: AnyResult[] };
   listPendingSuggestions: { pending: AnyResult[] };
+  heartbeat: { ok: boolean };
+  listConnectedUsers: {
+    connected: { username: string; connectedSince: string; lastSeen: string | null }[];
+  };
   listPendingDepositPayments: {
     pending: {
       kind: "guest" | "member";

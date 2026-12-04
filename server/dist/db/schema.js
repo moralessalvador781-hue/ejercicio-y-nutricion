@@ -26,6 +26,10 @@ export const sessions = pgTable("sessions", {
     createdAt: timestamp("created_at", { withTimezone: true })
         .notNull()
         .defaultNow(),
+    // Última actividad (latido del cliente, cada 60 s con la página
+    // visible). NULL en sesiones creadas antes de la migración 0005:
+    // no cuentan como conectadas hasta su próximo latido.
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
 });
 export const memberships = pgTable("memberships", {
     id: serial("id").primaryKey(),

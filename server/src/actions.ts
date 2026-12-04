@@ -12,7 +12,7 @@
 // Las acciones que en Muse solo llamaba el agente del dueño
 // (savePaymentVerification / saveGuestPaymentVerification) aquí exigen
 // el encabezado interno x-internal-key = INTERNAL_ACTION_SECRET.
-import { asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "./db.js";
 import * as core from "./core.js";
@@ -20,6 +20,7 @@ import {
   ACCESS_CODE_MS,
   MEMBERSHIP_PRICE_MXN,
   OWNER_USERNAME,
+  SESSION_MAX_AGE_MS,
   TRIAL_MS,
   activateGuestAccess,
   activateMembership,
@@ -882,6 +883,59 @@ export const actions: Record<string, Handler> = {
       inTrial,
       freeForever,
     };
+  },
+
+  /* ------------- Presencia: latido y conectados (solo el creador) ------------- */
+  // "Conectado ahora" = sesión con actividad en los últimos 5 minutos
+  // y no vencida (SESSION_MAX_AGE_MS). Solo cuentas registradas: las
+  // sesiones son por cuenta, los invitados por correo no aparecen.
+
+  heartbeat: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    return { ok: await core.touchSession(args.token) };
+  },
+
+  listConnectedUsers: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const now = Date.now();
+    const recentCutoff = new Date(now - 5 * 60_000);
+    const expiryCutoff = new Date(now - SESSION_MAX_AGE_MS);
+    const rows = await db
+      .select({
+        username: schema.accounts.username,
+        connectedSince: schema.sessions.createdAt,
+        lastSeen: schema.sessions.lastSeenAt,
+      })
+      .from(schema.sessions)
+      .innerJoin(schema.accounts, eq(schema.accounts.id, schema.sessions.accountId))
+      .where(
+        and(
+          gt(schema.sessions.lastSeenAt, recentCutoff),
+          gt(schema.sessions.createdAt, expiryCutoff),
+        ),
+      )
+      .orderBy(desc(schema.sessions.lastSeenAt));
+    // Una fila por cuenta: la sesión con actividad más reciente.
+    const seen = new Set<string>();
+    const connected: {
+      username: string;
+      connectedSince: string;
+      lastSeen: string | null;
+    }[] = [];
+    for (const r of rows) {
+      if (seen.has(r.username)) continue;
+      seen.add(r.username);
+      connected.push({
+        username: r.username,
+        connectedSince: r.connectedSince.toISOString(),
+        lastSeen: r.lastSeen ? r.lastSeen.toISOString() : null,
+      });
+    }
+    return { connected };
   },
 
   runMembershipChecks: async (_raw, meta) => {

@@ -19,7 +19,7 @@ export const PAYMENT_CARD_NUMBER = process.env.PAYMENT_CARD_NUMBER ?? "";
 export const PAYMENT_CLABE = process.env.PAYMENT_CLABE ?? "";
 export const TRIAL_MS = 24 * 60 * 60 * 1000;
 export const ACCESS_CODE_MS = 30 * 60_000;
-const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+export const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 /* ------------------------------- Hashing ------------------------------- */
 export function sha256Hex(text) {
     return createHash("sha256").update(text).digest("hex");
@@ -52,8 +52,35 @@ export async function creatorAccountExists() {
 }
 export async function createSession(accountId) {
     const token = randomHex(32);
-    await db.insert(schema.sessions).values({ accountId, token });
+    const now = new Date();
+    await db
+        .insert(schema.sessions)
+        .values({ accountId, token, lastSeenAt: now });
     return token;
+}
+// Latido de presencia: actualiza la última actividad de ESA sesión.
+// Devuelve false si la sesión no existe o ya venció (y la borra, como
+// hace accountForToken con las vencidas).
+export async function touchSession(token) {
+    if (!token)
+        return false;
+    const srows = await db
+        .select()
+        .from(schema.sessions)
+        .where(eq(schema.sessions.token, token))
+        .limit(1);
+    const session = srows[0];
+    if (!session)
+        return false;
+    if (Date.now() - session.createdAt.getTime() > SESSION_MAX_AGE_MS) {
+        await db.delete(schema.sessions).where(eq(schema.sessions.id, session.id));
+        return false;
+    }
+    await db
+        .update(schema.sessions)
+        .set({ lastSeenAt: new Date() })
+        .where(eq(schema.sessions.id, session.id));
+    return true;
 }
 export async function accountForToken(token) {
     if (!token)

@@ -2365,6 +2365,103 @@ function OwnerStatsPanel({ token }: { token: string }) {
   );
 }
 
+/* ----------------- Conectados ahora (solo el creador) ----------------- */
+
+// Solo la cuenta del creador («salvador») ve quién está conectado en
+// tiempo real: el servidor lo rechaza para cualquier otra cuenta.
+// "Conectado ahora" = sesión con actividad en los últimos 5 minutos.
+type ConnectedUser = ApiResponse<
+  typeof api,
+  "listConnectedUsers"
+>["connected"][number];
+
+function formatConnectedSince(iso: string): string {
+  return new Date(iso).toLocaleString("es-MX", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatLastSeen(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function formatConnectedFor(iso: string): string {
+  const mins = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(iso).getTime()) / 60000),
+  );
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  return `${h} h ${mins % 60} min`;
+}
+
+function ConnectedNowPanel({ token }: { token: string }) {
+  const [connected, setConnected] = useState<ConnectedUser[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      api
+        .listConnectedUsers({ token })
+        .then((res) => {
+          if (!cancelled) setConnected(res.connected);
+        })
+        .catch(() => {
+          // Sin lista disponible: el panel simplemente no se muestra.
+        });
+    };
+    load();
+    const t = window.setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, [token]);
+  if (!connected) return null;
+  return (
+    <section
+      aria-label="Conectados ahora"
+      className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Conectados ahora
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Solo tú ves quién está conectado, desde tu cuenta de creador. Se
+        actualiza solo cada 30 segundos.
+      </p>
+      {connected.length === 0 ? (
+        <p className="mt-3 font-semibold">Nadie conectado ahora.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {connected.map((u) => (
+            <li
+              key={u.username}
+              className="rounded-lg bg-[var(--surface-alt)] px-3 py-2"
+            >
+              <p className="font-display text-xl leading-none font-bold">
+                {u.username}
+              </p>
+              <p className="mt-1 text-xs">
+                Conectado desde {formatConnectedSince(u.connectedSince)} ·
+                última actividad {formatLastSeen(u.lastSeen)} · lleva{" "}
+                {formatConnectedFor(u.connectedSince)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /* ------------- Pagos por depósito / transferencia (creador) ------------- */
 
 type PendingDepositPayment = ApiResponse<
@@ -4671,6 +4768,21 @@ export function App() {
     };
   }, [session, online]);
 
+  // Latido de presencia: cada 60 segundos, con la página visible, se
+  // avisa al servidor que esta sesión sigue activa, para que el
+  // creador vea quién está conectado en tiempo real. Un latido al
+  // entrar y se para al cerrar sesión.
+  useEffect(() => {
+    if (!session || !online) return;
+    const beat = () => {
+      if (document.visibilityState !== "visible") return;
+      void api.heartbeat({ token: session.token }).catch(() => {});
+    };
+    beat();
+    const t = window.setInterval(beat, 60000);
+    return () => window.clearInterval(t);
+  }, [session, online]);
+
   // Mientras se espera un pago (en comprobación o todavía sin
   // detectar), el estado se vuelve a pedir cada 15 segundos: en cuanto
   // la notificación real del banco o Stripe confirma el pago, la
@@ -5025,6 +5137,7 @@ function AccountApp({
       )}
       {membership.isOwner && <OwnerFreePanel token={session.token} />}
       {membership.isOwner && <OwnerStatsPanel token={session.token} />}
+      {membership.isOwner && <ConnectedNowPanel token={session.token} />}
       {membership.isOwner && (
         <OwnerDepositPaymentsPanel token={session.token} />
       )}
