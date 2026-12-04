@@ -33,11 +33,15 @@
 // menos el déficit, piso de 1200 kcal). La proteína va primero, luego
 // los carbohidratos y después las grasas. El menú y "Arma tu plato" de
 // ese perfil usan solo sus alimentos; las porciones base son las que
-// ella dio (1 porción = tilapia 40 g, pollo 30 g, claras 2 pzas, etc.)
-// y el menú ajusta el NÚMERO de porciones por paciente para acercarse
-// a su meta diaria de proteína (2.0 g/kg): una persona más pesada
-// recibe más porciones que una más ligera. "Arma tu plato" sigue con
-// las porciones base exactas. Los demás perfiles no cambian.
+// ella dio (1 porción = tilapia 40 g, pollo 30 g, claras 2 pzas, etc.).
+// La proteína de cada comida se alcanza COMBINANDO los alimentos del
+// grupo en porciones normales, cada uno con su tope (claras 4 pzas,
+// jamón 4 reb, yogur 6 cdas, leche 1 taza, pollo/res/tilapia 150 g,
+// atún 1 lata): nunca se multiplica un solo alimento. El encabezado de
+// cada comida dice la proteína que sus opciones realmente aportan; con
+// los topes, una persona pesada no llega a la parte completa de su
+// meta y el encabezado no miente. "Arma tu plato" sigue con las
+// porciones base exactas. Los demás perfiles no cambian.
 
 import type { LocalProfile, Metrics } from "./offline";
 
@@ -226,73 +230,73 @@ function isFernandaPlan(profile: LocalProfile): boolean {
   return profile.goal === "bajar_grasa";
 }
 
-// Menú de Fernanda: solo sus alimentos y sus porciones exactas, con la
-// proteína primero en cada comida. Las porciones son fijas (no se
-// escalan con las calorías de la comida): así las dio la nutrióloga.
-// Se filtran igual que el menú general (alergias, lo que no come,
-// condiciones) en buildDiet.
-const FERNANDA_MEALS: Record<string, string[]> = {
+// Menú de Fernanda: solo sus alimentos, con la proteína primero en
+// cada comida. Cada opción es un alimento proteico principal y su
+// acompañamiento; la proteína se COMPLETA combinando los alimentos
+// del grupo de esa comida (varios en porciones normales), nunca
+// multiplicando un solo alimento. La naranja de la colación va con
+// yogur, para que ninguna opción se quede sin proteína. Se filtran
+// igual que el menú general (alergias, lo que no come, condiciones)
+// en buildDiet.
+type FernandaMealOption = { protein: string; tail: string };
+const FERNANDA_MEALS: Record<string, FernandaMealOption[]> = {
   Desayuno: [
-    "Claras de huevo (2 pzas) con calabacita (1 pza) y 1 tortilla.",
-    "Yogur griego natural (3 cdas) con fresas (8 pzas) y 2 tostadas horneadas.",
-    "Jamón de pavo (2 reb) con 1/2 manzana verde y 1 tortilla.",
+    { protein: "claras", tail: "con calabacita (1 pza) y 1 tortilla." },
+    { protein: "yogur", tail: "con fresas (8 pzas) y 2 tostadas horneadas." },
+    { protein: "jamon", tail: "con 1/2 manzana verde y 1 tortilla." },
   ],
   "Colación de media mañana": [
-    "Naranja (2 pzas).",
-    "Yogur griego natural (3 cdas) con fresas (8 pzas).",
-    "Leche descremada (1/2 taza) con 1/2 manzana verde.",
+    { protein: "yogur", tail: "con naranja (2 pzas)." },
+    { protein: "yogur", tail: "con fresas (8 pzas)." },
+    { protein: "leche", tail: "con 1/2 manzana verde." },
   ],
   Comida: [
-    "Filete de pollo sin piel (30 g) con arroz (1/4 de taza), brócoli (1 taza) y 1 tortilla.",
-    "Pescado de tilapia (40 g) con chayote (1/2 pza), zanahoria (1 pza) y 1/3 de aguacate.",
-    "Filete de res (30 g) con elote (1 pza) y calabacita (1 pza).",
+    { protein: "pollo", tail: "con arroz (1/4 de taza), brócoli (1 taza) y 1 tortilla." },
+    { protein: "tilapia", tail: "con chayote (1/2 pza), zanahoria (1 pza) y 1/3 de aguacate." },
+    { protein: "res", tail: "con elote (1 pza) y calabacita (1 pza)." },
   ],
   "Colación de la tarde": [
-    "Atún enlatado en agua (1/3 de lata) en 2 tostadas horneadas.",
-    "Leche descremada (1/2 taza) con fresas (8 pzas).",
-    "1/2 manzana verde con yogur griego natural (3 cdas).",
+    { protein: "atun", tail: "con 2 tostadas horneadas." },
+    { protein: "leche", tail: "con fresas (8 pzas)." },
+    { protein: "yogur", tail: "con 1/2 manzana verde." },
   ],
   Cena: [
-    "Claras de huevo (2 pzas) con brócoli (1 taza) y 2 tostadas horneadas.",
-    "Pescado de tilapia (40 g) con chayote (1/2 pza) y 1 cdita de aceite de oliva.",
-    "Jamón de pavo (2 reb) con calabacita (1 pza) y 1 tortilla.",
+    { protein: "claras", tail: "con brócoli (1 taza) y 2 tostadas horneadas." },
+    { protein: "tilapia", tail: "con chayote (1/2 pza) y 1 cdita de aceite de oliva." },
+    { protein: "jamon", tail: "con calabacita (1 pza) y 1 tortilla." },
   ],
 };
 
 // Proteína aproximada de cada porción base de Fernanda (valores
 // estándar): 1 porción es lo que ella listó. `amount` es la cantidad de
 // 1 porción en su unidad: gramos, piezas, rebanadas, cucharadas,
-// tercios de lata o medios de taza.
+// tercios de lata o medios de taza. `capPortions` es el tope por
+// alimento en una comida, en porciones base: claras 4 pzas, jamón
+// 4 reb, yogur 6 cdas, leche 1 taza, pollo/res/tilapia 150 g, atún
+// 1 lata. Por mucho que pese la persona, ningún alimento pasa de su
+// tope en una sola comida.
 type FernandaUnit = "g" | "pzas" | "reb" | "cdas" | "tercios" | "medios";
 const FERNANDA_PROTEIN_FOODS: {
   word: string;
+  label: string;
   amount: number;
   unit: FernandaUnit;
   proteinG: number;
+  capPortions: number;
 }[] = [
-  { word: "tilapia", amount: 40, unit: "g", proteinG: 10 },
-  { word: "atun", amount: 1, unit: "tercios", proteinG: 9 },
-  { word: "pollo", amount: 30, unit: "g", proteinG: 9 },
-  { word: "claras", amount: 2, unit: "pzas", proteinG: 7 },
-  { word: "jamon", amount: 2, unit: "reb", proteinG: 6 },
-  { word: "res", amount: 30, unit: "g", proteinG: 8 },
-  { word: "yogur", amount: 3, unit: "cdas", proteinG: 4.5 },
-  { word: "leche", amount: 1, unit: "medios", proteinG: 4 },
+  { word: "tilapia", label: "Pescado de tilapia", amount: 40, unit: "g", proteinG: 10, capPortions: 3.75 },
+  { word: "atun", label: "Atún enlatado en agua", amount: 1, unit: "tercios", proteinG: 9, capPortions: 3 },
+  { word: "pollo", label: "Filete de pollo sin piel", amount: 30, unit: "g", proteinG: 9, capPortions: 5 },
+  { word: "claras", label: "Claras de huevo", amount: 2, unit: "pzas", proteinG: 7, capPortions: 2 },
+  { word: "jamon", label: "Jamón de pavo", amount: 2, unit: "reb", proteinG: 6, capPortions: 2 },
+  { word: "res", label: "Filete de res", amount: 30, unit: "g", proteinG: 8, capPortions: 5 },
+  { word: "yogur", label: "Yogur griego natural", amount: 3, unit: "cdas", proteinG: 4.5, capPortions: 2 },
+  { word: "leche", label: "Leche descremada", amount: 1, unit: "medios", proteinG: 4, capPortions: 2 },
 ];
 
-// Alimento proteico de una opción del menú de Fernanda, si lo tiene
-// (cada opción lleva uno, salvo la fruta sola). Se busca por palabra
-// completa para no confundir "res" con "fresas".
-function fernandaProteinFood(option: string) {
-  const words = norm(option)
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-  return FERNANDA_PROTEIN_FOODS.find((f) => words.includes(f.word)) ?? null;
-}
-
-// Proteína aproximada de una opción con su porción base.
-function fernandaProteinG(option: string): number {
-  return fernandaProteinFood(option)?.proteinG ?? 0;
+// Alimento proteico de Fernanda por su palabra clave.
+function fernandaFoodByWord(word: string) {
+  return FERNANDA_PROTEIN_FOODS.find((f) => f.word === word) ?? null;
 }
 
 function formatThirds(thirds: number): string {
@@ -338,87 +342,115 @@ function formatScaledQty(
   }
 }
 
-// Escala la porción de proteína de una opción de Fernanda por `factor`
-// (número de porciones base). Solo se toca la primera cantidad entre
-// paréntesis, que es la de la proteína; los acompañamientos quedan como
-// los dio ella. Si la primera cantidad no es la de la proteína, no se
-// toca nada.
-function scaleFernandaOption(option: string, factor: number): string {
-  if (factor <= 1) return option;
-  const food = fernandaProteinFood(option);
-  if (!food) return option;
-  return option.replace(/\(([^)]+)\)/, (whole, inner: string) => {
-    const ok =
-      food.unit === "g"
-        ? /^\d+\s*g$/.test(inner)
-        : food.unit === "pzas"
-          ? /^\d+\s*pzas$/.test(inner)
-          : food.unit === "reb"
-            ? /^\d+\s*reb$/.test(inner)
-            : food.unit === "cdas"
-              ? /^\d+\s*cdas$/.test(inner)
-              : food.unit === "tercios"
-                ? /lata/.test(inner)
-                : /taza/.test(inner);
-    return ok ? `(${formatScaledQty(food, factor)})` : whole;
-  });
+// Grupo de proteínas de una comida del plan de Fernanda: los
+// alimentos proteicos de sus opciones, sin repetir y sin los que la
+// persona no puede comer (alergias, gustos, condiciones). El orden es
+// el de las opciones del menú.
+function fernandaMealProteinPool(
+  mealName: string,
+  blocked: string[],
+): (typeof FERNANDA_PROTEIN_FOODS)[number][] {
+  const pool: (typeof FERNANDA_PROTEIN_FOODS)[number][] = [];
+  const seen = new Set<string>();
+  for (const o of FERNANDA_MEALS[mealName] ?? []) {
+    const food = fernandaFoodByWord(o.protein);
+    if (!food || seen.has(food.word)) continue;
+    seen.add(food.word);
+    if (!isSafe(food.label, blocked)) continue;
+    pool.push(food);
+  }
+  return pool;
 }
 
-// Estima la proteína de una opción del menú de Fernanda ya escalada,
-// leyendo cuántas porciones dice el texto: cada alimento aporta su
-// proteína por porción base. Sirve para comprobar que el menú del día
-// se acerca a la meta diaria de proteína.
-export function estimateFernandaOptionProtein(option: string): number {
-  const food = fernandaProteinFood(option);
-  if (!food) return 0;
-  const m = option.match(/\(([^)]+)\)/);
-  if (!m) return 0;
-  const inner = m[1];
-  let portions = 0;
+// Arma una opción del menú de Fernanda combinando alimentos con
+// proteína de su grupo hasta acercarse a la proteína de la comida:
+// la principal primero y luego las demás, cada una en su porción base.
+// Si ni todas juntas a su porción base llegan a la meta, se suben las
+// porciones en conjunto, sin pasar el tope de cada alimento. Si el
+// tope no deja llegar, se queda lo que dé: el encabezado de la comida
+// dice lo que la opción realmente aporta, nunca más.
+function buildFernandaOption(
+  primary: (typeof FERNANDA_PROTEIN_FOODS)[number],
+  tail: string,
+  pool: (typeof FERNANDA_PROTEIN_FOODS)[number][],
+  targetProteinG: number,
+): string {
+  const foods: (typeof FERNANDA_PROTEIN_FOODS)[number][] = [primary];
+  let base = primary.proteinG;
+  for (const f of pool) {
+    if (base >= targetProteinG) break;
+    if (f.word === primary.word) continue;
+    foods.push(f);
+    base += f.proteinG;
+  }
+  let portions = foods.map(() => 1);
+  if (base < targetProteinG) {
+    const f = targetProteinG / base;
+    portions = foods.map((food) => Math.min(f, food.capPortions));
+  }
+  const parts = foods.map(
+    (food, i) => `${food.label} (${formatScaledQty(food, portions[i])})`,
+  );
+  const proteinText =
+    parts.length === 1
+      ? parts[0]
+      : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`;
+  return `${proteinText} ${tail}`;
+}
+
+// Porciones que dice una cantidad entre paréntesis para un alimento:
+// gramos en pasos de 5, piezas/rebanadas/cucharadas enteras, lata en
+// tercios y taza en medios. Es lo inverso de formatScaledQty.
+function fernandaPortionsFromQty(
+  food: (typeof FERNANDA_PROTEIN_FOODS)[number],
+  inner: string,
+): number {
   if (food.unit === "g") {
     const g = inner.match(/^(\d+)\s*g$/);
-    if (g) portions = Number(g[1]) / food.amount;
-  } else if (
-    food.unit === "pzas" ||
-    food.unit === "reb" ||
-    food.unit === "cdas"
-  ) {
+    return g ? Number(g[1]) / food.amount : 0;
+  }
+  if (food.unit === "pzas" || food.unit === "reb" || food.unit === "cdas") {
     const n = inner.match(/^(\d+)\s*(?:pzas|reb|cdas)$/);
-    if (n) portions = Number(n[1]) / food.amount;
-  } else if (food.unit === "tercios") {
+    return n ? Number(n[1]) / food.amount : 0;
+  }
+  if (food.unit === "tercios") {
     const frac = inner.match(/^(\d+)\/3 de lata$/);
     const one = inner.match(/^1 lata$/);
     const many = inner.match(/^(\d+) latas$/);
     const mixed = inner.match(/^(\d+) (\d+)\/3 latas$/);
-    if (frac) portions = Number(frac[1]);
-    else if (one) portions = 3;
-    else if (many) portions = Number(many[1]) * 3;
-    else if (mixed) portions = Number(mixed[1]) * 3 + Number(mixed[2]);
-  } else {
-    const half = inner.match(/^1\/2 taza$/);
-    const one = inner.match(/^(\d+) taza$/);
-    const mixed = inner.match(/^(\d+) 1\/2 tazas$/);
-    const many = inner.match(/^(\d+) tazas$/);
-    if (half) portions = 1;
-    else if (one) portions = Number(one[1]) * 2;
-    else if (mixed) portions = Number(mixed[1]) * 2 + 1;
-    else if (many) portions = Number(many[1]) * 2;
+    if (frac) return Number(frac[1]);
+    if (one) return 3;
+    if (many) return Number(many[1]) * 3;
+    if (mixed) return Number(mixed[1]) * 3 + Number(mixed[2]);
+    return 0;
   }
-  return portions * food.proteinG;
+  const half = inner.match(/^1\/2 taza$/);
+  const one = inner.match(/^(\d+) taza$/);
+  const mixed = inner.match(/^(\d+) 1\/2 tazas$/);
+  const many = inner.match(/^(\d+) tazas$/);
+  if (half) return 1;
+  if (one) return Number(one[1]) * 2;
+  if (mixed) return Number(mixed[1]) * 2 + 1;
+  if (many) return Number(many[1]) * 2;
+  return 0;
 }
 
-// Factor de proteína del plan de Fernanda: cuántas porciones base de
-// proteína necesita el día para acercarse a la meta diaria. Se calcula
-// con la primera opción de cada comida del día (la sugerida): su
-// proteína base suma unos 30 g y la meta es de 100 a 200 g, así que el
-// factor suele quedar entre 3 y 6. Con 3 comidas al día el factor sube,
-// porque son menos comidas para repartir la misma meta.
-function fernandaProteinFactor(mealNames: string[], proteinG: number): number {
-  const base = mealNames.reduce(
-    (sum, name) => sum + fernandaProteinG(FERNANDA_MEALS[name]?.[0] ?? ""),
-    0,
-  );
-  return base > 0 ? proteinG / base : 1;
+// Estima la proteína de una opción del menú de Fernanda leyendo
+// cuántas porciones dice el texto de CADA alimento proteico que lleva
+// (ahora las opciones combinan varios). Sirve para comprobar que el
+// menú del día se acerca a la meta diaria de proteína y para que el
+// encabezado de cada comida diga lo que sus opciones realmente aportan.
+export function estimateFernandaOptionProtein(option: string): number {
+  let total = 0;
+  for (const food of FERNANDA_PROTEIN_FOODS) {
+    const start = option.indexOf(`${food.label} (`);
+    if (start < 0) continue;
+    const end = option.indexOf(")", start);
+    if (end < 0) continue;
+    const inner = option.slice(start + food.label.length + 2, end);
+    total += fernandaPortionsFromQty(food, inner) * food.proteinG;
+  }
+  return total;
 }
 
 // Con presupuesto económico, las proteínas baratas van primero.
@@ -536,14 +568,23 @@ function mealOptions(
   kcal: number,
   proteinG: number,
   profile: LocalProfile,
-  fernandaFactor = 1,
 ): string[] {
-  // Plan de Fernanda: menú fijo con sus alimentos; la porción de
-  // proteína se escala por paciente para acercarse a su meta diaria.
+  // Plan de Fernanda: menú fijo con sus alimentos; la proteína de
+  // cada comida se alcanza combinando los alimentos del grupo en
+  // porciones normales (cada uno con su tope), nunca multiplicando un
+  // solo alimento.
   if (isFernandaPlan(profile)) {
-    return (FERNANDA_MEALS[mealName] ?? []).map((o) =>
-      scaleFernandaOption(o, fernandaFactor),
-    );
+    const blocked = blockedKeywords(profile);
+    const pool = fernandaMealProteinPool(mealName, blocked);
+    return (FERNANDA_MEALS[mealName] ?? [])
+      .filter((o) => {
+        const food = fernandaFoodByWord(o.protein);
+        return food != null && isSafe(food.label, blocked);
+      })
+      .map((o) => {
+        const primary = fernandaFoodByWord(o.protein)!;
+        return buildFernandaOption(primary, o.tail, pool, proteinG);
+      });
   }
   const prot = proteinGrams(proteinG);
   const tortillas = Math.max(1, Math.round(kcal / 300));
@@ -802,24 +843,12 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   const mealCount = profile.mealsPerDay ?? 5;
   const split = MEAL_SPLITS[mealCount] ?? MEAL_SPLITS[5];
   const blocked = blockedKeywords(profile);
-  // Plan de Fernanda: el factor de proteína del día se calcula con las
-  // comidas que la persona hace (3, 4 o 5) y su meta diaria de proteína.
-  const fernandaFactor = isFernandaPlan(profile)
-    ? fernandaProteinFactor(
-        split.map((m) => m.name),
-        proteinG,
-      )
-    : 1;
   const meals: DietMeal[] = split.map((m) => {
     const mealKcal = Math.round((calories * m.pct) / 100);
     const mealProtein = Math.round((proteinG * m.pct) / 100);
-    let options = mealOptions(
-      m.name,
-      mealKcal,
-      mealProtein,
-      profile,
-      fernandaFactor,
-    ).filter((o) => isSafe(o, blocked));
+    let options = mealOptions(m.name, mealKcal, mealProtein, profile).filter(
+      (o) => isSafe(o, blocked),
+    );
     if (options.length === 0) {
       options = SAFE_FALLBACK_OPTIONS.filter((o) => isSafe(o, blocked));
     }
@@ -829,11 +858,25 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     if (profile.budget === "economico") {
       options = cheapFirst(options);
     }
+    // Plan de Fernanda: el encabezado de la comida dice la proteína
+    // que sus opciones realmente aportan (promedio de las opciones),
+    // no la parte de la meta que le tocaría: con los topes por
+    // alimento, una persona pesada no llega a la parte completa y el
+    // encabezado no debe mentir. Si las opciones son genéricas (sin
+    // proteína de Fernanda), se queda la parte de la meta.
+    let mealProteinOut = mealProtein;
+    if (isFernandaPlan(profile)) {
+      const actual = Math.round(
+        options.reduce((s, o) => s + estimateFernandaOptionProtein(o), 0) /
+          options.length,
+      );
+      if (actual > 0) mealProteinOut = actual;
+    }
     return {
       name: m.name,
       pct: m.pct,
       calories: mealKcal,
-      proteinG: mealProtein,
+      proteinG: mealProteinOut,
       options,
     };
   });

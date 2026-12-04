@@ -2,11 +2,14 @@
 // Uso: npx tsx scripts/test-dieta-1600.ts
 // Verifica: calorías objetivo = máx(1200, mín(1600 mujeres / 1900
 // hombres, TDEE−400)), ajustado a cada paciente; proteína 2.0 g/kg y
-// menú con las porciones de proteína escaladas por paciente para
-// acercarse a su meta diaria; "Arma tu plato" sigue con las porciones
-// base exactas de Fernanda; filtros de alergias/condiciones; nota de
-// IMC y tip; otros objetivos SIN cambio; el espejo del servidor dice
-// los mismos números que el cliente.
+// menú con la proteína COMBINADA por comida (varios alimentos en
+// porciones normales, cada uno con su tope: claras 4 pzas, jamón 4
+// reb, yogur 6 cdas, leche 1 taza, pollo/res/tilapia 150 g, atún
+// 1 lata) para acercarse a su meta diaria; el encabezado de cada
+// comida dice lo que sus opciones realmente aportan; "Arma tu plato"
+// sigue con las porciones base exactas de Fernanda; filtros de
+// alergias/condiciones; nota de IMC y tip; otros objetivos SIN cambio;
+// el espejo del servidor dice los mismos números que el cliente.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,30 +113,103 @@ const mujerSubir = profile({ goal: "subir_peso" });
 const ms = clientMetrics(mujerSubir);
 check("mujer subir: SIN CAMBIO (TDEE+300)", ms.targetCalories === Math.round(ms.tdee + 300), `fue ${ms.targetCalories}`);
 
-// --- Menú de Fernanda (porciones de proteína escaladas por paciente) ---
+// --- Menú de Fernanda (proteína combinada con topes por alimento) ---
+// Cada opción combina los alimentos del grupo en porciones normales
+// (cada uno con su tope: claras 4 pzas, jamón 4 reb, yogur 6 cdas,
+// leche 1 taza, pollo/res/tilapia 150 g, atún 1 lata) y el encabezado
+// de cada comida dice lo que sus opciones realmente aportan.
 const diet = buildDiet(mujerBajar, m);
 const allOptions = diet.meals.flatMap((x) => x.options).join(" | ");
 console.log("Menú mujer bajar:", JSON.stringify(diet.meals.map((x) => x.options[0]), null, 0));
 check("menú: 5 comidas", diet.meals.length === 5);
 check("menú: 3 opciones por comida", diet.meals.every((x) => x.options.length === 3));
 nearGoal("menú mujer: proteína cerca de su meta (140 g)", menuProtein(diet), 140);
-// Las porciones de proteína ya no son las base: se escalaron para
-// acercarse a la meta (tilapia y pollo en más gramos, claras en más
-// piezas, atún en más de 1/3 de lata, yogur y leche en más cantidad).
-function scaledQty(food: string, unit: string): number {
-  const mm = allOptions.match(new RegExp(`${food} \\(([^)]+)\\)`));
-  if (!mm) return 0;
-  const n = mm[1].match(/^(\d+)/);
-  return n ? Number(n[1]) : 0;
+
+// Topes: ninguna porción de proteína del menú pasa de aquí.
+function qtyPortions(text: string, unit: "tercios" | "medios"): number {
+  if (unit === "tercios") {
+    if (text === "1 lata") return 3;
+    const f = text.match(/^(\d+)\/3 de lata$/);
+    if (f) return Number(f[1]);
+    const mm = text.match(/^(\d+) latas$/);
+    if (mm) return Number(mm[1]) * 3;
+    const x = text.match(/^(\d+) (\d+)\/3 latas$/);
+    if (x) return Number(x[1]) * 3 + Number(x[2]);
+    return 0;
+  }
+  if (text === "1/2 taza") return 1;
+  const o = text.match(/^(\d+) taza$/);
+  if (o) return Number(o[1]) * 2;
+  const x = text.match(/^(\d+) 1\/2 tazas$/);
+  if (x) return Number(x[1]) * 2 + 1;
+  const mm = text.match(/^(\d+) tazas$/);
+  if (mm) return Number(mm[1]) * 2;
+  return 0;
 }
-check("menú: tilapia escalada a más de 40 g", scaledQty("Pescado de tilapia", "g") > 40, allOptions);
-check("menú: pollo escalado a más de 30 g", scaledQty("Filete de pollo sin piel", "g") > 30, allOptions);
-check("menú: claras escaladas a más de 2 pzas", scaledQty("Claras de huevo", "pzas") > 2, allOptions);
-check("menú: atún escalado a más de 1/3 de lata", /Atún enlatado en agua \((1 lata|[^)]*latas|2\/3 de lata)\)/.test(allOptions), allOptions);
-check("menú: yogur escalado a más de 3 cdas", scaledQty("Yogur griego natural", "cdas") > 3, allOptions);
-check("menú: leche escalada a más de 1/2 taza", /Leche descremada \((1 taza|[^)]*tazas)\)/.test(allOptions), allOptions);
-for (const p of ["Naranja (2 pzas)", "1/3 de aguacate", "1 cdita de aceite de oliva"]) {
-  check(`menú: acompañamiento sin cambio "${p}"`, allOptions.includes(p));
+const CAPS: {
+  label: string;
+  re: RegExp;
+  max: number;
+  parse?: (s: string) => number;
+}[] = [
+  { label: "Claras de huevo", re: /Claras de huevo \((\d+) pzas\)/g, max: 4 },
+  { label: "Jamón de pavo", re: /Jamón de pavo \((\d+) reb\)/g, max: 4 },
+  { label: "Yogur griego natural", re: /Yogur griego natural \((\d+) cdas\)/g, max: 6 },
+  { label: "Leche descremada", re: /Leche descremada \(([^)]+)\)/g, max: 2, parse: (s) => qtyPortions(s, "medios") },
+  { label: "Filete de pollo sin piel", re: /Filete de pollo sin piel \((\d+) g\)/g, max: 150 },
+  { label: "Filete de res", re: /Filete de res \((\d+) g\)/g, max: 150 },
+  { label: "Pescado de tilapia", re: /Pescado de tilapia \((\d+) g\)/g, max: 150 },
+  { label: "Atún enlatado en agua", re: /Atún enlatado en agua \(([^)]+)\)/g, max: 3, parse: (s) => qtyPortions(s, "tercios") },
+];
+function checkCaps(name: string, text: string) {
+  for (const c of CAPS) {
+    const re = new RegExp(c.re.source, "g");
+    let m2: RegExpExecArray | null;
+    let worst = 0;
+    let worstText = "";
+    while ((m2 = re.exec(text)) !== null) {
+      const v = c.parse ? c.parse(m2[1]) : Number(m2[1]);
+      if (v > worst) {
+        worst = v;
+        worstText = m2[0];
+      }
+    }
+    check(`${name}: tope ${c.label} ≤ ${c.max}`, worst <= c.max, `peor: ${worstText || "no aparece"}`);
+  }
+}
+checkCaps("menú mujer", allOptions);
+// El encabezado de cada comida coincide con lo que sus opciones
+// realmente aportan (promedio) y ninguna opción se aleja de él.
+function checkHeaders(name: string, dd: ReturnType<typeof buildDiet>) {
+  for (const meal of dd.meals) {
+    const prots = meal.options.map((o) => estimateFernandaOptionProtein(o));
+    const avg = prots.reduce((a, b) => a + b, 0) / prots.length;
+    check(
+      `${name}: encabezado ${meal.name} = promedio de sus opciones`,
+      Math.abs(meal.proteinG - Math.round(avg)) <= 1,
+      `header ${meal.proteinG} g, promedio ${avg.toFixed(1)} g`,
+    );
+    const maxDev = Math.max(...prots.map((p) => Math.abs(p - meal.proteinG)));
+    check(
+      `${name}: opciones ${meal.name} cerca del encabezado`,
+      maxDev <= 5,
+      `desviación máx ${maxDev.toFixed(1)} g`,
+    );
+  }
+}
+checkHeaders("menú mujer", diet);
+// Las porciones sí suben con el paciente (no se quedan en la base),
+// pero siempre dentro de los topes.
+function firstNum(text: string, re: RegExp): number {
+  const mm = text.match(re);
+  return mm ? Number(mm[1]) : 0;
+}
+const hombreText = buildDiet(hombreBajar, h).meals.flatMap((x) => x.options).join(" | ");
+check("hombre: pollo sube de 30 g", firstNum(hombreText, /Filete de pollo sin piel \((\d+) g\)/) > 30);
+check("hombre: tilapia sube de 40 g", firstNum(hombreText, /Pescado de tilapia \((\d+) g\)/) > 40);
+check("hombre: claras suben de 2 pzas", firstNum(hombreText, /Claras de huevo \((\d+) pzas\)/) > 2);
+for (const p of ["naranja (2 pzas)", "1/3 de aguacate", "1 cdita de aceite de oliva"]) {
+  check(`menú: acompañamiento sin cambio "${p}"`, allOptions.toLowerCase().includes(p));
 }
 // En el menú las verduras, carbohidratos y frutas van dentro de la
 // frase (minúsculas y otro orden): se verifican en su forma real.
@@ -157,10 +233,52 @@ nearGoal("menú hombre: proteína cerca de su meta (180 g)", menuProtein(buildDi
 nearGoal("menú mujer chica: proteína cerca de su meta (110 g)", menuProtein(buildDiet(mujerChica, mc)), 110);
 nearGoal("menú mujer piso: proteína cerca de su meta (100 g)", menuProtein(buildDiet(mujerPiso, mp)), 100);
 nearGoal("menú hombre chico: proteína cerca de su meta (120 g)", menuProtein(buildDiet(hombreChico, hc)), 120);
-// Con 3 comidas al día el factor sube (menos comidas, misma meta).
+checkCaps("menú hombre", hombreText);
+checkHeaders("menú hombre", buildDiet(hombreBajar, h));
+const dietChica = buildDiet(mujerChica, mc);
+checkCaps("menú mujer chica", dietChica.meals.flatMap((x) => x.options).join(" | "));
+checkHeaders("menú mujer chica", dietChica);
+// Con 3 comidas al día las porciones suben (menos comidas, misma meta),
+// pero siempre dentro de los topes.
 const diet3 = buildDiet(profile({ mealsPerDay: 3 }), m);
 check("menú 3 comidas: 3 comidas", diet3.meals.length === 3);
 nearGoal("menú 3 comidas: proteína cerca de su meta (140 g)", menuProtein(diet3), 140);
+checkCaps("menú 3 comidas", diet3.meals.flatMap((x) => x.options).join(" | "));
+checkHeaders("menú 3 comidas", diet3);
+
+// --- Salvador con sus datos reales (124 kg, 33 años, 186 cm, 6 días,
+// presupuesto económico, 3 comidas, bajar de peso) ---
+const salvador = profile({
+  name: "Salvador Morales",
+  sex: "masculino",
+  age: 33,
+  weightKg: 124,
+  heightCm: 186,
+  waistCm: 40,
+  daysPerWeek: 6,
+  budget: "economico",
+  mealsPerDay: 3,
+});
+const sm2 = clientMetrics(salvador);
+console.log("Salvador real:", JSON.stringify(sm2));
+check("Salvador: objetivo 1900 kcal", sm2.targetCalories === 1900, `fue ${sm2.targetCalories}`);
+check("Salvador: proteína 2.0 g/kg (248 g)", sm2.proteinG === 248, `fue ${sm2.proteinG}`);
+const dietSalvador = buildDiet(salvador, sm2);
+console.log("Menú Salvador:", JSON.stringify(dietSalvador.meals, null, 0));
+const salvadorText = dietSalvador.meals.flatMap((x) => x.options).join(" | ");
+check("Salvador: sin 22 claras", !salvadorText.includes("22 pzas"));
+check("Salvador: sin 325 g de pollo", !salvadorText.includes("325 g"));
+check("Salvador: sin 430 g de tilapia", !salvadorText.includes("430 g"));
+check("Salvador: sin 32 cdas de yogur", !salvadorText.includes("32 cdas"));
+checkCaps("Salvador", salvadorText);
+checkHeaders("Salvador", dietSalvador);
+const desayunoSalvador = dietSalvador.meals.find((x) => x.name === "Desayuno")!;
+checkCaps("Salvador Desayuno", desayunoSalvador.options.join(" | "));
+const comidaSalvador = dietSalvador.meals.find((x) => x.name === "Comida")!;
+checkCaps("Salvador Comida", comidaSalvador.options.join(" | "));
+console.log(
+  `Salvador: proteína del día (primeras opciones): ${menuProtein(dietSalvador)} g de ${sm2.proteinG} g de meta`,
+);
 // "Arma tu plato" sigue con las porciones base exactas de Fernanda.
 const exactPortions = [
   "Pescado de tilapia (40 g)",
