@@ -42,6 +42,17 @@
 // los topes, una persona pesada no llega a la parte completa de su
 // meta y el encabezado no miente. "Arma tu plato" sigue con las
 // porciones base exactas. Los demás perfiles no cambian.
+//
+// Tope realista de proteína para armar el menú: mín(meta, 200 g/día).
+// Por encima de ~200 g no hay beneficio añadido y con porciones
+// normales no se alcanza. La evaluación sigue mostrando su meta (p.
+// ej. 248 g para 124 kg), pero el menú se arma con la meta topada y
+// el resumen del plan dice la proteína REAL que el menú reparte (la
+// suma de los encabezados), no la meta de la evaluación. Si el menú
+// se queda corto de la meta topada, el faltante se reparte entre las
+// comidas que aún tienen margen dentro de sus topes. Los
+// carbohidratos son el resto de las calorías con esa proteína real,
+// para que los macros del resumen sumen las calorías del día.
 
 import type { LocalProfile, Metrics } from "./offline";
 
@@ -362,6 +373,17 @@ function fernandaMealProteinPool(
   return pool;
 }
 
+// Proteína máxima que puede dar una comida del plan de Fernanda sin
+// romper los topes por alimento: la suma de cada alimento de su grupo
+// en su tope. Sirve para repartir el faltante del día entre las
+// comidas que aún tienen margen.
+function fernandaMealProteinMax(mealName: string, blocked: string[]): number {
+  return fernandaMealProteinPool(mealName, blocked).reduce(
+    (s, f) => s + f.capPortions * f.proteinG,
+    0,
+  );
+}
+
 // Arma una opción del menú de Fernanda combinando alimentos con
 // proteína de su grupo hasta acercarse a la proteína de la comida:
 // la principal primero y luego las demás, cada una en su porción base.
@@ -387,6 +409,20 @@ function buildFernandaOption(
   if (base < targetProteinG) {
     const f = targetProteinG / base;
     portions = foods.map((food) => Math.min(f, food.capPortions));
+  }
+  // Si el escalado proporcional se quedó corto porque algunos
+  // alimentos ya llegaron a su tope (p. ej. las claras ya están en
+  // 4 pzas pero la tilapia no llegó a 150 g), se suben los alimentos
+  // que aún tienen margen, en el orden del grupo, hasta llegar a la
+  // meta o agotar los topes. Así la opción da lo más cerca posible
+  // de su meta sin romper ningún tope.
+  let achieved = portions.reduce((s, p, i) => s + p * foods[i].proteinG, 0);
+  for (let i = 0; i < foods.length && achieved < targetProteinG; i++) {
+    const room = foods[i].capPortions - portions[i];
+    if (room <= 0) continue;
+    const add = Math.min(room, (targetProteinG - achieved) / foods[i].proteinG);
+    portions[i] += add;
+    achieved += add * foods[i].proteinG;
   }
   const parts = foods.map(
     (food, i) => `${food.label} (${formatScaledQty(food, portions[i])})`,
@@ -831,22 +867,26 @@ const BMI_NOTES: Record<Metrics["bmiCategory"], string> = {
 export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   const calories = metrics.targetCalories;
   const proteinG = metrics.proteinG;
+  // La meta diaria de proteína para armar el menú se topa en 200 g:
+  // por encima no hay beneficio añadido y con porciones normales no
+  // se alcanza. La evaluación sigue mostrando su meta (p. ej. 248 g
+  // para 124 kg), pero el menú se arma con la meta topada.
+  const menuProteinG = Math.min(proteinG, 200);
   const fatPct = profile.goal === "bajar_grasa" ? 0.25 : 0.3;
   const fatG = Math.round((calories * fatPct) / 9);
-  const carbsG = Math.max(
-    0,
-    Math.round((calories - proteinG * 4 - fatG * 9) / 4),
-  );
   // Agua: ~35 ml por kilo de peso al día.
   const waterLiters = Math.round(profile.weightKg * 0.035 * 10) / 10;
 
   const mealCount = profile.mealsPerDay ?? 5;
   const split = MEAL_SPLITS[mealCount] ?? MEAL_SPLITS[5];
   const blocked = blockedKeywords(profile);
-  const meals: DietMeal[] = split.map((m) => {
+
+  const buildMeal = (
+    m: { name: string; pct: number },
+    mealProteinTarget: number,
+  ): DietMeal => {
     const mealKcal = Math.round((calories * m.pct) / 100);
-    const mealProtein = Math.round((proteinG * m.pct) / 100);
-    let options = mealOptions(m.name, mealKcal, mealProtein, profile).filter(
+    let options = mealOptions(m.name, mealKcal, mealProteinTarget, profile).filter(
       (o) => isSafe(o, blocked),
     );
     if (options.length === 0) {
@@ -864,7 +904,7 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     // alimento, una persona pesada no llega a la parte completa y el
     // encabezado no debe mentir. Si las opciones son genéricas (sin
     // proteína de Fernanda), se queda la parte de la meta.
-    let mealProteinOut = mealProtein;
+    let mealProteinOut = mealProteinTarget;
     if (isFernandaPlan(profile)) {
       const actual = Math.round(
         options.reduce((s, o) => s + estimateFernandaOptionProtein(o), 0) /
@@ -879,7 +919,49 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
       proteinG: mealProteinOut,
       options,
     };
-  });
+  };
+
+  let meals: DietMeal[] = split.map((m) =>
+    buildMeal(m, Math.round((menuProteinG * m.pct) / 100)),
+  );
+
+  // Plan de Fernanda: si el menú se quedó corto de la meta topada, el
+  // faltante se reparte entre las comidas que aún tienen margen dentro
+  // de sus topes (p. ej. la comida con más carne, o la cena con la
+  // tilapia a 150 g), en proporción a ese margen. El desayuno ya está
+  // en su tope y no puede dar más. Si ni con todo el margen se llega,
+  // se queda lo que dé: el resumen dice el número real.
+  if (isFernandaPlan(profile)) {
+    const total = meals.reduce((s, x) => s + x.proteinG, 0);
+    const shortfall = menuProteinG - total;
+    if (shortfall > 0) {
+      const headroom = split.map((m, i) =>
+        Math.max(0, fernandaMealProteinMax(m.name, blocked) - meals[i].proteinG),
+      );
+      const totalHeadroom = headroom.reduce((a, b) => a + b, 0);
+      if (totalHeadroom > 0) {
+        meals = split.map((m, i) => {
+          if (headroom[i] <= 0) return meals[i];
+          const alloc = Math.min(
+            headroom[i],
+            (shortfall * headroom[i]) / totalHeadroom,
+          );
+          if (alloc < 1) return meals[i];
+          return buildMeal(m, meals[i].proteinG + alloc);
+        });
+      }
+    }
+  }
+
+  // El resumen del plan dice la proteína REAL que el menú reparte (la
+  // suma de los encabezados), no la meta de la evaluación; y los
+  // carbohidratos son el resto de las calorías con esa proteína real,
+  // para que los macros del resumen sumen las calorías del día.
+  const realProteinG = meals.reduce((s, x) => s + x.proteinG, 0);
+  const carbsG = Math.max(
+    0,
+    Math.round((calories - realProteinG * 4 - fatG * 9) / 4),
+  );
 
   const conditionNotes = buildConditionNotes(profile);
 
@@ -955,7 +1037,7 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
 
   return {
     calories,
-    proteinG,
+    proteinG: realProteinG,
     fatG,
     carbsG,
     waterLiters,

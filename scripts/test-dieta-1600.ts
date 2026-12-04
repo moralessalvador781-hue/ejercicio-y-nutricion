@@ -10,6 +10,11 @@
 // sigue con las porciones base exactas de Fernanda; filtros de
 // alergias/condiciones; nota de IMC y tip; otros objetivos SIN cambio;
 // el espejo del servidor dice los mismos números que el cliente.
+// Tope realista: la meta diaria de proteína PARA ARMAR EL MENÚ se
+// topa en 200 g (mín(meta, 200), también en los demás objetivos si
+// su meta lo supera) y el resumen del plan dice la proteína REAL que
+// el menú reparte (la suma de los encabezados), no la meta de la
+// evaluación; los macros del resumen suman las calorías del día.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,6 +75,13 @@ function menuProtein(diet: ReturnType<typeof buildDiet>): number {
   return Math.round(
     diet.meals.reduce((s, x) => s + estimateFernandaOptionProtein(x.options[0] ?? ""), 0),
   );
+}
+// Total del resumen: la suma de los encabezados de las comidas. El
+// resumen debe decir exactamente eso (las opciones de una comida
+// pueden variar 1-2 g entre sí, así que la primera opción no es el
+// total exacto).
+function headerTotal(diet: ReturnType<typeof buildDiet>): number {
+  return diet.meals.reduce((s, x) => s + x.proteinG, 0);
 }
 function nearGoal(name: string, got: number, goal: number) {
   check(name, Math.abs(got - goal) <= goal * 0.2, `fue ${got} g, meta ${goal} g`);
@@ -279,6 +291,79 @@ checkCaps("Salvador Comida", comidaSalvador.options.join(" | "));
 console.log(
   `Salvador: proteína del día (primeras opciones): ${menuProtein(dietSalvador)} g de ${sm2.proteinG} g de meta`,
 );
+// Tope realista: la evaluación sigue diciendo 248 g, pero el menú se
+// arma con mín(248, 200) = 200 g y el resumen dice lo real: 200 g
+// (Desayuno 35 + Comida 103 + Cena 62), con la tilapia de la comida
+// en su tope de 150 g y la de la cena en 145 g.
+const cenaSalvador = dietSalvador.meals.find((x) => x.name === "Cena")!;
+check(
+  "Salvador: resumen = proteína real del menú",
+  dietSalvador.proteinG === headerTotal(dietSalvador),
+  `resumen ${dietSalvador.proteinG} g, encabezados ${headerTotal(dietSalvador)} g`,
+);
+check(
+  "Salvador: menú llega a la meta topada (200 g)",
+  dietSalvador.proteinG >= 192 && dietSalvador.proteinG <= 200,
+  `fue ${dietSalvador.proteinG} g`,
+);
+check("Salvador: Desayuno 35 g (su tope)", dietSalvador.meals[0].proteinG === 35, `fue ${dietSalvador.meals[0].proteinG} g`);
+check("Salvador: Comida 103 g", dietSalvador.meals[1].proteinG === 103, `fue ${dietSalvador.meals[1].proteinG} g`);
+check("Salvador: Cena 62 g", dietSalvador.meals[2].proteinG === 62, `fue ${dietSalvador.meals[2].proteinG} g`);
+check(
+  "Salvador: tilapia de la comida en su tope (150 g)",
+  comidaSalvador.options[0].includes("Pescado de tilapia (150 g)"),
+  comidaSalvador.options[0],
+);
+check(
+  "Salvador: macros del resumen suman las calorías",
+  Math.abs(dietSalvador.proteinG * 4 + dietSalvador.carbsG * 4 + dietSalvador.fatG * 9 - dietSalvador.calories) <= 5,
+  `proteína ${dietSalvador.proteinG} g, carbos ${dietSalvador.carbsG} g, grasa ${dietSalvador.fatG} g, calorías ${dietSalvador.calories}`,
+);
+
+// --- Tope de 200 g para armar el menú ---
+// La evaluación sigue calculando 2.0 g/kg (2.2 g/kg en ganar
+// músculo), pero el menú se arma con mín(meta, 200 g) y el resumen
+// dice la proteína real del menú. Pacientes de 100 kg o menos no
+// cambian: su meta ya está por debajo del tope.
+const hombre100 = profile({ sex: "masculino", weightKg: 100, heightCm: 178, age: 35, daysPerWeek: 5 });
+const h100 = clientMetrics(hombre100);
+check("tope: hombre 100 kg, meta de evaluación 200 g", h100.proteinG === 200, `fue ${h100.proteinG} g`);
+const diet100 = buildDiet(hombre100, h100);
+check("tope: hombre 100 kg, menú cerca de 200 g", diet100.proteinG >= 190 && diet100.proteinG <= 200, `fue ${diet100.proteinG} g`);
+check(
+  "tope: hombre 100 kg, resumen = menú",
+  diet100.proteinG === headerTotal(diet100),
+  `resumen ${diet100.proteinG} g, encabezados ${headerTotal(diet100)} g`,
+);
+checkCaps("tope hombre 100", diet100.meals.flatMap((x) => x.options).join(" | "));
+checkHeaders("tope hombre 100", diet100);
+const hombre110 = profile({ sex: "masculino", weightKg: 110, heightCm: 180, age: 35, daysPerWeek: 5 });
+const h110 = clientMetrics(hombre110);
+check("tope: hombre 110 kg, meta de evaluación 220 g", h110.proteinG === 220, `fue ${h110.proteinG} g`);
+const diet110 = buildDiet(hombre110, h110);
+check("tope: hombre 110 kg, menú topado cerca de 200 g", diet110.proteinG >= 190 && diet110.proteinG <= 200, `fue ${diet110.proteinG} g`);
+checkCaps("tope hombre 110", diet110.meals.flatMap((x) => x.options).join(" | "));
+checkHeaders("tope hombre 110", diet110);
+const diet110_3 = buildDiet(profile({ sex: "masculino", weightKg: 110, heightCm: 180, age: 35, daysPerWeek: 5, mealsPerDay: 3 }), h110);
+check("tope: hombre 110 kg con 3 comidas, menú 200 g", diet110_3.proteinG >= 195 && diet110_3.proteinG <= 200, `fue ${diet110_3.proteinG} g`);
+checkCaps("tope hombre 110 (3 comidas)", diet110_3.meals.flatMap((x) => x.options).join(" | "));
+checkHeaders("tope hombre 110 (3 comidas)", diet110_3);
+const hombre124ganar = profile({ sex: "masculino", weightKg: 124, heightCm: 186, age: 33, daysPerWeek: 6, goal: "ganar_musculo", mealsPerDay: 3 });
+const h124g = clientMetrics(hombre124ganar);
+check("tope: 124 kg ganar músculo, meta de evaluación 273 g", h124g.proteinG === 273, `fue ${h124g.proteinG} g`);
+const diet124g = buildDiet(hombre124ganar, h124g);
+check("tope: 124 kg ganar músculo, menú topado en 200 g", diet124g.proteinG === 200, `fue ${diet124g.proteinG} g`);
+const diet90 = buildDiet(hombreBajar, h);
+check(
+  "tope: hombre 90 kg sin cambio relevante (menú ~176 de 180)",
+  Math.abs(diet90.proteinG - 180) <= 5,
+  `fue ${diet90.proteinG} g`,
+);
+check(
+  "tope: hombre 90 kg, resumen = menú",
+  diet90.proteinG === headerTotal(diet90),
+  `resumen ${diet90.proteinG} g, encabezados ${headerTotal(diet90)} g`,
+);
 // "Arma tu plato" sigue con las porciones base exactas de Fernanda.
 const exactPortions = [
   "Pescado de tilapia (40 g)",
@@ -295,7 +380,20 @@ for (const g of genericLeftovers) {
   check(`menú: sin genérico "${g}"`, !allOptions.includes(g));
 }
 check("dieta: 1600 kcal en el resumen", diet.calories === 1600, `fue ${diet.calories}`);
-check("dieta: proteína 140 g en el resumen", diet.proteinG === 140);
+// El resumen dice la proteína REAL que el menú reparte (suma de los
+// encabezados), no la meta de la evaluación: la mujer da 145 g de
+// 140 g de meta. Y los macros del resumen suman sus calorías.
+check(
+  "dieta: resumen = proteína real del menú",
+  diet.proteinG === headerTotal(diet),
+  `resumen ${diet.proteinG} g, encabezados ${headerTotal(diet)} g`,
+);
+nearGoal("dieta: resumen cerca de la meta (140 g)", diet.proteinG, 140);
+check(
+  "dieta: macros del resumen suman las calorías",
+  Math.abs(diet.proteinG * 4 + diet.carbsG * 4 + diet.fatG * 9 - diet.calories) <= 5,
+  `proteína ${diet.proteinG} g, carbos ${diet.carbsG} g, grasa ${diet.fatG} g, calorías ${diet.calories}`,
+);
 check(
   "dieta: tip 1600 con proteína primero",
   diet.tips.some((t) => t.includes("1600") && t.includes("proteína primero")),
