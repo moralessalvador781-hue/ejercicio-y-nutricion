@@ -9,6 +9,7 @@ XAxis,
 YAxis,
 } from "recharts";
 import { actionFields } from "./fields";
+import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import {
@@ -1433,6 +1434,9 @@ function LandingView({
         : se paga por transferencia a la CLABE y se activa por 30 días en
         cuanto se confirma el pago.
       </p>
+      <div className="mt-4">
+        <InstallAppButton variant="entrada" />
+      </div>
     </div>
   );
 }
@@ -7909,6 +7913,7 @@ function AccountApp({
             })}
           </span>
         ) : null}
+        <InstallAppButton variant="menu" />
         <button
           type="button"
           onClick={onLogout}
