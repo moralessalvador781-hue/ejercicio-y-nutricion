@@ -113,13 +113,13 @@ check(
   `${videoCounts.offline} sin internet`,
 );
 check(
-  "23 platillos llevan video de YouTube (15 base + 2 mexicanos + 6 de otras cocinas)",
-  videoCounts.youtube === 23,
+  "1116 platillos llevan video de YouTube (23 previos + 1093 nuevos: 978 exactos y 115 con el video más cercano)",
+  videoCounts.youtube === 1116,
   `${videoCounts.youtube} de YouTube`,
 );
 check(
-  "los demás platillos quedan sin video (el chef cubre su preparación)",
-  videoCounts.none === 1151 - 35 - 23,
+  "ningún platillo queda sin video (35 sin internet + 1116 de YouTube = 1151)",
+  videoCounts.none === 0,
   `${videoCounts.none} sin video`,
 );
 check(
@@ -128,9 +128,9 @@ check(
   findDish(all, "carne-asada").video ?? "sin video",
 );
 check(
-  "la pechuga con nopales no tiene video todavía (chef + aviso)",
+  "la pechuga con nopales ya tiene video de YouTube (visto en la página)",
   !findDish(all, "pechuga-nopales").video &&
-    !findDish(all, "pechuga-nopales").youtube,
+    !!findDish(all, "pechuga-nopales").youtube,
 );
 // Cada video sin internet tiene que existir de verdad en
 // client/public/cocina: si la ruta está mal escrita, el platillo
