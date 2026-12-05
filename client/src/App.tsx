@@ -63,7 +63,7 @@ type Purpose,
 type RoutineDay,
 } from "./catalog";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
-import { PLAYLISTS } from "./music";
+import { PLAYLISTS, SPOTIFY_PLAYLISTS, SPOTIFY_VERIFICADO_EL } from "./music";
 import {
   RECETAS,
   type ComidaDelDia,
@@ -3647,14 +3647,16 @@ function MusicaView() {
         : "Tu lista de Spotify quedó guardada en este dispositivo.",
     );
   };
+  const totalGuardadas = PLAYLISTS.reduce((n, pl) => n + pl.tracks.length, 0);
+  const totalSpotify = SPOTIFY_PLAYLISTS.reduce((n, pl) => n + pl.canciones, 0);
   return (
     <div className="space-y-6 pt-2">
       <div>
         <SectionTitle>Música para entrenar</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
           Dos opciones en un solo lugar: las listas guardadas en la app
-          suenan sin internet, y con Spotify escuchas tus propias listas
-          con tu cuenta.
+          suenan sin internet, y con Spotify escuchas listas curadas
+          para entrenar y tus propias listas, con tu cuenta.
         </p>
       </div>
 
@@ -3662,7 +3664,7 @@ function MusicaView() {
         {PLAYLISTS.map((pl) => (
           <div key={pl.id} className="rounded-xl bg-[var(--surface)] p-4">
             <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-              {pl.nombre}
+              {pl.nombre} · {pl.tracks.length} canciones
             </h3>
             <p className="mt-1 text-sm text-[var(--dim)]">{pl.descripcion}</p>
             <div className="mt-1">
@@ -3678,13 +3680,13 @@ function MusicaView() {
           </div>
         ))}
         <p className="text-sm text-[var(--dim)]">
-          132 canciones guardadas en la app, de muchos artistas
-          (NEFFEX, Antti Luode, LEMMiNO, Sascha Ende, Kevin MacLeod,
-          Stellardrone y artistas del Free Music Archive, entre otros),
-          todas con licencia libre de uso comercial (CC BY, CC BY-SA,
-          CC0 o dominio público, vía Wikimedia Commons). Están dentro
-          de la app: suenan también sin internet, y cada lista trae la
-          intensidad de su entrenamiento.
+          {totalGuardadas} canciones guardadas en la app, de cientos de
+          artistas (NEFFEX, Antti Luode, LEMMiNO, Sascha Ende, Kevin
+          MacLeod, Stellardrone y artistas del Free Music Archive,
+          Jamendo y Wikimedia Commons, entre otros), todas con licencia
+          libre de uso comercial (CC BY, CC BY-SA, CC0 o dominio
+          público). Están dentro de la app: suenan también sin
+          internet, y cada lista trae la intensidad de su entrenamiento.
         </p>
       </section>
 
@@ -3696,65 +3698,61 @@ function MusicaView() {
           Listas de Spotify para entrenar
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Más de 100 canciones listas para entrenar, de artistas en
-          español y en inglés: «Beast Mode» trae 150 canciones de
-          entrenamiento (hip hop, electrónica y rock), y «Baila
-          Reggaetón» trae el reguetón para el cardio. Suenan con tu
-          cuenta de Spotify y necesitan internet.
+          {totalSpotify} canciones en {SPOTIFY_PLAYLISTS.length} listas
+          curadas de Spotify, por intensidad: alta para cardio, media
+          para fuerza y baja para estirar y enfriar. Suenan con tu
+          cuenta de Spotify y necesitan internet. Conteos verificados
+          el {SPOTIFY_VERIFICADO_EL}.
         </p>
         <div className="mt-3 space-y-4">
-          <div>
-            <p className="mb-1 font-semibold">Beast Mode · Spotify (150 canciones)</p>
-            {online ? (
-              <iframe
-                title="Lista Beast Mode de Spotify"
-                src="https://open.spotify.com/embed/playlist/37i9dQZF1DX76Wlfdnj7AP"
-                className="h-[352px] w-full rounded-xl"
-                loading="lazy"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              />
-            ) : (
-              <p role="status" className="text-sm font-semibold">
-                Estás sin internet: esta lista necesita conexión.
-              </p>
-            )}
-            <p className="mt-1 text-sm">
-              <a
-                href="https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold underline underline-offset-2"
-              >
-                Abrir Beast Mode en Spotify
-              </a>
-            </p>
-          </div>
-          <div>
-            <p className="mb-1 font-semibold">Baila Reggaetón · Spotify (reguetón en español)</p>
-            {online ? (
-              <iframe
-                title="Lista Baila Reggaetón de Spotify"
-                src="https://open.spotify.com/embed/playlist/37i9dQZF1DWZI5fbMaBtko"
-                className="h-[352px] w-full rounded-xl"
-                loading="lazy"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              />
-            ) : (
-              <p role="status" className="text-sm font-semibold">
-                Estás sin internet: esta lista necesita conexión.
-              </p>
-            )}
-            <p className="mt-1 text-sm">
-              <a
-                href="https://open.spotify.com/playlist/37i9dQZF1DWZI5fbMaBtko"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold underline underline-offset-2"
-              >
-                Abrir Baila Reggaetón en Spotify
-              </a>
-            </p>
-          </div>
+          {(["alta", "media", "baja"] as const).map((banda) => {
+            const listas = SPOTIFY_PLAYLISTS.filter(
+              (p) => p.banda === banda,
+            );
+            const nombreBanda =
+              PLAYLISTS.find((pl) => pl.id === banda)?.nombre ?? banda;
+            const totalBanda = listas.reduce((n, p) => n + p.canciones, 0);
+            return (
+              <div key={banda}>
+                <p className="mb-2 font-semibold">
+                  {nombreBanda} · {totalBanda} canciones
+                </p>
+                {listas.map((sp) => (
+                  <div key={sp.id} className="mb-4">
+                    <p className="mb-1 font-semibold">
+                      {sp.nombre} · Spotify ({sp.canciones} canciones)
+                    </p>
+                    <p className="mb-1 text-sm text-[var(--dim)]">
+                      {sp.descripcion}
+                    </p>
+                    {online ? (
+                      <iframe
+                        title={`Lista ${sp.nombre} de Spotify`}
+                        src={`https://open.spotify.com/embed/playlist/${sp.id}`}
+                        className="h-[352px] w-full rounded-xl"
+                        loading="lazy"
+                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      />
+                    ) : (
+                      <p role="status" className="text-sm font-semibold">
+                        Estás sin internet: esta lista necesita conexión.
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm">
+                      <a
+                        href={`https://open.spotify.com/playlist/${sp.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold underline underline-offset-2"
+                      >
+                        Abrir {sp.nombre} en Spotify
+                      </a>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </div>
       </section>
 
