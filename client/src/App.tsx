@@ -24,6 +24,7 @@ import {
   applyDeleteEvaluation,
   applyDeleteProfile,
   applyMonthlyDietAdjustment,
+  applyQuickAdjust,
   applySaveProfile,
   applySetDietCycle,
   applyToggleWorkout,
@@ -47,6 +48,7 @@ import {
   type LocalState,
   type LocalWorkoutLog,
   type Metrics,
+  type QuickAdjustPatch,
   type SaveProfileArgs,
 } from "./offline";
 import {
@@ -100,6 +102,7 @@ type Lang,
 import { GOAL_GUIDES, GOAL_ORDER } from "./goals";
 import {
   buildDiet,
+  buildNutritionistAdjustment,
   getDietCycle,
   monthlyDietStatus,
   plateBuilderGroups,
@@ -8625,6 +8628,12 @@ function AccountApp({
   const handleSaveProfile = (args: SaveProfileArgs) =>
     update((prev) => applySaveProfile(prev, args));
   const handleDeleteProfile = () => update((prev) => applyDeleteProfile(prev));
+  // Ajuste en tiempo real desde la tarjeta "Tu ajuste": cambia solo
+  // lo tocado (complicación, meta o preferencias) y la dieta y el
+  // ajuste se recalculan solos al momento, con el mismo guardado
+  // local y respaldo de la evaluación completa.
+  const handleQuickAdjust = (patch: QuickAdjustPatch) =>
+    update((prev) => applyQuickAdjust(prev, patch));
   // Felicitación al terminar de entrenar: solo al marcar el día como
   // hecho (no al desmarcar). Queda visible en la rutina de hoy.
   const [cheer, setCheer] = useState<string | null>(null);
@@ -8860,6 +8869,9 @@ function AccountApp({
           cheer={cheer}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
+          doctorActive={doctorDietState?.dietSource === "doctor"}
+          goDieta={() => setTab("dieta")}
+          onQuickAdjust={handleQuickAdjust}
         />
       )}
       {tab === "rutina" && (
@@ -8882,6 +8894,7 @@ function AccountApp({
           dietAdjustments={local.dietAdjustments ?? []}
           onSetDietCycle={handleSetDietCycle}
           onMonthlyDietUpdate={handleMonthlyDietUpdate}
+          onQuickAdjust={handleQuickAdjust}
           goEval={() => setTab("evaluacion")}
           doctorDiet={doctorDietState?.diet ?? null}
           dietSource={doctorDietState?.dietSource ?? "automatica"}
@@ -9218,6 +9231,281 @@ function MetasView({
 
 /* ---------------------------------- Hoy ---------------------------------- */
 
+/* ------------------------------ Tu ajuste ------------------------------ */
+
+// "Tu ajuste": lo primero que ve la persona al entrar a la app, ANTES
+// de la sección "Hoy". La tarjeta muestra el reajuste que su
+// nutriólogo virtual le hizo a su dieta según su evaluación (sus
+// complicaciones y su objetivo): qué alimentos se quitan o se ponen,
+// qué porciones cambian y por qué, en palabras sencillas. El
+// nutriólogo virtual actúa también como médico internista de la
+// salud: mira a la persona completa —sus padecimientos y su estado
+// general (su IMC, su edad, si toma medicinas)— y suma los cambios
+// pertinentes de sus HÁBITOS (horarios, caminar, agua, descanso).
+// Cada quien ve solo su propio ajuste: se calcula con su perfil, que
+// vive en su cuenta. Esto no sustituye a su médico: no inventa
+// diagnósticos ni promete curar nada, y la tarjeta lo dice claro.
+//
+// Ajuste en tiempo real: desde la misma tarjeta la persona marca o
+// quita una complicación, cambia su meta o sus preferencias, y su
+// dieta y su ajuste se actualizan al momento, sin volver a hacer
+// toda la evaluación. Si su nutriólogo de verdad ya le hizo dieta y
+// está activa, la del doctor manda y la tarjeta lo dice, con el
+// botón a Mi dieta (los controles se esconden: la automática no es
+// la que está viendo).
+function TuAjusteCard({
+  profile,
+  metrics,
+  doctorActive,
+  goDieta,
+  onAdjust,
+}: {
+  profile: Profile;
+  metrics: Metrics | null;
+  doctorActive: boolean;
+  goDieta?: () => void;
+  onAdjust?: (patch: QuickAdjustPatch) => void;
+}) {
+  const [showControls, setShowControls] = useState(false);
+  const [allergies, setAllergies] = useState(profile.allergies ?? "");
+  const [dislikes, setDislikes] = useState(profile.dislikes ?? "");
+  const [medications, setMedications] = useState(profile.medications ?? "");
+  useEffect(() => {
+    setAllergies(profile.allergies ?? "");
+  }, [profile.allergies]);
+  useEffect(() => {
+    setDislikes(profile.dislikes ?? "");
+  }, [profile.dislikes]);
+  useEffect(() => {
+    setMedications(profile.medications ?? "");
+  }, [profile.medications]);
+
+  if (doctorActive) {
+    return (
+      <section
+        aria-label="Tu ajuste"
+        className="rounded-xl bg-[var(--surface)] p-4 sm:p-5"
+      >
+        <h2 className="font-display text-2xl font-bold tracking-wide uppercase">
+          Tu ajuste
+        </h2>
+        <p className="mt-2 max-w-prose">
+          Tu nutriólogo te hizo una dieta y esa manda sobre la automática.
+        </p>
+        {goDieta && (
+          <button
+            type="button"
+            onClick={goDieta}
+            className="mt-3 rounded-lg bg-[var(--surface-alt)] px-5 py-2.5 font-semibold"
+          >
+            Ver mi dieta
+          </button>
+        )}
+      </section>
+    );
+  }
+  const adjustment = buildNutritionistAdjustment(profile, metrics);
+  const parsedCond = parseConditions(profile.conditions);
+  const textOrNull = (v: string) =>
+    v.trim() === "" ? null : v.trim().slice(0, 200);
+  return (
+    <section
+      aria-label="Tu ajuste"
+      className="rounded-xl border-2 border-[var(--accent-ink)] bg-[var(--surface)] p-4 sm:p-5"
+    >
+      <h2 className="font-display text-2xl font-bold tracking-wide uppercase">
+        Tu ajuste
+      </h2>
+      <p className="mt-1 font-semibold">{adjustment.title}</p>
+      <p className="mt-1 max-w-prose text-[var(--dim)]">
+        {adjustment.summary}
+      </p>
+      <h3 className="mt-4 font-display text-xl font-bold tracking-wide uppercase">
+        Tu comida
+      </h3>
+      <ul className="mt-2 space-y-2">
+        {adjustment.changes.map((c) => (
+          <li key={c.text} className="max-w-prose">
+            <span className="font-semibold">{c.text}</span>{" "}
+            <span className="text-[var(--dim)]">{c.why}</span>
+          </li>
+        ))}
+      </ul>
+      {adjustment.habits.length > 0 && (
+        <>
+          <h3 className="mt-4 font-display text-xl font-bold tracking-wide uppercase">
+            Tus hábitos
+          </h3>
+          <ul className="mt-2 space-y-2">
+            {adjustment.habits.map((h) => (
+              <li key={h.text} className="max-w-prose">
+                <span className="font-semibold">{h.text}</span>{" "}
+                <span className="text-[var(--dim)]">{h.why}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-3 text-sm font-semibold">
+        Esto no sustituye a tu médico: es una guía de comida y hábitos,
+        no un tratamiento ni una cura. Si algo te duele o te sientes
+        mal, pregúntale a tu médico.
+      </p>
+      {goDieta && (
+        <button
+          type="button"
+          onClick={goDieta}
+          className="font-display mt-3 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Ver mi dieta completa
+        </button>
+      )}
+      {onAdjust && (
+        <div className="mt-4">
+          <button
+            type="button"
+            aria-expanded={showControls}
+            onClick={() => setShowControls((v) => !v)}
+            className="rounded-lg bg-[var(--surface-alt)] px-5 py-2.5 font-semibold"
+          >
+            {showControls
+              ? "Cerrar mi ajuste en tiempo real"
+              : "Ajustar mi dieta al momento"}
+          </button>
+          {showControls && (
+            <div className="mt-3 space-y-4 rounded-lg bg-[var(--surface-alt)] p-4">
+              <p className="text-sm text-[var(--dim)]">
+                Marca o quita una complicación, cambia tu meta o tus
+                preferencias: tu dieta y tu ajuste se actualizan al
+                momento, sin volver a hacer toda la evaluación.
+              </p>
+              <fieldset>
+                <legend className="font-semibold">
+                  Mis complicaciones
+                </legend>
+                <div className="mt-2 space-y-2">
+                  {CONDITION_OPTIONS.map((c) => (
+                    <label
+                      key={c.key}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={parsedCond.keys.includes(c.key)}
+                        onChange={() => {
+                          const next = parsedCond.keys.includes(c.key)
+                            ? parsedCond.keys.filter((k) => k !== c.key)
+                            : [...parsedCond.keys, c.key];
+                          onAdjust({
+                            conditions: joinConditions(
+                              next,
+                              parsedCond.other,
+                            ),
+                          });
+                        }}
+                      />
+                      {c.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div>
+                <label
+                  htmlFor="tu-ajuste-meta"
+                  className="font-semibold"
+                >
+                  Mi meta
+                </label>
+                <select
+                  id="tu-ajuste-meta"
+                  value={profile.goal}
+                  onChange={(e) =>
+                    onAdjust({
+                      goal: e.target.value as Profile["goal"],
+                    })
+                  }
+                  className="mt-1 block w-full rounded-lg border border-[var(--text)]/20 bg-[var(--surface)] px-3 py-2.5"
+                >
+                  {(
+                    Object.entries(GOAL_LABELS) as [
+                      Profile["goal"],
+                      string,
+                    ][]
+                  ).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="tu-ajuste-alergias"
+                  className="font-semibold"
+                >
+                  Mis alergias
+                </label>
+                <input
+                  id="tu-ajuste-alergias"
+                  value={allergies}
+                  onChange={(e) => setAllergies(e.target.value)}
+                  onBlur={() => {
+                    if (textOrNull(allergies) !== (profile.allergies ?? null))
+                      onAdjust({ allergies: textOrNull(allergies) });
+                  }}
+                  placeholder="Ej.: lactosa, nuez"
+                  className="mt-1 block w-full rounded-lg border border-[var(--text)]/20 bg-[var(--surface)] px-3 py-2.5"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="tu-ajuste-no-como"
+                  className="font-semibold"
+                >
+                  Lo que no como
+                </label>
+                <input
+                  id="tu-ajuste-no-como"
+                  value={dislikes}
+                  onChange={(e) => setDislikes(e.target.value)}
+                  onBlur={() => {
+                    if (textOrNull(dislikes) !== (profile.dislikes ?? null))
+                      onAdjust({ dislikes: textOrNull(dislikes) });
+                  }}
+                  placeholder="Ej.: aguacate, champiñones"
+                  className="mt-1 block w-full rounded-lg border border-[var(--text)]/20 bg-[var(--surface)] px-3 py-2.5"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="tu-ajuste-medicinas"
+                  className="font-semibold"
+                >
+                  Mis medicinas
+                </label>
+                <input
+                  id="tu-ajuste-medicinas"
+                  value={medications}
+                  onChange={(e) => setMedications(e.target.value)}
+                  onBlur={() => {
+                    if (
+                      textOrNull(medications) !==
+                      (profile.medications ?? null)
+                    )
+                      onAdjust({ medications: textOrNull(medications) });
+                  }}
+                  placeholder="Ej.: metformina"
+                  className="mt-1 block w-full rounded-lg border border-[var(--text)]/20 bg-[var(--surface)] px-3 py-2.5"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function HoyView({
   profile,
   metrics,
@@ -9226,6 +9514,9 @@ function HoyView({
   cheer,
   goEval,
   goRutina,
+  doctorActive,
+  goDieta,
+  onQuickAdjust,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
@@ -9234,6 +9525,9 @@ function HoyView({
   cheer: string | null;
   goEval: () => void;
   goRutina: () => void;
+  doctorActive: boolean;
+  goDieta: () => void;
+  onQuickAdjust: (patch: QuickAdjustPatch) => void;
 }) {
 
   if (!profile || !metrics) {
@@ -9300,6 +9594,17 @@ function HoyView({
 
   return (
     <div className="space-y-8 pt-2">
+      {/* Tu ajuste va primero, ANTES de la sección "Hoy": al entrar a
+      la app, lo primero que se ve es el ajuste personal del
+      nutriólogo, y después el saludo y la rutina de hoy. */}
+      <TuAjusteCard
+        profile={profile}
+        metrics={metrics}
+        doctorActive={doctorActive}
+        goDieta={goDieta}
+        onAdjust={onQuickAdjust}
+      />
+
       <header>
         <p className="text-[var(--dim)]">
           {new Date().toLocaleDateString("es-MX", {
@@ -9512,6 +9817,7 @@ function DietaView({
   dietAdjustments = [],
   onSetDietCycle = () => {},
   onMonthlyDietUpdate = () => {},
+  onQuickAdjust = () => {},
   goEval,
   doctorDiet = null,
   dietSource = "automatica",
@@ -9529,6 +9835,7 @@ function DietaView({
   dietAdjustments?: DietAdjustment[];
   onSetDietCycle?: (cycle: DietCycle) => void;
   onMonthlyDietUpdate?: () => void;
+  onQuickAdjust?: (patch: QuickAdjustPatch) => void;
   goEval: () => void;
   doctorDiet?: DietPlan | null;
   dietSource?: "automatica" | "doctor";
@@ -9819,6 +10126,13 @@ function DietaView({
   }
   return (
     <div className="space-y-8 pt-2">
+      {/* Tu ajuste va primero, antes de la portada de la dieta. */}
+      <TuAjusteCard
+        profile={effectiveProfile}
+        metrics={effectiveMetrics}
+        doctorActive={false}
+        onAdjust={onQuickAdjust}
+      />
       <DietCover
         goalLabel={GOAL_LABELS[profile.goal]}
         intro={

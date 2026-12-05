@@ -215,6 +215,11 @@ export interface DietPlan {
   // Notas por condición de salud y medicamentos: van dentro de `tips`
   // y el PDF las muestra también en la sección de datos de la dieta.
   conditionNotes: string[];
+  // Reajuste del nutriólogo por paciente (qué alimentos se quitan o se
+  // ponen, qué porciones cambian y por qué): se genera con su
+  // evaluación y ya viene aplicado al menú y a los grupos. La dieta
+  // del doctor no lo trae: la del doctor manda y se muestra sola.
+  adjustment?: NutritionistAdjustment;
   // Arma tu plato: grupos de alimentos con opciones que valen parecido
   // entre sí, para que la persona elija libremente. La regla del plato
   // en 3 pasos y la línea extra se muestran con los grupos.
@@ -332,6 +337,12 @@ function blockedKeywords(profile: LocalProfile): string[] {
     if (key === "colesterol")
       for (const k of ["fritura", "mantequilla", "mayonesa", "tocino", "embutido"]) out.add(k);
   }
+  // El reajuste del nutriólogo también quita alimentos del menú
+  // (embutidos con hipertensión o enfermedad renal, crema con
+  // colesterol alto, cítricos con gastritis o digestión, pan dulce
+  // con diabetes): así el menú, "Arma tu plato" y "Quiero comer…"
+  // ya no los muestran.
+  for (const k of buildNutritionistAdjustment(profile).blocked) out.add(k);
   return [...out];
 }
 
@@ -721,6 +732,364 @@ function buildConditionNotes(profile: LocalProfile): string[] {
   return notes;
 }
 
+/* ---------- Reajuste del nutriólogo por paciente ---------- */
+// El nutriólogo virtual actúa como nutriólogo Y como médico
+// internista de la salud: para CADA paciente, según sus
+// complicaciones (las de su evaluación) y su objetivo, genera el
+// reajuste de su dieta: qué alimentos se quitan o se ponen, qué
+// porciones cambian y por qué, en palabras sencillas como para un
+// niño de 12 años. Y mira a la persona completa, como lo revisaría
+// un internista: sus padecimientos y su estado general (su IMC, su
+// edad, si toma medicinas), para dar también los cambios pertinentes
+// de sus HÁBITOS (horarios, caminar, agua, descanso), con ese mismo
+// criterio. Sin inventar diagnósticos ni prometer curas: solo
+// ajustes de comida y hábitos generales y seguros sobre lo que la
+// persona ya registró, y siempre con la nota de que esto no
+// sustituye a su médico.
+//
+// El reajuste no es solo texto: se aplica de verdad en buildDiet.
+// Las palabras de `blocked` se suman a blockedKeywords (así el menú,
+// "Arma tu plato" y "Quiero comer…" ya no muestran esos alimentos);
+// `carbPortionFactor` baja las porciones de tortilla y arroz con
+// diabetes; y `swaps` reescribe opciones del menú (p. ej. los huevos
+// enteros por 1 huevo con 2 claras con colesterol alto). Los filtros
+// médicos que ya existían se respetan igual: este reajuste solo los
+// amplía. Si el nutriólogo de verdad ya le hizo dieta, la del doctor
+// manda: la app muestra la del doctor y este ajuste no se aplica.
+// El constructor de platos ("Arma tu plato" con kcal y proteína) no
+// se reescribe: sus cantidades llevan números y cambiar el texto sin
+// los números mentiría; el menú y los grupos sí reflejan el ajuste.
+
+export interface AdjustmentChange {
+  // Qué cambió, en palabras sencillas.
+  text: string;
+  // Por qué, en palabras sencillas.
+  why: string;
+}
+
+export interface AdjustmentSwap {
+  // Texto exacto que se busca en la opción del menú.
+  from: string;
+  // Texto que lo reemplaza.
+  to: string;
+}
+
+export interface NutritionistAdjustment {
+  // Siempre true: cada paciente tiene al menos el ajuste de su objetivo.
+  applies: boolean;
+  // Título corto para la tarjeta ("Tu ajuste por tu diabetes").
+  title: string;
+  // Una frase que resume el ajuste.
+  summary: string;
+  // Cambios concretos de comida, uno por línea.
+  changes: AdjustmentChange[];
+  // Cambios concretos de hábitos (horarios, caminar, agua, descanso),
+  // con criterio de internista: según sus padecimientos y su estado
+  // general. Son hábitos generales y seguros, no un tratamiento.
+  habits: AdjustmentChange[];
+  // Palabras clave extra que se bloquean en el menú.
+  blocked: string[];
+  // Factor de porción de carbohidratos (tortilla y arroz): 1 = sin cambio.
+  carbPortionFactor: number;
+  // Reescrituras de opciones del menú.
+  swaps: AdjustmentSwap[];
+}
+
+// Términos sueltos de un campo libre ("lactosa, nuez") para la tarjeta.
+function splitTerms(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+// "a, b y c" para listar términos en una frase.
+function joinList(items: string[]): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0];
+  return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+}
+
+// Reescribe opciones del menú con los cambios del reajuste: si la
+// opción trae el texto `from`, se reemplaza por `to`.
+export function applyAdjustmentSwaps(
+  options: string[],
+  swaps: AdjustmentSwap[],
+): string[] {
+  if (swaps.length === 0) return options;
+  return options.map((o) => {
+    let out = o;
+    for (const s of swaps) {
+      if (out.includes(s.from)) out = out.replace(s.from, s.to);
+    }
+    return out;
+  });
+}
+
+export function buildNutritionistAdjustment(
+  profile: LocalProfile,
+  // Estado general de la persona (su IMC y su categoría): con él, el
+  // reajuste suma hábitos según su estado, no solo según sus
+  // padecimientos. Sin métricas, los hábitos salen solo de sus
+  // complicaciones, su edad y sus medicinas.
+  metrics?: Metrics | null,
+): NutritionistAdjustment {
+  const keys = conditionKeys(profile);
+  const goalKeys = goalConditionKeys(profile).filter((k) => !keys.includes(k));
+  const allKeys = [...keys, ...goalKeys];
+  // Plan de Fernanda: porciones base chicas y claras en vez de huevo
+  // entero; los cambios de porciones se dicen distinto para no mentir.
+  const fernanda = isFernandaPlan(profile);
+  const blocked = new Set<string>();
+  const swaps: AdjustmentSwap[] = [];
+  let carbPortionFactor = 1;
+  const changes: AdjustmentChange[] = [];
+  // Hábitos con criterio de internista: sin repetir el mismo hábito.
+  const habits: AdjustmentChange[] = [];
+  const addHabit = (text: string, why: string) => {
+    if (!habits.some((h) => h.text === text)) habits.push({ text, why });
+  };
+  const knownLabels: string[] = [];
+
+  for (const key of allKeys) {
+    if (key === "diabetes") {
+      knownLabels.push("tu diabetes");
+      for (const k of ["pan dulce", "galleta", "pastel"]) blocked.add(k);
+      carbPortionFactor = Math.min(carbPortionFactor, 0.75);
+      changes.push({
+        text: "Quitamos el azúcar, la miel, los refrescos y los jugos de tu menú.",
+        why: "Con diabetes, el azúcar sube rápido en la sangre y te puede hacer daño.",
+      });
+      if (!fernanda) {
+        swaps.push({
+          from: "1 taza de arroz cocido",
+          to: "½ taza de arroz cocido y más verduras",
+        });
+        changes.push({
+          text: "Bajamos un poco el arroz y las tortillas de cada comida.",
+          why: "Así los carbohidratos se reparten mejor en el día y el azúcar sube más despacio.",
+        });
+      } else {
+        changes.push({
+          text: "Tu arroz y tu tortilla ya vienen en porciones chicas (¼ de taza y 1 pieza).",
+          why: "Así los carbohidratos se reparten mejor en el día y el azúcar sube más despacio.",
+        });
+      }
+      changes.push({
+        text: "La fruta va entera, nunca en jugo.",
+        why: "La fruta entera trae fibra y te llena más; el jugo es casi puro azúcar.",
+      });
+      addHabit(
+        "Come a tus horas, sin saltarte comidas.",
+        "Si te saltas una comida, el azúcar sube y baja de golpe y te sientes mal.",
+      );
+      addHabit(
+        "Camina un poco después de comer, aunque sean 10 minutos.",
+        "Caminar después de comer ayuda a tu cuerpo a usar el azúcar.",
+      );
+    } else if (key === "hipertension") {
+      knownLabels.push("tu hipertensión");
+      for (const k of ["embutido", "jamon", "tocino", "salchicha", "sopa instantanea"])
+        blocked.add(k);
+      changes.push({
+        text: "Quitamos los embutidos (jamón, tocino y salchicha) y las sopas instantáneas de tu menú.",
+        why: "Traen mucha sal, y la sal sube la presión.",
+      });
+      addHabit(
+        "Camina 30 minutos al día, a tu ritmo.",
+        "Caminar todos los días ayuda a bajar la presión.",
+      );
+    } else if (key === "colesterol") {
+      knownLabels.push("tu colesterol alto");
+      for (const k of ["crema", "fritura", "mantequilla", "mayonesa", "tocino", "embutido"])
+        blocked.add(k);
+      changes.push({
+        text: "Quitamos las frituras, la mantequilla, la mayonesa y la crema de tu menú.",
+        why: "Son grasas que suben el colesterol malo.",
+      });
+      if (!fernanda) {
+        swaps.push(
+          {
+            from: "Huevos revueltos (2 piezas)",
+            to: "1 huevo con 2 claras revueltas",
+          },
+          {
+            from: "Omelette de 2 huevos",
+            to: "Omelette de 1 huevo con 2 claras",
+          },
+        );
+        changes.push({
+          text: "En el desayuno y la cena, los huevos enteros cambian por 1 huevo con 2 claras.",
+          why: "La clara tiene la proteína sin la grasa de la yema.",
+        });
+      } else {
+        changes.push({
+          text: "Tu plan ya usa claras de huevo, no huevos enteros.",
+          why: "La clara tiene la proteína sin la grasa de la yema.",
+        });
+      }
+      addHabit(
+        "Camina 30 minutos al día, a tu ritmo.",
+        "Moverse todos los días ayuda a bajar el colesterol malo.",
+      );
+    } else if (key === "gastritis") {
+      knownLabels.push("tu gastritis");
+      for (const k of ["naranja", "toronja", "pina", "salsa"]) blocked.add(k);
+      changes.push({
+        text: "Quitamos el picante, el café, el limón y los cítricos (naranja, toronja y piña) de tu menú.",
+        why: "Son ácidos o picosos y pueden arder en el estómago.",
+      });
+      addHabit(
+        "Come despacio, sin prisas, y cena ligero 2 o 3 horas antes de dormir.",
+        "Comer con calma cae mejor y la cena ligera no te arde en la noche.",
+      );
+    } else if (key === "gastrointestinal") {
+      knownLabels.push("tu digestión");
+      for (const k of ["naranja", "toronja", "pina", "salsa"]) blocked.add(k);
+      changes.push({
+        text: "Quitamos el picante, el café, los cítricos, las frituras y las grasas de tu menú.",
+        why: "Son lo que más trabajo le cuesta digerir a tu estómago.",
+      });
+      addHabit(
+        "Come despacio, sin prisas, y cena ligero 2 o 3 horas antes de dormir.",
+        "Comer con calma cae mejor y la cena ligera no te arde en la noche.",
+      );
+    } else if (key === "renal") {
+      knownLabels.push("tu enfermedad renal");
+      for (const k of ["embutido", "jamon", "tocino", "salchicha", "sopa instantanea"])
+        blocked.add(k);
+      changes.push(
+        {
+          text: "Quitamos los embutidos y las sopas instantáneas de tu menú.",
+          why: "Traen mucha sal y tu riñón trabaja de más con la sal.",
+        },
+        {
+          text: "Dejamos tu proteína como estaba: no la subimos ni la bajamos.",
+          why: "Con enfermedad renal, la proteína la ajusta tu médico, no la app.",
+        },
+      );
+      addHabit(
+        "Toma el agua que te dijo tu médico, ni más ni menos.",
+        "Con enfermedad renal, el agua también la decide tu médico.",
+      );
+    } else {
+      // Condición que la app no conoce ("otra: ..."): no inventa un
+      // ajuste; solo recuerda llevar el plan con su médico.
+      changes.push({
+        text: "Registraste otra condición: tu dieta no cambia por ella.",
+        why: "La app no sabe ajustar por esa condición; llévala con tu médico o nutriólogo.",
+      });
+    }
+  }
+
+  // Alergias y alimentos que no come: también son parte de tu ajuste.
+  const allergyTerms = splitTerms(profile.allergies);
+  if (allergyTerms.length > 0) {
+    changes.push({
+      text: `Quitamos de tu menú todo lo que trae ${joinList(allergyTerms)}.`,
+      why: "Tienes alergia a eso y te puede hacer daño.",
+    });
+  }
+  const dislikeTerms = splitTerms(profile.dislikes);
+  if (dislikeTerms.length > 0) {
+    changes.push({
+      text: `Quitamos de tu menú: ${joinList(dislikeTerms)}.`,
+      why: "Dijiste que no los comes.",
+    });
+  }
+
+  // Estado general, como lo revisaría un internista: si toma
+  // medicinas, su IMC y su edad también suman hábitos.
+  if (profile.medications) {
+    addHabit(
+      "Sigue tomando tus medicinas como te dijo tu médico.",
+      "La comida no sustituye tus medicinas.",
+    );
+  }
+  if (metrics) {
+    if (
+      metrics.bmiCategory === "sobrepeso" ||
+      metrics.bmiCategory === "obesidad"
+    ) {
+      addHabit(
+        "Camina 30 minutos al día, a tu ritmo.",
+        "Caminar todos los días ayuda a bajar de peso y a cuidar tu corazón.",
+      );
+    } else if (metrics.bmiCategory === "bajo_peso") {
+      addHabit(
+        "No te saltes las colaciones.",
+        "Con bajo peso, cada comida cuenta para subir sano.",
+      );
+    }
+  }
+  if (profile.age >= 60) {
+    addHabit(
+      "Haz todo a tu ritmo, sin prisas, y descansa cuando lo necesites.",
+      "Tu cuerpo te dice cuándo parar; escúchalo.",
+    );
+  }
+  if (habits.length === 0) {
+    addHabit(
+      "Camina 30 minutos al día, a tu ritmo.",
+      "Caminar todos los días mantiene tu corazón y tus músculos sanos.",
+    );
+  }
+
+  // El objetivo también ajusta: con diabetes o digestión el ajuste
+  // ya está en las reglas de arriba; los demás objetivos suman su línea.
+  if (profile.goal === "bajar_grasa") {
+    changes.push({
+      text: "Tu menú viene ligero: sin miel ni mayonesa, y con verduras en cada comida.",
+      why: "Así bajas de peso sin pasar hambre.",
+    });
+  } else if (profile.goal === "subir_peso") {
+    changes.push({
+      text: "Tus calorías van un poco por arriba de tu gasto, para que subas de peso.",
+      why: "Comer un poco más de lo que gastas es lo que hace subir de peso.",
+    });
+  } else if (profile.goal === "ganar_musculo") {
+    changes.push({
+      text: "Tu proteína va alta y repartida en todas tus comidas.",
+      why: "El músculo se crea con proteína en cada comida, no toda junta.",
+    });
+  } else if (profile.goal === "mantenerse") {
+    changes.push({
+      text: "Tus calorías se quedan cerca de tu gasto, para mantenerte como estás.",
+      why: "Comer lo mismo que gastas mantiene tu peso.",
+    });
+  }
+
+  const goalTitle =
+    profile.goal === "bajar_grasa"
+      ? "para bajar de peso"
+      : profile.goal === "subir_peso"
+        ? "para subir de peso"
+        : profile.goal === "ganar_musculo"
+          ? "para ganar músculo"
+          : profile.goal === "mantenerse"
+            ? "para mantenerte en forma"
+            : profile.goal === "diabetes"
+              ? "por tu diabetes"
+              : profile.goal === "gastrointestinal"
+                ? "por tu digestión"
+                : "personal";
+  return {
+    applies: true,
+    title:
+      knownLabels.length > 0
+        ? `Tu ajuste por ${knownLabels[0]}`
+        : `Tu ajuste ${goalTitle}`,
+    summary:
+      "Tu nutriólogo revisó tu evaluación y ajustó tu dieta a ti. Esto es lo que cambió y por qué.",
+    changes,
+    habits,
+    blocked: [...blocked],
+    carbPortionFactor,
+    swaps,
+  };
+}
+
 function round5(n: number): number {
   return Math.round(n / 5) * 5;
 }
@@ -756,7 +1125,11 @@ function mealOptions(
       });
   }
   const prot = proteinGrams(proteinG);
-  const tortillas = Math.max(1, Math.round(kcal / 300));
+  // Con diabetes, las porciones de carbohidratos bajan un poco (ver el
+  // reajuste del nutriólogo): menos tortillas en cada comida.
+  const carbFactor =
+    buildNutritionistAdjustment(profile).carbPortionFactor;
+  const tortillas = Math.max(1, Math.round((kcal / 300) * carbFactor));
   const light = profile.goal === "bajar_grasa";
   switch (mealName) {
     case "Desayuno":
@@ -971,6 +1344,7 @@ function foodGroupOptions(
   // Plan de Fernanda: los grupos usan sus alimentos y porciones exactas.
   const defs = isFernandaPlan(profile) ? FERNANDA_DEFS : genericDefs;
   const blocked = blockedKeywords(profile);
+  const adjustment = buildNutritionistAdjustment(profile);
   return defs.map((d) => {
     let options = d.options.filter((o) => isSafe(o, blocked));
     if (options.length === 0 && GROUP_FALLBACKS[d.name]) {
@@ -978,6 +1352,15 @@ function foodGroupOptions(
     }
     if (options.length === 0) {
       options = [GROUP_EMPTY_LINE];
+    }
+    // El reajuste del nutriólogo también se ve en "Arma tu plato":
+    // con diabetes, el arroz pasa a ½ taza con más verduras y las
+    // tortillas bajan de 2 a 1 pieza.
+    options = applyAdjustmentSwaps(options, adjustment.swaps);
+    if (d.name === "Carbohidratos" && adjustment.carbPortionFactor < 1) {
+      options = options.map((o) =>
+        o === "2 tortillas de maíz" ? "1 tortilla de maíz" : o,
+      );
     }
     if (d.name === "Proteínas" && profile.budget === "economico") {
       options = cheapFirst(options);
@@ -1352,6 +1735,11 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   const mealCount = profile.mealsPerDay ?? 5;
   const split = MEAL_SPLITS[mealCount] ?? MEAL_SPLITS[5];
   const blocked = blockedKeywords(profile);
+  // El reajuste del nutriólogo por paciente: ya viene aplicado al
+  // menú (filtros, porciones y reescrituras) y se devuelve en el plan
+  // para que la tarjeta "Tu ajuste" lo muestre. Con las métricas, el
+  // reajuste suma también los hábitos según su estado general.
+  const adjustment = buildNutritionistAdjustment(profile, metrics);
 
   const buildMeal = (
     m: { name: string; pct: number },
@@ -1367,6 +1755,9 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     if (options.length === 0) {
       options = [GENERIC_PLATE];
     }
+    // Reescrituras del reajuste: arroz a ½ taza con más verduras con
+    // diabetes, huevos por 1 huevo con 2 claras con colesterol alto.
+    options = applyAdjustmentSwaps(options, adjustment.swaps);
     if (profile.budget === "economico") {
       options = cheapFirst(options);
     }
@@ -1519,6 +1910,7 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     meals,
     tips,
     conditionNotes,
+    adjustment,
     foodGroups,
     plateRule: PLATE_RULE,
     plateExtra: PLATE_EXTRA,

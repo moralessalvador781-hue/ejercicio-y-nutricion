@@ -614,6 +614,33 @@ export function applySetDietCycle(
   return { ...prev, profile, dietAdjustments, seq };
 }
 
+// Ajuste en tiempo real: cambia solo lo que la persona tocó en su
+// tarjeta "Tu ajuste" (una complicación, su meta o sus preferencias)
+// y la dieta y el ajuste se recalculan solos al momento, sin volver
+// a hacer toda la evaluación. No agrega una evaluación nueva: el
+// peso y las medidas no cambiaron, solo el ajuste de su dieta.
+export type QuickAdjustPatch = Partial<
+  Pick<
+    LocalProfile,
+    "conditions" | "goal" | "allergies" | "dislikes" | "medications"
+  >
+>;
+
+export function applyQuickAdjust(
+  prev: LocalState,
+  patch: QuickAdjustPatch,
+): LocalState {
+  if (!prev.profile) return prev;
+  return {
+    ...prev,
+    profile: {
+      ...prev.profile,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
 // Ajuste mensual de dieta: toma el peso más reciente registrado en
 // las evaluaciones (o el del perfil si aún no hay), recalcula la
 // dieta con ese peso y guarda el ajuste con el antes y el después,
