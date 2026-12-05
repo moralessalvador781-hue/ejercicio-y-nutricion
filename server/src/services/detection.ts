@@ -5,7 +5,7 @@
 //  1. Stripe: cargos completados (webhook firmado o revisión por API).
 //  2. Avisos de banco que llegan FIRMADOS al webhook
 //     /webhooks/bank-notification y quedan en bank_notifications;
-//     aquí se cruzan por monto ($89 o su equivalente con tolerancia
+//     aquí se cruzan por monto ($99 o su equivalente con tolerancia
 //     de tipo de cambio) y por atribución: el correo (invitado) o el
 //     usuario (miembro) en el concepto/referencia, que es lo que la
 //     app pide poner al pagar. Un abono sin seña atribuible NO se
@@ -22,12 +22,19 @@ import {
   loadAccessByEmail,
 } from "../core.js";
 
-const AMOUNT_TOLERANCE = 0.25; // ±25% por tipo de cambio / comisiones
+// Tolerancia asimétrica: hacia arriba +25% por tipo de cambio (un giro
+// internacional puede llegar por más pesos); hacia abajo solo -5%, para
+// que nunca se acepte menos del precio. Con el precio en $99, un abono
+// del precio anterior ($89) queda fuera (mínimo $94.05) y NO activa
+// nada: queda sin asignar en bank_notifications para que el creador
+// lo vea en su panel y lo resuelva a mano.
+const AMOUNT_TOLERANCE_UP = 0.25;
+const AMOUNT_TOLERANCE_DOWN = 0.05;
 
 function amountMatches(amountMxn: number): boolean {
   return (
-    amountMxn >= MEMBERSHIP_PRICE_MXN * (1 - AMOUNT_TOLERANCE) &&
-    amountMxn <= MEMBERSHIP_PRICE_MXN * (1 + AMOUNT_TOLERANCE)
+    amountMxn >= MEMBERSHIP_PRICE_MXN * (1 - AMOUNT_TOLERANCE_DOWN) &&
+    amountMxn <= MEMBERSHIP_PRICE_MXN * (1 + AMOUNT_TOLERANCE_UP)
   );
 }
 

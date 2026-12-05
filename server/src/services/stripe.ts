@@ -13,23 +13,23 @@ export const stripe = secret
   ? new Stripe(secret, { apiVersion: "2024-06-20" as Stripe.LatestApiVersion })
   : null;
 
-export const MEMBERSHIP_PRICE_MXN = 89;
+export const MEMBERSHIP_PRICE_MXN = 99;
 // Comisión de Oxxo de Stripe (MXN): la paga el cliente por encima,
-// para que al dueño le lleguen los $89 íntegros (regla de Salvador).
+// para que al dueño le lleguen los $99 íntegros (regla de Salvador).
 export const OXXO_FEE_MXN = 12;
 
 // Totales por país YA con la comisión internacional incluida (los
 // mismos del cliente, client/src/i18n.ts COUNTRIES).
 export const CARD_TOTALS: Record<string, { currency: string; amount: number; label: string }> = {
-  USD: { currency: "usd", amount: 600, label: "US$6" },
-  EUR: { currency: "eur", amount: 600, label: "6 €" },
-  COP: { currency: "cop", amount: 2190000, label: "$21.900 COP" },
-  ARS: { currency: "ars", amount: 499000, label: "$4.990 ARS" },
-  CLP: { currency: "clp", amount: 5490, label: "$5.490 CLP" },
-  PEN: { currency: "pen", amount: 2200, label: "S/22" },
-  BRL: { currency: "brl", amount: 3000, label: "R$30" },
-  GBP: { currency: "gbp", amount: 500, label: "£5" },
-  MXN: { currency: "mxn", amount: 8900, label: "$89 MXN" },
+  USD: { currency: "usd", amount: 700, label: "US$7" },
+  EUR: { currency: "eur", amount: 700, label: "7 €" },
+  COP: { currency: "cop", amount: 2440000, label: "$24.400 COP" },
+  ARS: { currency: "ars", amount: 555000, label: "$5.550 ARS" },
+  CLP: { currency: "clp", amount: 6110, label: "$6.110 CLP" },
+  PEN: { currency: "pen", amount: 2400, label: "S/24" },
+  BRL: { currency: "brl", amount: 3300, label: "R$33" },
+  GBP: { currency: "gbp", amount: 600, label: "£6" },
+  MXN: { currency: "mxn", amount: 9900, label: "$99 MXN" },
 };
 
 // Monedas sin centavos en Stripe: el monto va tal cual, sin ×100.
@@ -65,7 +65,7 @@ export async function createPaymentLink(args: {
     currency = (args.currencyCode ?? "MXN").toLowerCase();
     const major =
       args.amountMajor ??
-      (CARD_TOTALS[(args.currencyCode ?? "MXN").toUpperCase()]?.amount ?? 8900) /
+      (CARD_TOTALS[(args.currencyCode ?? "MXN").toUpperCase()]?.amount ?? 9900) /
         (ZERO_DECIMAL.has(currency) ? 1 : 100);
     amount = Math.round(ZERO_DECIMAL.has(currency) ? major : major * 100);
     paymentMethodTypes = ["card"];

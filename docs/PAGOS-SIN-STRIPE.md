@@ -11,7 +11,7 @@ cliente (sigue sin haber reporte manual de pago en la app):
 1. La app pide el enlace: el servidor crea una Checkout Session de
    Stripe (tarjeta, o vale de Oxxo con referencia y código de barras)
    y lo manda al correo con Brevo. El total ya incluye la comisión:
-   al dueño le llegan los $89 íntegros.
+   al dueño le llegan los $99 íntegros.
 2. La activación llega SOLO por el webhook firmado de Stripe
    (`POST /webhooks/stripe`, firma verificada con
    `STRIPE_WEBHOOK_SECRET`): `checkout.session.completed` para
@@ -56,8 +56,9 @@ servidor. La vía montada es esta:
    `x-bank-webhook-secret: <BANK_WEBHOOK_SECRET>`.
 3. El aviso queda guardado en `bank_notifications`. La revisión de
    10 minutos (y «Comprobar mi pago», y al entrar) lo cruza:
-   - Monto ≈ $89 MXN (tolerancia ±25% por tipo de cambio/comisiones
-     en pagos internacionales).
+   - Monto ≈ $99 MXN (tolerancia asimétrica: hasta +25% por tipo
+     de cambio en pagos internacionales, solo -5% hacia abajo: un
+     abono del precio anterior, $89, ya no activa nada).
    - Atribución: el concepto/referencia trae el CORREO del invitado o
      el USUARIO del miembro — eso es lo que la app pide poner al
      pagar. Sin esa seña, el abono no se asigna a nadie.

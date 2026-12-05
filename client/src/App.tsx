@@ -1249,7 +1249,7 @@ function LandingView({
         </p>
       )}
       <p className="mt-4 text-sm text-[var(--dim)]">
-        La membresía cuesta $89 al mes: se paga por transferencia a la CLABE
+        La membresía cuesta $99 al mes: se paga por transferencia a la CLABE
         y se activa por 30 días en cuanto se confirma el pago.
       </p>
     </div>
@@ -1416,7 +1416,7 @@ function MembershipView({
         <p className="mt-2">
           <strong className="text-xl">
             {country.code === "MX"
-              ? "$89 al mes"
+              ? "$99 al mes"
               : `${country.priceLabel} al mes`}
           </strong>{" "}
           — tu evaluación, tu
@@ -1613,7 +1613,7 @@ function MembershipView({
 // Solo en la cuenta del creador: la lista de las demás cuentas para
 // marcar cuál entra gratis de por vida (la de Chaparrita, cuando se
 // registre). Marcarla no le pide pago nunca; desmarcarla le vuelve a
-// aplicar la membresía de $89 al mes.
+// aplicar la membresía de $99 al mes.
 function OwnerFreePanel({ token }: { token: string }) {
   const [accounts, setAccounts] = useState<
     { username: string; freeForever: boolean }[] | null
@@ -1807,7 +1807,7 @@ function OwnerFreePanel({ token }: { token: string }) {
 
 // Selector de país e idioma: el país define la moneda y el precio que
 // se ve (con la comisión del pago internacional ya incluida, pagada
-// por el cliente por encima de los $89 MXN) y el idioma traduce la app.
+// por el cliente por encima de los $99 MXN) y el idioma traduce la app.
 function PaisIdiomaSelector() {
   const { country, lang, setCountryCode, setLang } = useUi();
   return (
@@ -2120,7 +2120,7 @@ function PaymentStatusBlock({
 // Stripe (la app manda el enlace de pago al correo) o por transferencia
 // internacional a la CLABE. El precio que se ve ya incluye la comisión
 // del pago internacional: la paga el cliente por encima, para que al
-// dueño le lleguen los $89 MXN completos. La cuenta receptora es de
+// dueño le lleguen los $99 MXN completos. La cuenta receptora es de
 // Spin by OXXO, que no tiene un código SWIFT/BIC público: la app lo
 // dice tal cual en vez de inventar uno, y ofrece la tarjeta como vía.
 function IntlPaymentPanel({
@@ -2148,7 +2148,7 @@ function IntlPaymentPanel({
           </strong>{" "}
           Ese total ya incluye la comisión del pago internacional: la
           comisión va por encima y la pagas tú, para que el cobro llegue
-          completo (los $89 MXN íntegros). Fuera de México no aplica el
+          completo (los $99 MXN íntegros). Fuera de México no aplica el
           depósito local: paga con tarjeta o por transferencia
           internacional.
         </p>
@@ -3031,7 +3031,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
 
   const confirm = (p: PendingDepositPayment) => {
     const key = keyOf(p);
-    const amount = Number(amounts[key] ?? p.paymentAmount ?? 89);
+    const amount = Number(amounts[key] ?? p.paymentAmount ?? 99);
     if (!Number.isFinite(amount) || amount <= 0) {
       setError("Escribe el monto que viste en tu banco.");
       return;
@@ -3145,7 +3145,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
                       inputMode="numeric"
                       min={1}
                       className={`${inputCls} mt-1`}
-                      value={amounts[key] ?? p.paymentAmount ?? 89}
+                      value={amounts[key] ?? p.paymentAmount ?? 99}
                       onChange={(e) =>
                         setAmounts((prev) => ({ ...prev, [key]: e.target.value }))
                       }
@@ -4657,7 +4657,7 @@ function persistCachedMembership(username: string, m: Membership): void {
 // guardada en el dispositivo): se muestra la tarjeta de membresía
 // mientras el servidor confirma el estado real.
 const UNKNOWN_ACCESS: NonNullable<Membership> = {
-  priceMxn: 89,
+  priceMxn: 99,
   paymentCardNumber: "",
   paymentClabe: "",
   active: false,
@@ -5088,7 +5088,7 @@ function CreateAccountForm({
   );
 }
 
-// Entrar con el código del gimnasio: el socio no paga los $89, su
+// Entrar con el código del gimnasio: el socio no paga los $99, su
 // acceso depende del pago del gym. Al ligar el código, el panel de
 // arriba cambia solo para crear su usuario.
 function JoinGymForm({
@@ -5136,7 +5136,7 @@ function JoinGymForm({
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
         Si tu gimnasio ya paga la app, escribe su código y entras sin
-        pagar los $89. El código te lo da tu gimnasio.
+        pagar los $99. El código te lo da tu gimnasio.
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <Field label="Código del gimnasio" hint="Empieza con GYM-, por ejemplo: GYM-AB12CD.">
@@ -5347,7 +5347,7 @@ function GuestRoot({
                 evaluación, define tu meta y tu rutina y tu dieta se
                 generan solas. Para seguir después de la prueba, haz tu
                 pago de{" "}
-                {country.code === "MX" ? "$89" : country.priceLabel} al mes
+                {country.code === "MX" ? "$99" : country.priceLabel} al mes
                 aquí mismo y, en cuanto se confirme,
                 podrás crear tu usuario.
               </p>
@@ -5433,7 +5433,7 @@ function GuestRoot({
           <>
             <p className="mt-2">
               <strong className="text-xl">
-                {country.code === "MX" ? "$89 al mes" : `${country.priceLabel} al mes`}
+                {country.code === "MX" ? "$99 al mes" : `${country.priceLabel} al mes`}
               </strong>{" "}
               — para seguir
               usando tu evaluación, tu rutina con videos, tu dieta y tu

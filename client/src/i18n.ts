@@ -2,7 +2,7 @@
 //
 // - País: define la moneda y el precio que la persona ve (el total ya
 //   incluye la comisión del pago internacional: la paga el cliente por
-//   encima, para que al dueño le lleguen los $89 MXN íntegros) y cómo
+//   encima, para que al dueño le lleguen los $99 MXN íntegros) y cómo
 //   puede pagar (México: depósito/transferencia; otros países: tarjeta
 //   por Stripe o transferencia internacional a la CLABE).
 // - Idioma: la interfaz se muestra en el idioma elegido. Los textos de
@@ -29,17 +29,17 @@ export interface Country {
 }
 
 export const COUNTRIES: Country[] = [
-  { code: "MX", name: "México", lang: "es", currency: "MXN", price: 89, priceLabel: "$89 MXN" },
-  { code: "US", name: "Estados Unidos", lang: "en", currency: "USD", price: 6, priceLabel: "US$6" },
-  { code: "ES", name: "España", lang: "es", currency: "EUR", price: 6, priceLabel: "6 €" },
-  { code: "CO", name: "Colombia", lang: "es", currency: "COP", price: 21900, priceLabel: "$21.900 COP" },
-  { code: "AR", name: "Argentina", lang: "es", currency: "ARS", price: 4990, priceLabel: "$4.990 ARS" },
-  { code: "CL", name: "Chile", lang: "es", currency: "CLP", price: 5490, priceLabel: "$5.490 CLP" },
-  { code: "PE", name: "Perú", lang: "es", currency: "PEN", price: 22, priceLabel: "S/22" },
-  { code: "BR", name: "Brasil", lang: "pt", currency: "BRL", price: 30, priceLabel: "R$30" },
-  { code: "FR", name: "Francia", lang: "fr", currency: "EUR", price: 6, priceLabel: "6 €" },
-  { code: "DE", name: "Alemania", lang: "de", currency: "EUR", price: 6, priceLabel: "6 €" },
-  { code: "GB", name: "Reino Unido", lang: "en", currency: "GBP", price: 5, priceLabel: "£5" },
+  { code: "MX", name: "México", lang: "es", currency: "MXN", price: 99, priceLabel: "$99 MXN" },
+  { code: "US", name: "Estados Unidos", lang: "en", currency: "USD", price: 7, priceLabel: "US$7" },
+  { code: "ES", name: "España", lang: "es", currency: "EUR", price: 7, priceLabel: "7 €" },
+  { code: "CO", name: "Colombia", lang: "es", currency: "COP", price: 24400, priceLabel: "$24.400 COP" },
+  { code: "AR", name: "Argentina", lang: "es", currency: "ARS", price: 5550, priceLabel: "$5.550 ARS" },
+  { code: "CL", name: "Chile", lang: "es", currency: "CLP", price: 6110, priceLabel: "$6.110 CLP" },
+  { code: "PE", name: "Perú", lang: "es", currency: "PEN", price: 24, priceLabel: "S/24" },
+  { code: "BR", name: "Brasil", lang: "pt", currency: "BRL", price: 33, priceLabel: "R$33" },
+  { code: "FR", name: "Francia", lang: "fr", currency: "EUR", price: 7, priceLabel: "7 €" },
+  { code: "DE", name: "Alemania", lang: "de", currency: "EUR", price: 7, priceLabel: "7 €" },
+  { code: "GB", name: "Reino Unido", lang: "en", currency: "GBP", price: 6, priceLabel: "£6" },
 ];
 
 export const LANGS: { code: Lang; name: string }[] = [

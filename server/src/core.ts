@@ -11,7 +11,7 @@ import {
   sendPaymentCodeEmail,
 } from "./services/email.js";
 
-export const MEMBERSHIP_PRICE_MXN = 89;
+export const MEMBERSHIP_PRICE_MXN = 99;
 // El único creador es el usuario "salvador" (corrección 2026-11-26):
 // NO es la primera cuenta que se registre.
 export const OWNER_USERNAME = "salvador";
@@ -194,7 +194,7 @@ export interface MembershipOut {
   paymentEmail: string;
   paymentCodeSentAt: string | null;
   // Gimnasio del socio (null en usuarios individuales): su acceso
-  // depende del pago del gym, no de un pago propio de $89.
+  // depende del pago del gym, no de un pago propio de $99.
   gymId: number | null;
   gymName: string | null;
 }
@@ -352,7 +352,7 @@ export interface GuestOut {
   hasAccount: boolean;
   paymentCodeSentAt: string | null;
   // Gimnasio del invitado (null si no es socio de gym): con el gym
-  // activo puede crear su usuario sin pagar los $89 individuales.
+  // activo puede crear su usuario sin pagar los $99 individuales.
   gymId: number | null;
   gymName: string | null;
   gymActive: boolean;

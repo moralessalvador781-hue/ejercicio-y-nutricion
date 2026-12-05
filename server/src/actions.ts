@@ -932,7 +932,7 @@ export const actions: Record<string, Handler> = {
 
   /* ---------------- Gimnasios (solo el creador) ---------------- */
   // Un gym paga una cuota fija al mes y sus socios entran con el
-  // código del gym, sin pagar los $89 individuales. El creador crea
+  // código del gym, sin pagar los $99 individuales. El creador crea
   // el gym, confirma su pago (30 días) y puede pausarlo: al pausar,
   // sus socios pierden el acceso. Los socios se ligan con gym_id en
   // su membresía (o en su acceso por correo, que pasa a la membresía
@@ -1208,7 +1208,7 @@ export const actions: Record<string, Handler> = {
 
   // El socio de un gym entra con el código del gym: liga su correo
   // al gym para que, al crear su usuario, su acceso dependa del pago
-  // del gym y no de un pago propio de $89.
+  // del gym y no de un pago propio de $99.
   joinGym: async (raw) => {
     const args = parse(
       z.object({

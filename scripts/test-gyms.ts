@@ -274,7 +274,7 @@ async function main() {
     token: OWNER_TOKEN,
     kind: "guest",
     email: pagoEmail,
-    amount: 89,
+    amount: 99,
     reference: "prueba",
     method: "transferencia",
   })) as { confirmed: boolean; activeUntil: string | null; code?: string; emailSent: boolean };
