@@ -23,6 +23,13 @@ export const NEW_USER_MONTHS = 2;
 // NO es la primera cuenta que se registre.
 export const OWNER_USERNAME = "salvador";
 export const MEMBERSHIP_DAYS = 30;
+// Regalo por compra de medio kilo de Café Quetzal (500 g, $290):
+// días gratis de la app que el creador regala desde su panel. No es
+// un pago (paymentStatus "regalo_cafe", nunca "confirmado") y es
+// distinto de la prueba de 24 h, que es una sola vez. La app muestra
+// el mismo número (CAFE_GIFT_DAYS en client/src/cafeQuetzal.ts).
+export const GIFT_COFFEE_DAYS = 50;
+export const GIFT_COFFEE_STATUS = "regalo_cafe";
 // Datos de cobro que la app muestra para pagar por depósito o
 // transferencia. SOLO como secretos del host (ver .env.example):
 // NUNCA van con valores reales en ningún archivo del paquete. Sin
@@ -796,20 +803,24 @@ export async function membershipOutFor(accountId: number): Promise<MembershipOut
   return out;
 }
 
-// Activa o extiende la membresía 30 días (desde hoy o desde el
-// vencimiento vigente). Devuelve true si NO estaba activa antes.
+// Activa o extiende la membresía (desde hoy o desde el vencimiento
+// vigente). Por defecto 30 días y estado "confirmado"; el regalo por
+// compra de café pasa días y estado propios (50 días, "regalo_cafe").
+// Devuelve true si NO estaba activa antes.
 export async function activateMembership(
   m: MembershipRow,
   detail: string,
+  opts?: { days?: number; status?: string },
 ): Promise<boolean> {
   const now = new Date();
   const wasActive = m.activeUntil != null && m.activeUntil.getTime() > now.getTime();
   const base = wasActive ? (m.activeUntil as Date) : now;
-  const until = new Date(base.getTime() + MEMBERSHIP_DAYS * 24 * 60 * 60 * 1000);
+  const days = opts?.days ?? MEMBERSHIP_DAYS;
+  const until = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
   await db
     .update(schema.memberships)
     .set({
-      paymentStatus: "confirmado",
+      paymentStatus: opts?.status ?? "confirmado",
       paymentDetail: detail,
       activeUntil: until,
       codeHash: "",
@@ -983,15 +994,17 @@ export async function requireAccess(
 export async function activateGuestAccess(
   row: AccessRow,
   detail: string,
+  opts?: { days?: number; status?: string },
 ): Promise<boolean> {
   const now = new Date();
   const wasActive = row.activeUntil != null && row.activeUntil.getTime() > now.getTime();
   const base = wasActive ? (row.activeUntil as Date) : now;
-  const until = new Date(base.getTime() + MEMBERSHIP_DAYS * 24 * 60 * 60 * 1000);
+  const days = opts?.days ?? MEMBERSHIP_DAYS;
+  const until = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
   await db
     .update(schema.accessCodes)
     .set({
-      paymentStatus: "confirmado",
+      paymentStatus: opts?.status ?? "confirmado",
       paymentDetail: detail,
       activeUntil: until,
       payCodeHash: "",
@@ -1031,6 +1044,7 @@ export async function issueAccessCode(row: AccessRow): Promise<void> {
 // WhatsApp. NUNCA se devuelve al cliente sin pago confirmado.
 export async function issueIngresoCodeDetailed(
   row: AccessRow,
+  days = 30,
 ): Promise<{ code: string; emailSent: boolean }> {
   const now = new Date();
   const code = newCode();
@@ -1045,7 +1059,7 @@ export async function issueIngresoCodeDetailed(
       updatedAt: now,
     })
     .where(eq(schema.accessCodes.id, row.id));
-  const emailSent = await sendIngresoCodeEmail(row.email, code);
+  const emailSent = await sendIngresoCodeEmail(row.email, code, days);
   return { code, emailSent };
 }
 
@@ -1056,6 +1070,7 @@ export async function issueIngresoCode(row: AccessRow): Promise<void> {
 export async function issueMemberPaymentCodeDetailed(
   m: MembershipRow,
   email: string,
+  opts?: { gift?: boolean; days?: number },
 ): Promise<{ code: string; emailSent: boolean }> {
   const now = new Date();
   const code = newCode();
@@ -1071,7 +1086,11 @@ export async function issueMemberPaymentCodeDetailed(
     })
     .where(eq(schema.memberships.id, m.id));
   const emailSent = email
-    ? await sendPaymentCodeEmail(email, code, { guest: false })
+    ? await sendPaymentCodeEmail(email, code, {
+        guest: false,
+        gift: opts?.gift,
+        days: opts?.days,
+      })
     : false;
   return { code, emailSent };
 }

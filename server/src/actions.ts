@@ -1284,7 +1284,12 @@ export const actions: Record<string, Handler> = {
     const memberships = await db.select().from(schema.memberships);
     const guests = await db.select().from(schema.accessCodes);
     const paidActive = memberships.filter(
-      (m) => m.activeUntil != null && m.activeUntil.getTime() > now && m.freeForever !== 1,
+      (m) =>
+        m.activeUntil != null &&
+        m.activeUntil.getTime() > now &&
+        m.freeForever !== 1 &&
+        // El regalo por compra de café no es un pago: no cuenta aquí.
+        m.paymentStatus !== core.GIFT_COFFEE_STATUS,
     ).length;
     const freeForever =
       memberships.filter((m) => m.freeForever === 1).length + 1; // + el creador
@@ -3520,6 +3525,115 @@ export const actions: Record<string, Handler> = {
       confirmed: true as const,
       kind: args.kind,
       who,
+      activeUntil,
+      emailSent,
+      ...(code ? { code } : {}),
+    };
+  },
+
+  // Regalo por compra de medio kilo de Café Quetzal (500 g, $290):
+  // el creador regala 50 días gratis de la app a un usuario o
+  // invitado. NO es un pago: queda registrado con paymentStatus
+  // "regalo_cafe" (nunca "confirmado"), así que no cuenta como
+  // suscripción pagada en el conteo del creador ni sale como "pagado"
+  // en la pestaña de individuales. Es distinto de la prueba de 24 h,
+  // que es una sola vez. El cliente pide el café por WhatsApp y el
+  // creador le regala los días desde este panel; el código de acceso
+  // se manda por correo y, si no se pudo enviar, vuelve al panel para
+  // pasarlo por WhatsApp. El café sigue a su precio: no es descuento.
+  giftCoffeeMonth: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        kind: z.enum(["guest", "member"]),
+        email: emailField.optional(),
+        username: usernameField.optional(),
+      }),
+      raw,
+    );
+    const caller = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(caller.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const detail =
+      `Regalo por compra de medio kilo de Café Quetzal (500 g): ` +
+      `${core.GIFT_COFFEE_DAYS} días gratis de Ejercicio y Nutrición, ` +
+      `confirmado por el creador.`;
+    let emailSent = false;
+    let code: string | undefined;
+    let activeUntil: string | null = null;
+    let who = "";
+    if (args.kind === "guest") {
+      if (!args.email) throw new Error("Falta el correo del invitado.");
+      const row = await loadAccessByEmail(args.email);
+      if (!row) {
+        throw new Error("Ese correo no tiene acceso registrado en la app.");
+      }
+      if (
+        row.paymentStatus === core.GIFT_COFFEE_STATUS &&
+        row.activeUntil != null &&
+        row.activeUntil.getTime() > Date.now()
+      ) {
+        throw new Error("Ese regalo ya está activo.");
+      }
+      await activateGuestAccess(row, detail, {
+        days: core.GIFT_COFFEE_DAYS,
+        status: core.GIFT_COFFEE_STATUS,
+      });
+      const issued = await issueIngresoCodeDetailed(row, core.GIFT_COFFEE_DAYS);
+      emailSent = issued.emailSent;
+      if (!emailSent) code = issued.code;
+      const after = await loadAccessByEmail(args.email);
+      activeUntil = after?.activeUntil ? after.activeUntil.toISOString() : null;
+      who = args.email;
+    } else {
+      if (!args.username) throw new Error("Falta el usuario del miembro.");
+      const target = await accountByUsername(args.username);
+      if (!target) {
+        throw new Error("Esa cuenta no existe.");
+      }
+      const m = await ensureMembership(target.id);
+      if (
+        m.paymentStatus === core.GIFT_COFFEE_STATUS &&
+        m.activeUntil != null &&
+        m.activeUntil.getTime() > Date.now()
+      ) {
+        throw new Error("Ese regalo ya está activo.");
+      }
+      await activateMembership(m, detail, {
+        days: core.GIFT_COFFEE_DAYS,
+        status: core.GIFT_COFFEE_STATUS,
+      });
+      // El miembro ya está dentro de la app: el código es su
+      // confirmación de respaldo. Se manda al correo que tenga
+      // registrado; si no hay correo, vuelve al panel del creador.
+      if (m.codeEmail) {
+        const issued = await issueMemberPaymentCodeDetailed(m, m.codeEmail, {
+          gift: true,
+          days: core.GIFT_COFFEE_DAYS,
+        });
+        emailSent = issued.emailSent;
+        if (!emailSent) code = issued.code;
+      } else {
+        const issued = await issueMemberPaymentCodeDetailed(
+          m,
+          args.email ?? "",
+          { gift: true, days: core.GIFT_COFFEE_DAYS },
+        );
+        // Sin correo registrado no se pudo enviar: el código queda
+        // para que el creador lo pase por WhatsApp si hace falta.
+        code = issued.code;
+        emailSent = false;
+      }
+      const after = await loadMembership(target.id);
+      activeUntil = after?.activeUntil ? after.activeUntil.toISOString() : null;
+      who = args.username;
+    }
+    return {
+      gifted: true as const,
+      kind: args.kind,
+      who,
+      days: core.GIFT_COFFEE_DAYS,
       activeUntil,
       emailSent,
       ...(code ? { code } : {}),

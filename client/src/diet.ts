@@ -59,6 +59,24 @@ import type {
   LocalProfile,
   Metrics,
 } from "./offline";
+// Catálogo extenso de platillos, un archivo por cocina, generado por
+// scripts/gen-dishes.py (no editar esos archivos a mano).
+import { DISHES_MX } from "./diet-dishes-mx";
+import { DISHES_IT } from "./diet-dishes-it";
+import { DISHES_JP } from "./diet-dishes-jp";
+import { DISHES_CN } from "./diet-dishes-cn";
+import { DISHES_TH } from "./diet-dishes-th";
+import { DISHES_IN } from "./diet-dishes-in";
+import { DISHES_US } from "./diet-dishes-us";
+import { DISHES_MED } from "./diet-dishes-med";
+import { DISHES_ES } from "./diet-dishes-es";
+import { DISHES_FR } from "./diet-dishes-fr";
+import { DISHES_KR } from "./diet-dishes-kr";
+import { DISHES_VN } from "./diet-dishes-vn";
+import { DISHES_LAT } from "./diet-dishes-lat";
+import { DISHES_ME } from "./diet-dishes-me";
+import { DISHES_DE } from "./diet-dishes-de";
+import { DISHES_GB } from "./diet-dishes-gb";
 
 // ¿Cada cuándo se ajusta la dieta? Semanal es lo de siempre; mensual
 // la ajusta una sola vez al mes con el progreso registrado. Sin valor
@@ -1513,8 +1531,14 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
 // y proteínas exactas de cada uno. El platillo se puede guardar como
 // su comida, igual que en "Arma tu plato" (misma tabla custom_plates).
 //
-// Catálogo curado de platillos comunes mexicanos con su receta
-// estándar en medidas caseras. Valores habituales por porción casera
+// Catálogo extenso de platillos conocidos (mexicanos y de otros
+// países: italiana, japonesa, china, tailandesa, india,
+// estadounidense, mediterránea, española, francesa, coreana,
+// vietnamita, latinoamericana, de Medio Oriente, alemana y
+// británica), cada uno con su receta estándar en medidas caseras.
+// Los 25 mexicanos de siempre viven arriba (BASE_DISHES); el resto
+// se genera con scripts/gen-dishes.py en diet-dishes-*.ts.
+// Valores habituales por porción casera
 // (no vienen de diet.ts): res magra ~210 kcal y 29 g de proteína por
 // 100 g; pollo cocido ~165 kcal y 31 g; pescado ~130 kcal y 26 g;
 // salmón ~210 kcal y 25 g; huevo ~70 kcal y 6 g por pieza; atún en
@@ -1561,6 +1585,11 @@ export interface DishRecipe {
   // Palabras para encontrarlo al buscar ("alambre", "alambre de res").
   keywords: string[];
   blurb: string;
+  // Cocina del platillo ("mx", "it", "jp"…) y países donde es típico
+  // ("MX", "IT"…): así los mexicanos destacan primero y, si la persona
+  // es de otro país, destacan también los de su país.
+  cuisine: string;
+  countries: string[];
   ingredients: DishIngredient[];
 }
 
@@ -1571,7 +1600,8 @@ export interface DishRecipe {
 const DISH_PROTEIN_GRAM_CAP = 200;
 const DISH_PROTEIN_GRAM_CAP_FERNANDA = 150;
 
-const DISH_CATALOG: DishRecipe[] = [
+// Los 25 platillos mexicanos que ya había (son cocina mexicana: mx/MX).
+const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
   {
     id: "alambre",
     name: "Alambre de res",
@@ -1884,6 +1914,30 @@ const DISH_CATALOG: DishRecipe[] = [
   },
 ];
 
+// El catálogo completo: los 25 base (mexicanos) más los generados por
+// cocina — más de 1000 platillos conocidos, mexicanos y de otros
+// países. El orden en el que se juntan no manda: searchDishes ordena
+// por país (mexicanos primero, luego los del país de la persona).
+const DISH_CATALOG: DishRecipe[] = [
+  ...BASE_DISHES.map((d) => ({ ...d, cuisine: "mx", countries: ["MX"] })),
+  ...DISHES_MX,
+  ...DISHES_IT,
+  ...DISHES_JP,
+  ...DISHES_CN,
+  ...DISHES_TH,
+  ...DISHES_IN,
+  ...DISHES_US,
+  ...DISHES_MED,
+  ...DISHES_ES,
+  ...DISHES_FR,
+  ...DISHES_KR,
+  ...DISHES_VN,
+  ...DISHES_LAT,
+  ...DISHES_ME,
+  ...DISHES_DE,
+  ...DISHES_GB,
+];
+
 // ¿Cuántos platillos lleva el catálogo?
 export function dishCatalogCount(): number {
   return DISH_CATALOG.length;
@@ -1893,14 +1947,18 @@ export function dishCatalogCount(): number {
 // y acentos ("ALAMBRE", "alambre" y "álambre" son lo mismo). Sin texto
 // muestra todos los que sí puede comer. Un platillo no se ofrece si su
 // proteína principal está bloqueada por alergias, gustos o condición.
+// El orden es: mexicanos primero, luego los del país de la persona
+// (countryCode, el país que eligió en la app; "MX" si no eligió), y
+// después los demás. El orden dentro de cada grupo es el del catálogo.
 export function searchDishes(
   query: string,
   profile: LocalProfile,
+  countryCode = "MX",
 ): DishRecipe[] {
   const blocked = blockedKeywords(profile);
   const q = norm(query.trim());
   const words = q.split(/\s+/).filter((w) => w.length >= 3);
-  return DISH_CATALOG.filter((d) => {
+  const found = DISH_CATALOG.filter((d) => {
     const protein = d.ingredients.find((i) => i.role === "proteina");
     if (protein && !isSafe(protein.label, blocked)) return false;
     if (!q) return true;
@@ -1908,6 +1966,25 @@ export function searchDishes(
     if (hay.includes(q)) return true;
     return words.length > 0 && words.every((w) => hay.includes(w));
   });
+  const rank = (d: DishRecipe): number => {
+    if (d.cuisine === "mx") return 0;
+    if (countryCode !== "MX" && d.countries.includes(countryCode)) return 1;
+    return 2;
+  };
+  return [...found].sort((a, b) => rank(a) - rank(b));
+}
+
+// Etiqueta que marca los platillos destacados en "Quiero comer…":
+// "De México" para los mexicanos, "De tu país" para los del país de
+// la persona. Sin etiqueta en los demás.
+export function dishOriginBadge(
+  dish: DishRecipe,
+  countryCode: string,
+): string | null {
+  if (dish.cuisine === "mx") return "De México";
+  if (countryCode && countryCode !== "MX" && dish.countries.includes(countryCode))
+    return "De tu país";
+  return null;
 }
 
 // Paso de redondeo por unidad, para que las cantidades queden en

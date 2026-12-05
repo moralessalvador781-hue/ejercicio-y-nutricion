@@ -143,8 +143,22 @@ export function sendAccessCodeEmail(
 export function sendPaymentCodeEmail(
   email: string,
   code: string,
-  opts: { guest: boolean },
+  opts: { guest: boolean; gift?: boolean; days?: number },
 ) {
+  // Regalo por compra de café: el correo no habla de ningún pago.
+  if (opts.gift) {
+    const days = opts.days ?? 50;
+    return sendEmail({
+      to: email,
+      subject: "Tu código de regalo — Ejercicio y Nutrición",
+      html: codeHtml(
+        "Tu regalo por tu compra de Café Quetzal",
+        `Te regalamos ${days} días gratis de Ejercicio y Nutrición por tu compra de medio kilo de Café Quetzal. Este es tu código de confirmación de ingreso. Escríbelo en la página para entrar; tu acceso ya está activo por ${days} días:`,
+        code,
+        "",
+      ),
+    });
+  }
   return sendEmail({
     to: email,
     subject: "Tu código de confirmación de pago — Ejercicio y Nutrición",
@@ -158,13 +172,15 @@ export function sendPaymentCodeEmail(
   });
 }
 
-export function sendIngresoCodeEmail(email: string, code: string) {
+export function sendIngresoCodeEmail(email: string, code: string, days = 30) {
   return sendEmail({
     to: email,
     subject: "Tu código de confirmación — Ejercicio y Nutrición",
     html: codeHtml(
       "Tu pago ya fue detectado",
-      "Buenas noticias: tu pago ya fue detectado y tu membresía está confirmada. Este es tu código de confirmación de ingreso. Escríbelo en la página para realizar tu ingreso y crear tu usuario; tu acceso ya está activo por 30 días:",
+      "Buenas noticias: tu pago ya fue detectado y tu membresía está confirmada. Este es tu código de confirmación de ingreso. Escríbelo en la página para realizar tu ingreso y crear tu usuario; tu acceso ya está activo por " +
+        days +
+        " días:",
       code,
       "",
     ),

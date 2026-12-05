@@ -120,6 +120,7 @@ import {
   PlateRuleSteps,
 } from "./DietaVisual";
 import { downloadDietPdf, downloadDoctorDietPdf } from "./dietPdf";
+import { CafeQuetzalSection } from "./CafeQuetzalSection";
 import {
   clearQrLoginParams,
   qrLoginUrl,
@@ -5354,6 +5355,17 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
     emailSent: boolean;
     code?: string;
   } | null>(null);
+  // Regalo por compra de medio kilo de café: 50 días gratis, no un pago.
+  const [giftKind, setGiftKind] = useState<"guest" | "member">("guest");
+  const [giftWho, setGiftWho] = useState("");
+  const [giftBusy, setGiftBusy] = useState(false);
+  const [giftError, setGiftError] = useState<string | null>(null);
+  const [giftDone, setGiftDone] = useState<{
+    who: string;
+    activeUntil: string | null;
+    emailSent: boolean;
+    code?: string;
+  } | null>(null);
 
   const keyOf = (p: PendingDepositPayment) =>
     p.kind === "guest" ? `guest:${p.email}` : `member:${p.username}`;
@@ -5413,6 +5425,41 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
         ),
       )
       .finally(() => setBusyKey(null));
+  };
+
+  const giftCoffeeMonth = () => {
+    const who = giftWho.trim();
+    if (!who) {
+      setGiftError("Escribe el correo del invitado o el usuario del miembro.");
+      return;
+    }
+    setGiftBusy(true);
+    setGiftError(null);
+    setGiftDone(null);
+    api
+      .giftCoffeeMonth({
+        token,
+        kind: giftKind,
+        ...(giftKind === "guest" ? { email: who } : { username: who }),
+      })
+      .then((res) => {
+        setGiftDone({
+          who: res.who as string,
+          activeUntil: (res.activeUntil as string | null) ?? null,
+          emailSent: res.emailSent as boolean,
+          code: res.code as string | undefined,
+        });
+        setGiftWho("");
+        load();
+      })
+      .catch((err: unknown) =>
+        setGiftError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo regalar los 50 días. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setGiftBusy(false));
   };
 
   return (
@@ -5558,6 +5605,83 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
           </ul>
         </div>
       )}
+      <div className="mt-4 border-t border-[var(--border)] pt-3">
+        <h3 className="font-display text-lg font-bold tracking-wide uppercase">
+          Regalar 50 días por compra de café
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          El cliente compra medio kilo de Café Quetzal (500 g, $290) y le
+          regalas 50 días gratis de la app. No es un pago: no cuenta como
+          suscripción pagada y es distinto de la prueba de 24 h (que es
+          una sola vez). Se activan 50 días desde hoy o desde su
+          vencimiento vigente, y se le manda el código de acceso por
+          correo.
+        </p>
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <label className="text-xs font-semibold">
+            ¿A quién?
+            <select
+              className={`${inputCls} mt-1`}
+              value={giftKind}
+              onChange={(e) =>
+                setGiftKind(e.target.value as "guest" | "member")
+              }
+            >
+              <option value="guest">Invitado (por correo)</option>
+              <option value="member">Miembro (por usuario)</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold">
+            {giftKind === "guest" ? "Correo del invitado" : "Usuario del miembro"}
+            <input
+              type="text"
+              className={`${inputCls} mt-1`}
+              value={giftWho}
+              onChange={(e) => setGiftWho(e.target.value)}
+              placeholder={
+                giftKind === "guest" ? "correo@ejemplo.com" : "usuario"
+              }
+            />
+          </label>
+          <div className="flex items-end">
+            <button
+              type="button"
+              disabled={giftBusy}
+              onClick={giftCoffeeMonth}
+              className="font-display w-full rounded-lg bg-[#a9852e] py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+            >
+              {giftBusy ? "Regalando…" : "Regalar 50 días"}
+            </button>
+          </div>
+        </div>
+        {giftDone && (
+          <div role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3">
+            <p className="text-sm font-semibold">
+              50 días regalados a {giftDone.who}
+              {giftDone.activeUntil
+                ? ` · activo hasta ${new Date(giftDone.activeUntil).toLocaleDateString("es-MX")}`
+                : ""}
+              .
+            </p>
+            {giftDone.emailSent ? (
+              <p className="mt-1 text-sm">
+                El código de acceso se envió a su correo.
+              </p>
+            ) : (
+              <p className="mt-1 text-sm font-semibold">
+                El correo no se pudo enviar: manda este código por
+                WhatsApp:{" "}
+                <span className="text-lg tracking-[0.3em]">{giftDone.code}</span>
+              </p>
+            )}
+          </div>
+        )}
+        {giftError && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+            {giftError}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
@@ -9886,6 +10010,8 @@ function DietaView({
           ))}
         </ul>
       </section>
+
+      <CafeQuetzalSection />
 
       <MotivationalFooter
         onDownloadPdf={() => downloadDietPdf(profile, metrics)}

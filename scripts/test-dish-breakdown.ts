@@ -5,10 +5,14 @@
 // viven en client/src/diet.ts. El guardado reutiliza saveCustomPlate
 // (misma tabla custom_plates que "Arma tu plato") y el freno de la
 // dieta del doctor vive en el servidor.
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { computeMetrics as clientMetrics } from "../client/src/offline.ts";
 import {
   buildDiet,
   dishCatalogCount,
+  dishOriginBadge,
   formatDishQty,
   plateSaveBlockedReason,
   scaleDish,
@@ -16,6 +20,19 @@ import {
   sumPlate,
   type DishRecipe,
 } from "../client/src/diet.ts";
+import {
+  CAFE_FACTS,
+  CAFE_FACEBOOK_URL,
+  CAFE_GIFT_DAYS,
+  CAFE_GIFT_PROMO,
+  CAFE_INSTAGRAM_URL,
+  CAFE_PHOTOS,
+  CAFE_PRESENTATIONS,
+  CAFE_QUETZAL_LINE,
+  CAFE_VS_ENERGY_REASONS,
+  CAFE_VS_ENERGY_TITLE,
+  CAFE_WHATSAPP_URL,
+} from "../client/src/cafeQuetzal.ts";
 import type { LocalProfile } from "../client/src/offline.ts";
 
 let pass = 0;
@@ -77,9 +94,37 @@ const alambre = findDish(all, "alambre");
 /* ------------------------- Catálogo ------------------------- */
 
 check(
-  "el catálogo lleva al menos 20 platillos",
-  dishCatalogCount() >= 20,
+  "el catálogo lleva al menos 1000 platillos",
+  dishCatalogCount() >= 1000,
   `${dishCatalogCount()} platillos`,
+);
+check(
+  "no hay IDs duplicados en el catálogo",
+  new Set(all.map((d) => d.id)).size === all.length,
+);
+check(
+  "no hay nombres duplicados (sin acentos ni mayúsculas)",
+  new Set(
+    all.map((d) =>
+      d.name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, ""),
+    ),
+  ).size === all.length,
+);
+const perCuisine: Record<string, number> = {};
+for (const d of all) perCuisine[d.cuisine] = (perCuisine[d.cuisine] ?? 0) + 1;
+check(
+  "cada cocina lleva sus platillos (16 cocinas)",
+  Object.keys(perCuisine).length === 16 &&
+    (perCuisine.mx ?? 0) >= 100 &&
+    (perCuisine.it ?? 0) >= 100 &&
+    (perCuisine.jp ?? 0) >= 90 &&
+    (perCuisine.cn ?? 0) >= 90 &&
+    (perCuisine.de ?? 0) >= 30 &&
+    (perCuisine.gb ?? 0) >= 30,
+  JSON.stringify(perCuisine),
 );
 check(
   "cada platillo lleva al menos 3 ingredientes y una proteína principal",
@@ -130,6 +175,110 @@ check(
   "sin texto se muestran todos los platillos",
   searchDishes("", p).length === dishCatalogCount(),
 );
+check(
+  "buscar 'pozole' encuentra el Pozole de pollo",
+  searchDishes("pozole", p).some((d) => d.id === "pozole-pollo"),
+);
+check(
+  "buscar 'pasta' encuentra platillos (italianos y más)",
+  searchDishes("pasta", p).length > 10,
+  `${searchDishes("pasta", p).length} resultados`,
+);
+check(
+  "buscar 'salmón' encuentra platillos de salmón",
+  searchDishes("salmón", p).length > 5 &&
+    searchDishes("salmón", p).every((d) =>
+      `${d.name} ${d.keywords.join(" ")}`
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .includes("salmon"),
+    ),
+  `${searchDishes("salmón", p).length} resultados`,
+);
+
+/* ------------- Orden por país y etiquetas de origen ------------- */
+
+const firstMx = searchDishes("", p, "MX")[0];
+check(
+  "con país México, el primer platillo es mexicano",
+  firstMx?.cuisine === "mx",
+  firstMx?.name,
+);
+const itResults = searchDishes("", p, "IT");
+const firstNonMx = itResults.find((d) => d.cuisine !== "mx");
+check(
+  "con país Italia, los mexicanos van primero y luego los italianos",
+  itResults[0]?.cuisine === "mx" && firstNonMx?.cuisine === "it",
+  `primero: ${itResults[0]?.name} · primer no mexicano: ${firstNonMx?.name}`,
+);
+const tacoMx = findDish(all, "tacos-res");
+const pizzaIt = findDish(all, "pizza-margarita");
+const burgerUs = findDish(all, "hamburguesa-clasica");
+check(
+  "la etiqueta del mexicano es 'De México' en cualquier país",
+  dishOriginBadge(tacoMx, "IT") === "De México" &&
+    dishOriginBadge(tacoMx, "MX") === "De México",
+);
+check(
+  "la etiqueta del italiano es 'De tu país' si la persona es de Italia",
+  dishOriginBadge(pizzaIt, "IT") === "De tu país",
+);
+check(
+  "el italiano no lleva etiqueta si la persona es de México",
+  dishOriginBadge(pizzaIt, "MX") === null,
+);
+check(
+  "el estadounidense no lleva etiqueta si la persona es de Italia",
+  dishOriginBadge(burgerUs, "IT") === null,
+);
+
+/* ------------- Muestra de cada cocina: suma y ajuste ------------- */
+
+const SAMPLES: [string, string][] = [
+  ["mx", "tacos-res"],
+  ["it", "pasta-spaghetti-a-la-bolonesa"],
+  ["jp", "ramen-shoyu"],
+  ["cn", "arroz-frito-pollo"],
+  ["th", "th-curry-verde-pollo"],
+  ["in", "in-curry-tikka-masala-pollo"],
+  ["us", "hamburguesa-clasica"],
+  ["med", "souvlaki-pollo"],
+  ["es", "paella-mariscos"],
+  ["fr", "coq-au-vin"],
+  ["kr", "bibimbap"],
+  ["vn", "pho-res"],
+  ["lat", "lomo-saltado"],
+  ["me", "shawarma-pollo-me"],
+  ["de", "schnitzel-pollo"],
+  ["gb", "fish-chips"],
+];
+for (const [cuisine, id] of SAMPLES) {
+  const dish = findDish(all, id);
+  check(
+    `muestra ${cuisine} (${id}): el desglose suma bien y se ajusta a la meta`,
+    (() => {
+      if (dish.cuisine !== cuisine) return false;
+      const s = scaleDish(dish, 700, 60, p);
+      const sum2 = sumPlate(s.items);
+      return (
+        s.items.length === dish.ingredients.length &&
+        sum2.calories === s.totals.calories &&
+        sum2.proteinG === s.totals.proteinG &&
+        s.totals.proteinG >= 60 * 0.5 &&
+        s.totals.proteinG <= 60 * 1.3 &&
+        s.totals.calories >= 700 * 0.5 &&
+        s.totals.calories <= 700 * 1.3 &&
+        // Ningún ingrediente proteico pasa su tope (200 g en general).
+        s.items.every((it) => {
+          const m = it.qty.match(/^(\d+)\s*g$/);
+          return !m || Number(m[1]) <= 200;
+        })
+      );
+    })(),
+    `${dish.name}: ${scaleDish(dish, 700, 60, p).totals.calories} kcal · ${scaleDish(dish, 700, 60, p).totals.proteinG} g`,
+  );
+}
 
 /* ------------- Desglose: suma y ajuste a la persona ------------- */
 
@@ -281,6 +430,67 @@ check(
 check(
   "con dieta del doctor el desglose se sigue calculando (para practicar)",
   scaleDish(alambre, 550, 35, p).items.length > 0,
+);
+
+/* ------------------- Sección de Café Quetzal ------------------- */
+
+check(
+  "la línea de acompañamiento del café es la exacta",
+  CAFE_QUETZAL_LINE ===
+    "Acompaña este platillo con Café Quetzal — El despertar de un Dios",
+);
+check(
+  "los precios del café son los exactos (250 g $185, 500 g $290, 1 kg $549, 2 kg $1080)",
+  CAFE_PRESENTATIONS.length === 4 &&
+    CAFE_PRESENTATIONS[0]?.label === "250 g" &&
+    CAFE_PRESENTATIONS[0]?.priceMxn === 185 &&
+    CAFE_PRESENTATIONS[1]?.label === "500 g" &&
+    CAFE_PRESENTATIONS[1]?.priceMxn === 290 &&
+    CAFE_PRESENTATIONS[2]?.label === "1 kg" &&
+    CAFE_PRESENTATIONS[2]?.priceMxn === 549 &&
+    CAFE_PRESENTATIONS[3]?.label === "2 kg" &&
+    CAFE_PRESENTATIONS[3]?.priceMxn === 1080,
+);
+check(
+  "los datos del café son los reales (Arábica, 87.25 SCA, El Soconusco)",
+  CAFE_FACTS.includes("Variedad Arábica") &&
+    CAFE_FACTS.includes("87.25 puntos SCA") &&
+    CAFE_FACTS.includes("Región El Soconusco") &&
+    CAFE_FACTS.includes("Sin defectos") &&
+    CAFE_FACTS.includes("Tueste medio"),
+);
+check(
+  "los tres enlaces de contacto son los exactos",
+  CAFE_WHATSAPP_URL === "https://wa.me/529981838125" &&
+    CAFE_INSTAGRAM_URL ===
+      "https://www.instagram.com/el_despertar_de_un_dios" &&
+    CAFE_FACEBOOK_URL === "https://www.facebook.com/1190056137515574",
+);
+check(
+  "la promoción es de 50 días gratis por medio kilo (500 g, $290)",
+  CAFE_GIFT_DAYS === 50 &&
+    CAFE_GIFT_PROMO.includes("50 días") &&
+    CAFE_GIFT_PROMO.includes("500 g") &&
+    CAFE_GIFT_PROMO.includes("$290") &&
+    CAFE_GIFT_PROMO.includes("1 mes") === false,
+);
+check(
+  "el bloque contra energizantes tiene su gancho y sus razones",
+  CAFE_VS_ENERGY_TITLE === "¿Por qué café y no energizante?" &&
+    CAFE_VS_ENERGY_REASONS.length >= 5 &&
+    CAFE_VS_ENERGY_REASONS.some((r) =>
+      r.toLowerCase().includes("sin azúcar"),
+    ) &&
+    CAFE_VS_ENERGY_REASONS.some((r) =>
+      r.toLowerCase().includes("sin taurina"),
+    ),
+);
+const publicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "client", "public");
+check(
+  "las 4 fotos reales de la sección existen en client/public/cafe-quetzal/",
+  CAFE_PHOTOS.length === 4 &&
+    CAFE_PHOTOS.every((ph) => existsSync(join(publicDir, ph.src))),
+  CAFE_PHOTOS.map((ph) => ph.src).join(", "),
 );
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);

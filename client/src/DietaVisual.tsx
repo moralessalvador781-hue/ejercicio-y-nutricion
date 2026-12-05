@@ -20,9 +20,12 @@ import {
   plateSaveBlockedReason,
   scaleDish,
   searchDishes,
+  dishOriginBadge,
   sumPlate,
   type DietCycle,
 } from "./diet";
+import { CAFE_QUETZAL_LINE } from "./cafeQuetzal";
+import { useUi } from "./i18n";
 import type { DietAdjustment, LocalProfile } from "./offline";
 import {
   DIET_COVER,
@@ -230,6 +233,11 @@ export function CustomPlateCard({
         <p className="mt-1 text-sm font-semibold">
           ≈ {plate.calories} kcal · {plate.proteinG} g de proteína
         </p>
+        {plate.items.some((it) => it.optionId.startsWith("plato-")) ? (
+          <p className="mt-2 rounded-lg bg-[#a9852e]/15 px-3 py-2 text-sm font-semibold ring-1 ring-[#a9852e]">
+            {CAFE_QUETZAL_LINE}
+          </p>
+        ) : null}
         <ul className="mt-3 space-y-1">
           {plate.items.map((it) => (
             <li key={it.optionId} className="text-sm">
@@ -664,8 +672,12 @@ export function DishBreakdown({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // El país que la persona eligió en la app: los platillos mexicanos
+  // van primero y, si es de otro país, también destacan los suyos.
+  const { country } = useUi();
+  const countryCode = country.code;
 
-  const results = searchDishes(query, profile);
+  const results = searchDishes(query, profile, countryCode);
   const selected = results.find((d) => d.id === selectedId) ?? null;
   const target = meals.find((m) => m.name === mealName) ?? null;
   const scaled =
@@ -760,22 +772,30 @@ export function DishBreakdown({
           className="mt-2 w-full rounded-lg bg-[var(--surface)] px-4 py-3 shadow-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
         />
         <div className="mt-2 flex flex-wrap gap-2">
-          {shown.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              aria-pressed={selectedId === d.id}
-              onClick={() => pick(d)}
-              className={
-                "rounded-full px-4 py-2 font-semibold " +
-                (selectedId === d.id
-                  ? "bg-[var(--accent)] text-[#16181d]"
-                  : "bg-[var(--surface-alt)]")
-              }
-            >
-              {d.name}
-            </button>
-          ))}
+          {shown.map((d) => {
+            const badge = dishOriginBadge(d, countryCode);
+            return (
+              <button
+                key={d.id}
+                type="button"
+                aria-pressed={selectedId === d.id}
+                onClick={() => pick(d)}
+                className={
+                  "rounded-full px-4 py-2 font-semibold " +
+                  (selectedId === d.id
+                    ? "bg-[var(--accent)] text-[#16181d]"
+                    : "bg-[var(--surface-alt)]")
+                }
+              >
+                {d.name}
+                {badge ? (
+                  <span className="ml-2 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-bold text-[#16181d]">
+                    {badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
         {query.trim() && results.length === 0 ? (
           <p className="mt-2 text-[var(--dim)]">
@@ -802,7 +822,15 @@ export function DishBreakdown({
           <h4 className="font-display mt-1 text-3xl leading-tight font-bold uppercase">
             {selected.name}
           </h4>
+          {dishOriginBadge(selected, countryCode) ? (
+            <p className="mt-2 inline-block rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-[#16181d]">
+              {dishOriginBadge(selected, countryCode)}
+            </p>
+          ) : null}
           <p className="mt-1 text-[var(--dim)]">{selected.blurb}</p>
+          <p className="mt-2 rounded-lg bg-[#a9852e]/15 px-3 py-2 text-sm font-semibold ring-1 ring-[#a9852e]">
+            {CAFE_QUETZAL_LINE}
+          </p>
           {scaled.noProtein ? (
             <p className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3 text-sm">
               Este platillo lleva {scaled.removed.join(", ")} como

@@ -62,6 +62,15 @@ export interface ActionResults {
     emailSent: boolean;
     code?: string;
   };
+  giftCoffeeMonth: {
+    gifted: boolean;
+    kind: string;
+    who: string;
+    days: number;
+    activeUntil: string | null;
+    emailSent: boolean;
+    code?: string;
+  };
   listPaymentConfirmations: {
     confirmations: {
       id: number;
