@@ -9994,6 +9994,7 @@ function DietaView({
             doctorActive={hasDoctorDiet}
             onSave={handleSavePlate}
             onRemove={handleRemovePlate}
+            token={token}
           />
         </div>
       </section>

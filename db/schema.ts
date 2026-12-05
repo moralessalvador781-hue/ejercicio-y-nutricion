@@ -12,6 +12,7 @@
 
 import {
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -496,6 +497,31 @@ export const customPlates = pgTable(
       t.accountId,
       t.mealName,
     ),
+  ],
+);
+
+// Aviso "tu platillo ya está listo" del chef virtual (migración
+// 0015): una fila por temporizador que el cliente programa al
+// iniciar el reloj. El barrido de push la manda cuando llega su
+// hora si la app está cerrada; si la app sigue abierta, el aviso
+// de dentro ya salió y el barrido solo la marca como entregada.
+// Al pausar o reiniciar, el cliente la cancela (cancelled_at).
+export const chefReadyNotices = pgTable(
+  "chef_ready_notices",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    dishName: text("dish_name").notNull().default(""),
+    readyAt: timestamp("ready_at", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("idx_chef_ready_notices_due").on(t.readyAt),
+    index("idx_chef_ready_notices_account").on(t.accountId),
   ],
 );
 

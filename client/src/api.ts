@@ -212,6 +212,17 @@ export interface ActionResults {
     medical: boolean;
     answer: string | null;
   };
+  askChef: {
+    configured: boolean;
+    guide: {
+      prepMinutes: number;
+      cookMinutes: number;
+      tip: string;
+      steps: string[];
+    } | null;
+  };
+  scheduleChefReady: { ok: boolean; id: number | null };
+  cancelChefReady: { ok: boolean; cancelled: number };
   registerNutritionist: { token: string; username: string; message: string };
   getMyNutritionistStatus: {
     applied: boolean;

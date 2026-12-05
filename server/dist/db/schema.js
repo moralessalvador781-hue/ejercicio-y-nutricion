@@ -9,7 +9,7 @@
 // - real                  -> double precision
 // - text con enum         -> text + CHECK (mismos valores)
 // El SQL equivalente está en db/migrations/0001_init.sql.
-import { doublePrecision, integer, pgTable, serial, text, timestamp, } from "drizzle-orm/pg-core";
+import { doublePrecision, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, } from "drizzle-orm/pg-core";
 export const accounts = pgTable("accounts", {
     id: serial("id").primaryKey(),
     username: text("username").notNull().unique(),
@@ -34,6 +34,9 @@ export const sessions = pgTable("sessions", {
 export const memberships = pgTable("memberships", {
     id: serial("id").primaryKey(),
     accountId: integer("account_id").notNull().unique(),
+    // Gimnasio al que pertenece el socio (migración 0007): null en
+    // usuarios individuales. Su acceso depende del pago del gym.
+    gymId: integer("gym_id"),
     paymentStatus: text("payment_status").notNull().default(""),
     paymentMethod: text("payment_method").notNull().default(""),
     paymentReference: text("payment_reference").notNull().default(""),
@@ -83,6 +86,13 @@ export const accessCodes = pgTable("access_codes", {
     payCodeSentAt: timestamp("pay_code_sent_at", { withTimezone: true }),
     freeForever: integer("free_forever").notNull().default(0),
     accountId: integer("account_id"),
+    // Gimnasio al que pertenece el invitado (migración 0007): pasa a
+    // la membresía al crear su usuario.
+    gymId: integer("gym_id"),
+    // Nutriólogo al que pertenece el invitado (migración 0013): se liga
+    // con el código antes de crear su usuario, igual que el socio del
+    // gym, y el vínculo se crea al crear la cuenta (pago pendiente).
+    nutritionistId: integer("nutritionist_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
         .notNull()
         .defaultNow(),
@@ -114,6 +124,9 @@ export const profiles = pgTable("profiles", {
     dislikes: text("dislikes"), // texto libre: alimentos que no come
     budget: text("budget"), // economico | normal | sin_limite
     mealsPerDay: integer("meals_per_day"), // 3 | 4 | 5
+    // ¿Cada cuándo se ajusta su dieta? (migración 0006) semanal es lo
+    // de siempre; mensual la ajusta una vez al mes con su progreso.
+    dietCycle: text("diet_cycle"), // semanal | mensual
     updatedAt: timestamp("updated_at", { withTimezone: true })
         .notNull()
         .defaultNow(),
@@ -194,7 +207,7 @@ export const stripePayments = pgTable("stripe_payments", {
 // por el webhook firmado /webhooks/bank-notification (ver
 // docs/PAGOS-SIN-STRIPE.md). Cada aviso queda guardado tal cual llegó;
 // la revisión de 10 minutos lo cruza contra membresías e invitados en
-// revisión por monto ($89 o equivalente) y por el concepto/referencia
+// revisión por monto ($119 o equivalente) y por el concepto/referencia
 // (correo o usuario que la app pide poner al pagar).
 export const bankNotifications = pgTable("bank_notifications", {
     id: serial("id").primaryKey(),
@@ -208,6 +221,41 @@ export const bankNotifications = pgTable("bank_notifications", {
     raw: text("raw").notNull().default(""),
     matchedKind: text("matched_kind").notNull().default(""), // "" | "member" | "guest"
     matchedKey: text("matched_key").notNull().default(""),
+});
+// Tabla NUEVA del standalone: gimnasios (migración 0007). Un gym
+// paga una cuota fija al mes y sus socios entran con su código, sin
+// pagar los $119 individuales. El creador confirma el pago (30 días)
+// y puede pausar el gym: al pausar, sus socios pierden el acceso.
+// ownerAccountId (migración 0012): la cuenta del dueño del gym, que
+// entra a su propio panel para agregar a sus clientes a mano y marcar
+// cada mes quién pagó. Solo el creador la asigna.
+export const gyms = pgTable("gyms", {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    code: text("code").notNull().unique(),
+    ownerAccountId: integer("owner_account_id"),
+    status: text("status").notNull().default("activo"), // activo | pausado
+    paymentStatus: text("payment_status").notNull().default(""),
+    paymentMethod: text("payment_method").notNull().default(""),
+    paymentReference: text("payment_reference").notNull().default(""),
+    paymentDetail: text("payment_detail").notNull().default(""),
+    paymentAmount: integer("payment_amount"),
+    activeUntil: timestamp("active_until", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Tabla NUEVA del standalone (migración 0010): ajustes del servidor
+// en clave/valor, que solo mueve el creador desde su panel. El
+// primero: "new_user_offer" — oferta para nuevos usuarios ($99 los 2
+// primeros meses, $119 desde el tercer mes). '1' = prendida,
+// '0' = apagada. Sin fila, la oferta se toma como prendida.
+export const settings = pgTable("settings", {
+    key: text("key").primaryKey(),
+    value: text("value").notNull().default(""),
 });
 // Tabla NUEVA del standalone: confirmaciones de pago por depósito /
 // transferencia SPEI hechas a mano por el creador desde su panel
@@ -233,4 +281,259 @@ export const paymentConfirmations = pgTable("payment_confirmations", {
     createdAt: timestamp("created_at", { withTimezone: true })
         .notNull()
         .defaultNow(),
+});
+// Tabla NUEVA del standalone: suscripciones Web Push (migración
+// 0008). Una fila por dispositivo: el cliente la crea al activar
+// "Avisos con la app cerrada" y guarda con qué horarios avisarle
+// (agua y ejercicio) y en qué zona horaria vive, para que el
+// barrido mande el aviso a su hora local aunque la app esté cerrada.
+// Al apagar un recordatorio en la app, el cliente actualiza su fila
+// (o la borra al apagar los avisos con la app cerrada).
+export const pushSubscriptions = pgTable("push_subscriptions", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    timezone: text("timezone").notNull().default("America/Cancun"),
+    waterOn: integer("water_on").notNull().default(1),
+    waterStart: text("water_start").notNull().default("08:00"),
+    waterEnd: text("water_end").notNull().default("20:00"),
+    waterEveryH: integer("water_every_h").notNull().default(2),
+    exerciseOn: integer("exercise_on").notNull().default(1),
+    exerciseTime: text("exercise_time").notNull().default("07:00"),
+    // Horarios de comida aprendidos de la hora en que registra cada
+    // comida; colación de su dieta para cada hueco (ver 0008_push.sql).
+    breakfastTime: text("breakfast_time"),
+    lunchTime: text("lunch_time"),
+    dinnerTime: text("dinner_time"),
+    snackMorning: text("snack_morning"),
+    snackAfternoon: text("snack_afternoon"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Tabla NUEVA del standalone: avisos push ya enviados (migración
+// 0008). Una fila por suscripción, tipo de aviso y día: evita mandar
+// dos veces el mismo aviso si el barrido corre dos veces o Render
+// despierta tarde.
+export const pushSent = pgTable("push_sent", {
+    id: serial("id").primaryKey(),
+    subscriptionId: integer("subscription_id")
+        .notNull()
+        .references(() => pushSubscriptions.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // "agua-<minutos>" | "ejercicio"
+    dayKey: text("day_key").notNull(), // "2026-12-05" en la zona del usuario
+    sentAt: timestamp("sent_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+}, (t) => [
+    // Una sola vez por suscripción, aviso y día.
+    uniqueIndex("push_sent_unique").on(t.subscriptionId, t.kind, t.dayKey),
+]);
+// Tabla NUEVA del standalone (migración 0011): nutriólogos con panel
+// propio. Se registra con su cédula profesional, verificada por
+// número contra el Registro Nacional de Profesionistas de la SEP;
+// el creador aprueba cada registro y el nutriólogo recibe un código
+// único (NUT-XXXXXX) para que sus pacientes se liguen con él.
+// cedula_status: "pendiente" (el portal no ha respondido o no se ha
+// comprobado) | "verificada" (el portal confirmó la cédula) |
+// "rechazada" (el portal no la encontró o el nombre no coincide) |
+// "manual" (el creador la verificó a mano en el portal).
+// status: "pendiente" | "aprobado" | "rechazado" | "pausado".
+// Sin cédula verificada (automática o a mano) y sin aprobación del
+// creador, el panel no se abre.
+export const nutritionists = pgTable("nutritionists", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull().unique(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    cedula: text("cedula").notNull(),
+    cedulaStatus: text("cedula_status").notNull().default("pendiente"),
+    cedulaCheckedAt: timestamp("cedula_checked_at", { withTimezone: true }),
+    cedulaDetail: text("cedula_detail").notNull().default(""),
+    cedulaAttempts: integer("cedula_attempts").notNull().default(0),
+    cedulaLastAttemptAt: timestamp("cedula_last_attempt_at", {
+        withTimezone: true,
+    }),
+    status: text("status").notNull().default("pendiente"),
+    code: text("code").unique(),
+    // Gratis de por vida, marcado a mano por el creador (migración
+    // 0013): ningún nutriólogo queda gratis solo. Si está prendido, sus
+    // pacientes van pagados sin que pague $119 por cada uno.
+    freeForever: integer("free_forever").notNull().default(0),
+    // Membrete del consultorio (migración 0013): imagen en JPEG (data
+    // URL) que sale en el PDF y en la dieta digital de sus pacientes.
+    letterhead: text("letterhead").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Tabla NUEVA del standalone (migración 0011): vínculo paciente–
+// nutriólogo. El paciente pone el código del nutriólogo y acepta
+// compartir su avance: solo con el vínculo activo el nutriólogo ve a
+// ese paciente. El paciente puede revocarlo cuando quiera.
+// diet_source: "automatica" (la dieta de la app, la de siempre) |
+// "doctor" (la dieta hecha por su nutriólogo; solo se puede elegir
+// si el nutriólogo ya le hizo una).
+// Cobro por paciente (migración 0013): el nutriólogo paga $119 al
+// mes por cada paciente; el creador confirma el pago y cubre 30 días
+// (paid_until). payment_status: "pendiente" | "confirmado" | "vencido".
+// Sin pago confirmado (y sin gratis marcado por el creador), el
+// paciente pierde la dieta del doctor y el vínculo.
+// notes: notas privadas de la cita, solo las ve el nutriólogo.
+export const patientNutritionistLinks = pgTable("patient_nutritionist_links", {
+    id: serial("id").primaryKey(),
+    patientAccountId: integer("patient_account_id").notNull(),
+    nutritionistId: integer("nutritionist_id").notNull(),
+    status: text("status").notNull().default("activo"), // activo | revocado
+    dietSource: text("diet_source").notNull().default("automatica"),
+    paymentStatus: text("payment_status").notNull().default("pendiente"),
+    paidUntil: timestamp("paid_until", { withTimezone: true }),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+}, (t) => [uniqueIndex("links_patient_nutritionist").on(t.patientAccountId, t.nutritionistId)]);
+// Tabla NUEVA del standalone (migración 0011): dieta hecha por el
+// nutriólogo para su paciente, desde su panel. Se guarda por comida
+// (nombre, calorías, proteína y opciones de alimento + cantidad +
+// calorías), en el mismo formato de DietMeal de la app, para que el
+// paciente la vea en digital con todas sus opciones y en físico, en
+// PDF. Solo una dieta activa por paciente: al guardar una nueva, las
+// anteriores se desactivan.
+export const doctorDiets = pgTable("doctor_diets", {
+    id: serial("id").primaryKey(),
+    nutritionistId: integer("nutritionist_id").notNull(),
+    patientAccountId: integer("patient_account_id").notNull(),
+    meals: jsonb("meals").notNull(),
+    calories: integer("calories").notNull(),
+    proteinG: integer("protein_g").notNull(),
+    fatG: integer("fat_g").notNull().default(0),
+    carbsG: integer("carbs_g").notNull().default(0),
+    waterLiters: doublePrecision("water_liters").notNull().default(2),
+    notes: text("notes").notNull().default(""),
+    active: integer("active").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Platos armados por el usuario en "Arma tu plato" (migración 0014):
+// un plato guardado por cuenta y comida del día (Desayuno, Comida,
+// Cena...). Reemplaza esa comida en su dieta automática; solo su dueño
+// lo ve, nunca otro usuario. Si el paciente tiene dieta del doctor
+// activa y pagada, no puede guardar (lo frena la acción
+// saveCustomPlate, no la base).
+export const customPlates = pgTable("custom_plates", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    mealName: text("meal_name").notNull(),
+    name: text("name").notNull().default(""),
+    items: text("items").notNull().default("[]"),
+    calories: integer("calories").notNull().default(0),
+    proteinG: doublePrecision("protein_g").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+}, (t) => [
+    uniqueIndex("custom_plates_account_meal_unique").on(t.accountId, t.mealName),
+]);
+// Aviso "tu platillo ya está listo" del chef virtual (migración
+// 0015): una fila por temporizador que el cliente programa al
+// iniciar el reloj. El barrido de push la manda cuando llega su
+// hora si la app está cerrada; si la app sigue abierta, el aviso
+// de dentro ya salió y el barrido solo la marca como entregada.
+// Al pausar o reiniciar, el cliente la cancela (cancelled_at).
+export const chefReadyNotices = pgTable("chef_ready_notices", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    dishName: text("dish_name").notNull().default(""),
+    readyAt: timestamp("ready_at", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+}, (t) => [
+    index("idx_chef_ready_notices_due").on(t.readyAt),
+    index("idx_chef_ready_notices_account").on(t.accountId),
+]);
+// Tabla NUEVA del standalone (migración 0012): clientes agregados a
+// mano por el dueño de su gym. El dueño escribe nombre y apellido y
+// la página le genera al cliente su usuario y su contraseña (la
+// contraseña es el código): el cliente entra a la app con esos datos.
+// paid: 1 = el gym marcó que pagó su mes en el gym; paidUntil: hasta
+// cuándo cubre ese pago (30 días desde que se marcó). Sin marca
+// vigente, el cliente no entra por el gym (puede seguir pagando su
+// membresía por su cuenta). Una cuenta es cliente de un solo gym.
+export const gymMembers = pgTable("gym_members", {
+    id: serial("id").primaryKey(),
+    gymId: integer("gym_id").notNull(),
+    accountId: integer("account_id").notNull().unique(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    paid: integer("paid").notNull().default(0), // 0 | 1
+    paidUntil: timestamp("paid_until", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Tabla NUEVA del standalone (migración 0013): pagos del nutriólogo
+// por paciente. Cada vez que el creador confirma el pago de $119 de
+// un nutriólogo por un paciente, queda el registro: quién lo confirmó,
+// cuánto, por qué medio y hasta cuándo cubre (30 días). Es el historial
+// del cobro; el estado vigente vive en patient_nutritionist_links
+// (payment_status + paid_until).
+export const nutritionistPatientPayments = pgTable("nutritionist_patient_payments", {
+    id: serial("id").primaryKey(),
+    linkId: integer("link_id").notNull(),
+    nutritionistId: integer("nutritionist_id").notNull(),
+    patientAccountId: integer("patient_account_id").notNull(),
+    amountMxn: integer("amount_mxn").notNull().default(119),
+    paymentMethod: text("payment_method").notNull().default(""),
+    confirmedBy: integer("confirmed_by"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    coversUntil: timestamp("covers_until", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+});
+// Tabla NUEVA del standalone (migración 0013): credenciales de
+// entrada por QR del paciente. El QR de su dieta codifica su usuario
+// y este código: al escanearlo entra directo a la app. El código es
+// aleatorio (10 caracteres sin ambigüedad), revocable (se regenera) y
+// solo entra si el paciente está activo (membresía propia, gym o pago
+// confirmado de su nutriólogo). No es la contraseña principal de la
+// cuenta: esa sigue con su hash y no se toca.
+export const patientQrCredentials = pgTable("patient_qr_credentials", {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull().unique(),
+    code: text("code").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });

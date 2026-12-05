@@ -8,6 +8,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tacos de res",
     keywords: ["tacos", "tacos de res", "taco"],
     blurb: "Tacos de res en tortillas, con cebolla, cilantro y salsa.",
+    video: "/cocina/tacos-res.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -38,6 +40,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tacos de camarón",
     keywords: ["tacos", "tacos de camarón", "taco"],
     blurb: "Tacos de camarón en tortillas, con cebolla, cilantro y salsa.",
+    video: "/cocina/tacos-camaron.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -128,6 +132,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tacos al pastor",
     keywords: ["tacos", "tacos al pastor", "taco"],
     blurb: "Tacos al pastor en tortillas, con cebolla, cilantro y salsa.",
+    video: "/cocina/tacos-pastor.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -143,6 +149,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tacos de suadero",
     keywords: ["tacos", "tacos de suadero", "taco"],
     blurb: "Tacos de suadero en tortillas, con cebolla, cilantro y salsa.",
+    video: "/cocina/tacos-suadero.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -173,6 +181,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Quesadillas de pollo",
     keywords: ["quesadillas", "quesadillas de pollo", "quesadilla"],
     blurb: "Tortillas con pollo, queso Oaxaca y rajas.",
+    video: "/cocina/quesadillas-pollo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -187,6 +197,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Quesadillas de flor de calabaza",
     keywords: ["quesadillas", "quesadillas de flor de calabaza", "quesadilla"],
     blurb: "Tortillas con flor de calabaza, queso Oaxaca y rajas.",
+    video: "/cocina/quesadillas-flor.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -201,6 +213,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Quesadillas de huitlacoche",
     keywords: ["quesadillas", "quesadillas de huitlacoche", "quesadilla"],
     blurb: "Tortillas con huitlacoche, queso Oaxaca y rajas.",
+    video: "/cocina/quesadillas-huitlacoche.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -215,6 +229,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Quesadillas de queso",
     keywords: ["quesadillas", "quesadillas de queso", "quesadilla"],
     blurb: "Tortillas con queso, queso Oaxaca y rajas.",
+    video: "/cocina/quesadillas-queso.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -242,6 +258,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Quesadillas de picadillo",
     keywords: ["quesadillas", "quesadillas de picadillo", "quesadilla"],
     blurb: "Tortillas con picadillo, queso Oaxaca y rajas.",
+    video: "/cocina/quesadillas-picadillo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -270,6 +288,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Enchiladas rojas",
     keywords: ["enchiladas", "enchiladas rojas", "enchilada"],
     blurb: "Tortillas bañadas en salsa, rellenas de pollo.",
+    video: "/cocina/enchiladas-rojas.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -300,6 +320,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Enchiladas de queso",
     keywords: ["enchiladas", "enchiladas de queso", "enchilada"],
     blurb: "Tortillas bañadas en salsa, rellenas de queso.",
+    video: "/cocina/enchiladas-queso.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -405,6 +427,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tamal de pollo",
     keywords: ["tamales", "tamal", "tamal de pollo"],
     blurb: "Masa de maíz rellena, cocida en hoja, con salsa.",
+    video: "/cocina/tamal-pollo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -457,6 +481,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tamal de rajas con queso",
     keywords: ["tamales", "tamal", "tamal de rajas con queso"],
     blurb: "Masa de maíz rellena, cocida en hoja, con salsa.",
+    video: "/cocina/tamal-rajas.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -619,6 +645,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tostadas de pollo",
     keywords: ["tostadas", "tostada", "tostadas de pollo"],
     blurb: "Tostada crujiente con frijoles, proteína y ensalada.",
+    video: "/cocina/tostadas-pollo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -649,6 +677,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tostadas de ceviche",
     keywords: ["tostadas", "tostada", "tostadas de ceviche"],
     blurb: "Tostada crujiente con frijoles, proteína y ensalada.",
+    video: "/cocina/tostadas-ceviche.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -694,6 +724,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Caldo de res",
     keywords: ["caldo", "sopa", "caldo de res", "res"],
     blurb: "Caldo caliente con verduras y su acompañamiento.",
+    video: "/cocina/caldo-res.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -750,6 +782,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Sopa de verduras",
     keywords: ["caldo", "sopa", "sopa de verduras", "res"],
     blurb: "Caldo caliente con verduras y su acompañamiento.",
+    video: "/cocina/sopa-verduras.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -876,6 +910,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Res en salsa roja",
     keywords: ["guisado", "res en salsa roja"],
     blurb: "Guisado casero con arroz o tortillas y verduras.",
+    video: "/cocina/res-salsa-roja.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -932,6 +968,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Huitlacoche guisado",
     keywords: ["guisado", "huitlacoche guisado"],
     blurb: "Guisado casero con arroz o tortillas y verduras.",
+    video: "/cocina/huitlacoche.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -988,6 +1026,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Carnitas",
     keywords: ["guisado", "carnitas"],
     blurb: "Guisado casero con arroz o tortillas y verduras.",
+    video: "/cocina/carnitas.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -1086,6 +1126,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Huevos rancheros",
     keywords: ["desayuno", "huevos", "huevos rancheros"],
     blurb: "Desayuno casero con frijoles, tortillas y salsa.",
+    video: "/cocina/huevos-rancheros.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -1420,6 +1462,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Camarones al mojo de ajo",
     keywords: ["pescado", "mariscos", "camarones al mojo de ajo"],
     blurb: "Pescado o marisco con arroz y ensalada.",
+    video: "/cocina/camarones-mojo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -1480,6 +1524,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Camarones a la diabla",
     keywords: ["pescado", "mariscos", "camarones a la diabla"],
     blurb: "Pescado o marisco con arroz y ensalada.",
+    video: "/cocina/camarones-diabla.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -1627,6 +1673,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Frijoles con puerco",
     keywords: ["frijoles con puerco", "frijoles", "cerdo"],
     blurb: "Frijoles de la olla con carne de cerdo y arroz.",
+    video: "/cocina/frijoles-puerco.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [
@@ -1642,6 +1690,8 @@ export const DISHES_MX: DishRecipe[] = [
     name: "Tacos de pescado estilo Ensenada",
     keywords: ["tacos", "pescado"],
     blurb: "Plato casero.",
+    video: "/cocina/mx-tacos-pescado.mp4",
+    videoCredit: "Pexels (licencia libre)",
     cuisine: "mx",
     countries: ["MX"],
     ingredients: [

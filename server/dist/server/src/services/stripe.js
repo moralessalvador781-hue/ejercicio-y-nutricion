@@ -11,23 +11,53 @@ const secret = process.env.STRIPE_SECRET_KEY ?? "";
 export const stripe = secret
     ? new Stripe(secret, { apiVersion: "2024-06-20" })
     : null;
-export const MEMBERSHIP_PRICE_MXN = 89;
+export const MEMBERSHIP_PRICE_MXN = 119;
+// Precio de nuevo usuario: $99 los 2 primeros meses (oferta prendida).
+export const NEW_USER_PRICE_MXN = 99;
 // Comisión de Oxxo de Stripe (MXN): la paga el cliente por encima,
-// para que al dueño le lleguen los $89 íntegros (regla de Salvador).
+// para que al dueño le lleguen los $119 íntegros (regla de Salvador).
 export const OXXO_FEE_MXN = 12;
 // Totales por país YA con la comisión internacional incluida (los
 // mismos del cliente, client/src/i18n.ts COUNTRIES).
 export const CARD_TOTALS = {
-    USD: { currency: "usd", amount: 600, label: "US$6" },
-    EUR: { currency: "eur", amount: 600, label: "6 €" },
-    COP: { currency: "cop", amount: 2190000, label: "$21.900 COP" },
-    ARS: { currency: "ars", amount: 499000, label: "$4.990 ARS" },
-    CLP: { currency: "clp", amount: 5490, label: "$5.490 CLP" },
-    PEN: { currency: "pen", amount: 2200, label: "S/22" },
-    BRL: { currency: "brl", amount: 3000, label: "R$30" },
-    GBP: { currency: "gbp", amount: 500, label: "£5" },
-    MXN: { currency: "mxn", amount: 8900, label: "$89 MXN" },
+    USD: { currency: "usd", amount: 800, label: "US$8" },
+    EUR: { currency: "eur", amount: 800, label: "8 €" },
+    COP: { currency: "cop", amount: 2930000, label: "$29.300 COP" },
+    ARS: { currency: "ars", amount: 670000, label: "$6.700 ARS" },
+    CLP: { currency: "clp", amount: 7300, label: "$7.300 CLP" },
+    PEN: { currency: "pen", amount: 2900, label: "S/29" },
+    BRL: { currency: "brl", amount: 4000, label: "R$40" },
+    GBP: { currency: "gbp", amount: 700, label: "£7" },
+    MXN: { currency: "mxn", amount: 11900, label: "$119 MXN" },
 };
+// Totales de NUEVO USUARIO (oferta prendida, primeros 2 meses): el
+// precio regular escalado por 99/119, igual que en el cliente
+// (client/src/i18n.ts COUNTRIES, newUserPrice).
+export const NEW_USER_CARD_TOTALS = {
+    USD: { currency: "usd", amount: 700, label: "US$7" },
+    EUR: { currency: "eur", amount: 700, label: "7 €" },
+    COP: { currency: "cop", amount: 2440000, label: "$24.400 COP" },
+    ARS: { currency: "ars", amount: 555000, label: "$5.550 ARS" },
+    CLP: { currency: "clp", amount: 6110, label: "$6.110 CLP" },
+    PEN: { currency: "pen", amount: 2400, label: "S/24" },
+    BRL: { currency: "brl", amount: 3300, label: "R$33" },
+    GBP: { currency: "gbp", amount: 600, label: "£6" },
+    MXN: { currency: "mxn", amount: 9900, label: "$99 MXN" },
+};
+// Total con tarjeta (o vale de Oxxo) para un país: regular o de nuevo
+// usuario. El servidor lo calcula solo; el monto que manda el cliente
+// nunca decide el cobro.
+export function cardTotalFor(currencyCode, isNewUser) {
+    const totals = isNewUser ? NEW_USER_CARD_TOTALS : CARD_TOTALS;
+    return (totals[(currencyCode ?? "MXN").toUpperCase()] ?? totals["MXN"]);
+}
+// Lo mismo en unidades mayores (lo que se guarda como paymentAmount
+// y lo que ve el creador en su panel): US$8 -> 8, $119 MXN -> 119.
+export function cardTotalMajorFor(currencyCode, isNewUser) {
+    const total = cardTotalFor(currencyCode, isNewUser);
+    const major = total.amount / (ZERO_DECIMAL.has(total.currency) ? 1 : 100);
+    return { major, label: total.label };
+}
 // Monedas sin centavos en Stripe: el monto va tal cual, sin ×100.
 const ZERO_DECIMAL = new Set(["cop", "clp", "jpy", "krw", "pyg", "vnd"]);
 export async function createPaymentLink(args) {
@@ -43,15 +73,15 @@ export async function createPaymentLink(args) {
     let currency;
     let paymentMethodTypes;
     if (args.kind === "oxxo") {
-        amount = (MEMBERSHIP_PRICE_MXN + OXXO_FEE_MXN) * 100;
+        const price = args.newUser ? NEW_USER_PRICE_MXN : MEMBERSHIP_PRICE_MXN;
+        amount = (price + OXXO_FEE_MXN) * 100;
         currency = "mxn";
         paymentMethodTypes = ["oxxo"];
     }
     else {
         currency = (args.currencyCode ?? "MXN").toLowerCase();
-        const major = args.amountMajor ??
-            (CARD_TOTALS[(args.currencyCode ?? "MXN").toUpperCase()]?.amount ?? 8900) /
-                (ZERO_DECIMAL.has(currency) ? 1 : 100);
+        const total = cardTotalFor(args.currencyCode ?? "MXN", args.newUser ?? false);
+        const major = total.amount / (ZERO_DECIMAL.has(currency) ? 1 : 100);
         amount = Math.round(ZERO_DECIMAL.has(currency) ? major : major * 100);
         paymentMethodTypes = ["card"];
     }

@@ -100,14 +100,25 @@ function codeHtml(title, intro, code, outro) {
   <p style="color:#5c6068;font-size:13px">Ejercicio y Nutrición — El código vence en 30 minutos. Si no pediste este correo, ignóralo.</p>
 </div>`;
 }
-export function sendAccessCodeEmail(email, code) {
+export function sendAccessCodeEmail(email, code, offerOn = true) {
     return sendEmail({
         to: email,
         subject: "Tu código de acceso — Ejercicio y Nutrición",
-        html: codeHtml("Tu código de acceso", "Este es tu código de ACCESO para entrar a tu prueba gratuita de 24 horas en Ejercicio y Nutrición (no es un código de pago). Escríbelo en la página para entrar:", code, "Ya dentro, la membresía cuesta $89 pesos al mes. Sin este código no hay acceso."),
+        html: codeHtml("Tu código de acceso", "Este es tu código de ACCESO para entrar a tu prueba gratuita de 24 horas en Ejercicio y Nutrición (no es un código de pago). Escríbelo en la página para entrar:", code, offerOn
+            ? "Ya dentro, la membresía cuesta $119 pesos al mes, y por ser nuevo usuario pagas $99 los primeros 2 meses. Sin este código no hay acceso."
+            : "Ya dentro, la membresía cuesta $119 pesos al mes. Sin este código no hay acceso."),
     });
 }
 export function sendPaymentCodeEmail(email, code, opts) {
+    // Regalo por compra de café: el correo no habla de ningún pago.
+    if (opts.gift) {
+        const days = opts.days ?? 50;
+        return sendEmail({
+            to: email,
+            subject: "Tu código de regalo — Ejercicio y Nutrición",
+            html: codeHtml("Tu regalo por tu compra de Café Quetzal", `Te regalamos ${days} días gratis de Ejercicio y Nutrición por tu compra de medio kilo de Café Quetzal. Este es tu código de confirmación de ingreso. Escríbelo en la página para entrar; tu acceso ya está activo por ${days} días:`, code, ""),
+        });
+    }
     return sendEmail({
         to: email,
         subject: "Tu código de confirmación de pago — Ejercicio y Nutrición",
@@ -115,11 +126,13 @@ export function sendPaymentCodeEmail(email, code, opts) {
             (opts.guest ? " y poder crear tu usuario:" : " y activar tu membresía:"), code, "Solo se envía cuando tu pago ya quedó confirmado."),
     });
 }
-export function sendIngresoCodeEmail(email, code) {
+export function sendIngresoCodeEmail(email, code, days = 30) {
     return sendEmail({
         to: email,
         subject: "Tu código de confirmación — Ejercicio y Nutrición",
-        html: codeHtml("Tu pago ya fue detectado", "Buenas noticias: tu pago ya fue detectado y tu membresía está confirmada. Este es tu código de confirmación de ingreso. Escríbelo en la página para realizar tu ingreso y crear tu usuario; tu acceso ya está activo por 30 días:", code, ""),
+        html: codeHtml("Tu pago ya fue detectado", "Buenas noticias: tu pago ya fue detectado y tu membresía está confirmada. Este es tu código de confirmación de ingreso. Escríbelo en la página para realizar tu ingreso y crear tu usuario; tu acceso ya está activo por " +
+            days +
+            " días:", code, ""),
     });
 }
 export function sendPaymentLinkEmail(args) {

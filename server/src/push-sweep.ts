@@ -21,7 +21,7 @@
 //    registra cada comida (últimos 14 días) y se guardan en la
 //    suscripción: con ellos salen los avisos de colación entre
 //    comidas.
-import { and, desc, eq, gt, gte } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lte } from "drizzle-orm";
 import { db, schema } from "./db.js";
 import { membershipOutFor } from "./core.js";
 import {
@@ -41,6 +41,9 @@ export interface PushSweepResult {
   gone: number;
   skippedNoAccess: number;
   vapidConfigured: boolean;
+  chefDue: number;
+  chefSent: number;
+  chefSkipped: number;
 }
 
 // La app está abierta y visible si hay un latido de presencia
@@ -72,6 +75,9 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
     gone: 0,
     skippedNoAccess: 0,
     vapidConfigured: getVapidPublicKey() !== null,
+    chefDue: 0,
+    chefSent: 0,
+    chefSkipped: 0,
   };
   if (!result.vapidConfigured) return result;
   const subs = await db.select().from(schema.pushSubscriptions);
@@ -195,9 +201,89 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
       }
     }
   }
-  if (result.sent || result.gone) {
+  // Avisos "tu platillo ya está listo" del chef virtual: los que
+  // ya llegaron a su hora y no se han mandado ni cancelado. Solo se
+  // manda el push si la app está cerrada: con la app abierta, la
+  // franja dentro de la app ya avisó y solo se marca como
+  // entregado. Sin suscripción no hay a quién avisar: se marca
+  // igual para no reintentarlo (el temporizador ya terminó).
+  const chefDue = await db
+    .select()
+    .from(schema.chefReadyNotices)
+    .where(
+      and(
+        lte(schema.chefReadyNotices.readyAt, now),
+        isNull(schema.chefReadyNotices.sentAt),
+        isNull(schema.chefReadyNotices.cancelledAt),
+      ),
+    );
+  for (const notice of chefDue) {
+    result.chefDue++;
+    const markDone = async () => {
+      await db
+        .update(schema.chefReadyNotices)
+        .set({ sentAt: now })
+        .where(eq(schema.chefReadyNotices.id, notice.id));
+    };
+    let active = false;
+    try {
+      const out = await membershipOutFor(notice.accountId);
+      active = out.active;
+    } catch (err) {
+      console.error("[push-sweep] No se pudo revisar el acceso (chef):", err);
+    }
+    if (!active) {
+      result.chefSkipped++;
+      await markDone();
+      continue;
+    }
+    let appOpen = false;
+    try {
+      appOpen = await isAppOpen(notice.accountId, now);
+    } catch (err) {
+      console.error("[push-sweep] No se pudo revisar si la app está abierta (chef):", err);
+    }
+    if (appOpen) {
+      result.chefSkipped++;
+      await markDone();
+      continue;
+    }
+    const subs = await db
+      .select()
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.accountId, notice.accountId));
+    if (subs.length === 0) {
+      result.chefSkipped++;
+      await markDone();
+      continue;
+    }
+    let sentAny = false;
+    for (const row of subs) {
+      const status = await sendPushToSubscription(
+        { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
+        {
+          title: "Ejercicio y Nutrición",
+          body: `Tu platillo ya está listo: ${notice.dishName}.`,
+          url: "/",
+        },
+      );
+      if (status === "sent") {
+        sentAny = true;
+      } else if (status === "gone") {
+        result.gone++;
+        await db
+          .delete(schema.pushSubscriptions)
+          .where(eq(schema.pushSubscriptions.id, row.id));
+        console.log(`[push-sweep] Suscripción ${row.id} ya no válida: borrada.`);
+      }
+    }
+    await markDone();
+    if (sentAny) result.chefSent++;
+    else result.chefSkipped++;
+  }
+  if (result.sent || result.gone || result.chefSent) {
     console.log(
-      `[push-sweep] Avisos enviados: ${result.sent}, suscripciones borradas: ${result.gone}.`,
+      `[push-sweep] Avisos enviados: ${result.sent}, suscripciones borradas: ${result.gone}, avisos del chef: ${result.chefSent}.`,
     );
   }
   return result;

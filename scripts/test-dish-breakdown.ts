@@ -13,6 +13,7 @@ import {
   buildDiet,
   dishCatalogCount,
   dishOriginBadge,
+  dishVideoCounts,
   formatDishQty,
   plateSaveBlockedReason,
   scaleDish,
@@ -94,13 +95,66 @@ const alambre = findDish(all, "alambre");
 /* ------------------------- Catálogo ------------------------- */
 
 check(
-  "el catálogo lleva al menos 1000 platillos",
-  dishCatalogCount() >= 1000,
+  "el catálogo lleva 1151 platillos (26 base con carne asada + 1125)",
+  dishCatalogCount() === 1151,
   `${dishCatalogCount()} platillos`,
 );
 check(
   "no hay IDs duplicados en el catálogo",
   new Set(all.map((d) => d.id)).size === all.length,
+);
+
+/* ------------------------- Videos ------------------------- */
+
+const videoCounts = dishVideoCounts();
+check(
+  "35 platillos llevan video sin internet (10 base + 25 mexicanos)",
+  videoCounts.offline === 35,
+  `${videoCounts.offline} sin internet`,
+);
+check(
+  "23 platillos llevan video de YouTube (16 base + 2 mexicanos + 5 de otras cocinas)",
+  videoCounts.youtube === 23,
+  `${videoCounts.youtube} de YouTube`,
+);
+check(
+  "los demás platillos quedan sin video (el chef cubre su preparación)",
+  videoCounts.none === 1151 - 35 - 23,
+  `${videoCounts.none} sin video`,
+);
+check(
+  "la carne asada está en el catálogo base y lleva video sin internet",
+  !!findDish(all, "carne-asada").video,
+  findDish(all, "carne-asada").video ?? "sin video",
+);
+check(
+  "la pechuga con nopales no tiene video todavía (chef + aviso)",
+  !findDish(all, "pechuga-nopales").video &&
+    !findDish(all, "pechuga-nopales").youtube,
+);
+// Cada video sin internet tiene que existir de verdad en
+// client/public/cocina: si la ruta está mal escrita, el platillo
+// se quedaría sin video en la app.
+const cocinaPublicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "client", "public");
+const missingVideos = all
+  .filter((d) => d.video)
+  .filter((d) => !existsSync(join(cocinaPublicDir, d.video.replace(/^\//, ""))))
+  .map((d) => `${d.id} -> ${d.video}`);
+check(
+  "todos los videos sin internet existen en client/public/cocina",
+  missingVideos.length === 0,
+  missingVideos.join(", "),
+);
+// Cada video de YouTube lleva un id válido de YouTube (11 caracteres,
+// letras, números, guion y guion bajo): nada de enlaces inventados.
+const badYoutube = all
+  .filter((d) => d.youtube)
+  .filter((d) => !/^[A-Za-z0-9_-]{11}$/.test(d.youtube.id))
+  .map((d) => `${d.id} -> ${d.youtube.id}`);
+check(
+  "todos los videos de YouTube llevan un id válido",
+  badYoutube.length === 0,
+  badYoutube.join(", "),
 );
 check(
   "no hay nombres duplicados (sin acentos ni mayúsculas)",

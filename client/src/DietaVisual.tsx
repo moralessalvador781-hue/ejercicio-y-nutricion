@@ -3,7 +3,7 @@
 // del platillo y cantidades exactas, "Arma tu plato" con foto por
 // grupo y pie motivador. Solo presentación: los datos, las calorías,
 // la proteína y los filtros salen de buildDiet (diet.ts) sin cambios.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   DietMeal,
   DishRecipe,
@@ -27,6 +27,24 @@ import {
 import { CAFE_QUETZAL_LINE } from "./cafeQuetzal";
 import { useUi } from "./i18n";
 import type { DietAdjustment, LocalProfile } from "./offline";
+import { api } from "./api";
+import { currentWatermarkIdentity, watermarkLabel } from "./antiCopy";
+import {
+  chefCacheKey,
+  chefReadyText,
+  chefSpeechText,
+  chefTotalSeconds,
+  chefVoiceEnabled,
+  chefVoiceSupported,
+  fmtChefClock,
+  genericChefGuide,
+  loadChefGuide,
+  saveChefGuide,
+  setChefVoiceEnabled,
+  speakChefGuide,
+  stopChefVoice,
+  type ChefGuide,
+} from "./chef";
 import {
   DIET_COVER,
   findFoodPhoto,
@@ -647,6 +665,35 @@ export function PlateBuilder({
 // exactas. "Agregar a mi dieta" lo guarda como su comida, igual que
 // en "Arma tu plato"; si la dieta del doctor está activa, no se
 // puede guardar (el aviso lo dice y el botón no se activa).
+// Aviso sonoro del chef cuando el platillo ya está listo: igual que
+// el del temporizador de ejercicios (tono + vibración).
+function chefBeep(): void {
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (Ctor) {
+      const ctx = new Ctor();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.value = 0.12;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    }
+  } catch {
+    // Sin sonido: la vibración y la pantalla avisan igual.
+  }
+  try {
+    navigator.vibrate?.(200);
+  } catch {
+    // Sin vibración en este dispositivo.
+  }
+}
+
 export function DishBreakdown({
   profile,
   meals,
@@ -654,6 +701,7 @@ export function DishBreakdown({
   doctorActive,
   onSave,
   onRemove,
+  token = "",
 }: {
   profile: LocalProfile;
   meals: { name: string; calories: number; proteinG: number }[];
@@ -661,6 +709,7 @@ export function DishBreakdown({
   doctorActive: boolean;
   onSave: (mealName: string, plate: SavedPlate) => Promise<void>;
   onRemove: (mealName: string) => Promise<void>;
+  token?: string;
 }) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -672,10 +721,29 @@ export function DishBreakdown({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Chef virtual: guía paso a paso del platillo elegido.
+  const [chefOpen, setChefOpen] = useState(false);
+  const [chefLoading, setChefLoading] = useState(false);
+  const [chefGuide, setChefGuide] = useState<ChefGuide | null>(null);
+  const [chefBasic, setChefBasic] = useState(false);
+  // Voz del chef: lee los pasos en voz alta; la persona la apaga y
+  // sigue leyendo los pasos en texto.
+  const [chefVoiceOn, setChefVoiceOn] = useState(chefVoiceEnabled());
+  // Temporizador del chef: cuenta preparación + cocción, como el de
+  // ejercicios (iniciar, pausar, reiniciar). Al terminar avisa dentro
+  // de la app y, si la persona tiene los avisos prendidos, el
+  // servidor también le avisa con la app cerrada.
+  const [chefSecondsLeft, setChefSecondsLeft] = useState(0);
+  const [chefRunning, setChefRunning] = useState(false);
+  const [chefDone, setChefDone] = useState(false);
+  const [chefReadyMsg, setChefReadyMsg] = useState<string | null>(null);
   // El país que la persona eligió en la app: los platillos mexicanos
   // van primero y, si es de otro país, también destacan los suyos.
   const { country } = useUi();
   const countryCode = country.code;
+  // Marca de agua personal sobre los videos, igual que en los
+  // ejercicios: una grabación queda marcada con su origen.
+  const watermark = watermarkLabel(currentWatermarkIdentity());
 
   const results = searchDishes(query, profile, countryCode);
   const selected = results.find((d) => d.id === selectedId) ?? null;
@@ -709,6 +777,178 @@ export function DishBreakdown({
     setSelectedId(dish.id);
     setError(null);
     setNotice(null);
+    setChefOpen(false);
+    setChefGuide(null);
+    setChefBasic(false);
+    stopChefVoice();
+    setChefRunning(false);
+    setChefDone(false);
+    setChefReadyMsg(null);
+    void api.cancelChefReady({ token }).catch(() => undefined);
+  };
+
+  const chooseMeal = (name: string) => {
+    setMealName(name);
+    setChefOpen(false);
+    setChefGuide(null);
+    setChefBasic(false);
+    stopChefVoice();
+    setChefRunning(false);
+    setChefDone(false);
+    setChefReadyMsg(null);
+    void api.cancelChefReady({ token }).catch(() => undefined);
+  };
+
+  // Muestra la guía y deja el temporizador listo con sus tiempos.
+  const showChefGuide = (guide: ChefGuide, basic: boolean) => {
+    setChefGuide(guide);
+    setChefBasic(basic);
+    setChefSecondsLeft(chefTotalSeconds(guide));
+    setChefRunning(false);
+    setChefDone(false);
+    setChefReadyMsg(null);
+  };
+
+  // Chef virtual: primero la guía guardada en el teléfono (si ya se
+  // pidió para este platillo con estas cantidades, no se vuelve a
+  // pedir y se ve sin internet); si no, se pide al servidor, y si no
+  // hay internet o la inferencia no responde, sale la guía básica
+  // con los ingredientes reales del desglose.
+  const openChef = async () => {
+    if (!selected || !scaled || scaled.items.length === 0 || chefLoading)
+      return;
+    setChefOpen(true);
+    const items = scaled.items.map((it) => ({
+      label: it.label,
+      qty: it.qty,
+      group: it.group,
+    }));
+    const key = chefCacheKey(selected.id, items, scaled.removed);
+    const cached = loadChefGuide(key);
+    if (cached) {
+      showChefGuide(cached.guide, cached.basic);
+      return;
+    }
+    setChefLoading(true);
+    try {
+      const res = await api.askChef({
+        token,
+        dishId: selected.id,
+        dishName: selected.name,
+        ingredients: items.map((it) => ({ label: it.label, qty: it.qty })),
+        removed: scaled.removed,
+        conditions: profile.conditions ?? "",
+      });
+      if (res.configured && res.guide) {
+        saveChefGuide(key, res.guide, false);
+        showChefGuide(res.guide, false);
+        return;
+      }
+    } catch {
+      // Sin internet o sin respuesta: cae a la guía básica.
+    } finally {
+      setChefLoading(false);
+    }
+    const basic = genericChefGuide(selected.name, items, scaled.removed);
+    saveChefGuide(key, basic, true);
+    showChefGuide(basic, true);
+  };
+
+  // Temporizador del chef: cuenta un segundo a la vez, como el de
+  // ejercicios.
+  useEffect(() => {
+    if (!chefRunning) return;
+    const t = window.setInterval(
+      () => setChefSecondsLeft((v) => Math.max(0, v - 1)),
+      1000,
+    );
+    return () => window.clearInterval(t);
+  }, [chefRunning]);
+
+  // El temporizador llegó a cero: suena, avisa dentro de la app y
+  // con el aviso del sistema si está permitido. El aviso con la app
+  // cerrada ya no hace falta: se cancela en el servidor.
+  useEffect(() => {
+    if (!chefRunning || chefSecondsLeft > 0 || !chefGuide || !selected)
+      return;
+    setChefRunning(false);
+    setChefDone(true);
+    chefBeep();
+    const msg = chefReadyText(selected.name);
+    setChefReadyMsg(msg);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification("Ejercicio y Nutrición", { body: msg });
+      } catch {
+        // Sin aviso del sistema: la franja dentro de la app avisa igual.
+      }
+    }
+    void api.cancelChefReady({ token }).catch(() => undefined);
+  }, [chefSecondsLeft, chefRunning, chefGuide, selected, token]);
+
+  // Si la persona tiene los avisos prendidos (suscripción push), el
+  // servidor le avisa aunque cierre la app. Sin suscripción no se
+  // programa nada: el temporizador local avisa igual.
+  const scheduleChefPush = async (seconds: number) => {
+    if (!selected || seconds <= 0) return;
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window))
+        return;
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) return;
+      const readyAt = new Date(Date.now() + seconds * 1000).toISOString();
+      await api.scheduleChefReady({
+        token,
+        dishName: selected.name,
+        readyAt,
+      });
+    } catch {
+      // Sin avisos con la app cerrada: el aviso de dentro avisa igual.
+    }
+  };
+
+  const chefTimerTotal = chefGuide ? chefTotalSeconds(chefGuide) : 0;
+
+  const startPauseChefTimer = async () => {
+    if (!chefGuide || chefTimerTotal <= 0) return;
+    if (chefDone) {
+      setChefSecondsLeft(chefTimerTotal);
+      setChefDone(false);
+      setChefReadyMsg(null);
+      setChefRunning(true);
+      await scheduleChefPush(chefTimerTotal);
+      return;
+    }
+    if (chefRunning) {
+      setChefRunning(false);
+      await api.cancelChefReady({ token }).catch(() => undefined);
+    } else {
+      const left = chefSecondsLeft > 0 ? chefSecondsLeft : chefTimerTotal;
+      if (chefSecondsLeft <= 0) setChefSecondsLeft(left);
+      setChefRunning(true);
+      await scheduleChefPush(left);
+    }
+  };
+
+  const resetChefTimer = async () => {
+    setChefRunning(false);
+    setChefDone(false);
+    setChefReadyMsg(null);
+    setChefSecondsLeft(chefTimerTotal);
+    await api.cancelChefReady({ token }).catch(() => undefined);
+  };
+
+  const toggleChefVoice = () => {
+    const next = !chefVoiceOn;
+    setChefVoiceOn(next);
+    setChefVoiceEnabled(next);
+    if (!next) stopChefVoice();
+  };
+
+  const listenChefSteps = () => {
+    if (!chefGuide || !selected || !chefVoiceOn) return;
+    speakChefGuide(chefGuide, selected.name);
   };
 
   const handleSave = async () => {
@@ -884,6 +1124,205 @@ export function DishBreakdown({
               ) : null}
             </>
           )}
+          {/* Video de preparación: el video real descargado en la app
+              se ve sin internet; el de YouTube necesita internet; si
+              el platillo todavía no tiene video, el chef virtual
+              cubre la preparación paso a paso. */}
+          {selected.video ? (
+            <div className="mt-4">
+              <p className="font-semibold">Mira cómo se prepara</p>
+              <div className="relative mt-2 aspect-video w-full overflow-hidden rounded-lg bg-black">
+                <video
+                  className="h-full w-full"
+                  src={selected.video}
+                  controls
+                  controlsList="nodownload"
+                  disablePictureInPicture
+                  playsInline
+                  loop
+                  preload="auto"
+                  onContextMenu={(e) => e.preventDefault()}
+                  aria-label={`Video de preparación: ${selected.name}`}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2 bottom-8 rounded bg-black/35 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
+                >
+                  {watermark}
+                </div>
+              </div>
+              {selected.videoCredit ? (
+                <p className="mt-1.5 text-xs text-[var(--dim)]">
+                  {selected.videoCredit}
+                </p>
+              ) : null}
+              <p className="mt-0.5 text-xs font-semibold text-[var(--accent-ink)]">
+                Este video se ve sin internet.
+              </p>
+            </div>
+          ) : selected.youtube ? (
+            <div className="mt-4">
+              <p className="font-semibold">Mira cómo se prepara</p>
+              <div className="relative mt-2 aspect-video w-full overflow-hidden rounded-lg bg-black">
+                <iframe
+                  className="h-full w-full"
+                  src={`https://www.youtube-nocookie.com/embed/${selected.youtube.id}?rel=0&playsinline=1`}
+                  title={`Video de YouTube: ${selected.youtube.title}`}
+                  loading="lazy"
+                  allow="accelerometer; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2 bottom-8 rounded bg-black/35 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
+                >
+                  {watermark}
+                </div>
+              </div>
+              <p className="mt-1.5 text-xs text-[var(--dim)]">
+                {selected.youtube.credit}
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-[var(--accent-ink)]">
+                Este video necesita internet.
+              </p>
+              <a
+                href={`https://www.youtube.com/watch?v=${selected.youtube.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-block text-xs font-semibold text-[var(--accent-ink)] underline"
+              >
+                Ver en YouTube
+              </a>
+            </div>
+          ) : (
+            <p className="mt-4 rounded-lg bg-[var(--surface-alt)] p-3 text-sm">
+              El video de este platillo viene en camino. Mientras, el
+              chef virtual te guía paso a paso.
+            </p>
+          )}
+          {/* Chef virtual: guía paso a paso con los ingredientes y
+              cantidades reales del desglose que está viendo. */}
+          {scaled && !scaled.noProtein && scaled.items.length > 0 ? (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => void openChef()}
+                disabled={chefLoading}
+                className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-50"
+              >
+                {chefLoading
+                  ? "El chef está preparando tu guía…"
+                  : "Chef virtual: prepáralo paso a paso"}
+              </button>
+              {chefOpen && chefGuide ? (
+                <div className="mt-3 rounded-xl bg-[var(--surface-alt)]/60 p-4">
+                  <p className="font-display text-2xl font-semibold tracking-wide uppercase">
+                    Chef virtual
+                  </p>
+                  <p className="mt-1 text-sm">
+                    Preparación: {chefGuide.prepMinutes} min · Cocción:{" "}
+                    {chefGuide.cookMinutes} min
+                  </p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">
+                    {chefGuide.steps.map((s, i) => (
+                      <li key={i} className="text-sm">
+                        {s}
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-2 text-sm">
+                    <strong>Consejo del chef:</strong> {chefGuide.tip}
+                  </p>
+                  {/* Voz: el chef lee los pasos en voz alta; se apaga
+                      y los pasos se siguen leyendo en texto. */}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleChefVoice}
+                      className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-sm font-semibold"
+                    >
+                      {chefVoiceOn
+                        ? "Voz del chef: prendida"
+                        : "Voz del chef: apagada"}
+                    </button>
+                    {chefVoiceOn ? (
+                      <button
+                        type="button"
+                        onClick={listenChefSteps}
+                        className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-sm font-semibold"
+                      >
+                        Escuchar los pasos
+                      </button>
+                    ) : null}
+                  </div>
+                  {chefVoiceOn && !chefVoiceSupported() ? (
+                    <p className="mt-2 text-xs text-[var(--dim)]">
+                      Este navegador no tiene voz en español: los pasos
+                      se siguen leyendo en texto.
+                    </p>
+                  ) : null}
+                  {/* Temporizador con los tiempos de la receta:
+                      iniciar, pausar y reiniciar, como el de
+                      ejercicios. Al terminar avisa que el platillo
+                      ya está listo. */}
+                  <div className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
+                    <p className="text-sm font-semibold">
+                      Temporizador · Preparación{" "}
+                      {chefGuide.prepMinutes} min · Cocción{" "}
+                      {chefGuide.cookMinutes} min
+                    </p>
+                    <p
+                      className="font-display text-5xl leading-none font-bold"
+                      role="timer"
+                      aria-label={`Quedan ${fmtChefClock(Math.max(0, chefSecondsLeft))}`}
+                    >
+                      {fmtChefClock(Math.max(0, chefSecondsLeft))}
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {chefDone
+                        ? "¡Tu platillo ya está listo!"
+                        : chefRunning
+                          ? "Cocinando…"
+                          : "Listo para empezar"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void startPauseChefTimer()}
+                        className="font-display rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase"
+                      >
+                        {chefDone
+                          ? "Empezar de nuevo"
+                          : chefRunning
+                            ? "Pausar"
+                            : "Iniciar"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void resetChefTimer()}
+                        className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 font-semibold"
+                      >
+                        Reiniciar
+                      </button>
+                    </div>
+                  </div>
+                  {chefReadyMsg ? (
+                    <p className="mt-2 font-semibold text-[var(--accent-ink)]">
+                      ¡{chefReadyMsg}
+                    </p>
+                  ) : null}
+                  {chefBasic ? (
+                    <p className="mt-2 text-xs text-[var(--dim)]">
+                      Guía básica, sin internet: usa tus ingredientes
+                      tal como están en el desglose. Con internet, el
+                      chef virtual te la prepara con más detalle.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="mt-4">
             <p className="font-semibold">¿Para qué comida es?</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -892,7 +1331,7 @@ export function DishBreakdown({
                   key={m.name}
                   type="button"
                   aria-pressed={mealName === m.name}
-                  onClick={() => setMealName(m.name)}
+                  onClick={() => chooseMeal(m.name)}
                   className={
                     "rounded-lg px-4 py-2 font-semibold " +
                     (mealName === m.name

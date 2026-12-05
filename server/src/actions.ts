@@ -58,6 +58,10 @@ import {
   askNutritionist as askNutritionistService,
   sanitizeNutritionistContext,
 } from "./services/nutritionist.js";
+import {
+  askChef as askChefService,
+  sanitizeChefRequest,
+} from "./services/chef.js";
 import { cardTotalMajorFor, createPaymentLink } from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
 import { runPaymentSweep } from "./payments-sweep.js";
@@ -3826,6 +3830,114 @@ export const actions: Record<string, Handler> = {
         "Tu nutriólogo no pudo responder ahora. Inténtalo de nuevo en un momento.",
       );
     }
+  },
+
+  // "Chef virtual": guía paso a paso para preparar un platillo de
+  // "Quiero comer…", con los ingredientes y cantidades reales ya
+  // ajustados a esa persona (los del desglose que está viendo). El
+  // cliente manda solo los ingredientes que sí puede comer; el
+  // servicio descarta la guía si el modelo mete uno de fuera. Sin
+  // clave de inferencia, la acción NO lanza error: le dice al cliente
+  // configured:false y la app muestra la guía básica.
+  askChef: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        dishId: z.string().trim().min(1).max(80),
+        dishName: z.string().trim().min(1).max(120),
+        ingredients: z
+          .array(
+            z.object({
+              label: z.string().trim().min(1).max(120),
+              qty: z.string().trim().min(1).max(40),
+            }),
+          )
+          .min(1)
+          .max(20),
+        removed: z.array(z.string().trim().max(120)).max(20).default([]),
+        conditions: z.string().trim().max(200).default(""),
+      }),
+      raw,
+    );
+    await requireAccount(args.token);
+    const req = sanitizeChefRequest(args);
+    if (!req) {
+      throw new Error("Faltan los ingredientes del platillo.");
+    }
+    try {
+      return await askChefService(req);
+    } catch (err) {
+      if (err instanceof InferenceNotConfiguredError) {
+        return { configured: false, guide: null };
+      }
+      throw new Error(
+        "El chef virtual no pudo responder ahora. Inténtalo de nuevo en un momento.",
+      );
+    }
+  },
+
+  // Temporizador del chef: programa el aviso "tu platillo ya está
+  // listo" para cuando termine el reloj. Solo se guarda si la hora
+  // es futura; si la persona ya tenía otro temporizador corriendo,
+  // ese se cancela (solo uno a la vez por cuenta). El barrido de
+  // push lo manda con la app cerrada; con la app abierta, el aviso
+  // de dentro ya salió y el barrido solo lo marca como entregado.
+  scheduleChefReady: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        dishName: z.string().trim().min(1).max(120),
+        readyAt: z.string().trim().min(1).max(40),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const readyAt = new Date(args.readyAt);
+    if (Number.isNaN(readyAt.getTime())) {
+      throw new Error("La hora del aviso no es válida.");
+    }
+    if (readyAt.getTime() <= Date.now()) {
+      throw new Error("El temporizador ya terminó.");
+    }
+    const now = new Date();
+    await db
+      .update(schema.chefReadyNotices)
+      .set({ cancelledAt: now })
+      .where(
+        and(
+          eq(schema.chefReadyNotices.accountId, account.id),
+          isNull(schema.chefReadyNotices.sentAt),
+          isNull(schema.chefReadyNotices.cancelledAt),
+        ),
+      );
+    const rows = await db
+      .insert(schema.chefReadyNotices)
+      .values({
+        accountId: account.id,
+        dishName: args.dishName,
+        readyAt,
+      })
+      .returning({ id: schema.chefReadyNotices.id });
+    return { ok: true, id: rows[0]?.id ?? null };
+  },
+
+  // Cancela el aviso del temporizador del chef (al pausar, al
+  // reiniciar o al cambiar de platillo): el barrido ya no lo manda.
+  cancelChefReady: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .update(schema.chefReadyNotices)
+      .set({ cancelledAt: new Date() })
+      .where(
+        and(
+          eq(schema.chefReadyNotices.accountId, account.id),
+          isNull(schema.chefReadyNotices.sentAt),
+          isNull(schema.chefReadyNotices.cancelledAt),
+        ),
+      )
+      .returning({ id: schema.chefReadyNotices.id });
+    return { ok: true, cancelled: rows.length };
   },
 
   getFoodLog: async (raw) => {

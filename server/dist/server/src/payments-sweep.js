@@ -8,8 +8,26 @@
 //  2. Cruza los avisos de banco verificados sin asignar contra
 //     miembros e invitados en espera (detección de depósitos y
 //     transferencias SPEI).
+//  3. Marca "vencido" el pago por paciente del nutriólogo cuya fecha
+//     ya pasó (la etiqueta para el panel; el vencimiento real lo
+//     decide la fecha en isNutritionistLinkPaid, aunque el barrido
+//     no haya corrido todavía).
+import { and, eq, lte } from "drizzle-orm";
+import { db, schema } from "./db.js";
 import { pollPendingStripePayments } from "./services/stripe.js";
 import { activateStripePayment, matchBankNotifications } from "./services/detection.js";
+import { retryPendingCedulaChecks } from "./services/sep.js";
+// Pagos por paciente del nutriólogo vencidos: solo cambia la
+// etiqueta a "vencido" para que el panel lo muestre así. El acceso
+// ya se cerró solo por la fecha (isNutritionistLinkPaid).
+export async function markExpiredNutritionistPayments() {
+    const rows = await db
+        .update(schema.patientNutritionistLinks)
+        .set({ paymentStatus: "vencido", updatedAt: new Date() })
+        .where(and(eq(schema.patientNutritionistLinks.status, "activo"), eq(schema.patientNutritionistLinks.paymentStatus, "confirmado"), lte(schema.patientNutritionistLinks.paidUntil, new Date())))
+        .returning({ id: schema.patientNutritionistLinks.id });
+    return rows.length;
+}
 export async function runPaymentSweep() {
     let stripeActivated = 0;
     try {
@@ -30,6 +48,24 @@ export async function runPaymentSweep() {
     }
     catch (err) {
         console.error("[sweep] Banco:", err);
+    }
+    // Cédulas de nutriólogos pendientes: el portal de la SEP a veces no
+    // responde; cada fila se reintenta como mucho una vez por hora.
+    try {
+        await retryPendingCedulaChecks();
+    }
+    catch (err) {
+        console.error("[sweep] Cédulas:", err);
+    }
+    // Pagos por paciente del nutriólogo vencidos: se marca la etiqueta.
+    try {
+        const expired = await markExpiredNutritionistPayments();
+        if (expired > 0) {
+            console.log(`[sweep] Pagos de nutriólogo vencidos: ${expired}`);
+        }
+    }
+    catch (err) {
+        console.error("[sweep] Pagos de nutriólogo:", err);
     }
     if (stripeActivated || bankMatched) {
         console.log(`[sweep] Pagos activados — Stripe: ${stripeActivated}, banco: ${bankMatched}`);

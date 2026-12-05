@@ -51,7 +51,9 @@ export class InferenceNotConfiguredError extends Error {
     }
 }
 export function inferenceConfigured() {
-    return Boolean(process.env.INFERENCE_API_KEY ?? process.env.NEON_AI_GATEWAY_TOKEN);
+    return Boolean(process.env.INFERENCE_API_KEY ??
+        process.env.GROQ_API_KEY ??
+        process.env.NEON_AI_GATEWAY_TOKEN);
 }
 const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
 const DEFAULT_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
@@ -61,11 +63,12 @@ const DEFAULT_TEXT_MODEL = "llama-3.3-70b-versatile";
 const DEFAULT_GATEWAY_VISION_MODEL = "gpt-5-mini";
 const DEFAULT_GATEWAY_TEXT_MODEL = "gpt-5-mini";
 // Resolución del proveedor, en orden:
-//  1. Variables explícitas INFERENCE_* (Groq por defecto).
+//  1. Variables explícitas INFERENCE_* (Groq por defecto). GROQ_API_KEY
+//     se acepta como alias de INFERENCE_API_KEY (misma clave de Groq).
 //  2. Neon AI Gateway (NEON_AI_GATEWAY_*, inyectadas por `neon deploy`).
 //  3. Nada: se lanza InferenceNotConfiguredError y la app degrada.
 function resolveProvider() {
-    const explicitKey = process.env.INFERENCE_API_KEY ?? "";
+    const explicitKey = process.env.INFERENCE_API_KEY ?? process.env.GROQ_API_KEY ?? "";
     if (explicitKey) {
         return {
             baseUrl: process.env.INFERENCE_BASE_URL ?? DEFAULT_BASE_URL,
@@ -102,8 +105,10 @@ async function chat(args) {
         body: JSON.stringify({
             model: args.model,
             messages: args.messages,
-            response_format: { type: "json_object" },
-            temperature: 0.2,
+            ...(args.json === false
+                ? {}
+                : { response_format: { type: "json_object" } }),
+            temperature: args.temperature ?? 0.2,
         }),
     });
     if (!res.ok) {
@@ -114,6 +119,21 @@ async function chat(args) {
     if (!text)
         throw new Error("El proveedor de inferencia no devolvió texto.");
     return text;
+}
+// Chat de texto libre (sin JSON): lo usa "Tu nutriólogo" para
+// responder en español sencillo. El modelo es el de texto del
+// proveedor (Groq llama-3.3-70b-versatile por defecto).
+export async function completeText(args) {
+    const model = resolveProvider().textModel;
+    return chat({
+        model,
+        messages: [
+            { role: "system", content: args.system },
+            { role: "user", content: args.user },
+        ],
+        json: false,
+        temperature: args.temperature ?? 0.3,
+    });
 }
 // Misma tarea que hacía ctx.inference.complete con visión en Muse:
 // estima el platillo y sus calorías/macros desde la foto y/o el detalle.

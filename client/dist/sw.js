@@ -10,9 +10,12 @@
 //   Para que el caché funcione, el bucket B2 necesita su regla CORS
 //   (ver server/src/services/media.ts): sin CORS la respuesta es
 //   opaca y no se guarda.
+// - Avisos push del servidor (Web Push): cuando llega un push, se
+//   muestra la notificación aunque la app esté cerrada; al tocarla
+//   se abre la app. El push NO toca el caché de medios.
 // - Las llamadas a /actions NUNCA se cachean: sin internet, la app
 //   sigue con su estado local (offline.ts), como siempre.
-const SHELL_CACHE = "eyn-shell-v1";
+const SHELL_CACHE = "eyn-shell-v2";
 const MEDIA_CACHE = "eyn-media-v1";
 const MEDIA_HOST_HINTS = ["backblazeb2", "media."];
 
@@ -78,4 +81,43 @@ self.addEventListener("fetch", (event) => {
         .catch(() => caches.match(event.request)),
     );
   }
+});
+
+// Avisos push del servidor: llegan aunque la app esté cerrada. El
+// servidor manda {title, body, url} (solo recordatorios de agua y
+// ejercicio). Al tocar el aviso se abre la app (o se trae al frente
+// si ya estaba abierta).
+self.addEventListener("push", (event) => {
+  let data = { title: "Ejercicio y Nutrición", body: "", url: "/" };
+  try {
+    const json = event.data ? event.data.json() : null;
+    if (json) data = { ...data, ...json };
+  } catch {
+    if (event.data) data.body = event.data.text();
+  }
+  if (!data.body) return;
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if (new URL(client.url).pathname === url && "focus" in client) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) return self.clients.openWindow(url);
+        return undefined;
+      }),
+  );
 });

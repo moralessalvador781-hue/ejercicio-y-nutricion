@@ -77,6 +77,8 @@ import { DISHES_LAT } from "./diet-dishes-lat";
 import { DISHES_ME } from "./diet-dishes-me";
 import { DISHES_DE } from "./diet-dishes-de";
 import { DISHES_GB } from "./diet-dishes-gb";
+// Videos de YouTube por platillo (dishVideos.ts, verificado a mano).
+import { DISH_YOUTUBE } from "./dishVideos";
 
 // ¿Cada cuándo se ajusta la dieta? Semanal es lo de siempre; mensual
 // la ajusta una sola vez al mes con el progreso registrado. Sin valor
@@ -1579,6 +1581,14 @@ export interface DishIngredient {
   maxAmount?: number;
 }
 
+export interface DishYoutube {
+  // Video de YouTube que prepara este platillo exacto: se reproduce
+  // desde YouTube, con internet, sin descargar nada.
+  id: string;
+  title: string;
+  credit: string;
+}
+
 export interface DishRecipe {
   id: string;
   name: string;
@@ -1591,6 +1601,15 @@ export interface DishRecipe {
   cuisine: string;
   countries: string[];
   ingredients: DishIngredient[];
+  // Video real con licencia libre guardado en la app (ruta en
+  // client/public/cocina): se ve sin internet, como los videos de
+  // ejercicio. Son 35 en total: 10 del catálogo base y 25 mexicanos
+  // (diet-dishes-mx.ts). Los demás platillos van con YouTube.
+  video?: string;
+  videoCredit?: string;
+  // Video de YouTube (ver DISH_YOUTUBE en dishVideos.ts): los demás
+  // platillos. Necesita internet.
+  youtube?: DishYoutube;
 }
 
 // Tope de proteína por alimento en una comida, en gramos: el mismo
@@ -1600,13 +1619,15 @@ export interface DishRecipe {
 const DISH_PROTEIN_GRAM_CAP = 200;
 const DISH_PROTEIN_GRAM_CAP_FERNANDA = 150;
 
-// Los 25 platillos mexicanos que ya había (son cocina mexicana: mx/MX).
+// Los 26 platillos mexicanos que ya había (son cocina mexicana: mx/MX).
 const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
   {
     id: "alambre",
     name: "Alambre de res",
     keywords: ["alambre", "alambre de res", "carne con queso"],
     blurb: "Carne asada con queso, pimiento y cebolla, con tortillas.",
+    video: "/cocina/alambre.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Carne de res a la plancha", amount: 120, unit: "g", kcal: 250, proteinG: 35, group: "Proteínas", role: "proteina", dish: "Res a la plancha", short: "res", maxAmount: 200 },
       { label: "Queso Oaxaca", amount: 30, unit: "g", kcal: 90, proteinG: 7, group: "Lácteos", role: "extra", dish: "Queso Oaxaca", short: "queso Oaxaca" },
@@ -1660,6 +1681,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Caldo de pollo con verduras",
     keywords: ["caldo", "caldo de pollo", "sopa", "pollo"],
     blurb: "Pollo cocido con arroz y verduras en caldo.",
+    video: "/cocina/caldo-pollo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Pechuga de pollo cocida", amount: 100, unit: "g", kcal: 165, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pollo cocido", short: "pollo", maxAmount: 200 },
       { label: "Arroz cocido", amount: 0.25, unit: "taza", kcal: 50, proteinG: 1, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
@@ -1696,6 +1719,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Huevos a la mexicana",
     keywords: ["huevos", "huevos a la mexicana", "huevo"],
     blurb: "Huevos revueltos con jitomate, cebolla y chile, con frijoles.",
+    video: "/cocina/huevos-mexicana.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Huevos", amount: 2, unit: "pza", kcal: 140, proteinG: 12, group: "Proteínas", role: "proteina", dish: "Huevos", short: "huevo", maxAmount: 4 },
       { label: "Jitomate, cebolla y chile", amount: 0.5, unit: "taza", kcal: 20, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
@@ -1733,6 +1758,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Picadillo de res",
     keywords: ["picadillo", "picadillo de res", "res", "carne molida"],
     blurb: "Carne molida guisada con papa y zanahoria, con arroz.",
+    video: "/cocina/picadillo.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Carne de res molida magra", amount: 120, unit: "g", kcal: 250, proteinG: 35, group: "Proteínas", role: "proteina", dish: "Res guisada", short: "res", maxAmount: 200 },
       { label: "Papa cocida", amount: 0.5, unit: "pza", kcal: 75, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Papa cocida", short: "papa" },
@@ -1770,6 +1797,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Atún con verduras",
     keywords: ["atún", "atun", "atún con verduras", "ensalada de atún"],
     blurb: "Atún en agua con arroz, ensalada y aguacate.",
+    video: "/cocina/atun.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Atún enlatado en agua", amount: 1, unit: "lata", kcal: 150, proteinG: 26, group: "Proteínas", role: "proteina", dish: "Atún", short: "atún", maxAmount: 1 },
       { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
@@ -1782,6 +1811,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Quesadillas de champiñones",
     keywords: ["quesadillas", "quesadillas de champiñones", "champiñones"],
     blurb: "Tortillas con champiñones y queso Oaxaca, con rajas.",
+    video: "/cocina/quesadillas.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
       { label: "Champiñones", amount: 0.5, unit: "taza", kcal: 10, proteinG: 1, group: "Verduras", role: "verdura", dish: "Champiñones", short: "champiñones" },
@@ -1830,6 +1861,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Tacos de pescado",
     keywords: ["tacos de pescado", "pescado", "tacos"],
     blurb: "Pescado a la plancha en tortillas, con repollo y salsa.",
+    video: "/cocina/tacos-pescado.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Pescado a la plancha", amount: 100, unit: "g", kcal: 130, proteinG: 26, group: "Proteínas", role: "proteina", dish: "Pescado a la plancha", short: "pescado", maxAmount: 200 },
       { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
@@ -1867,6 +1900,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Ceviche de pescado",
     keywords: ["ceviche", "ceviche de pescado", "pescado"],
     blurb: "Pescado crudo curtido en limón, con jitomate y aguacate.",
+    video: "/cocina/ceviche-pescado.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Pescado en cubos", amount: 120, unit: "g", kcal: 155, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pescado", short: "pescado", maxAmount: 200 },
       { label: "Jitomate y cebolla", amount: 1, unit: "taza", kcal: 30, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
@@ -1879,6 +1914,8 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Sopa de tortilla",
     keywords: ["sopa de tortilla", "sopa", "tortilla"],
     blurb: "Caldo de jitomate con totopos, queso panela y crema.",
+    video: "/cocina/sopa-tortilla.mp4",
+    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Totopos horneados", amount: 1, unit: "taza", kcal: 150, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Totopos horneados", short: "totopos" },
       { label: "Caldo de jitomate", amount: 1, unit: "taza", kcal: 40, proteinG: 2, group: "Verduras", role: "verdura", dish: "Caldo de jitomate", short: "caldo" },
@@ -1912,12 +1949,32 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
       { label: "Ensalada verde", amount: 1, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Ensalada verde", short: "ensalada" },
     ],
   },
+  {
+    id: "carne-asada",
+    name: "Carne asada",
+    keywords: ["carne asada", "carne", "res asada", "res"],
+    blurb: "Carne de res asada a la plancha, con frijoles, tortillas y guacamole.",
+    video: "/cocina/carne-asada.mp4",
+    videoCredit: "Pexels (licencia libre)",
+    ingredients: [
+      { label: "Carne de res a la plancha", amount: 120, unit: "g", kcal: 250, proteinG: 35, group: "Proteínas", role: "proteina", dish: "Res a la plancha", short: "res", maxAmount: 200 },
+      { label: "Frijoles de la olla", amount: 0.5, unit: "taza", kcal: 110, proteinG: 7, group: "Carbohidratos", role: "carbohidrato", dish: "Frijoles de la olla", short: "frijoles" },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Cebolla asada", amount: 0.25, unit: "taza", kcal: 10, proteinG: 0.3, group: "Verduras", role: "verdura", dish: "Cebolla asada", short: "cebolla" },
+      { label: "Salsa roja", amount: 2, unit: "cda", kcal: 10, proteinG: 0, group: "Verduras", role: "verdura", dish: "Salsa roja", short: "salsa" },
+      { label: "Guacamole", amount: 2, unit: "cda", kcal: 45, proteinG: 0.5, group: "Grasas buenas", role: "grasa", dish: "Guacamole", short: "guacamole" },
+      { label: "Limón", amount: 1, unit: "pza", kcal: 5, proteinG: 0, group: "Verduras", role: "verdura", dish: "Limón", short: "limón" },
+    ],
+  },
 ];
 
-// El catálogo completo: los 25 base (mexicanos) más los generados por
+// El catálogo completo: los 26 base (mexicanos) más los generados por
 // cocina — más de 1000 platillos conocidos, mexicanos y de otros
 // países. El orden en el que se juntan no manda: searchDishes ordena
 // por país (mexicanos primero, luego los del país de la persona).
+// A cada platillo se le pega su video de YouTube si lo tiene en
+// DISH_YOUTUBE; el video real descargado (campo `video`) ya viene en
+// la receta y manda sobre YouTube.
 const DISH_CATALOG: DishRecipe[] = [
   ...BASE_DISHES.map((d) => ({ ...d, cuisine: "mx", countries: ["MX"] })),
   ...DISHES_MX,
@@ -1936,7 +1993,28 @@ const DISH_CATALOG: DishRecipe[] = [
   ...DISHES_ME,
   ...DISHES_DE,
   ...DISHES_GB,
-];
+].map((d) =>
+  !d.video && !d.youtube && DISH_YOUTUBE[d.id]
+    ? { ...d, youtube: DISH_YOUTUBE[d.id] }
+    : d,
+);
+
+// ¿Cuántos platillos llevan video sin internet (descargado en la app),
+// cuántos llevan video de YouTube (con internet) y cuántos todavía no
+// tienen video (el chef virtual cubre su preparación)?
+export function dishVideoCounts(): {
+  offline: number;
+  youtube: number;
+  none: number;
+} {
+  let offline = 0;
+  let youtube = 0;
+  for (const d of DISH_CATALOG) {
+    if (d.video) offline++;
+    else if (d.youtube) youtube++;
+  }
+  return { offline, youtube, none: DISH_CATALOG.length - offline - youtube };
+}
 
 // ¿Cuántos platillos lleva el catálogo?
 export function dishCatalogCount(): number {
