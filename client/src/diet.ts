@@ -1504,3 +1504,566 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     plateExtra: PLATE_EXTRA,
   };
 }
+
+/* ------------------------- "Quiero comer…" ------------------------- */
+// Desglose de un platillo por ingredientes: la persona escribe lo que
+// se le antoja (por ejemplo "alambre") y la app le dice qué lleva, con
+// la cantidad de cada ingrediente ajustada a sus datos (su IMC, su
+// meta de kcal y proteína de esa comida, según buildDiet) y las kcal
+// y proteínas exactas de cada uno. El platillo se puede guardar como
+// su comida, igual que en "Arma tu plato" (misma tabla custom_plates).
+//
+// Catálogo curado de platillos comunes mexicanos con su receta
+// estándar en medidas caseras. Valores habituales por porción casera
+// (no vienen de diet.ts): res magra ~210 kcal y 29 g de proteína por
+// 100 g; pollo cocido ~165 kcal y 31 g; pescado ~130 kcal y 26 g;
+// salmón ~210 kcal y 25 g; huevo ~70 kcal y 6 g por pieza; atún en
+// agua ~125 kcal y 22 g por lata; queso Oaxaca ~300 kcal y 23 g por
+// 100 g; queso panela ~265 kcal y 23 g; queso fresco ~270 kcal y 20 g;
+// frijoles de la olla ~110 kcal y 7 g por 1/2 taza; lentejas ~230 kcal
+// y 18 g por taza; arroz cocido ~200 kcal por taza; tortilla de maíz
+// ~60 kcal por pieza; tostada horneada ~70 kcal; papa cocida ~150 kcal
+// por pieza; aceite de oliva ~120 kcal por cucharada. Todo aproximado,
+// como el resto del menú: el plan es educativo, no clínico.
+
+export type DishUnit = "g" | "pza" | "taza" | "cda" | "cdita" | "reb" | "lata";
+export type DishRole =
+  | "proteina"
+  | "carbohidrato"
+  | "verdura"
+  | "grasa"
+  | "extra";
+
+export interface DishIngredient {
+  label: string;
+  // Cantidad base de la receta estándar, en su unidad.
+  amount: number;
+  unit: DishUnit;
+  // Kcal y proteína de la cantidad base.
+  kcal: number;
+  proteinG: number;
+  // Grupo de "Arma tu plato" al que pertenece (para el filtro y el guardado).
+  group: string;
+  // Qué papel juega al ajustar a la persona: la proteína y el
+  // carbohidrato principal se escalan a su meta; lo demás queda fijo.
+  role: DishRole;
+  // Nombre corto para el nombre del platillo y el guardado.
+  dish: string;
+  short: string;
+  // Tope por alimento en su misma unidad (si no se pone, manda el
+  // tope general de proteína en gramos).
+  maxAmount?: number;
+}
+
+export interface DishRecipe {
+  id: string;
+  name: string;
+  // Palabras para encontrarlo al buscar ("alambre", "alambre de res").
+  keywords: string[];
+  blurb: string;
+  ingredients: DishIngredient[];
+}
+
+// Tope de proteína por alimento en una comida, en gramos: el mismo
+// tope que usa la dieta (pollo/res/tilapia 150 g en el plan de
+// Fernanda; 200 g en el plan general). Nunca se multiplica un solo
+// alimento más allá de su tope.
+const DISH_PROTEIN_GRAM_CAP = 200;
+const DISH_PROTEIN_GRAM_CAP_FERNANDA = 150;
+
+const DISH_CATALOG: DishRecipe[] = [
+  {
+    id: "alambre",
+    name: "Alambre de res",
+    keywords: ["alambre", "alambre de res", "carne con queso"],
+    blurb: "Carne asada con queso, pimiento y cebolla, con tortillas.",
+    ingredients: [
+      { label: "Carne de res a la plancha", amount: 120, unit: "g", kcal: 250, proteinG: 35, group: "Proteínas", role: "proteina", dish: "Res a la plancha", short: "res", maxAmount: 200 },
+      { label: "Queso Oaxaca", amount: 30, unit: "g", kcal: 90, proteinG: 7, group: "Lácteos", role: "extra", dish: "Queso Oaxaca", short: "queso Oaxaca" },
+      { label: "Pimiento morrón", amount: 0.5, unit: "taza", kcal: 15, proteinG: 0.5, group: "Verduras", role: "verdura", dish: "Pimiento", short: "pimiento" },
+      { label: "Cebolla", amount: 0.25, unit: "taza", kcal: 10, proteinG: 0.3, group: "Verduras", role: "verdura", dish: "Cebolla", short: "cebolla" },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Aceite de oliva", amount: 1, unit: "cdita", kcal: 40, proteinG: 0, group: "Grasas buenas", role: "grasa", dish: "Aceite de oliva", short: "aceite de oliva" },
+    ],
+  },
+  {
+    id: "tacos-pollo",
+    name: "Tacos de pollo",
+    keywords: ["tacos", "tacos de pollo", "pollo"],
+    blurb: "Pollo a la plancha en tortillas, con cebolla, cilantro y salsa.",
+    ingredients: [
+      { label: "Pechuga de pollo a la plancha", amount: 100, unit: "g", kcal: 165, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pollo a la plancha", short: "pollo", maxAmount: 200 },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Cebolla y cilantro", amount: 0.25, unit: "taza", kcal: 10, proteinG: 0.5, group: "Verduras", role: "verdura", dish: "Cebolla y cilantro", short: "cebolla" },
+      { label: "Salsa roja", amount: 2, unit: "cda", kcal: 10, proteinG: 0, group: "Verduras", role: "verdura", dish: "Salsa roja", short: "salsa" },
+      { label: "Limón", amount: 1, unit: "pza", kcal: 5, proteinG: 0, group: "Verduras", role: "verdura", dish: "Limón", short: "limón" },
+    ],
+  },
+  {
+    id: "enchiladas-verdes",
+    name: "Enchiladas verdes",
+    keywords: ["enchiladas", "enchiladas verdes", "pollo"],
+    blurb: "Tortillas bañadas en salsa verde, rellenas de pollo.",
+    ingredients: [
+      { label: "Pollo deshebrado", amount: 80, unit: "g", kcal: 130, proteinG: 25, group: "Proteínas", role: "proteina", dish: "Pollo deshebrado", short: "pollo", maxAmount: 200 },
+      { label: "Tortillas de maíz", amount: 3, unit: "pza", kcal: 180, proteinG: 4.5, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Salsa verde", amount: 0.5, unit: "taza", kcal: 30, proteinG: 1, group: "Verduras", role: "verdura", dish: "Salsa verde", short: "salsa verde" },
+      { label: "Queso fresco", amount: 30, unit: "g", kcal: 80, proteinG: 6, group: "Lácteos", role: "extra", dish: "Queso fresco", short: "queso fresco" },
+      { label: "Crema", amount: 1, unit: "cda", kcal: 50, proteinG: 0.5, group: "Lácteos", role: "extra", dish: "Crema", short: "crema" },
+    ],
+  },
+  {
+    id: "chilaquiles-pollo",
+    name: "Chilaquiles verdes con pollo",
+    keywords: ["chilaquiles", "chilaquiles verdes", "pollo"],
+    blurb: "Totopos en salsa verde con pollo, queso y crema.",
+    ingredients: [
+      { label: "Totopos horneados", amount: 1, unit: "taza", kcal: 150, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Totopos horneados", short: "totopos" },
+      { label: "Pollo deshebrado", amount: 80, unit: "g", kcal: 130, proteinG: 25, group: "Proteínas", role: "proteina", dish: "Pollo deshebrado", short: "pollo", maxAmount: 200 },
+      { label: "Salsa verde", amount: 0.5, unit: "taza", kcal: 30, proteinG: 1, group: "Verduras", role: "verdura", dish: "Salsa verde", short: "salsa verde" },
+      { label: "Queso fresco", amount: 20, unit: "g", kcal: 55, proteinG: 4, group: "Lácteos", role: "extra", dish: "Queso fresco", short: "queso fresco" },
+      { label: "Crema", amount: 1, unit: "cda", kcal: 50, proteinG: 0.5, group: "Lácteos", role: "extra", dish: "Crema", short: "crema" },
+    ],
+  },
+  {
+    id: "caldo-pollo",
+    name: "Caldo de pollo con verduras",
+    keywords: ["caldo", "caldo de pollo", "sopa", "pollo"],
+    blurb: "Pollo cocido con arroz y verduras en caldo.",
+    ingredients: [
+      { label: "Pechuga de pollo cocida", amount: 100, unit: "g", kcal: 165, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pollo cocido", short: "pollo", maxAmount: 200 },
+      { label: "Arroz cocido", amount: 0.25, unit: "taza", kcal: 50, proteinG: 1, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+      { label: "Zanahoria y calabaza", amount: 1, unit: "taza", kcal: 40, proteinG: 2, group: "Verduras", role: "verdura", dish: "Zanahoria y calabaza", short: "verduras" },
+      { label: "Caldo de pollo", amount: 1, unit: "taza", kcal: 20, proteinG: 2, group: "Verduras", role: "extra", dish: "Caldo de pollo", short: "caldo" },
+    ],
+  },
+  {
+    id: "ensalada-pollo",
+    name: "Ensalada de pollo",
+    keywords: ["ensalada", "ensalada de pollo", "pollo"],
+    blurb: "Pollo a la plancha sobre lechuga y jitomate, con aguacate.",
+    ingredients: [
+      { label: "Pechuga de pollo a la plancha", amount: 120, unit: "g", kcal: 200, proteinG: 37, group: "Proteínas", role: "proteina", dish: "Pollo a la plancha", short: "pollo", maxAmount: 200 },
+      { label: "Lechuga y jitomate", amount: 2, unit: "taza", kcal: 30, proteinG: 2, group: "Verduras", role: "verdura", dish: "Lechuga y jitomate", short: "ensalada" },
+      { label: "Aguacate", amount: 0.25, unit: "pza", kcal: 60, proteinG: 1, group: "Grasas buenas", role: "grasa", dish: "Aguacate", short: "aguacate" },
+      { label: "Aceite de oliva", amount: 1, unit: "cdita", kcal: 40, proteinG: 0, group: "Grasas buenas", role: "grasa", dish: "Aceite de oliva", short: "aceite de oliva" },
+    ],
+  },
+  {
+    id: "pescado-arroz",
+    name: "Pescado a la plancha con arroz",
+    keywords: ["pescado", "pescado a la plancha", "arroz"],
+    blurb: "Pescado a la plancha con arroz y ensalada.",
+    ingredients: [
+      { label: "Pescado a la plancha", amount: 120, unit: "g", kcal: 155, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pescado a la plancha", short: "pescado", maxAmount: 200 },
+      { label: "Arroz cocido", amount: 1, unit: "taza", kcal: 200, proteinG: 4, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+      { label: "Ensalada verde", amount: 1, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Ensalada verde", short: "ensalada" },
+      { label: "Limón", amount: 1, unit: "pza", kcal: 5, proteinG: 0, group: "Verduras", role: "verdura", dish: "Limón", short: "limón" },
+    ],
+  },
+  {
+    id: "huevos-mexicana",
+    name: "Huevos a la mexicana",
+    keywords: ["huevos", "huevos a la mexicana", "huevo"],
+    blurb: "Huevos revueltos con jitomate, cebolla y chile, con frijoles.",
+    ingredients: [
+      { label: "Huevos", amount: 2, unit: "pza", kcal: 140, proteinG: 12, group: "Proteínas", role: "proteina", dish: "Huevos", short: "huevo", maxAmount: 4 },
+      { label: "Jitomate, cebolla y chile", amount: 0.5, unit: "taza", kcal: 20, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
+      { label: "Frijoles de la olla", amount: 0.5, unit: "taza", kcal: 110, proteinG: 7, group: "Carbohidratos", role: "carbohidrato", dish: "Frijoles de la olla", short: "frijoles" },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+    ],
+  },
+  {
+    id: "omelette-champinones",
+    name: "Omelette de champiñones y queso",
+    keywords: ["omelette", "omelette de champiñones", "huevo", "queso"],
+    blurb: "Huevos con champiñones, queso panela y espinaca.",
+    ingredients: [
+      { label: "Huevos", amount: 2, unit: "pza", kcal: 140, proteinG: 12, group: "Proteínas", role: "proteina", dish: "Huevos", short: "huevo", maxAmount: 4 },
+      { label: "Champiñones", amount: 0.5, unit: "taza", kcal: 10, proteinG: 1, group: "Verduras", role: "verdura", dish: "Champiñones", short: "champiñones" },
+      { label: "Queso panela", amount: 30, unit: "g", kcal: 80, proteinG: 7, group: "Lácteos", role: "extra", dish: "Queso panela", short: "queso panela" },
+      { label: "Espinaca", amount: 1, unit: "taza", kcal: 10, proteinG: 1, group: "Verduras", role: "verdura", dish: "Espinaca", short: "espinaca" },
+    ],
+  },
+  {
+    id: "tinga-pollo",
+    name: "Tinga de pollo",
+    keywords: ["tinga", "tinga de pollo", "pollo", "tostadas"],
+    blurb: "Pollo deshebrado en jitomate, sobre tostadas con frijoles.",
+    ingredients: [
+      { label: "Pollo deshebrado", amount: 100, unit: "g", kcal: 165, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pollo deshebrado", short: "pollo", maxAmount: 200 },
+      { label: "Jitomate y cebolla", amount: 1, unit: "taza", kcal: 40, proteinG: 2, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
+      { label: "Tostadas horneadas", amount: 2, unit: "pza", kcal: 140, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Tostadas horneadas", short: "tostadas" },
+      { label: "Frijoles de la olla", amount: 0.25, unit: "taza", kcal: 55, proteinG: 3.5, group: "Carbohidratos", role: "carbohidrato", dish: "Frijoles de la olla", short: "frijoles" },
+      { label: "Lechuga", amount: 0.5, unit: "taza", kcal: 10, proteinG: 0.5, group: "Verduras", role: "verdura", dish: "Lechuga", short: "lechuga" },
+    ],
+  },
+  {
+    id: "picadillo",
+    name: "Picadillo de res",
+    keywords: ["picadillo", "picadillo de res", "res", "carne molida"],
+    blurb: "Carne molida guisada con papa y zanahoria, con arroz.",
+    ingredients: [
+      { label: "Carne de res molida magra", amount: 120, unit: "g", kcal: 250, proteinG: 35, group: "Proteínas", role: "proteina", dish: "Res guisada", short: "res", maxAmount: 200 },
+      { label: "Papa cocida", amount: 0.5, unit: "pza", kcal: 75, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Papa cocida", short: "papa" },
+      { label: "Zanahoria", amount: 0.25, unit: "taza", kcal: 15, proteinG: 0.5, group: "Verduras", role: "verdura", dish: "Zanahoria", short: "zanahoria" },
+      { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+      { label: "Tortillas de maíz", amount: 1, unit: "pza", kcal: 60, proteinG: 1.5, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+    ],
+  },
+  {
+    id: "sopa-lentejas",
+    name: "Sopa de lentejas",
+    keywords: ["lentejas", "sopa de lentejas", "sopa"],
+    blurb: "Lentejas cocidas con zanahoria y jitomate, con pan integral.",
+    ingredients: [
+      { label: "Lentejas cocidas", amount: 1, unit: "taza", kcal: 230, proteinG: 18, group: "Proteínas", role: "proteina", dish: "Lentejas", short: "lentejas", maxAmount: 1.5 },
+      { label: "Zanahoria y cebolla", amount: 0.5, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Zanahoria y cebolla", short: "zanahoria" },
+      { label: "Jitomate", amount: 0.5, unit: "taza", kcal: 15, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate", short: "jitomate" },
+      { label: "Pan integral", amount: 1, unit: "reb", kcal: 80, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Pan integral", short: "pan" },
+    ],
+  },
+  {
+    id: "pechuga-nopales",
+    name: "Pechuga con nopales",
+    keywords: ["pechuga", "pechuga con nopales", "nopales", "pollo"],
+    blurb: "Pollo a la plancha con nopales y queso panela.",
+    ingredients: [
+      { label: "Pechuga de pollo a la plancha", amount: 120, unit: "g", kcal: 200, proteinG: 37, group: "Proteínas", role: "proteina", dish: "Pollo a la plancha", short: "pollo", maxAmount: 200 },
+      { label: "Nopales", amount: 1, unit: "taza", kcal: 35, proteinG: 2, group: "Verduras", role: "verdura", dish: "Nopales", short: "nopales" },
+      { label: "Queso panela", amount: 30, unit: "g", kcal: 80, proteinG: 7, group: "Lácteos", role: "extra", dish: "Queso panela", short: "queso panela" },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+    ],
+  },
+  {
+    id: "atun-verduras",
+    name: "Atún con verduras",
+    keywords: ["atún", "atun", "atún con verduras", "ensalada de atún"],
+    blurb: "Atún en agua con arroz, ensalada y aguacate.",
+    ingredients: [
+      { label: "Atún enlatado en agua", amount: 1, unit: "lata", kcal: 150, proteinG: 26, group: "Proteínas", role: "proteina", dish: "Atún", short: "atún", maxAmount: 1 },
+      { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+      { label: "Ensalada verde", amount: 1, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Ensalada verde", short: "ensalada" },
+      { label: "Aguacate", amount: 0.25, unit: "pza", kcal: 60, proteinG: 1, group: "Grasas buenas", role: "grasa", dish: "Aguacate", short: "aguacate" },
+    ],
+  },
+  {
+    id: "quesadillas-champinones",
+    name: "Quesadillas de champiñones",
+    keywords: ["quesadillas", "quesadillas de champiñones", "champiñones"],
+    blurb: "Tortillas con champiñones y queso Oaxaca, con rajas.",
+    ingredients: [
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Champiñones", amount: 0.5, unit: "taza", kcal: 10, proteinG: 1, group: "Verduras", role: "verdura", dish: "Champiñones", short: "champiñones" },
+      { label: "Queso Oaxaca", amount: 40, unit: "g", kcal: 120, proteinG: 9, group: "Lácteos", role: "proteina", dish: "Queso Oaxaca", short: "queso Oaxaca", maxAmount: 80 },
+      { label: "Rajas de chile poblano", amount: 0.25, unit: "taza", kcal: 15, proteinG: 0.5, group: "Verduras", role: "verdura", dish: "Rajas", short: "rajas" },
+    ],
+  },
+  {
+    id: "enfrijoladas",
+    name: "Enfrijoladas",
+    keywords: ["enfrijoladas", "frijoles", "tortillas"],
+    blurb: "Tortillas bañadas en frijoles molidos, con queso y crema.",
+    ingredients: [
+      { label: "Tortillas de maíz", amount: 3, unit: "pza", kcal: 180, proteinG: 4.5, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Frijoles de la olla molidos", amount: 1, unit: "taza", kcal: 220, proteinG: 14, group: "Proteínas", role: "proteina", dish: "Frijoles molidos", short: "frijoles", maxAmount: 1.5 },
+      { label: "Queso fresco", amount: 30, unit: "g", kcal: 80, proteinG: 6, group: "Lácteos", role: "extra", dish: "Queso fresco", short: "queso fresco" },
+      { label: "Crema", amount: 1, unit: "cda", kcal: 50, proteinG: 0.5, group: "Lácteos", role: "extra", dish: "Crema", short: "crema" },
+    ],
+  },
+  {
+    id: "pollo-salsa-verde",
+    name: "Pollo en salsa verde",
+    keywords: ["pollo en salsa verde", "pollo", "salsa verde"],
+    blurb: "Pollo cocido en salsa verde, con arroz y calabacitas.",
+    ingredients: [
+      { label: "Pechuga de pollo cocida", amount: 120, unit: "g", kcal: 200, proteinG: 37, group: "Proteínas", role: "proteina", dish: "Pollo cocido", short: "pollo", maxAmount: 200 },
+      { label: "Salsa verde", amount: 0.5, unit: "taza", kcal: 30, proteinG: 1, group: "Verduras", role: "verdura", dish: "Salsa verde", short: "salsa verde" },
+      { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+      { label: "Calabacitas", amount: 1, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Calabacitas", short: "calabacitas" },
+    ],
+  },
+  {
+    id: "calabacitas-queso",
+    name: "Calabacitas rellenas de queso",
+    keywords: ["calabacitas", "calabacitas rellenas", "queso"],
+    blurb: "Calabacitas rellenas de queso panela, con jitomate y arroz.",
+    ingredients: [
+      { label: "Calabacita", amount: 2, unit: "pza", kcal: 50, proteinG: 2, group: "Verduras", role: "verdura", dish: "Calabacita", short: "calabacita" },
+      { label: "Queso panela", amount: 60, unit: "g", kcal: 160, proteinG: 14, group: "Lácteos", role: "proteina", dish: "Queso panela", short: "queso panela", maxAmount: 80 },
+      { label: "Jitomate", amount: 0.5, unit: "taza", kcal: 15, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate", short: "jitomate" },
+      { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+    ],
+  },
+  {
+    id: "tacos-pescado",
+    name: "Tacos de pescado",
+    keywords: ["tacos de pescado", "pescado", "tacos"],
+    blurb: "Pescado a la plancha en tortillas, con repollo y salsa.",
+    ingredients: [
+      { label: "Pescado a la plancha", amount: 100, unit: "g", kcal: 130, proteinG: 26, group: "Proteínas", role: "proteina", dish: "Pescado a la plancha", short: "pescado", maxAmount: 200 },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+      { label: "Repollo", amount: 0.5, unit: "taza", kcal: 10, proteinG: 0.5, group: "Verduras", role: "verdura", dish: "Repollo", short: "repollo" },
+      { label: "Salsa roja", amount: 2, unit: "cda", kcal: 10, proteinG: 0, group: "Verduras", role: "verdura", dish: "Salsa roja", short: "salsa" },
+      { label: "Aguacate", amount: 0.25, unit: "pza", kcal: 60, proteinG: 1, group: "Grasas buenas", role: "grasa", dish: "Aguacate", short: "aguacate" },
+    ],
+  },
+  {
+    id: "milanesa-pollo",
+    name: "Milanesa de pollo",
+    keywords: ["milanesa", "milanesa de pollo", "pollo"],
+    blurb: "Pollo empanizado a la plancha, con arroz y ensalada.",
+    ingredients: [
+      { label: "Pechuga de pollo empanizada", amount: 120, unit: "g", kcal: 260, proteinG: 35, group: "Proteínas", role: "proteina", dish: "Milanesa de pollo", short: "milanesa", maxAmount: 200 },
+      { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
+      { label: "Ensalada verde", amount: 1, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Ensalada verde", short: "ensalada" },
+      { label: "Limón", amount: 1, unit: "pza", kcal: 5, proteinG: 0, group: "Verduras", role: "verdura", dish: "Limón", short: "limón" },
+    ],
+  },
+  {
+    id: "pozole-pollo",
+    name: "Pozole de pollo",
+    keywords: ["pozole", "pozole de pollo", "pollo"],
+    blurb: "Caldo con pollo, maíz pozolero, lechuga y tostadas.",
+    ingredients: [
+      { label: "Pollo cocido deshebrado", amount: 100, unit: "g", kcal: 165, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pollo cocido", short: "pollo", maxAmount: 200 },
+      { label: "Maíz pozolero", amount: 1, unit: "taza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Maíz pozolero", short: "maíz" },
+      { label: "Lechuga y rábano", amount: 1, unit: "taza", kcal: 15, proteinG: 1, group: "Verduras", role: "verdura", dish: "Lechuga y rábano", short: "lechuga" },
+      { label: "Tostadas horneadas", amount: 1, unit: "pza", kcal: 70, proteinG: 1, group: "Carbohidratos", role: "carbohidrato", dish: "Tostadas horneadas", short: "tostadas" },
+    ],
+  },
+  {
+    id: "ceviche-pescado",
+    name: "Ceviche de pescado",
+    keywords: ["ceviche", "ceviche de pescado", "pescado"],
+    blurb: "Pescado crudo curtido en limón, con jitomate y aguacate.",
+    ingredients: [
+      { label: "Pescado en cubos", amount: 120, unit: "g", kcal: 155, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pescado", short: "pescado", maxAmount: 200 },
+      { label: "Jitomate y cebolla", amount: 1, unit: "taza", kcal: 30, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
+      { label: "Aguacate", amount: 0.25, unit: "pza", kcal: 60, proteinG: 1, group: "Grasas buenas", role: "grasa", dish: "Aguacate", short: "aguacate" },
+      { label: "Tostadas horneadas", amount: 2, unit: "pza", kcal: 140, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Tostadas horneadas", short: "tostadas" },
+    ],
+  },
+  {
+    id: "sopa-tortilla",
+    name: "Sopa de tortilla",
+    keywords: ["sopa de tortilla", "sopa", "tortilla"],
+    blurb: "Caldo de jitomate con totopos, queso panela y crema.",
+    ingredients: [
+      { label: "Totopos horneados", amount: 1, unit: "taza", kcal: 150, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Totopos horneados", short: "totopos" },
+      { label: "Caldo de jitomate", amount: 1, unit: "taza", kcal: 40, proteinG: 2, group: "Verduras", role: "verdura", dish: "Caldo de jitomate", short: "caldo" },
+      { label: "Queso panela", amount: 30, unit: "g", kcal: 80, proteinG: 7, group: "Lácteos", role: "proteina", dish: "Queso panela", short: "queso panela", maxAmount: 80 },
+      { label: "Crema", amount: 1, unit: "cda", kcal: 50, proteinG: 0.5, group: "Lácteos", role: "extra", dish: "Crema", short: "crema" },
+      { label: "Chile pasilla", amount: 1, unit: "pza", kcal: 5, proteinG: 0, group: "Verduras", role: "verdura", dish: "Chile pasilla", short: "chile" },
+    ],
+  },
+  {
+    id: "nopales-huevo",
+    name: "Nopales con huevo",
+    keywords: ["nopales", "nopales con huevo", "huevo"],
+    blurb: "Huevos revueltos con nopales, jitomate y frijoles.",
+    ingredients: [
+      { label: "Huevos", amount: 2, unit: "pza", kcal: 140, proteinG: 12, group: "Proteínas", role: "proteina", dish: "Huevos", short: "huevo", maxAmount: 4 },
+      { label: "Nopales", amount: 1, unit: "taza", kcal: 35, proteinG: 2, group: "Verduras", role: "verdura", dish: "Nopales", short: "nopales" },
+      { label: "Jitomate y cebolla", amount: 0.5, unit: "taza", kcal: 20, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
+      { label: "Frijoles de la olla", amount: 0.5, unit: "taza", kcal: 110, proteinG: 7, group: "Carbohidratos", role: "carbohidrato", dish: "Frijoles de la olla", short: "frijoles" },
+      { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
+    ],
+  },
+  {
+    id: "salmon-plancha",
+    name: "Salmón a la plancha",
+    keywords: ["salmón", "salmon", "salmón a la plancha", "pescado"],
+    blurb: "Salmón a la plancha con papa y brócoli.",
+    ingredients: [
+      { label: "Salmón a la plancha", amount: 120, unit: "g", kcal: 250, proteinG: 30, group: "Proteínas", role: "proteina", dish: "Salmón a la plancha", short: "salmón", maxAmount: 200 },
+      { label: "Papa cocida", amount: 1, unit: "pza", kcal: 150, proteinG: 4, group: "Carbohidratos", role: "carbohidrato", dish: "Papa cocida", short: "papa" },
+      { label: "Brócoli", amount: 1, unit: "taza", kcal: 30, proteinG: 3, group: "Verduras", role: "verdura", dish: "Brócoli", short: "brócoli" },
+      { label: "Ensalada verde", amount: 1, unit: "taza", kcal: 25, proteinG: 1, group: "Verduras", role: "verdura", dish: "Ensalada verde", short: "ensalada" },
+    ],
+  },
+];
+
+// ¿Cuántos platillos lleva el catálogo?
+export function dishCatalogCount(): number {
+  return DISH_CATALOG.length;
+}
+
+// Buscar un platillo por lo que escribe la persona: ignora mayúsculas
+// y acentos ("ALAMBRE", "alambre" y "álambre" son lo mismo). Sin texto
+// muestra todos los que sí puede comer. Un platillo no se ofrece si su
+// proteína principal está bloqueada por alergias, gustos o condición.
+export function searchDishes(
+  query: string,
+  profile: LocalProfile,
+): DishRecipe[] {
+  const blocked = blockedKeywords(profile);
+  const q = norm(query.trim());
+  const words = q.split(/\s+/).filter((w) => w.length >= 3);
+  return DISH_CATALOG.filter((d) => {
+    const protein = d.ingredients.find((i) => i.role === "proteina");
+    if (protein && !isSafe(protein.label, blocked)) return false;
+    if (!q) return true;
+    const hay = `${norm(d.name)} ${d.keywords.map((k) => norm(k)).join(" ")}`;
+    if (hay.includes(q)) return true;
+    return words.length > 0 && words.every((w) => hay.includes(w));
+  });
+}
+
+// Paso de redondeo por unidad, para que las cantidades queden en
+// medidas caseras: gramos de 10 en 10, tazas en cuartos, piezas y
+// cucharadas en medios (rebanadas y latas enteras o en medios).
+function roundDishAmount(amount: number, unit: DishUnit): number {
+  const step =
+    unit === "g" ? 10 : unit === "taza" ? 0.25 : unit === "reb" ? 1 : 0.5;
+  return Math.max(step, Math.round(amount / step) * step);
+}
+
+// Escribe una cantidad con su unidad, en fracciones caseras: "180 g",
+// "2 pzas", "1 ½ tazas", "¼ de aguacate" no aplica aquí: las unidades
+// se escriben tal cual ("0.25 pza" sale como "¼ pza").
+export function formatDishQty(amount: number, unit: DishUnit): string {
+  const whole = Math.floor(amount);
+  const frac = Math.round((amount - whole) * 100) / 100;
+  const fracText =
+    frac === 0.25 ? "¼" : frac === 0.5 ? "½" : frac === 0.75 ? "¾" : "";
+  const plural =
+    unit === "pza"
+      ? amount <= 1
+        ? "pza"
+        : "pzas"
+      : unit === "taza"
+        ? amount <= 1
+          ? "taza"
+          : "tazas"
+        : unit === "cda"
+          ? amount <= 1
+            ? "cda"
+            : "cdas"
+          : unit === "cdita"
+            ? amount <= 1
+              ? "cdita"
+              : "cditas"
+            : unit === "lata"
+              ? amount <= 1
+                ? "lata"
+                : "latas"
+              : unit;
+  if (whole === 0 && fracText) return `${fracText} ${plural}`;
+  if (fracText) return `${whole} ${fracText} ${plural}`;
+  return `${whole} ${plural}`;
+}
+
+export interface ScaledDish {
+  dish: DishRecipe;
+  // Ingredientes ya ajustados a la persona, listos para guardar.
+  items: PlateItem[];
+  // Ingredientes de la receta que no lleva por alergias o condición.
+  removed: string[];
+  // Sin proteína principal que sí pueda comer: el platillo no se arma.
+  noProtein: boolean;
+  totals: { calories: number; proteinG: number };
+}
+
+// Ajusta un platillo a la persona: su meta de kcal y proteína de esa
+// comida (según su IMC y su objetivo, de buildDiet). La proteína
+// principal se escala hasta acercarse a la meta de proteína (sin
+// pasar su tope por alimento) y el carbohidrato principal rellena
+// hasta acercarse a las kcal de la comida; verduras, grasas y extras
+// quedan en su porción estándar. Si algún ingrediente está bloqueado
+// por alergias o condición, se quita y se avisa cuáles fueron.
+export function scaleDish(
+  dish: DishRecipe,
+  targetKcal: number,
+  targetProteinG: number,
+  profile: LocalProfile,
+): ScaledDish {
+  const blocked = blockedKeywords(profile);
+  const kept: DishIngredient[] = [];
+  const removed: string[] = [];
+  for (const ing of dish.ingredients) {
+    if (isSafe(ing.label, blocked)) kept.push(ing);
+    else removed.push(ing.label);
+  }
+  const hasProtein = kept.some((i) => i.role === "proteina");
+  if (!hasProtein) {
+    return {
+      dish,
+      items: [],
+      removed,
+      noProtein: true,
+      totals: { calories: 0, proteinG: 0 },
+    };
+  }
+  const fernanda = isFernandaPlan(profile);
+  const proteinCapG = fernanda
+    ? DISH_PROTEIN_GRAM_CAP_FERNANDA
+    : DISH_PROTEIN_GRAM_CAP;
+  // La proteína se escala sobre la proteína TOTAL de la receta (la
+  // principal más lo que aportan los demás ingredientes), para que el
+  // total quede cerca de la meta y no solo la proteína principal.
+  const baseProteinTotal = kept.reduce((s, i) => s + i.proteinG, 0);
+  const proteinFactor = Math.min(
+    2.5,
+    Math.max(0.5, targetProteinG / Math.max(baseProteinTotal, 1)),
+  );
+
+  const scaled = kept.map((ing) => {
+    let amount = ing.amount;
+    if (ing.role === "proteina") {
+      amount = ing.amount * proteinFactor;
+      const cap = ing.maxAmount ?? (ing.unit === "g" ? proteinCapG : Infinity);
+      // En el plan de Fernanda, la carne y el pescado no pasan de 150 g.
+      const gramCap =
+        ing.unit === "g" && ing.role === "proteina" ? proteinCapG : cap;
+      amount = Math.min(amount, Math.min(cap, gramCap));
+      amount = roundDishAmount(amount, ing.unit);
+    }
+    return { ing, amount };
+  });
+
+  // El carbohidrato principal rellena hasta acercarse a las kcal de la
+  // comida, sin bajar de la mitad ni pasar del doble de su porción.
+  const kcalAfterProtein = scaled.reduce((s, { ing, amount }) => {
+    if (ing.role === "carbohidrato") return s + ing.kcal;
+    return s + (ing.kcal * amount) / ing.amount;
+  }, 0);
+  const carbBase = kept
+    .filter((i) => i.role === "carbohidrato")
+    .reduce((s, i) => s + i.kcal, 0);
+  const carbFactor =
+    carbBase > 0
+      ? Math.min(2, Math.max(0.5, (targetKcal - kcalAfterProtein) / carbBase))
+      : 1;
+  const final = scaled.map(({ ing, amount }) => {
+    if (ing.role === "carbohidrato") {
+      amount = roundDishAmount(ing.amount * carbFactor, ing.unit);
+    }
+    const ratio = amount / ing.amount;
+    return {
+      ing,
+      amount,
+      kcal: Math.max(0, Math.round(ing.kcal * ratio)),
+      proteinG: Math.round(ing.proteinG * ratio * 10) / 10,
+    };
+  });
+
+  const items: PlateItem[] = final.map(({ ing, amount, kcal, proteinG }, i) => ({
+    optionId: `plato-${dish.id}-${i}`,
+    group: ing.group,
+    label: ing.label,
+    qty: formatDishQty(amount, ing.unit),
+    dish: ing.dish,
+    short: ing.short,
+    kcal,
+    proteinG,
+    portions: 1,
+  }));
+  return {
+    dish,
+    items,
+    removed,
+    noProtein: false,
+    totals: sumPlate(items),
+  };
+}

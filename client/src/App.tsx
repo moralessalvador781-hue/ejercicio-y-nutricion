@@ -112,6 +112,7 @@ import {
   CustomPlateCard,
   DietCover,
   DietCyclePanel,
+  DishBreakdown,
   KeysStrip,
   MealCard,
   MotivationalFooter,
@@ -9835,6 +9836,31 @@ function DietaView({
               (diet.meals.find((m) => m.name === "Comida") ?? diet.meals[0])
                 ?.proteinG ?? Math.round(effectiveMetrics.proteinG / 3),
             )}
+            meals={diet.meals.map((m) => ({
+              name: m.name,
+              calories: m.calories,
+              proteinG: m.proteinG,
+            }))}
+            savedPlates={customPlates}
+            doctorActive={hasDoctorDiet}
+            onSave={handleSavePlate}
+            onRemove={handleRemovePlate}
+          />
+        </div>
+      </section>
+
+      <section aria-label="Quiero comer">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Quiero comer…
+        </h3>
+        <p className="mt-1 max-w-prose text-[var(--dim)]">
+          ¿Se te antoja algo en especial? Escríbelo y te digo qué lleva,
+          con las cantidades ajustadas a tus datos y sus calorías y
+          proteína. Si te gusta, lo guardas como tu comida.
+        </p>
+        <div className="mt-4">
+          <DishBreakdown
+            profile={effectiveProfile}
             meals={diet.meals.map((m) => ({
               name: m.name,
               calories: m.calories,

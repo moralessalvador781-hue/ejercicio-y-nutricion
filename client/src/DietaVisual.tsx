@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import type {
   DietMeal,
+  DishRecipe,
   FoodGroup,
   PlateBuilderOption,
   PlateGroup,
@@ -17,10 +18,12 @@ import {
   monthlyAdjustmentChange,
   namePlate,
   plateSaveBlockedReason,
+  scaleDish,
+  searchDishes,
   sumPlate,
   type DietCycle,
 } from "./diet";
-import type { DietAdjustment } from "./offline";
+import type { DietAdjustment, LocalProfile } from "./offline";
 import {
   DIET_COVER,
   findFoodPhoto,
@@ -624,6 +627,301 @@ export function PlateBuilder({
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+// -------------------- "Quiero comer…" --------------------
+// Desglose de un platillo por ingredientes: la persona escribe lo
+// que se le antoja (por ejemplo "alambre") o toca una sugerencia, y
+// la app le muestra qué lleva el platillo, con la cantidad de cada
+// ingrediente ajustada a su meta de esa comida y sus kcal y proteína
+// exactas. "Agregar a mi dieta" lo guarda como su comida, igual que
+// en "Arma tu plato"; si la dieta del doctor está activa, no se
+// puede guardar (el aviso lo dice y el botón no se activa).
+export function DishBreakdown({
+  profile,
+  meals,
+  savedPlates,
+  doctorActive,
+  onSave,
+  onRemove,
+}: {
+  profile: LocalProfile;
+  meals: { name: string; calories: number; proteinG: number }[];
+  savedPlates: SavedPlate[];
+  doctorActive: boolean;
+  onSave: (mealName: string, plate: SavedPlate) => Promise<void>;
+  onRemove: (mealName: string) => Promise<void>;
+}) {
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mealName, setMealName] = useState(() =>
+    meals.some((m) => m.name === "Comida")
+      ? "Comida"
+      : (meals[0]?.name ?? ""),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const results = searchDishes(query, profile);
+  const selected = results.find((d) => d.id === selectedId) ?? null;
+  const target = meals.find((m) => m.name === mealName) ?? null;
+  const scaled =
+    selected && target
+      ? scaleDish(selected, target.calories, target.proteinG, profile)
+      : null;
+  const saved = savedPlates.find((p) => p.mealName === mealName) ?? null;
+  const blockedReason = plateSaveBlockedReason(doctorActive);
+  // Sin texto muestra unas sugerencias; al escribir, los que coinciden.
+  const shown = query.trim() ? results : results.slice(0, 8);
+
+  const totals = scaled ? scaled.totals : { calories: 0, proteinG: 0 };
+  // ¿Cómo va el platillo contra la meta de esta comida? Lenguaje sencillo.
+  const compareText =
+    !scaled || scaled.items.length === 0
+      ? null
+      : !target
+        ? null
+        : totals.calories >= target.calories * 0.85 &&
+            totals.calories <= target.calories * 1.15 &&
+            totals.proteinG >= target.proteinG * 0.8
+          ? "Vas muy bien: este platillo está cerca de la meta de esta comida."
+          : totals.calories < target.calories * 0.85 ||
+              totals.proteinG < target.proteinG * 0.8
+            ? "Este platillo está por debajo de la meta: se puede acompañar con algo más de proteína o de carbohidratos."
+            : "Este platillo se pasa de la meta: come una porción un poco menor.";
+
+  const pick = (dish: DishRecipe) => {
+    setSelectedId(dish.id);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleSave = async () => {
+    if (!selected || !scaled || scaled.items.length === 0 || blockedReason || !mealName)
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(mealName, {
+        mealName,
+        name: selected.name,
+        items: scaled.items,
+        calories: totals.calories,
+        proteinG: totals.proteinG,
+      });
+      setNotice(
+        `"${selected.name}" quedó guardado como tu ${mealName.toLowerCase()}.`,
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "No se pudo guardar tu platillo. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!mealName) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onRemove(mealName);
+      setNotice("Tu plato se quitó y volvió el menú de ejemplo.");
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "No se pudo quitar tu plato. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label htmlFor="quiero-comer" className="font-semibold">
+          ¿Qué se te antoja comer?
+        </label>
+        <input
+          id="quiero-comer"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Escribe un platillo, por ejemplo: alambre"
+          autoComplete="off"
+          className="mt-2 w-full rounded-lg bg-[var(--surface)] px-4 py-3 shadow-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        />
+        <div className="mt-2 flex flex-wrap gap-2">
+          {shown.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              aria-pressed={selectedId === d.id}
+              onClick={() => pick(d)}
+              className={
+                "rounded-full px-4 py-2 font-semibold " +
+                (selectedId === d.id
+                  ? "bg-[var(--accent)] text-[#16181d]"
+                  : "bg-[var(--surface-alt)]")
+              }
+            >
+              {d.name}
+            </button>
+          ))}
+        </div>
+        {query.trim() && results.length === 0 ? (
+          <p className="mt-2 text-[var(--dim)]">
+            No encontré ese platillo. Prueba con otro nombre, o ármalo
+            en "Arma tu plato" con los ingredientes que quieras.
+          </p>
+        ) : null}
+        {!query.trim() && results.length > shown.length ? (
+          <p className="mt-2 text-sm text-[var(--dim)]">
+            Hay {results.length} platillos: escribe para buscar entre
+            todos.
+          </p>
+        ) : null}
+      </div>
+
+      {selected && scaled ? (
+        <section
+          aria-label="Desglose del platillo"
+          className="rounded-xl bg-[var(--surface)] p-4 shadow-sm"
+        >
+          <p className="text-xs font-semibold tracking-wide text-[var(--accent-ink)] uppercase">
+            Así se arma tu platillo
+          </p>
+          <h4 className="font-display mt-1 text-3xl leading-tight font-bold uppercase">
+            {selected.name}
+          </h4>
+          <p className="mt-1 text-[var(--dim)]">{selected.blurb}</p>
+          {scaled.noProtein ? (
+            <p className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3 text-sm">
+              Este platillo lleva {scaled.removed.join(", ")} como
+              proteína principal y no lo puedes comer por tus alergias
+              o tu condición. Elige otro platillo o ármalo en "Arma tu
+              plato".
+            </p>
+          ) : (
+            <>
+              <ul className="mt-3 space-y-1">
+                {scaled.items.map((it) => (
+                  <li
+                    key={it.optionId}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <span>
+                      {it.label} · {it.qty}
+                    </span>
+                    <span className="shrink-0 font-semibold">
+                      {it.kcal} kcal · {it.proteinG} g de proteína
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 rounded-lg bg-[var(--surface-alt)]/60 p-3">
+                <p className="text-lg">
+                  Total del platillo:{" "}
+                  <strong>
+                    {totals.calories} kcal · {totals.proteinG} g de
+                    proteína
+                  </strong>
+                </p>
+                {target ? (
+                  <p className="text-sm text-[var(--dim)]">
+                    Meta de {target.name.toLowerCase()}:{" "}
+                    {target.calories} kcal · {target.proteinG} g de
+                    proteína
+                  </p>
+                ) : null}
+                {compareText ? (
+                  <p className="mt-1 text-sm font-semibold">
+                    {compareText}
+                  </p>
+                ) : null}
+              </div>
+              {scaled.removed.length > 0 ? (
+                <p className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3 text-sm">
+                  Por tus alergias o tu condición, este platillo no
+                  lleva: {scaled.removed.join(", ")}.
+                </p>
+              ) : null}
+            </>
+          )}
+          <div className="mt-4">
+            <p className="font-semibold">¿Para qué comida es?</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {meals.map((m) => (
+                <button
+                  key={m.name}
+                  type="button"
+                  aria-pressed={mealName === m.name}
+                  onClick={() => setMealName(m.name)}
+                  className={
+                    "rounded-lg px-4 py-2 font-semibold " +
+                    (mealName === m.name
+                      ? "bg-[var(--accent)] text-[#16181d]"
+                      : "bg-[var(--surface-alt)]")
+                  }
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          {blockedReason ? (
+            <p className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3 text-sm">
+              {blockedReason}
+            </p>
+          ) : null}
+          {saved ? (
+            <p className="mt-3 text-sm text-[var(--dim)]">
+              Ya tienes un plato guardado para {mealName.toLowerCase()}:
+              "{saved.name}". Si guardas este platillo, se reemplaza.
+            </p>
+          ) : null}
+          {error ? (
+            <p className="mt-3 font-semibold text-red-600">{error}</p>
+          ) : null}
+          {notice ? (
+            <p className="mt-3 font-semibold text-[var(--accent-ink)]">
+              {notice}
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={
+                busy ||
+                scaled.items.length === 0 ||
+                !!blockedReason
+              }
+              className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-50"
+            >
+              {busy ? "Guardando…" : "Agregar a mi dieta"}
+            </button>
+            {saved ? (
+              <button
+                type="button"
+                onClick={handleRemove}
+                disabled={busy}
+                className="rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 font-semibold disabled:opacity-50"
+              >
+                Quitar mi plato
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
