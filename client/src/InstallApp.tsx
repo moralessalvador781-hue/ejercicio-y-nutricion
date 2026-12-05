@@ -6,6 +6,8 @@
 //   botón instala con un toque.
 // - iPhone: Safari no da ese aviso; el botón muestra los pasos
 //   (Compartir → "Agregar a pantalla de inicio").
+// - La app detecta el sistema sola (Android o iPhone) y muestra los
+//   pasos de ese sistema, sin que la persona tenga que adivinar.
 // - Si la app ya está instalada (abierta desde su icono), el botón no
 //   se muestra.
 import { useEffect, useState } from "react";
@@ -32,6 +34,21 @@ function isIOS(): boolean {
   );
 }
 
+function isAndroid(): boolean {
+  if (typeof window === "undefined") return false;
+  return /android/i.test(navigator.userAgent);
+}
+
+// Sistema detectado solo: "android", "ios" u "otro" (computadora u
+// otro teléfono). Se calcula una vez al cargar la pantalla.
+type DetectedOS = "android" | "ios" | "otro";
+
+function detectOS(): DetectedOS {
+  if (isIOS()) return "ios";
+  if (isAndroid()) return "android";
+  return "otro";
+}
+
 export function InstallAppButton({
   variant,
 }: {
@@ -42,6 +59,8 @@ export function InstallAppButton({
   const [installed, setInstalled] = useState(() => isStandalone());
   const [showGuide, setShowGuide] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Sistema del teléfono, detectado solo al cargar.
+  const [os] = useState<DetectedOS>(() => detectOS());
 
   useEffect(() => {
     if (isStandalone()) {
@@ -120,10 +139,21 @@ export function InstallAppButton({
           {busy ? "Instalando…" : "Instalar la app"}
         </span>
       </button>
+      {!showGuide && os === "android" && (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Detectamos que tu teléfono es Android: instala con un toque.
+        </p>
+      )}
+      {!showGuide && os === "ios" && (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Detectamos que tu teléfono es iPhone: toca el botón y sigue los
+          pasos.
+        </p>
+      )}
       {showGuide && (
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 py-3 text-left">
           <p className="font-bold">Para tenerla como app en tu inicio:</p>
-          {isIOS() ? (
+          {os === "ios" ? (
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
               <li>
                 Toca el botón <strong className="text-[var(--text)]">Compartir</strong>{" "}
@@ -140,6 +170,27 @@ export function InstallAppButton({
                 Toca <strong className="text-[var(--text)]">“Agregar”</strong>{" "}
                 arriba a la derecha. Listo: la app queda en tu inicio y se abre
                 a pantalla completa, como cualquier app.
+              </li>
+            </ol>
+          ) : os === "android" ? (
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
+              <li>
+                Toca los tres puntitos{" "}
+                <strong className="text-[var(--text)]">⋮</strong> arriba a la
+                derecha en Chrome.
+              </li>
+              <li>
+                Toca{" "}
+                <strong className="text-[var(--text)]">“Instalar app”</strong>{" "}
+                o{" "}
+                <strong className="text-[var(--text)]">
+                  “Agregar a pantalla de inicio”
+                </strong>
+                .
+              </li>
+              <li>
+                Confirma y listo: la app queda en tu inicio y se abre a
+                pantalla completa, como cualquier app.
               </li>
             </ol>
           ) : (
