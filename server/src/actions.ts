@@ -194,6 +194,14 @@ async function accountByUsername(username: string) {
   return rows[0] ?? null;
 }
 
+// Código de usuario estable para el panel y el Excel: USR-00007 para
+// cuentas, INV-00007 para invitados por correo. No es el código de
+// acceso de 6 dígitos (ese vence en 30 minutos y nunca se guarda en
+// claro): es el identificador del usuario en los reportes.
+function userCodeFor(id: number, prefix = "USR"): string {
+  return `${prefix}-${String(id).padStart(5, "0")}`;
+}
+
 // Reclamo de las filas sin cuenta (época de un solo usuario): SOLO la
 // cuenta "salvador" al registrarse, igual que en Muse.
 async function claimLegacyRows(accountId: number): Promise<void> {
@@ -218,7 +226,11 @@ export const actions: Record<string, Handler> = {
 
   register: async (raw) => {
     const args = parse(
-      z.object({ username: usernameField, password: passwordField }),
+      z.object({
+        username: usernameField,
+        password: passwordField,
+        gymCode: z.string().trim().max(20).optional(),
+      }),
       raw,
     );
     // MIGRATION_MODE=1: registro cerrado hasta importar las cuentas
@@ -243,6 +255,23 @@ export const actions: Record<string, Handler> = {
     const account = inserted[0];
     if (!account) throw new Error("No se pudo crear la cuenta.");
     await ensureMembership(account.id);
+    // Registro con código de gym: el socio entra por el pago del gym.
+    if (args.gymCode) {
+      const gym = await core.loadGymByCode(args.gymCode);
+      if (!gym) {
+        throw new Error("Ese código de gimnasio no existe: pídelo de nuevo en tu gimnasio.");
+      }
+      if (!core.isGymActive(gym)) {
+        throw new Error(
+          "Ese gimnasio no tiene el pago activo en este momento: pregúntale a tu gimnasio.",
+        );
+      }
+      const m = await ensureMembership(account.id);
+      await db
+        .update(schema.memberships)
+        .set({ gymId: gym.id, updatedAt: new Date() })
+        .where(eq(schema.memberships.id, m.id));
+    }
     if (args.username === OWNER_USERNAME) await claimLegacyRows(account.id);
     const token = await core.createSession(account.id);
     return { token, username: account.username, membership: await membershipOutFor(account.id) };
@@ -620,7 +649,9 @@ export const actions: Record<string, Handler> = {
     const account = inserted[0];
     if (!account) throw new Error("No se pudo crear tu usuario.");
     const m = await ensureMembership(account.id);
-    // El periodo pagado y las marcas pasan a la membresía nueva.
+    // El periodo pagado, las marcas y el gym pasan a la membresía nueva.
+    // El correo del invitado queda como correo de la cuenta: es el que
+    // se ve en los paneles del creador y en el Excel.
     await db
       .update(schema.memberships)
       .set({
@@ -633,6 +664,8 @@ export const actions: Record<string, Handler> = {
         paymentReportedAt: row.paymentReportedAt,
         paymentAmount: row.paymentAmount,
         freeForever: row.freeForever,
+        gymId: row.gymId,
+        codeEmail: row.email,
         updatedAt: new Date(),
       })
       .where(eq(schema.memberships.id, m.id));
@@ -897,6 +930,340 @@ export const actions: Record<string, Handler> = {
     };
   },
 
+  /* ---------------- Gimnasios (solo el creador) ---------------- */
+  // Un gym paga una cuota fija al mes y sus socios entran con el
+  // código del gym, sin pagar los $89 individuales. El creador crea
+  // el gym, confirma su pago (30 días) y puede pausarlo: al pausar,
+  // sus socios pierden el acceso. Los socios se ligan con gym_id en
+  // su membresía (o en su acceso por correo, que pasa a la membresía
+  // al crear su usuario). Código de usuario estable: USR-00007 para
+  // cuentas, INV-00007 para invitados por correo.
+
+  listGyms: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const gyms = await db
+      .select()
+      .from(schema.gyms)
+      .orderBy(desc(schema.gyms.createdAt));
+    const accounts = await db.select().from(schema.accounts);
+    const memberships = await db.select().from(schema.memberships);
+    const guests = await db.select().from(schema.accessCodes);
+    const now = Date.now();
+    return {
+      gyms: gyms.map((g) => {
+        const members = memberships
+          .filter((m) => m.gymId === g.id)
+          .map((m) => {
+            const a = accounts.find((x) => x.id === m.accountId);
+            const ownUntil = m.activeUntil?.getTime() ?? 0;
+            const gymUntil = g.activeUntil?.getTime() ?? 0;
+            const until = Math.max(ownUntil, gymUntil);
+            return {
+              userCode: userCodeFor(m.accountId),
+              username: a?.username ?? "",
+              // El correo: el de la membresía, o el del acceso por
+              // correo que creó la cuenta (cuentas viejas sin correo).
+              email:
+                m.codeEmail ||
+                guests.find((x) => x.accountId === m.accountId)?.email ||
+                "",
+              activeUntil:
+                until > 0 ? new Date(until).toISOString() : null,
+              paid: core.isGymActive(g) || ownUntil > now,
+            };
+          });
+        return {
+          id: g.id,
+          name: g.name,
+          code: g.code,
+          status: g.status,
+          paymentStatus: g.paymentStatus,
+          paymentMethod: g.paymentMethod,
+          paymentReference: g.paymentReference,
+          paymentDetail: g.paymentDetail,
+          paymentAmount: g.paymentAmount,
+          activeUntil: g.activeUntil ? g.activeUntil.toISOString() : null,
+          createdAt: g.createdAt.toISOString(),
+          memberCount: members.length,
+          members,
+        };
+      }),
+    };
+  },
+
+  createGym: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        name: z.string().trim().min(2).max(100),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    let code = "";
+    for (let i = 0; i < 5; i++) {
+      code = core.newGymCode();
+      if (!(await core.loadGymByCode(code))) break;
+      if (i === 4) throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+    }
+    const inserted = await db
+      .insert(schema.gyms)
+      .values({ name: args.name, code })
+      .returning();
+    const gym = inserted[0];
+    if (!gym) throw new Error("No se pudo crear el gimnasio.");
+    return {
+      gym: {
+        id: gym.id,
+        name: gym.name,
+        code: gym.code,
+        status: gym.status,
+        paymentStatus: gym.paymentStatus,
+        activeUntil: null,
+        createdAt: gym.createdAt.toISOString(),
+        memberCount: 0,
+        members: [],
+      },
+    };
+  },
+
+  setGymStatus: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        gymId: z.number().int().positive(),
+        status: z.enum(["activo", "pausado"]),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const gym = await core.loadGymById(args.gymId);
+    if (!gym) throw new Error("Ese gimnasio no existe.");
+    await db
+      .update(schema.gyms)
+      .set({ status: args.status, updatedAt: new Date() })
+      .where(eq(schema.gyms.id, gym.id));
+    return { ok: true, status: args.status };
+  },
+
+  confirmGymPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        gymId: z.number().int().positive(),
+        amount: z.number().int().min(1).max(100000).default(core.GYM_PRICE_MXN),
+        reference: z.string().trim().max(200).default(""),
+        method: z.enum(["deposito", "transferencia"]).default("transferencia"),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const gym = await core.loadGymById(args.gymId);
+    if (!gym) throw new Error("Ese gimnasio no existe.");
+    const now = new Date();
+    const wasActive =
+      gym.activeUntil != null && gym.activeUntil.getTime() > now.getTime();
+    const base = wasActive ? (gym.activeUntil as Date) : now;
+    const until = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const detail =
+      `Pago del gimnasio confirmado por el creador: $${args.amount} MXN` +
+      (args.reference ? ` (ref. ${args.reference})` : "") +
+      ".";
+    await db
+      .update(schema.gyms)
+      .set({
+        status: "activo",
+        paymentStatus: "confirmado",
+        paymentMethod: args.method,
+        paymentReference: args.reference,
+        paymentDetail: detail,
+        paymentAmount: args.amount,
+        activeUntil: until,
+        updatedAt: now,
+      })
+      .where(eq(schema.gyms.id, gym.id));
+    return {
+      confirmed: true,
+      gymId: gym.id,
+      name: gym.name,
+      activeUntil: until.toISOString(),
+    };
+  },
+
+  regenerateGymCode: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, gymId: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const gym = await core.loadGymById(args.gymId);
+    if (!gym) throw new Error("Ese gimnasio no existe.");
+    let code = "";
+    for (let i = 0; i < 5; i++) {
+      code = core.newGymCode();
+      if (!(await core.loadGymByCode(code))) break;
+      if (i === 4) throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+    }
+    await db
+      .update(schema.gyms)
+      .set({ code, updatedAt: new Date() })
+      .where(eq(schema.gyms.id, gym.id));
+    return { ok: true, code };
+  },
+
+  // Usuarios individuales (sin gym): cuentas y correos invitados, con
+  // su código de usuario y si pagó o no, desde los datos reales de
+  // pago (payment_status y active_until). Los socios de gym NO salen
+  // aquí: están en el panel de Gimnasios.
+  listIndividualUsers: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const now = Date.now();
+    const accounts = await db.select().from(schema.accounts);
+    const memberships = await db.select().from(schema.memberships);
+    const guests = await db.select().from(schema.accessCodes);
+    const users: {
+      userCode: string;
+      username: string;
+      email: string;
+      kind: "miembro" | "invitado";
+      pago: "pagado" | "no pagado" | "gratis";
+      activeUntil: string | null;
+      createdAt: string;
+      gymName: string | null;
+    }[] = [];
+    for (const a of accounts) {
+      if (a.username === OWNER_USERNAME) continue;
+      const m = memberships.find((x) => x.accountId === a.id);
+      if (m?.gymId != null) continue; // socio de gym: va en su panel
+      const paid =
+        m?.freeForever === 1
+          ? "gratis"
+          : m?.paymentStatus === "confirmado" &&
+              m.activeUntil != null &&
+              m.activeUntil.getTime() > now
+            ? "pagado"
+            : "no pagado";
+      users.push({
+        userCode: userCodeFor(a.id),
+        username: a.username,
+        email: m?.codeEmail ?? "",
+        kind: "miembro",
+        pago: paid,
+        activeUntil: m?.activeUntil ? m.activeUntil.toISOString() : null,
+        createdAt: a.createdAt.toISOString(),
+        gymName: null,
+      });
+    }
+    for (const g of guests) {
+      if (g.accountId != null) continue; // ya es miembro: sale arriba
+      if (g.gymId != null) continue; // invitado de gym: va en su panel
+      const paid =
+        g.freeForever === 1
+          ? "gratis"
+          : g.paymentStatus === "confirmado" &&
+              g.activeUntil != null &&
+              g.activeUntil.getTime() > now
+            ? "pagado"
+            : "no pagado";
+      users.push({
+        userCode: userCodeFor(g.id, "INV"),
+        username: "",
+        email: g.email,
+        kind: "invitado",
+        pago: paid,
+        // "Acceso hasta": si pagó, hasta donde pagó; si solo probó, hasta
+        // donde llegó su prueba (vencida se ve con fecha pasada).
+        activeUntil: g.activeUntil
+          ? g.activeUntil.toISOString()
+          : g.trialEndsAt
+            ? g.trialEndsAt.toISOString()
+            : null,
+        createdAt: g.createdAt.toISOString(),
+        gymName: null,
+      });
+    }
+    users.sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+    return { users };
+  },
+
+  // El socio de un gym entra con el código del gym: liga su correo
+  // al gym para que, al crear su usuario, su acceso dependa del pago
+  // del gym y no de un pago propio de $89.
+  joinGym: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        guestToken: z.string().max(200),
+        gymCode: z.string().trim().min(4).max(20),
+      }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const gym = await core.loadGymByCode(args.gymCode);
+    if (!gym) {
+      throw new Error("Ese código de gimnasio no existe: pídelo de nuevo en tu gimnasio.");
+    }
+    if (!core.isGymActive(gym)) {
+      throw new Error(
+        "Ese gimnasio no tiene el pago activo en este momento: pregúntale a tu gimnasio.",
+      );
+    }
+    await db
+      .update(schema.accessCodes)
+      .set({ gymId: gym.id, updatedAt: new Date() })
+      .where(eq(schema.accessCodes.id, row.id));
+    const fresh = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(fresh ?? row) };
+  },
+
+  // Un usuario que ya tiene cuenta puede ligarse a su gym con el
+  // código: desde ahí su acceso depende del pago del gym.
+  linkGymCode: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        gymCode: z.string().trim().min(4).max(20),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const gym = await core.loadGymByCode(args.gymCode);
+    if (!gym) {
+      throw new Error("Ese código de gimnasio no existe: pídelo de nuevo en tu gimnasio.");
+    }
+    if (!core.isGymActive(gym)) {
+      throw new Error(
+        "Ese gimnasio no tiene el pago activo en este momento: pregúntale a tu gimnasio.",
+      );
+    }
+    const m = await ensureMembership(account.id);
+    await db
+      .update(schema.memberships)
+      .set({ gymId: gym.id, updatedAt: new Date() })
+      .where(eq(schema.memberships.id, m.id));
+    return { membership: await membershipOutFor(account.id) };
+  },
+
   /* ------------- Presencia: latido y conectados (solo el creador) ------------- */
   // "Conectado ahora" = sesión con actividad en los últimos 5 minutos
   // y no vencida (SESSION_MAX_AGE_MS). Solo cuentas registradas: las
@@ -1020,6 +1387,7 @@ export const actions: Record<string, Handler> = {
       if (a.username === OWNER_USERNAME) continue;
       const m = memberships.find((x) => x.accountId === a.id);
       if (!m || m.freeForever === 1) continue;
+      if (m.gymId != null) continue; // socio de gym: paga el gym, no él
       const expired = m.activeUntil == null || m.activeUntil.getTime() <= now;
       if (m.paymentStatus === "en_revision" || (expired && m.paymentStatus !== "confirmado")) {
         waitingMembers.push({

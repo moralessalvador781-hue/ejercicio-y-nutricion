@@ -64,6 +64,64 @@ export interface ActionResults {
       createdAt: string;
     }[];
   };
+  listGyms: {
+    gyms: {
+      id: number;
+      name: string;
+      code: string;
+      status: string;
+      paymentStatus: string;
+      paymentMethod: string;
+      paymentReference: string;
+      paymentDetail: string;
+      paymentAmount: number | null;
+      activeUntil: string | null;
+      createdAt: string;
+      memberCount: number;
+      members: {
+        userCode: string;
+        username: string;
+        email: string;
+        activeUntil: string | null;
+        paid: boolean;
+      }[];
+    }[];
+  };
+  createGym: {
+    gym: {
+      id: number;
+      name: string;
+      code: string;
+      status: string;
+      paymentStatus: string;
+      activeUntil: string | null;
+      createdAt: string;
+      memberCount: number;
+      members: unknown[];
+    };
+  };
+  setGymStatus: { ok: boolean; status: string };
+  confirmGymPayment: {
+    confirmed: boolean;
+    gymId: number;
+    name: string;
+    activeUntil: string;
+  };
+  regenerateGymCode: { ok: boolean; code: string };
+  listIndividualUsers: {
+    users: {
+      userCode: string;
+      username: string;
+      email: string;
+      kind: "miembro" | "invitado";
+      pago: "pagado" | "no pagado" | "gratis";
+      activeUntil: string | null;
+      createdAt: string;
+      gymName: string | null;
+    }[];
+  };
+  joinGym: { guest: AnyResult };
+  linkGymCode: { membership: AnyResult };
   [action: string]: unknown;
 }
 

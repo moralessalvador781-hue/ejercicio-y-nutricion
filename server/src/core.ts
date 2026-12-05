@@ -29,6 +29,52 @@ export const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 export type AccountRow = typeof schema.accounts.$inferSelect;
 export type MembershipRow = typeof schema.memberships.$inferSelect;
 export type AccessRow = typeof schema.accessCodes.$inferSelect;
+export type GymRow = typeof schema.gyms.$inferSelect;
+
+export const GYM_PRICE_MXN = 1990;
+
+/* ------------------------------- Gimnasios ------------------------------- */
+// Código del gym: GYM- + 6 caracteres sin ambigüedad (sin 0/O/1/I).
+
+const GYM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function newGymCode(): string {
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += GYM_CODE_ALPHABET[Math.floor(Math.random() * GYM_CODE_ALPHABET.length)];
+  }
+  return `GYM-${code}`;
+}
+
+export async function loadGymById(gymId: number): Promise<GymRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.gyms)
+    .where(eq(schema.gyms.id, gymId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function loadGymByCode(code: string): Promise<GymRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.gyms)
+    .where(eq(schema.gyms.code, code.trim().toUpperCase()))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Un gym está activo cuando el creador lo tiene en "activo" y su pago
+// cubre hoy. Al pausar, o al vencerse el pago, sus socios pierden el
+// acceso hasta que el creador lo reactive o confirme el pago.
+export function isGymActive(gym: GymRow | null): boolean {
+  return (
+    gym != null &&
+    gym.status === "activo" &&
+    gym.activeUntil != null &&
+    gym.activeUntil.getTime() > Date.now()
+  );
+}
 
 /* ------------------------------- Hashing ------------------------------- */
 
@@ -147,13 +193,20 @@ export interface MembershipOut {
   paymentAmount: number | null;
   paymentEmail: string;
   paymentCodeSentAt: string | null;
+  // Gimnasio del socio (null en usuarios individuales): su acceso
+  // depende del pago del gym, no de un pago propio de $89.
+  gymId: number | null;
+  gymName: string | null;
 }
 
 export function toMembershipOut(
   m: MembershipRow | null,
   isOwner = false,
+  gym: GymRow | null = null,
 ): MembershipOut {
   const freeForever = isOwner || (m?.freeForever ?? 0) === 1;
+  const gymId = m?.gymId ?? null;
+  const gymName = gym?.name ?? null;
   if (freeForever) {
     return {
       priceMxn: MEMBERSHIP_PRICE_MXN,
@@ -172,6 +225,8 @@ export function toMembershipOut(
       paymentAmount: null,
       paymentEmail: "",
       paymentCodeSentAt: null,
+      gymId,
+      gymName,
     };
   }
   const activeUntil = m?.activeUntil ?? null;
@@ -196,6 +251,8 @@ export function toMembershipOut(
     paymentAmount: m?.paymentAmount ?? null,
     paymentEmail: m?.codeEmail ?? "",
     paymentCodeSentAt: m?.codeSentAt ? m.codeSentAt.toISOString() : null,
+    gymId,
+    gymName,
   };
 }
 
@@ -223,7 +280,24 @@ export async function ensureMembership(accountId: number): Promise<MembershipRow
 export async function membershipOutFor(accountId: number): Promise<MembershipOut> {
   const owner = await isOwnerAccount(accountId);
   const m = await loadMembership(accountId);
-  return toMembershipOut(m, owner);
+  // Socio de gimnasio: su acceso depende del pago del gym. Si el gym
+  // está activo, su acceso llega hasta donde pagó el gym (o hasta su
+  // propio pago, el que sea más largo).
+  const gym = m?.gymId != null ? await loadGymById(m.gymId) : null;
+  if (gym && isGymActive(gym)) {
+    const ownUntil = m?.activeUntil?.getTime() ?? 0;
+    const gymUntil = gym.activeUntil?.getTime() ?? 0;
+    const effective =
+      Math.max(ownUntil, gymUntil) > 0
+        ? new Date(Math.max(ownUntil, gymUntil))
+        : null;
+    return toMembershipOut(
+      m ? { ...m, activeUntil: effective } : null,
+      owner,
+      gym,
+    );
+  }
+  return toMembershipOut(m, owner, gym);
 }
 
 // Activa o extiende la membresía 30 días (desde hoy o desde el
@@ -277,6 +351,11 @@ export interface GuestOut {
   canCreateAccount: boolean;
   hasAccount: boolean;
   paymentCodeSentAt: string | null;
+  // Gimnasio del invitado (null si no es socio de gym): con el gym
+  // activo puede crear su usuario sin pagar los $89 individuales.
+  gymId: number | null;
+  gymName: string | null;
+  gymActive: boolean;
 }
 
 export async function loadAccessByEmail(email: string): Promise<AccessRow | null> {
@@ -305,6 +384,8 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
   const paidActive = row.activeUntil != null && row.activeUntil.getTime() > now;
   const freeForever = row.freeForever === 1;
   const status = row.paymentStatus;
+  const gym = row.gymId != null ? await loadGymById(row.gymId) : null;
+  const gymActive = isGymActive(gym);
   return {
     email: row.email,
     priceMxn: MEMBERSHIP_PRICE_MXN,
@@ -330,9 +411,12 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
     freeForever,
     canCreateAccount:
       row.accountId == null &&
-      (paidActive || freeForever || !(await creatorAccountExists())),
+      (paidActive || freeForever || gymActive || !(await creatorAccountExists())),
     hasAccount: row.accountId != null,
     paymentCodeSentAt: row.payCodeSentAt ? row.payCodeSentAt.toISOString() : null,
+    gymId: row.gymId ?? null,
+    gymName: gym?.name ?? null,
+    gymActive,
   };
 }
 

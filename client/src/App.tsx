@@ -2509,6 +2509,472 @@ function ConnectedNowPanel({ token }: { token: string }) {
   );
 }
 
+/* -------- Paneles del creador: Gimnasios y Usuarios individuales -------- */
+
+// Solo la cuenta del creador («salvador») ve estos paneles: el
+// servidor lo rechaza para cualquier otra cuenta. Dos pestañas:
+// Gimnasios (crear gyms, confirmar su pago, pausar, ver sus socios)
+// y Usuarios individuales (quién pagó y quién no, con su código de
+// usuario). Cada pestaña tiene su botón «Descargar Excel»: el archivo
+// se genera en el momento desde los datos reales del servidor, así
+// que cada usuario nuevo — pague por su cuenta o por su gym — ya sale
+// en la siguiente descarga, sin anotar nada a mano. El código de
+// usuario (USR-00007 / INV-00007) es estable; el código de acceso de
+// 6 dígitos nunca sale en el Excel (vence en 30 minutos y no se
+// guarda en claro).
+
+type GymRow = ApiResponse<typeof api, "listGyms">["gyms"][number];
+type GymMemberRow = GymRow["members"][number];
+type IndividualUserRow = ApiResponse<
+  typeof api,
+  "listIndividualUsers"
+>["users"][number];
+
+function fmtFechaCorta(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("es-MX", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function gymEstado(g: GymRow): "Pagando" | "Pausado" | "Sin pago" {
+  if (g.status === "pausado") return "Pausado";
+  if (g.activeUntil && new Date(g.activeUntil).getTime() > Date.now())
+    return "Pagando";
+  return "Sin pago";
+}
+
+// CSV que Excel abre directo (separador ; y BOM para los acentos).
+function downloadCsv(
+  filename: string,
+  header: string[],
+  rows: (string | number | null)[][],
+) {
+  const esc = (v: string | number | null) => {
+    const s = v == null ? "" : String(v);
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const lines = [
+    header.map(esc).join(";"),
+    ...rows.map((r) => r.map(esc).join(";")),
+  ];
+  const blob = new Blob(["﻿" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function OwnerGymPanels({ token }: { token: string }) {
+  const [tab, setTab] = useState<"gyms" | "individuales">("gyms");
+  const [gyms, setGyms] = useState<GymRow[] | null>(null);
+  const [users, setUsers] = useState<IndividualUserRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [newGymName, setNewGymName] = useState("");
+  const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [references, setReferences] = useState<Record<number, string>>({});
+
+  const refresh = () => {
+    api
+      .listGyms({ token })
+      .then((r) => setGyms(r.gyms))
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : "No se pudo cargar los gimnasios."),
+      );
+    api
+      .listIndividualUsers({ token })
+      .then((r) => setUsers(r.users))
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : "No se pudo cargar los usuarios."),
+      );
+  };
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const downloadGymsCsv = () => {
+    if (!gyms) return;
+    const rows: (string | number | null)[][] = [];
+    for (const g of gyms) {
+      const pago = gymEstado(g) === "Pagando" ? "sí" : "no";
+      if (g.members.length === 0) {
+        rows.push([g.name, g.code, "", "", pago, fmtFechaCorta(g.activeUntil)]);
+      } else {
+        for (const m of g.members) {
+          rows.push([
+            g.name,
+            g.code,
+            m.userCode,
+            m.email,
+            pago,
+            fmtFechaCorta(m.activeUntil),
+          ]);
+        }
+      }
+    }
+    downloadCsv(
+      `gimnasios-${today}.csv`,
+      ["Gimnasio", "Código del gym", "Socio (código de usuario)", "Correo", "Pagó el gym", "Acceso hasta"],
+      rows,
+    );
+  };
+
+  const downloadUsersCsv = () => {
+    if (!users) return;
+    downloadCsv(
+      `usuarios-individuales-${today}.csv`,
+      ["Código de usuario", "Usuario", "Correo", "Pagó", "Acceso hasta", "Fecha de registro"],
+      users.map((u) => [
+        u.userCode,
+        u.username,
+        u.email,
+        u.pago,
+        fmtFechaCorta(u.activeUntil),
+        fmtFechaCorta(u.createdAt),
+      ]),
+    );
+  };
+
+  const createGym = async (e: FormEvent) => {
+    e.preventDefault();
+    if (newGymName.trim().length < 2) {
+      setError("Escribe el nombre del gimnasio.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy("create");
+    try {
+      const res = await api.createGym({ token, name: newGymName.trim() });
+      setNotice(
+        `Gimnasio creado: ${res.gym.name}. Su código es ${res.gym.code}: pásaselo al gym para que sus socios entren.`,
+      );
+      setNewGymName("");
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo crear el gimnasio.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmPayment = async (g: GymRow) => {
+    const amount = Number(amounts[g.id] ?? "1990");
+    if (!Number.isFinite(amount) || amount < 1) {
+      setError("Escribe el monto que pagó el gimnasio.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(`pay-${g.id}`);
+    try {
+      const res = await api.confirmGymPayment({
+        token,
+        gymId: g.id,
+        amount,
+        reference: references[g.id] ?? "",
+        method: "transferencia",
+      });
+      setNotice(
+        `Pago de ${g.name} confirmado: acceso hasta el ${fmtFechaCorta(res.activeUntil)}.`,
+      );
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo confirmar el pago.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleStatus = async (g: GymRow) => {
+    const next = g.status === "pausado" ? "activo" : "pausado";
+    setError(null);
+    setNotice(null);
+    setBusy(`status-${g.id}`);
+    try {
+      await api.setGymStatus({ token, gymId: g.id, status: next });
+      setNotice(
+        next === "pausado"
+          ? `${g.name} pausado: sus socios ya no pueden entrar.`
+          : `${g.name} reactivado: sus socios vuelven a entrar.`,
+      );
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cambiar el estado.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const regenCode = async (g: GymRow) => {
+    setError(null);
+    setNotice(null);
+    setBusy(`code-${g.id}`);
+    try {
+      const res = await api.regenerateGymCode({ token, gymId: g.id });
+      setNotice(`Nuevo código de ${g.name}: ${res.code}. El código anterior ya no funciona.`);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo generar el código.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const tabBtn =
+    "font-display rounded-lg px-4 py-2 text-lg font-bold tracking-wide uppercase";
+  return (
+    <section
+      aria-label="Gimnasios y usuarios individuales"
+      className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Gimnasios y usuarios
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Solo tú ves estos paneles, desde tu cuenta de creador. El Excel se
+        genera con los datos de ahorita: cada usuario nuevo ya sale en la
+        siguiente descarga, sin anotar nada a mano.
+      </p>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("gyms")}
+          className={`${tabBtn} ${tab === "gyms" ? "bg-[var(--accent)] text-[#16181d]" : "bg-[var(--surface-alt)]"}`}
+        >
+          Gimnasios
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("individuales")}
+          className={`${tabBtn} ${tab === "individuales" ? "bg-[var(--accent)] text-[#16181d]" : "bg-[var(--surface-alt)]"}`}
+        >
+          Usuarios individuales
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] px-3 py-2 font-semibold">
+          {notice}
+        </p>
+      )}
+
+      {tab === "gyms" ? (
+        <div className="mt-4">
+          <form onSubmit={createGym} className="flex flex-wrap items-end gap-2">
+            <div className="min-w-52 flex-1">
+              <Field label="Nombre del gimnasio nuevo">
+                <input
+                  className={inputCls}
+                  value={newGymName}
+                  onChange={(e) => setNewGymName(e.target.value)}
+                  placeholder="Ejemplo: Iron Gym Cancún"
+                />
+              </Field>
+            </div>
+            <button
+              type="submit"
+              disabled={busy === "create"}
+              className="font-display rounded-lg bg-[var(--accent)] px-4 py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+            >
+              {busy === "create" ? "Creando…" : "Crear gimnasio"}
+            </button>
+            <button
+              type="button"
+              onClick={downloadGymsCsv}
+              disabled={!gyms}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+            >
+              Descargar Excel
+            </button>
+          </form>
+          {!gyms ? (
+            <p className="mt-4 font-semibold">Cargando gimnasios…</p>
+          ) : gyms.length === 0 ? (
+            <p className="mt-4 font-semibold">
+              Todavía no hay gimnasios. Crea el primero y pásale su código
+              para que sus socios entren.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {gyms.map((g) => (
+                <li
+                  key={g.id}
+                  className="rounded-lg bg-[var(--surface-alt)] px-3 py-3"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    <p className="font-display text-xl leading-none font-bold">
+                      {g.name}
+                    </p>
+                    <p className="text-sm font-semibold">
+                      Código: <strong>{g.code}</strong>
+                    </p>
+                    <p className="text-sm font-semibold">
+                      Estado: <strong>{gymEstado(g)}</strong>
+                    </p>
+                    <p className="text-sm">
+                      {g.memberCount} {g.memberCount === 1 ? "socio" : "socios"} · desde{" "}
+                      {fmtFechaCorta(g.createdAt)}
+                      {g.activeUntil
+                        ? ` · acceso hasta ${fmtFechaCorta(g.activeUntil)}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <div className="w-28">
+                      <Field label="Monto pagado ($)">
+                        <input
+                          className={inputCls}
+                          inputMode="numeric"
+                          value={amounts[g.id] ?? "1990"}
+                          onChange={(e) =>
+                            setAmounts((prev) => ({ ...prev, [g.id]: e.target.value }))
+                          }
+                        />
+                      </Field>
+                    </div>
+                    <div className="min-w-40 flex-1">
+                      <Field label="Referencia (opcional)">
+                        <input
+                          className={inputCls}
+                          value={references[g.id] ?? ""}
+                          onChange={(e) =>
+                            setReferences((prev) => ({ ...prev, [g.id]: e.target.value }))
+                          }
+                          placeholder="Lo que viste en tu banco"
+                        />
+                      </Field>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy === `pay-${g.id}`}
+                      onClick={() => void confirmPayment(g)}
+                      className="font-display rounded-lg bg-[var(--accent)] px-3 py-2 text-base font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                    >
+                      {busy === `pay-${g.id}` ? "Confirmando…" : "Confirmar pago"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === `status-${g.id}`}
+                      onClick={() => void toggleStatus(g)}
+                      className="font-display rounded-lg bg-[var(--surface)] px-3 py-2 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+                    >
+                      {g.status === "pausado" ? "Reanudar" : "Pausar"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === `code-${g.id}`}
+                      onClick={() => void regenCode(g)}
+                      className="font-display rounded-lg bg-[var(--surface)] px-3 py-2 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+                    >
+                      Nuevo código
+                    </button>
+                  </div>
+                  {g.members.length > 0 && (
+                    <table className="mt-3 w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-[var(--dim)]">
+                          <th className="py-1 pr-2">Código</th>
+                          <th className="py-1 pr-2">Usuario</th>
+                          <th className="py-1 pr-2">Correo</th>
+                          <th className="py-1">Acceso hasta</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {g.members.map((m: GymMemberRow) => (
+                          <tr key={m.userCode} className="border-t border-[var(--border)]">
+                            <td className="py-1 pr-2 font-semibold">{m.userCode}</td>
+                            <td className="py-1 pr-2">{m.username}</td>
+                            <td className="py-1 pr-2">{m.email}</td>
+                            <td className="py-1">{fmtFechaCorta(m.activeUntil)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <div className="mt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-[var(--dim)]">
+              Usuarios que pagan por su cuenta (los socios de gym están en la
+              pestaña de Gimnasios).
+            </p>
+            <button
+              type="button"
+              onClick={downloadUsersCsv}
+              disabled={!users}
+              className="font-display ml-auto rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+            >
+              Descargar Excel
+            </button>
+          </div>
+          {!users ? (
+            <p className="mt-4 font-semibold">Cargando usuarios…</p>
+          ) : users.length === 0 ? (
+            <p className="mt-4 font-semibold">Todavía no hay usuarios individuales.</p>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[var(--dim)]">
+                    <th className="py-1 pr-2">Código</th>
+                    <th className="py-1 pr-2">Usuario</th>
+                    <th className="py-1 pr-2">Correo</th>
+                    <th className="py-1 pr-2">Pagó</th>
+                    <th className="py-1 pr-2">Acceso hasta</th>
+                    <th className="py-1">Registro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.userCode} className="border-t border-[var(--border)]">
+                      <td className="py-1 pr-2 font-semibold">{u.userCode}</td>
+                      <td className="py-1 pr-2">
+                        {u.username || "—"}
+                        {u.kind === "invitado" ? " (invitado)" : ""}
+                      </td>
+                      <td className="py-1 pr-2">{u.email}</td>
+                      <td className="py-1 pr-2 font-semibold">
+                        {u.pago === "pagado"
+                          ? "Sí"
+                          : u.pago === "gratis"
+                            ? "Gratis"
+                            : "No"}
+                      </td>
+                      <td className="py-1 pr-2">{fmtFechaCorta(u.activeUntil)}</td>
+                      <td className="py-1">{fmtFechaCorta(u.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ------------- Pagos por depósito / transferencia (creador) ------------- */
 
 type PendingDepositPayment = ApiResponse<
@@ -4622,6 +5088,84 @@ function CreateAccountForm({
   );
 }
 
+// Entrar con el código del gimnasio: el socio no paga los $89, su
+// acceso depende del pago del gym. Al ligar el código, el panel de
+// arriba cambia solo para crear su usuario.
+function JoinGymForm({
+  guestSession,
+  onGuest,
+}: {
+  guestSession: GuestSession;
+  onGuest: (g: GuestState) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const online = useOnlineStatus();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (code.trim() === "") {
+      setError("Escribe el código de tu gimnasio.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.joinGym({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+        gymCode: code.trim(),
+      });
+      onGuest(res.guest as unknown as GuestState);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo ligar tu código de gimnasio. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 border-t border-[var(--border)] pt-4">
+      <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+        ¿Eres socio de un gimnasio?
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Si tu gimnasio ya paga la app, escribe su código y entras sin
+        pagar los $89. El código te lo da tu gimnasio.
+      </p>
+      <form onSubmit={submit} className="mt-3 space-y-3">
+        <Field label="Código del gimnasio" hint="Empieza con GYM-, por ejemplo: GYM-AB12CD.">
+          <input
+            className={inputCls}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="GYM-XXXXXX"
+            autoCapitalize="characters"
+            autoComplete="off"
+          />
+        </Field>
+        {error && (
+          <p role="alert" className="font-semibold text-[var(--accent-2)]">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy || !online}
+          className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {busy ? "Ligando…" : "Entrar con el código de mi gimnasio"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 // La raíz del acceso por correo: con la prueba activa (o el periodo
 // pagado vigente) la persona usa la app completa con sus datos
 // guardados bajo su correo, con el panel de su acceso arriba (pagar y,
@@ -4914,6 +5458,7 @@ function GuestRoot({
                   : "Estás sin internet y todavía no hay datos de tu acceso guardados en este dispositivo: conéctate para continuar."}
               </p>
             )}
+            <JoinGymForm guestSession={guestSession} onGuest={handleGuest} />
           </>
         )}
       </div>
@@ -5367,6 +5912,7 @@ function AccountApp({
       )}
       {membership.isOwner && <OwnerFreePanel token={session.token} />}
       {membership.isOwner && <OwnerStatsPanel token={session.token} />}
+      {membership.isOwner && <OwnerGymPanels token={session.token} />}
       {membership.isOwner && <ConnectedNowPanel token={session.token} />}
       {membership.isOwner && (
         <OwnerDepositPaymentsPanel token={session.token} />
@@ -5377,7 +5923,8 @@ function AccountApp({
         const daysLeft =
           membership.activeUntil &&
           !membership.freeForever &&
-          !membership.isOwner
+          !membership.isOwner &&
+          membership.gymId == null
             ? Math.ceil(
                 (new Date(membership.activeUntil).getTime() - Date.now()) /
                   86400000,

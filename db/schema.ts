@@ -45,6 +45,9 @@ export const sessions = pgTable("sessions", {
 export const memberships = pgTable("memberships", {
   id: serial("id").primaryKey(),
   accountId: integer("account_id").notNull().unique(),
+  // Gimnasio al que pertenece el socio (migración 0007): null en
+  // usuarios individuales. Su acceso depende del pago del gym.
+  gymId: integer("gym_id"),
   paymentStatus: text("payment_status").notNull().default(""),
   paymentMethod: text("payment_method").notNull().default(""),
   paymentReference: text("payment_reference").notNull().default(""),
@@ -95,6 +98,9 @@ export const accessCodes = pgTable("access_codes", {
   payCodeSentAt: timestamp("pay_code_sent_at", { withTimezone: true }),
   freeForever: integer("free_forever").notNull().default(0),
   accountId: integer("account_id"),
+  // Gimnasio al que pertenece el invitado (migración 0007): pasa a
+  // la membresía al crear su usuario.
+  gymId: integer("gym_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -230,6 +236,29 @@ export const bankNotifications = pgTable("bank_notifications", {
   raw: text("raw").notNull().default(""),
   matchedKind: text("matched_kind").notNull().default(""), // "" | "member" | "guest"
   matchedKey: text("matched_key").notNull().default(""),
+});
+
+// Tabla NUEVA del standalone: gimnasios (migración 0007). Un gym
+// paga una cuota fija al mes y sus socios entran con su código, sin
+// pagar los $89 individuales. El creador confirma el pago (30 días)
+// y puede pausar el gym: al pausar, sus socios pierden el acceso.
+export const gyms = pgTable("gyms", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  code: text("code").notNull().unique(),
+  status: text("status").notNull().default("activo"), // activo | pausado
+  paymentStatus: text("payment_status").notNull().default(""),
+  paymentMethod: text("payment_method").notNull().default(""),
+  paymentReference: text("payment_reference").notNull().default(""),
+  paymentDetail: text("payment_detail").notNull().default(""),
+  paymentAmount: integer("payment_amount"),
+  activeUntil: timestamp("active_until", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 // Tabla NUEVA del standalone: confirmaciones de pago por depósito /

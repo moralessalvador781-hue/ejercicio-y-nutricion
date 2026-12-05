@@ -360,6 +360,10 @@ export interface GuestState {
   canCreateAccount: boolean;
   hasAccount: boolean;
   paymentCodeSentAt: string | null;
+  // Gimnasio del invitado (solo cuando entró con código de gym).
+  gymId?: number | null;
+  gymName?: string | null;
+  gymActive?: boolean;
 }
 
 const GUEST_SESSION_KEY = "ejercicio-y-nutricion:invitado:v1";
