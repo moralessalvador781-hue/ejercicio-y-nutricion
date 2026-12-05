@@ -127,6 +127,9 @@ export const profiles = pgTable("profiles", {
   dislikes: text("dislikes"), // texto libre: alimentos que no come
   budget: text("budget"), // economico | normal | sin_limite
   mealsPerDay: integer("meals_per_day"), // 3 | 4 | 5
+  // ¿Cada cuándo se ajusta su dieta? (migración 0006) semanal es lo
+  // de siempre; mensual la ajusta una vez al mes con su progreso.
+  dietCycle: text("diet_cycle"), // semanal | mensual
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

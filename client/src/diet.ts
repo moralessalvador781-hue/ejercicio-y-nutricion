@@ -54,7 +54,120 @@
 // carbohidratos son el resto de las calorías con esa proteína real,
 // para que los macros del resumen sumen las calorías del día.
 
-import type { LocalProfile, Metrics } from "./offline";
+import type {
+  DietAdjustment,
+  LocalProfile,
+  Metrics,
+} from "./offline";
+
+// ¿Cada cuándo se ajusta la dieta? Semanal es lo de siempre; mensual
+// la ajusta una sola vez al mes con el progreso registrado. Sin valor
+// guardado = semanal.
+export type DietCycle = "semanal" | "mensual";
+
+export function getDietCycle(profile: LocalProfile): DietCycle {
+  return profile.dietCycle === "mensual" ? "mensual" : "semanal";
+}
+
+// Hoy en fecha local YYYY-MM-DD, como se guardan las fechas en la app.
+export function todayISO(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// Suma meses de calendario con tope de día (31 ene + 1 mes = 28 feb).
+export function addMonthsISO(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const target = new Date(y, m - 1 + months, 1);
+  const lastDay = new Date(
+    target.getFullYear(),
+    target.getMonth() + 1,
+    0,
+  ).getDate();
+  const day = Math.min(d, lastDay);
+  return todayISO(new Date(target.getFullYear(), target.getMonth(), day));
+}
+
+// Fecha corta en español: "5 dic 2026".
+export function formatFechaCorta(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return d.toLocaleDateString("es-MX", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export interface MonthlyDietStatus {
+  cycle: DietCycle;
+  // Fecha del último ajuste mensual (null si aún no hay ninguno).
+  lastDate: string | null;
+  // Fecha en que toca el próximo ajuste (null si aún no hay ninguno).
+  nextDate: string | null;
+  // Ya pasó el mes: toca actualizar la dieta.
+  due: boolean;
+  // Peso con el que está armada la dieta actual (en semanal, el del perfil).
+  basisWeightKg: number;
+  lastAdjustment: DietAdjustment | null;
+}
+
+// Estado del ajuste mensual: cuándo fue el último, cuándo toca el
+// siguiente y con qué peso está armada la dieta hoy.
+export function monthlyDietStatus(
+  profile: LocalProfile,
+  adjustments: DietAdjustment[],
+  today: string,
+): MonthlyDietStatus {
+  const cycle = getDietCycle(profile);
+  if (cycle === "semanal") {
+    return {
+      cycle,
+      lastDate: null,
+      nextDate: null,
+      due: false,
+      basisWeightKg: profile.weightKg,
+      lastAdjustment: null,
+    };
+  }
+  const last =
+    adjustments.length > 0
+      ? adjustments[adjustments.length - 1]!
+      : null;
+  if (!last) {
+    return {
+      cycle,
+      lastDate: null,
+      nextDate: null,
+      due: false,
+      basisWeightKg: profile.weightKg,
+      lastAdjustment: null,
+    };
+  }
+  const nextDate = addMonthsISO(last.date, 1);
+  return {
+    cycle,
+    lastDate: last.date,
+    nextDate,
+    due: today >= nextDate,
+    basisWeightKg: last.weightKg,
+    lastAdjustment: last,
+  };
+}
+
+// Resumen corto de un ajuste: kilos y calorías que cambiaron.
+export function monthlyAdjustmentChange(a: DietAdjustment): {
+  weightDeltaKg: number;
+  caloriesDelta: number;
+  proteinDeltaG: number;
+} {
+  return {
+    weightDeltaKg: Math.round((a.weightKg - a.prevWeightKg) * 10) / 10,
+    caloriesDelta: a.calories - a.prevCalories,
+    proteinDeltaG: a.proteinG - a.prevProteinG,
+  };
+}
 
 export interface DietMeal {
   name: string;
@@ -1025,7 +1138,9 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     profile.goal === "bajar_grasa" || profile.goal === "diabetes"
       ? "Evita las calorías líquidas: refresco, jugos y aguas azucaradas suman sin saciar. Agua simple es la base."
       : "Si te cuesta llegar a tus calorías, agrega una colación más o suma aguacate, aceite de oliva o frutos secos a las comidas.",
-    "Pésate una vez por semana, el mismo día y a la misma hora, y actualiza tu evaluación: la dieta se recalcula sola con tus datos nuevos.",
+    getDietCycle(profile) === "mensual"
+      ? "Pésate una vez al mes, el mismo día y a la misma hora, y cuando te toque en Mi dieta actualiza tu dieta: se recalcula con tus datos nuevos."
+      : "Pésate una vez por semana, el mismo día y a la misma hora, y actualiza tu evaluación: la dieta se recalcula sola con tus datos nuevos.",
     "Cocina con poca grasa añadida (a la plancha, al horno, cocido) y mide el aceite: una cucharada tiene unas 120 kcal.",
     ...(profile.budget === "economico"
       ? [

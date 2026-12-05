@@ -1530,6 +1530,7 @@ export const actions: Record<string, Handler> = {
         dislikes: profile.dislikes ?? null,
         budget: profile.budget ?? "normal",
         mealsPerDay: profile.mealsPerDay ?? 5,
+        dietCycle: profile.dietCycle ?? "semanal",
         updatedAt: profile.updatedAt.toISOString(),
       },
       metrics: computeMetrics({
@@ -1796,6 +1797,9 @@ export const actions: Record<string, Handler> = {
       dislikes: z.string().trim().max(200).nullable().optional(),
       budget: z.enum(["economico", "normal", "sin_limite"]).nullable().optional(),
       mealsPerDay: z.number().int().min(3).max(5).nullable().optional(),
+      // Ajuste de dieta: semanal (lo de siempre) o mensual. Opcional:
+      // los clientes viejos no lo mandan y el insert usa "semanal".
+      dietCycle: z.enum(["semanal", "mensual"]).optional(),
       updatedAt: z.string(),
     });
     const checked = z
@@ -1863,6 +1867,7 @@ export const actions: Record<string, Handler> = {
           dislikes: s.profile.dislikes ?? null,
           budget: s.profile.budget ?? "normal",
           mealsPerDay: s.profile.mealsPerDay ?? 5,
+          dietCycle: s.profile.dietCycle ?? "semanal",
           updatedAt: Number.isNaN(updated.getTime()) ? new Date() : updated,
         })
         .returning({ id: schema.profiles.id });

@@ -1,0 +1,11 @@
+-- Ejercicio y Nutrición — migración 0006: ajuste de dieta mensual.
+-- La preferencia "¿cada cuándo se ajusta tu dieta?" (semanal o
+-- mensual) vive en el perfil para que viaje entre dispositivos con
+-- el espejo del servidor. Los perfiles viejos quedan en 'semanal',
+-- que es lo de siempre: nada cambia para quien ya usa la app.
+-- Aplicar ANTES de desplegar el código que usa esta columna
+-- (npm run db:migrate o el Data API): sin la columna, el espejo
+-- del servidor falla al insertar el perfil.
+-- Idempotente: ADD COLUMN IF NOT EXISTS.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS diet_cycle text NOT NULL DEFAULT 'semanal';
+--> statement-breakpoint

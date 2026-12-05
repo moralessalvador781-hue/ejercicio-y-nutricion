@@ -46,7 +46,25 @@ export interface LocalProfile {
   dislikes?: string | null;
   budget?: "economico" | "normal" | "sin_limite";
   mealsPerDay?: number;
+  // ¿Cada cuándo se ajusta su dieta? Semanal es lo de siempre (cada
+  // vez que actualiza su evaluación); mensual la ajusta una sola vez
+  // al mes con su progreso. Sin valor = semanal, para no cambiarle
+  // nada a quien ya usa la app.
+  dietCycle?: "semanal" | "mensual";
   updatedAt: string;
+}
+
+// Un ajuste mensual de dieta: con qué peso y calorías quedó la dieta
+// ese mes, y con cuáles estaba antes, para mostrar qué cambió.
+export interface DietAdjustment {
+  id: number;
+  date: string; // YYYY-MM-DD local
+  weightKg: number;
+  prevWeightKg: number;
+  calories: number;
+  prevCalories: number;
+  proteinG: number;
+  prevProteinG: number;
 }
 
 export interface LocalEvaluation {
@@ -72,6 +90,9 @@ export interface LocalState {
   profile: LocalProfile | null;
   evaluations: LocalEvaluation[];
   workoutLogs: LocalWorkoutLog[];
+  // Historial de ajustes mensuales de dieta (solo modo mensual; los
+  // últimos 12). Los perfiles viejos no lo tienen: se trata como [].
+  dietAdjustments: DietAdjustment[];
   seq: number;
 }
 
@@ -203,16 +224,27 @@ const EMPTY_STATE: LocalState = {
   profile: null,
   evaluations: [],
   workoutLogs: [],
+  dietAdjustments: [],
   seq: 1,
 };
 
 function parseState(raw: string): LocalState | null {
   try {
     const parsed = JSON.parse(raw) as Partial<LocalState>;
+    const dietAdjustments = Array.isArray(parsed.dietAdjustments)
+      ? parsed.dietAdjustments.filter(
+          (a): a is DietAdjustment =>
+            !!a &&
+            typeof a.date === "string" &&
+            typeof a.weightKg === "number" &&
+            typeof a.calories === "number",
+        )
+      : [];
     return {
       profile: parsed.profile ?? null,
       evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
       workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
+      dietAdjustments,
       seq: typeof parsed.seq === "number" && parsed.seq > 0 ? parsed.seq : 1,
     };
   } catch {
@@ -461,6 +493,9 @@ export function applySaveProfile(prev: LocalState, args: SaveProfileArgs): Local
     dislikes: args.dislikes,
     budget: args.budget,
     mealsPerDay: args.mealsPerDay,
+    // La preferencia de ajuste de dieta no se toca al guardar la
+    // evaluación: sigue semanal o mensual como la dejó la persona.
+    dietCycle: existing?.dietCycle,
     updatedAt: new Date().toISOString(),
   };
   const measurementsChanged =
@@ -488,7 +523,13 @@ export function applySaveProfile(prev: LocalState, args: SaveProfileArgs): Local
       },
     ];
   }
-  return { profile, evaluations, workoutLogs: prev.workoutLogs, seq };
+  return {
+    profile,
+    evaluations,
+    workoutLogs: prev.workoutLogs,
+    dietAdjustments: prev.dietAdjustments ?? [],
+    seq,
+  };
 }
 
 export function applyToggleWorkout(
@@ -520,7 +561,91 @@ export function applyDeleteEvaluation(prev: LocalState, id: number): LocalState 
 }
 
 export function applyDeleteProfile(prev: LocalState): LocalState {
-  return { ...prev, profile: null, evaluations: [], workoutLogs: [] };
+  return {
+    ...prev,
+    profile: null,
+    evaluations: [],
+    workoutLogs: [],
+    dietAdjustments: [],
+  };
+}
+
+// Cambia la frecuencia de ajuste de la dieta (semanal o mensual). Al
+// pasar a mensual se guarda una base: la dieta de hoy queda como el
+// último ajuste, y el próximo toca un mes después.
+export function applySetDietCycle(
+  prev: LocalState,
+  args: { cycle: "semanal" | "mensual"; today: string },
+): LocalState {
+  if (!prev.profile) return prev;
+  const profile: LocalProfile = {
+    ...prev.profile,
+    dietCycle: args.cycle,
+    updatedAt: new Date().toISOString(),
+  };
+  let dietAdjustments = prev.dietAdjustments ?? [];
+  let seq = prev.seq;
+  if (args.cycle === "mensual" && dietAdjustments.length === 0) {
+    const m = computeMetrics(profile);
+    dietAdjustments = [
+      {
+        id: seq++,
+        date: args.today,
+        weightKg: profile.weightKg,
+        prevWeightKg: profile.weightKg,
+        calories: m.targetCalories,
+        prevCalories: m.targetCalories,
+        proteinG: m.proteinG,
+        prevProteinG: m.proteinG,
+      },
+    ];
+  }
+  return { ...prev, profile, dietAdjustments, seq };
+}
+
+// Ajuste mensual de dieta: toma el peso más reciente registrado en
+// las evaluaciones (o el del perfil si aún no hay), recalcula la
+// dieta con ese peso y guarda el ajuste con el antes y el después,
+// para mostrar qué cambió. No toca las fórmulas de calorías ni de
+// proteína: solo usa el peso nuevo.
+export function applyMonthlyDietAdjustment(
+  prev: LocalState,
+  args: { today: string },
+): LocalState {
+  if (!prev.profile) return prev;
+  const evaluations = [...(prev.evaluations ?? [])].sort((a, b) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
+  );
+  const latest = evaluations[evaluations.length - 1];
+  const latestWeightKg = latest ? latest.weightKg : prev.profile.weightKg;
+  const prevMetrics = computeMetrics(prev.profile);
+  const nextMetrics = computeMetrics({
+    ...prev.profile,
+    weightKg: latestWeightKg,
+  });
+  const adjustments = prev.dietAdjustments ?? [];
+  const last = adjustments[adjustments.length - 1];
+  const entry: DietAdjustment = {
+    id: prev.seq,
+    date: args.today,
+    weightKg: latestWeightKg,
+    prevWeightKg: last ? last.weightKg : prev.profile.weightKg,
+    calories: nextMetrics.targetCalories,
+    prevCalories: last ? last.calories : prevMetrics.targetCalories,
+    proteinG: nextMetrics.proteinG,
+    prevProteinG: last ? last.proteinG : prevMetrics.proteinG,
+  };
+  const profile: LocalProfile = {
+    ...prev.profile,
+    weightKg: latestWeightKg,
+    updatedAt: new Date().toISOString(),
+  };
+  return {
+    ...prev,
+    profile,
+    dietAdjustments: [...adjustments, entry].slice(-12),
+    seq: prev.seq + 1,
+  };
 }
 
 /* ------------------------------ Conectividad ------------------------------ */

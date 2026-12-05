@@ -6,6 +6,12 @@
 import { useState } from "react";
 import type { DietMeal, FoodGroup } from "./diet";
 import {
+  formatFechaCorta,
+  monthlyAdjustmentChange,
+  type DietCycle,
+} from "./diet";
+import type { DietAdjustment } from "./offline";
+import {
   DIET_COVER,
   groupPhoto,
   mealHeroPhoto,
@@ -208,6 +214,122 @@ export function DietCover({
         </p>
       </div>
     </div>
+  );
+}
+
+// ¿Cada cuándo se ajusta tu dieta? Semanal (lo de siempre) o mensual
+// (una sola vez al mes, con tu progreso). En mensual muestra cuándo
+// fue el último ajuste, cuándo toca el siguiente y el botón para
+// actualizar cuando ya pasó el mes, con el resumen de qué cambió.
+export function DietCyclePanel({
+  cycle,
+  lastDate,
+  nextDate,
+  due,
+  latestWeightKg,
+  lastAdjustment,
+  onSetCycle,
+  onUpdate,
+}: {
+  cycle: DietCycle;
+  lastDate: string | null;
+  nextDate: string | null;
+  due: boolean;
+  latestWeightKg: number;
+  lastAdjustment: DietAdjustment | null;
+  onSetCycle: (cycle: DietCycle) => void;
+  onUpdate: () => void;
+}) {
+  const change = lastAdjustment
+    ? monthlyAdjustmentChange(lastAdjustment)
+    : null;
+  const showChange =
+    change != null &&
+    (change.weightDeltaKg !== 0 || change.caloriesDelta !== 0);
+  return (
+    <section
+      aria-label="Ajuste de tu dieta"
+      className="rounded-xl bg-[var(--surface)] p-4 shadow-sm"
+    >
+      <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        ¿Cada cuándo se ajusta tu dieta?
+      </h3>
+      <div className="mt-3 flex gap-2">
+        {(["semanal", "mensual"] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={cycle === c}
+            onClick={() => onSetCycle(c)}
+            className={
+              "rounded-lg px-4 py-2 font-semibold " +
+              (cycle === c
+                ? "bg-[var(--accent)] text-[#16181d]"
+                : "bg-[var(--surface-alt)]")
+            }
+          >
+            {c === "semanal" ? "Cada semana" : "Cada mes"}
+          </button>
+        ))}
+      </div>
+      {cycle === "semanal" ? (
+        <p className="mt-3 max-w-prose text-[var(--dim)]">
+          Tu dieta se recalcula cada vez que actualizas tu evaluación con
+          tu peso nuevo.
+        </p>
+      ) : (
+        <div className="mt-3 space-y-2">
+          {lastDate ? (
+            <p>
+              Último ajuste: <strong>{formatFechaCorta(lastDate)}</strong>
+              {nextDate ? (
+                <>
+                  {" · "}Próximo ajuste:{" "}
+                  <strong>{formatFechaCorta(nextDate)}</strong>
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p>Tu dieta está al día con tus datos actuales.</p>
+          )}
+          {showChange && lastAdjustment ? (
+            <p>
+              Último cambio:{" "}
+              <strong>
+                {change.weightDeltaKg > 0 ? "+" : ""}
+                {change.weightDeltaKg} kg
+              </strong>
+              {change.caloriesDelta !== 0 ? (
+                <>
+                  {" · "}ahora{" "}
+                  <strong>{lastAdjustment.calories} kcal</strong> al día
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {due ? (
+            <div className="space-y-2">
+              <p className="max-w-prose text-[var(--dim)]">
+                Ya pasó un mes. Tu peso más reciente registrado:{" "}
+                <strong>{latestWeightKg} kg</strong>.
+              </p>
+              <button
+                type="button"
+                onClick={onUpdate}
+                className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+              >
+                Actualizar mi dieta con mi progreso de este mes
+              </button>
+            </div>
+          ) : nextDate ? (
+            <p className="max-w-prose text-[var(--dim)]">
+              Tu dieta se actualiza el {formatFechaCorta(nextDate)} con tu
+              progreso de este mes.
+            </p>
+          ) : null}
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -14,7 +14,9 @@ import { api, type ApiResponse } from "./api";
 import {
   applyDeleteEvaluation,
   applyDeleteProfile,
+  applyMonthlyDietAdjustment,
   applySaveProfile,
+  applySetDietCycle,
   applyToggleWorkout,
   computeMetrics,
   guestStateKey,
@@ -28,6 +30,7 @@ import {
   persistLocalState,
   persistSession,
   useOnlineStatus,
+  type DietAdjustment,
   type GuestSession,
   type GuestState,
   type LocalProfile,
@@ -85,9 +88,16 @@ type AppTheme,
 type Lang,
 } from "./i18n";
 import { GOAL_GUIDES, GOAL_ORDER } from "./goals";
-import { buildDiet } from "./diet";
+import {
+  buildDiet,
+  getDietCycle,
+  monthlyDietStatus,
+  todayISO,
+  type DietCycle,
+} from "./diet";
 import {
   DietCover,
+  DietCyclePanel,
   KeysStrip,
   MealCard,
   MotivationalFooter,
@@ -116,6 +126,10 @@ function remoteToLocal(remote: RemoteState): LocalState {
     profile: remote.profile,
     evaluations: remote.evaluations,
     workoutLogs: remote.workoutLogs,
+    // El espejo del servidor no guarda el historial de ajustes
+    // mensuales: en otro dispositivo empieza vacío y la base se toma
+    // de la evaluación actual.
+    dietAdjustments: [],
     seq: maxId + 1,
   };
 }
@@ -5254,6 +5268,10 @@ function AccountApp({
   }) => update((prev) => applyToggleWorkout(prev, args));
   const handleDeleteEvaluation = (id: number) =>
     update((prev) => applyDeleteEvaluation(prev, id));
+  const handleSetDietCycle = (cycle: DietCycle) =>
+    update((prev) => applySetDietCycle(prev, { cycle, today: todayISO() }));
+  const handleMonthlyDietUpdate = () =>
+    update((prev) => applyMonthlyDietAdjustment(prev, { today: todayISO() }));
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "hoy", label: uiText(lang, "hoy") },
@@ -5464,6 +5482,10 @@ function AccountApp({
         <DietaView
           profile={profile}
           metrics={metrics}
+          evaluations={local.evaluations}
+          dietAdjustments={local.dietAdjustments ?? []}
+          onSetDietCycle={handleSetDietCycle}
+          onMonthlyDietUpdate={handleMonthlyDietUpdate}
           goEval={() => setTab("evaluacion")}
         />
       )}
@@ -6029,15 +6051,25 @@ function RoutineDayBlock({ day, isToday }: { day: RoutineDay; isToday: boolean }
 /* --------------------------------- Dieta --------------------------------- */
 
 // La dieta se genera con los datos de la evaluación: el IMC y su categoría,
-// las calorías según la meta y la proteína diaria. Se recalcula sola cada
-// vez que la persona actualiza su evaluación.
+// las calorías según la meta y la proteína diaria. En modo semanal se
+// recalcula sola cada vez que la persona actualiza su evaluación; en
+// modo mensual se ajusta una sola vez al mes con su progreso, con el
+// peso del último ajuste mensual.
 function DietaView({
   profile,
   metrics,
+  evaluations,
+  dietAdjustments,
+  onSetDietCycle,
+  onMonthlyDietUpdate,
   goEval,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
+  evaluations: LocalState["evaluations"];
+  dietAdjustments: DietAdjustment[];
+  onSetDietCycle: (cycle: DietCycle) => void;
+  onMonthlyDietUpdate: () => void;
   goEval: () => void;
 }) {
   if (!profile || !metrics) {
@@ -6059,17 +6091,49 @@ function DietaView({
       </div>
     );
   }
-  const diet = buildDiet(profile, metrics);
+  const cycle = getDietCycle(profile);
+  const status = monthlyDietStatus(profile, dietAdjustments, todayISO());
+  // En mensual, la dieta se arma con el peso del último ajuste; en
+  // semanal, con el peso actual del perfil. El PDF usa estos mismos
+  // datos, así que refleja la dieta que se ve en pantalla.
+  const effectiveProfile =
+    cycle === "mensual"
+      ? { ...profile, weightKg: status.basisWeightKg }
+      : profile;
+  const effectiveMetrics =
+    cycle === "mensual" ? computeMetrics(effectiveProfile) : metrics;
+  const diet = buildDiet(effectiveProfile, effectiveMetrics);
+  const latestEval =
+    evaluations.length > 0
+      ? [...evaluations].sort((a, b) =>
+          a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
+        )[evaluations.length - 1]
+      : undefined;
+  const latestWeightKg = latestEval ? latestEval.weightKg : profile.weightKg;
   return (
     <div className="space-y-8 pt-2">
       <DietCover
         goalLabel={GOAL_LABELS[profile.goal]}
-        intro={`IMC ${metrics.bmi} (${BMI_LABELS[metrics.bmiCategory].toLowerCase()}), ${metrics.targetCalories} kcal al día. Si actualizas tu peso o tu meta en la evaluación, la dieta se recalcula sola.`}
+        intro={
+          cycle === "mensual"
+            ? `IMC ${effectiveMetrics.bmi} (${BMI_LABELS[effectiveMetrics.bmiCategory].toLowerCase()}), ${effectiveMetrics.targetCalories} kcal al día. Tu dieta se ajusta una vez al mes con tu progreso.`
+            : `IMC ${metrics.bmi} (${BMI_LABELS[metrics.bmiCategory].toLowerCase()}), ${metrics.targetCalories} kcal al día. Si actualizas tu peso o tu meta en la evaluación, la dieta se recalcula sola.`
+        }
+      />
+      <DietCyclePanel
+        cycle={cycle}
+        lastDate={status.lastDate}
+        nextDate={status.nextDate}
+        due={status.due}
+        latestWeightKg={latestWeightKg}
+        lastAdjustment={status.lastAdjustment}
+        onSetCycle={onSetDietCycle}
+        onUpdate={onMonthlyDietUpdate}
       />
       <div>
         <button
           type="button"
-          onClick={() => downloadDietPdf(profile, metrics)}
+          onClick={() => downloadDietPdf(effectiveProfile, effectiveMetrics)}
           className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
         >
           Descargar mi dieta en PDF
