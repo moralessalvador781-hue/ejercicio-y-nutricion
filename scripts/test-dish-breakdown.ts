@@ -113,7 +113,7 @@ check(
   `${videoCounts.offline} sin internet`,
 );
 check(
-  "23 platillos llevan video de YouTube (16 base + 2 mexicanos + 5 de otras cocinas)",
+  "23 platillos llevan video de YouTube (15 base + 2 mexicanos + 6 de otras cocinas)",
   videoCounts.youtube === 23,
   `${videoCounts.youtube} de YouTube`,
 );
