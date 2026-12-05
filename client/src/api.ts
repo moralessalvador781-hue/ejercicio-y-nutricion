@@ -122,6 +122,11 @@ export interface ActionResults {
   };
   joinGym: { guest: AnyResult };
   linkGymCode: { membership: AnyResult };
+  getVapidPublicKey: { publicKey: string | null };
+  savePushSubscription: { ok: boolean };
+  syncPushSubscription: { ok: boolean };
+  deletePushSubscription: { ok: boolean };
+  markReminderShown: { claimed: boolean };
   [action: string]: unknown;
 }
 

@@ -17,6 +17,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const accounts = pgTable("accounts", {
@@ -286,3 +287,61 @@ export const paymentConfirmations = pgTable("payment_confirmations", {
     .notNull()
     .defaultNow(),
 });
+
+// Tabla NUEVA del standalone: suscripciones Web Push (migración
+// 0008). Una fila por dispositivo: el cliente la crea al activar
+// "Avisos con la app cerrada" y guarda con qué horarios avisarle
+// (agua y ejercicio) y en qué zona horaria vive, para que el
+// barrido mande el aviso a su hora local aunque la app esté cerrada.
+// Al apagar un recordatorio en la app, el cliente actualiza su fila
+// (o la borra al apagar los avisos con la app cerrada).
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  timezone: text("timezone").notNull().default("America/Cancun"),
+  waterOn: integer("water_on").notNull().default(1),
+  waterStart: text("water_start").notNull().default("08:00"),
+  waterEnd: text("water_end").notNull().default("20:00"),
+  waterEveryH: integer("water_every_h").notNull().default(2),
+  exerciseOn: integer("exercise_on").notNull().default(1),
+  exerciseTime: text("exercise_time").notNull().default("07:00"),
+  // Horarios de comida aprendidos de la hora en que registra cada
+  // comida; colación de su dieta para cada hueco (ver 0008_push.sql).
+  breakfastTime: text("breakfast_time"),
+  lunchTime: text("lunch_time"),
+  dinnerTime: text("dinner_time"),
+  snackMorning: text("snack_morning"),
+  snackAfternoon: text("snack_afternoon"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Tabla NUEVA del standalone: avisos push ya enviados (migración
+// 0008). Una fila por suscripción, tipo de aviso y día: evita mandar
+// dos veces el mismo aviso si el barrido corre dos veces o Render
+// despierta tarde.
+export const pushSent = pgTable(
+  "push_sent",
+  {
+    id: serial("id").primaryKey(),
+    subscriptionId: integer("subscription_id")
+      .notNull()
+      .references(() => pushSubscriptions.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // "agua-<minutos>" | "ejercicio"
+    dayKey: text("day_key").notNull(), // "2026-12-05" en la zona del usuario
+    sentAt: timestamp("sent_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // Una sola vez por suscripción, aviso y día.
+    uniqueIndex("push_sent_unique").on(t.subscriptionId, t.kind, t.dayKey),
+  ],
+);

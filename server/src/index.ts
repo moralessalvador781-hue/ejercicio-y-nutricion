@@ -14,8 +14,8 @@
 //                                 secreto BANK_WEBHOOK_SECRET; quedan
 //                                 guardados y la revisión de 10
 //                                 minutos los cruza (detection.ts).
-//  GET  /api/cron/sweep           Revisión de pagos inmediata,
-//                                 protegida por CRON_SECRET (o
+//  GET  /api/cron/sweep           Revisión de pagos y avisos push
+//                                 inmediata, protegida por CRON_SECRET (o
 //                                 INTERNAL_ACTION_SECRET): es el
 //                                 objetivo del pinger externo
 //                                 (UptimeRobot / cron-job.org) para
@@ -40,6 +40,7 @@ import Stripe from "stripe";
 import { actions, type Handler } from "./actions.js";
 import { db, schema } from "./db.js";
 import { runPaymentSweep, startPaymentSweep } from "./payments-sweep.js";
+import { runPushSweep, startPushSweep } from "./push-sweep.js";
 import { activateStripePayment } from "./services/detection.js";
 import { storageConfigured, presignedMediaUrl } from "./services/media.js";
 import { markStripePaymentPaid, stripe } from "./services/stripe.js";
@@ -213,7 +214,8 @@ app.get("/api/cron/sweep", async (req, res) => {
   }
   try {
     const r = await runPaymentSweep();
-    res.json({ ok: true, ...r });
+    const p = await runPushSweep();
+    res.json({ ok: true, ...r, push: p });
   } catch (err) {
     console.error("[cron sweep]", err);
     res.status(500).json({
@@ -298,4 +300,5 @@ if (existsSync(clientDist)) {
 app.listen(PORT, () => {
   console.log(`Ejercicio y Nutrición escuchando en :${PORT}`);
   startPaymentSweep();
+  startPushSweep();
 });

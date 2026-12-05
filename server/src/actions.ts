@@ -48,6 +48,8 @@ import {
 import { CARD_TOTALS, createPaymentLink } from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
 import { runPaymentSweep } from "./payments-sweep.js";
+import { runPushSweep } from "./push-sweep.js";
+import { getVapidPublicKey } from "./services/push.js";
 
 export interface ActionMeta {
   internal: boolean; // true si llegó x-internal-key válido
@@ -174,6 +176,17 @@ const emailField = z
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Escribe un correo válido.");
 const tokenField = z.string().max(200);
 const codeField = z.string().trim().regex(/^\d{6}$/, "El código son 6 dígitos.");
+
+// Horarios de recordatorios que el cliente manda al suscribirse a los
+// avisos push (los mismos que guarda en el dispositivo).
+const pushSettingsField = z.object({
+  waterOn: z.boolean(),
+  waterStart: z.string().regex(/^\d{2}:\d{2}$/),
+  waterEnd: z.string().regex(/^\d{2}:\d{2}$/),
+  waterEveryH: z.number().int().min(1).max(6),
+  exerciseOn: z.boolean(),
+  exerciseTime: z.string().regex(/^\d{2}:\d{2}$/),
+});
 
 function parse<S extends z.ZodType>(schemaArg: S, args: unknown): z.infer<S> {
   const r = schemaArg.safeParse(args);
@@ -2267,6 +2280,190 @@ export const actions: Record<string, Handler> = {
       }
     }
     return ok;
+  },
+
+  /* ------- Avisos push con la app cerrada (Web Push / VAPID) ------- */
+  // El cliente suscribe el dispositivo al activar "Avisos con la app
+  // cerrada" y guarda aquí sus horarios y su zona horaria. El
+  // barrido de cada minuto manda el aviso aunque la app esté cerrada
+  // y el service worker lo muestra. Sin claves VAPID en el servidor,
+  // getVapidPublicKey devuelve null y el cliente lo dice claro, sin
+  // romperse. Solo recordatorios de agua y ejercicio: nada de pagos
+  // ni códigos por push.
+
+  getVapidPublicKey: async () => {
+    return { publicKey: getVapidPublicKey() };
+  },
+
+  savePushSubscription: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        subscription: z.object({
+          endpoint: z.string().url().max(1000),
+          keys: z.object({
+            p256dh: z.string().max(300),
+            auth: z.string().max(100),
+          }),
+        }),
+        timezone: z.string().max(80).default("America/Cancun"),
+        settings: pushSettingsField,
+        snacks: z
+          .object({
+            snackMorning: z.string().max(200).nullable(),
+            snackAfternoon: z.string().max(200).nullable(),
+          })
+          .optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const values = {
+      accountId: account.id,
+      endpoint: args.subscription.endpoint,
+      p256dh: args.subscription.keys.p256dh,
+      auth: args.subscription.keys.auth,
+      timezone: args.timezone,
+      waterOn: args.settings.waterOn ? 1 : 0,
+      waterStart: args.settings.waterStart,
+      waterEnd: args.settings.waterEnd,
+      waterEveryH: args.settings.waterEveryH,
+      exerciseOn: args.settings.exerciseOn ? 1 : 0,
+      exerciseTime: args.settings.exerciseTime,
+      snackMorning: args.snacks?.snackMorning ?? null,
+      snackAfternoon: args.snacks?.snackAfternoon ?? null,
+      updatedAt: new Date(),
+    };
+    await db
+      .insert(schema.pushSubscriptions)
+      .values(values)
+      .onConflictDoUpdate({
+        target: schema.pushSubscriptions.endpoint,
+        set: values,
+      });
+    return ok;
+  },
+
+  // El cliente vuelve a mandar sus horarios cuando los cambia en la
+  // app, y sus colaciones cuando cambia su dieta: el servidor avisa
+  // con los datos nuevos, sin crear otra suscripción. `settings` y
+  // `snacks` son opcionales: basta con mandar lo que cambió. Si no
+  // existe la suscripción, no pasa nada.
+  syncPushSubscription: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        endpoint: z.string().url().max(1000),
+        settings: pushSettingsField.optional(),
+        snacks: z
+          .object({
+            snackMorning: z.string().max(200).nullable(),
+            snackAfternoon: z.string().max(200).nullable(),
+          })
+          .optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const set: Record<string, unknown> = { updatedAt: new Date() };
+    if (args.settings) {
+      set.waterOn = args.settings.waterOn ? 1 : 0;
+      set.waterStart = args.settings.waterStart;
+      set.waterEnd = args.settings.waterEnd;
+      set.waterEveryH = args.settings.waterEveryH;
+      set.exerciseOn = args.settings.exerciseOn ? 1 : 0;
+      set.exerciseTime = args.settings.exerciseTime;
+    }
+    if (args.snacks) {
+      set.snackMorning = args.snacks.snackMorning;
+      set.snackAfternoon = args.snacks.snackAfternoon;
+    }
+    await db
+      .update(schema.pushSubscriptions)
+      .set(set)
+      .where(
+        and(
+          eq(schema.pushSubscriptions.accountId, account.id),
+          eq(schema.pushSubscriptions.endpoint, args.endpoint),
+        ),
+      );
+    return ok;
+  },
+
+  // La franja dentro de la app marca el aviso como entregado: si el
+  // push del servidor ya salió hoy, la franja no se muestra; y si la
+  // franja se mostró, el push ya no sale tarde. Así hay un solo aviso
+  // por evento. Sin conexión no se puede preguntar: el cliente
+  // muestra la franja igual (es el respaldo local).
+  markReminderShown: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        kind: z.string().max(40),
+        dayKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const subs = await db
+      .select({ id: schema.pushSubscriptions.id })
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.accountId, account.id));
+    if (subs.length === 0) return { claimed: true };
+    let claimed = false;
+    for (const sub of subs) {
+      const inserted = await db
+        .insert(schema.pushSent)
+        .values({ subscriptionId: sub.id, kind: args.kind, dayKey: args.dayKey })
+        .onConflictDoNothing()
+        .returning({ id: schema.pushSent.id });
+      if (inserted.length > 0) claimed = true;
+    }
+    return { claimed };
+  },
+
+  deletePushSubscription: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        endpoint: z.string().url().max(1000),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    // Primero las marcas de avisos de esa suscripción (por si la
+    // base aún no tiene la cascada de la migración 0009) y luego la
+    // suscripción misma.
+    const doomed = await db
+      .select({ id: schema.pushSubscriptions.id })
+      .from(schema.pushSubscriptions)
+      .where(
+        and(
+          eq(schema.pushSubscriptions.accountId, account.id),
+          eq(schema.pushSubscriptions.endpoint, args.endpoint),
+        ),
+      );
+    for (const s of doomed) {
+      await db
+        .delete(schema.pushSent)
+        .where(eq(schema.pushSent.subscriptionId, s.id));
+    }
+    await db
+      .delete(schema.pushSubscriptions)
+      .where(
+        and(
+          eq(schema.pushSubscriptions.accountId, account.id),
+          eq(schema.pushSubscriptions.endpoint, args.endpoint),
+        ),
+      );
+    return ok;
+  },
+
+  // Barrido de avisos push a mano (solo interno): para probarlo desde
+  // un monitor externo con la clave interna.
+  runPushSweepNow: async (_raw, meta) => {
+    if (!meta.internal) throw new Error("Acción interna del servidor.");
+    return runPushSweep();
   },
 };
 

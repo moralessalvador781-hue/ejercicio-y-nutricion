@@ -94,6 +94,7 @@ import {
   monthlyDietStatus,
   todayISO,
   type DietCycle,
+  type DietPlan,
 } from "./diet";
 import {
   DietCover,
@@ -1944,13 +1945,190 @@ function waterMinutes(s: ReminderSettings): number[] {
   return out;
 }
 
-function RemindersPanel({ username }: { username: string }) {
+// Avisos push con la app cerrada: el endpoint de la suscripción de
+// este dispositivo queda guardado aquí para sincronizar los horarios
+// cuando cambian.
+function pushEndpointKey(username: string): string {
+  return `ejercicio-y-nutricion:push-endpoint:${username}`;
+}
+
+function loadPushEndpoint(username: string): string | null {
+  try {
+    return window.localStorage.getItem(pushEndpointKey(username));
+  } catch {
+    return null;
+  }
+}
+
+function savePushEndpoint(username: string, endpoint: string): void {
+  try {
+    window.localStorage.setItem(pushEndpointKey(username), endpoint);
+  } catch {
+    // Sin almacenamiento: la suscripción se revisa al entrar.
+  }
+}
+
+function clearPushEndpoint(username: string): void {
+  try {
+    window.localStorage.removeItem(pushEndpointKey(username));
+  } catch {
+    // Nada que limpiar.
+  }
+}
+
+// La clave pública VAPID viene en base64url: así se pasa a bytes
+// para suscribirse (pushManager).
+function urlBase64ToUint8Array(base64: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+// Colaciones de la dieta para los avisos entre comidas: la primera
+// opción de cada colación, con su cantidad. Si el plan no trae esa
+// colación (p. ej. 3 comidas al día), null.
+function snackTextsFromDiet(diet: DietPlan): {
+  snackMorning: string | null;
+  snackAfternoon: string | null;
+} {
+  const firstOption = (name: string) => {
+    const meal = diet.meals.find((m) => m.name === name);
+    return meal && meal.options.length > 0 ? meal.options[0] : null;
+  };
+  return {
+    snackMorning: firstOption("Colación de media mañana"),
+    snackAfternoon: firstOption("Colación de la tarde"),
+  };
+}
+
+function RemindersPanel({ username, token }: { username: string; token: string }) {
   const [s, setS] = useState<ReminderSettings>(() => loadReminders(username));
   const [notice, setNotice] = useState<string | null>(null);
+  // Avisos con la app cerrada (push del servidor): se activan aparte.
+  const [pushOn, setPushOn] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushNote, setPushNote] = useState<string | null>(null);
+  const [pushSupported] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window,
+  );
   const update = (patch: Partial<ReminderSettings>) => {
     const next = { ...s, ...patch };
     setS(next);
     saveReminders(username, next);
+  };
+  // Si los avisos push están activos, el servidor avisa con los
+  // horarios nuevos (con un poco de espera para no mandar cada tecla).
+  useEffect(() => {
+    if (!pushOn) return;
+    const endpoint = loadPushEndpoint(username);
+    if (!endpoint) return;
+    const t = window.setTimeout(() => {
+      void api
+        .syncPushSubscription({ token, endpoint, settings: s })
+        .catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [s, pushOn, token, username]);
+  // Al entrar, revisar si este dispositivo ya está suscrito.
+  useEffect(() => {
+    if (!pushSupported) return;
+    let cancelled = false;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => {
+        if (!cancelled && sub) {
+          savePushEndpoint(username, sub.endpoint);
+          setPushOn(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [pushSupported, username]);
+  const enablePush = async () => {
+    if (!pushSupported) {
+      setPushNote("Este navegador no admite avisos con la app cerrada.");
+      return;
+    }
+    setPushBusy(true);
+    try {
+      if (!("Notification" in window)) {
+        setPushNote("Este navegador no admite notificaciones del sistema.");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setPushNote(
+          "Las notificaciones están bloqueadas en el navegador: actívalas en los ajustes del navegador para este sitio.",
+        );
+        return;
+      }
+      if (Notification.permission !== "granted") {
+        const r = await Notification.requestPermission();
+        if (r !== "granted") {
+          setPushNote(
+            "Sin permiso: los avisos se mostrarán dentro de la app, en una franja arriba.",
+          );
+          return;
+        }
+      }
+      const { publicKey } = await api.getVapidPublicKey({});
+      if (!publicKey) {
+        setPushNote(
+          "El servidor aún no tiene configurados los avisos con la app cerrada. Inténtalo más tarde.",
+        );
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+      }
+      await api.savePushSubscription({
+        token,
+        subscription: sub.toJSON(),
+        timezone:
+          Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Cancun",
+        settings: s,
+      });
+      savePushEndpoint(username, sub.endpoint);
+      setPushOn(true);
+      setPushNote("Listo: los avisos llegarán aunque la app esté cerrada.");
+    } catch {
+      setPushNote("No se pudieron activar los avisos. Inténtalo de nuevo.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+  const disablePush = async () => {
+    setPushBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      const endpoint = sub?.endpoint ?? loadPushEndpoint(username);
+      if (sub) await sub.unsubscribe();
+      if (endpoint) {
+        await api.deletePushSubscription({ token, endpoint }).catch(() => {});
+      }
+      clearPushEndpoint(username);
+      setPushOn(false);
+      setPushNote(
+        "Avisos con la app cerrada apagados: los avisos seguirán dentro de la app.",
+      );
+    } catch {
+      setPushNote("No se pudieron apagar los avisos. Inténtalo de nuevo.");
+    } finally {
+      setPushBusy(false);
+    }
   };
   const askPermission = async () => {
     if (!("Notification" in window)) {
@@ -1972,7 +2150,9 @@ function RemindersPanel({ username }: { username: string }) {
       <p className="mt-1 text-sm text-[var(--dim)]">
         La app te avisa para tomar agua durante el día y te recuerda tu
         ejercicio. Ajusta los horarios o apágalos; quedan guardados en
-        este dispositivo. Los avisos llegan mientras la app está abierta.
+        este dispositivo. Los avisos llegan mientras la app está
+        abierta; con el botón de abajo también llegan con la app
+        cerrada.
       </p>
       <div className="mt-3 space-y-4">
         <div>
@@ -2029,12 +2209,45 @@ function RemindersPanel({ username }: { username: string }) {
             {notice}
           </p>
         )}
+        <div className="rounded-lg border border-[var(--border)] p-3">
+          <p className="font-semibold">Avisos con la app cerrada</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Con este botón, los avisos de agua y ejercicio llegan aunque
+            la app esté cerrada. En iPhone solo llegan si agregas la app
+            a tu pantalla de inicio (desde Safari: Compartir → Añadir a
+            pantalla de inicio) y tienes iOS 16.4 o más nuevo.
+          </p>
+          {pushOn ? (
+            <button
+              type="button"
+              onClick={disablePush}
+              disabled={pushBusy}
+              className="font-display mt-2 rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+            >
+              Apagar avisos con la app cerrada
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={enablePush}
+              disabled={pushBusy || !pushSupported}
+              className="font-display mt-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide uppercase text-[#16181d]"
+            >
+              Activar avisos con la app cerrada
+            </button>
+          )}
+          {pushNote && (
+            <p role="status" className="mt-2 text-sm font-semibold">
+              {pushNote}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
 }
 
-function PersonalizarView({ username }: { username: string }) {
+function PersonalizarView({ username, token }: { username: string; token: string }) {
   const { lang } = useUi();
   return (
     <div className="space-y-6 pt-2">
@@ -2051,7 +2264,7 @@ function PersonalizarView({ username }: { username: string }) {
       <section className="rounded-xl bg-[var(--surface)] p-4">
         <ThemePicker />
       </section>
-      <RemindersPanel username={username} />
+      <RemindersPanel username={username} token={token} />
     </div>
   );
 }
@@ -5707,21 +5920,49 @@ function AccountApp({
     };
   }, []);
   // Vigilante de recordatorios: revisa la hora cada 30 segundos y
-  // avisa cuando toca agua o el ejercicio del día (una vez por aviso y
-  // día), con franja dentro de la app y notificación del sistema si la
-  // persona dio el permiso.
+  // avisa cuando toca agua, la hora de ejercicio (y una hora antes)
+  // o la colación, una vez por aviso y día. La franja solo sale con
+  // la app visible: si la app está cerrada o en segundo plano, el
+  // aviso llega por push del servidor. Antes de mostrar la franja se
+  // marca el aviso como entregado en el servidor, así el push no
+  // sale después y hay un solo aviso por evento. Sin conexión, la
+  // franja sale igual (es el respaldo local). La ventana de gracia
+  // es de 10 minutos: si se abrió la app unos minutos tarde, el
+  // aviso sale igual.
   const [reminderMsg, setReminderMsg] = useState<string | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const check = () => {
+      if (document.visibilityState !== "visible") return;
       const s = loadReminders(session.username);
       const now = new Date();
       const mins = now.getHours() * 60 + now.getMinutes();
       const day = localDateKey(now);
-      const fire = (key: string, msg: string) => {
+      const toMin = (t: string) => {
+        const [h = 0, m = 0] = t.split(":").map(Number);
+        return h * 60 + m;
+      };
+      const inWindow = (t: number) => {
+        const late = mins - t;
+        return late >= 0 && late < 10;
+      };
+      const fire = async (key: string, msg: string) => {
         const k = `${day}:${key}`;
         if (firedRef.current.has(k)) return;
         firedRef.current.add(k);
+        let claimed = true;
+        try {
+          const r = await api.markReminderShown({
+            token: session.token,
+            kind: key,
+            dayKey: day,
+          });
+          claimed = r.claimed;
+        } catch {
+          // Sin conexión: la franja sale igual.
+          claimed = true;
+        }
+        if (!claimed) return;
         setReminderMsg(msg);
         if ("Notification" in window && Notification.permission === "granted") {
           try {
@@ -5731,20 +5972,36 @@ function AccountApp({
           }
         }
       };
-      if (s.waterOn && waterMinutes(s).includes(mins)) {
-        fire(`agua-${mins}`, "Es hora de tomar agua: un vaso ahora te ayuda a rendir mejor en el día.");
+      if (s.waterOn) {
+        for (const t of waterMinutes(s)) {
+          if (inWindow(t)) {
+            void fire(
+              `agua-${t}`,
+              "Es hora de tomar agua: un vaso ahora te ayuda a rendir mejor en el día.",
+            );
+          }
+        }
       }
       if (s.exerciseOn) {
-        const [h = 0, m = 0] = s.exerciseTime.split(":").map(Number);
-        if (mins === h * 60 + m) {
-          fire("ejercicio", "Es tu hora de ejercitarte: revisa tu rutina de hoy y a moverte.");
+        const ex = toMin(s.exerciseTime);
+        if (inWindow(ex - 60)) {
+          void fire(
+            "pre-ejercicio",
+            "Tu hora de entrenar está cerca: en una hora te toca. Prepárate.",
+          );
+        }
+        if (inWindow(ex)) {
+          void fire(
+            "ejercicio",
+            "Es tu hora de ejercitarte: revisa tu rutina de hoy y a moverte.",
+          );
         }
       }
     };
     check();
     const id = window.setInterval(check, 30_000);
     return () => window.clearInterval(id);
-  }, [session.username]);
+  }, [session.username, session.token]);
   const [initial] = useState(() => loadLocalState(session.username));
   const [local, setLocal] = useState<LocalState>(initial.state);
   // "hydrated": ya sabemos que el estado local es el bueno — porque ya
@@ -5797,6 +6054,24 @@ function AccountApp({
     return () => window.clearTimeout(t);
   }, [local, hydrated, online, session.token]);
 
+  // Colaciones de la dieta al servidor: cuando cambia la dieta (peso,
+  // meta, comidas al día), se mandan las colaciones nuevas para los
+  // avisos entre comidas. Solo si los avisos push están activos en
+  // este dispositivo, y solo cuando el texto cambia.
+  const lastSnacksRef = useRef("");
+  useEffect(() => {
+    if (!profile || !metrics || !online) return;
+    const endpoint = loadPushEndpoint(session.username);
+    if (!endpoint) return;
+    const snacks = snackTextsFromDiet(buildDiet(profile, metrics));
+    const key = JSON.stringify(snacks);
+    if (key === lastSnacksRef.current) return;
+    lastSnacksRef.current = key;
+    void api
+      .syncPushSubscription({ token: session.token, endpoint, snacks })
+      .catch(() => {});
+  }, [profile, metrics, online, session.token, session.username]);
+
   const update = (fn: (prev: LocalState) => LocalState) => {
     setHydrated(true);
     setLocal(fn);
@@ -5804,11 +6079,18 @@ function AccountApp({
   const handleSaveProfile = (args: SaveProfileArgs) =>
     update((prev) => applySaveProfile(prev, args));
   const handleDeleteProfile = () => update((prev) => applyDeleteProfile(prev));
+  // Felicitación al terminar de entrenar: solo al marcar el día como
+  // hecho (no al desmarcar). Queda visible en la rutina de hoy.
+  const [cheer, setCheer] = useState<string | null>(null);
   const handleToggleWorkout = (args: {
     date: string;
     dayLabel: string;
     focus: string;
-  }) => update((prev) => applyToggleWorkout(prev, args));
+  }) => {
+    const wasDone = local.workoutLogs.some((l) => l.date === args.date);
+    update((prev) => applyToggleWorkout(prev, args));
+    setCheer(wasDone ? null : "¡Bien hecho! Entrenaste hoy.");
+  };
   const handleDeleteEvaluation = (id: number) =>
     update((prev) => applyDeleteEvaluation(prev, id));
   const handleSetDietCycle = (cycle: DietCycle) =>
@@ -6007,6 +6289,7 @@ function AccountApp({
           metrics={metrics}
           logs={local.workoutLogs}
           onToggle={handleToggleWorkout}
+          cheer={cheer}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
         />
@@ -6059,7 +6342,7 @@ function AccountApp({
       {tab === "pilates" && <DisciplineView discipline="pilates" />}
       {tab === "spinning" && <DisciplineView discipline="spinning" />}
       {tab === "musica" && <MusicaView />}
-      {tab === "personalizar" && <PersonalizarView username={session.username} />}
+      {tab === "personalizar" && <PersonalizarView username={session.username} token={session.token} />}
       {tab === "sugerencias" && (
         <SugerenciasView token={session.token} isOwner={membership.isOwner} />
       )}
@@ -6328,6 +6611,7 @@ function HoyView({
   metrics,
   logs,
   onToggle,
+  cheer,
   goEval,
   goRutina,
 }: {
@@ -6335,6 +6619,7 @@ function HoyView({
   metrics: Metrics | null;
   logs: LocalWorkoutLog[];
   onToggle: (args: { date: string; dayLabel: string; focus: string }) => void;
+  cheer: string | null;
   goEval: () => void;
   goRutina: () => void;
 }) {
@@ -6466,6 +6751,14 @@ function HoyView({
               ? "✓ Entrenamiento hecho (desmarcar)"
               : "Marcar entrenamiento hecho"}
           </button>
+          {cheer && doneToday && (
+            <p
+              role="status"
+              className="mt-3 rounded-lg bg-[var(--accent)] px-4 py-3 text-center text-xl font-bold text-[#16181d]"
+            >
+              {cheer}
+            </p>
+          )}
         </section>
       ) : (
         <section aria-label="Día de descanso">
