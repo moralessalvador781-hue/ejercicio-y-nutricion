@@ -214,6 +214,9 @@ export interface ActionResults {
     status?: string;
     code?: string | null;
     createdAt?: string;
+    freeForever?: boolean;
+    hasLetterhead?: boolean;
+    letterhead?: string | null;
   };
   listNutritionistApplications: {
     nutritionists: {
@@ -229,6 +232,21 @@ export interface ActionResults {
       status: string;
       code: string | null;
       createdAt: string;
+      freeForever: boolean;
+      hasLetterhead: boolean;
+      patients: {
+        accountId: number;
+        username: string;
+        name: string;
+        paymentStatus: string;
+        paidUntil: string | null;
+        paid: boolean;
+        amountDue: number;
+        linkedAt: string;
+      }[];
+      patientsPaid: number;
+      patientsOverdue: number;
+      monthlyTotal: number;
     }[];
   };
   retryCedulaCheck: { cedulaStatus: string; cedulaDetail: string };
@@ -237,6 +255,21 @@ export interface ActionResults {
   rejectNutritionist: { ok: boolean };
   setNutritionistStatus: { ok: boolean; status: string };
   regenerateNutritionistCode: { ok: boolean; code: string };
+  confirmNutritionistPatientPayment: {
+    ok: boolean;
+    paidUntil: string;
+    amountMxn: number;
+  };
+  setNutritionistFreeForever: { ok: boolean; freeForever: boolean };
+  setNutritionistLetterhead: { ok: boolean; hasLetterhead: boolean };
+  savePatientNotes: { ok: boolean };
+  joinNutritionist: { guest: AnyResult };
+  loginWithQrCode: {
+    token: string;
+    username: string;
+    membership: AnyResult;
+  };
+  regeneratePatientQrCode: { username: string; code: string };
   linkNutritionistCode: { nutritionistName: string; code: string | null };
   unlinkNutritionist: { ok: boolean };
   getMyNutritionist: {
@@ -246,6 +279,7 @@ export interface ActionResults {
       code: string;
       dietSource: string;
       hasDoctorDiet: boolean;
+      paymentActive: boolean;
       linkedAt: string;
     }[];
   };
@@ -255,22 +289,45 @@ export interface ActionResults {
     nutritionistName: string | null;
     dietSource: string;
     hasDoctorDiet: boolean;
+    letterhead: string | null;
+    qr: { username: string; code: string } | null;
   };
   listMyPatients: {
-    nutritionist: { id: number; name: string; code: string | null };
+    nutritionist: {
+      id: number;
+      name: string;
+      code: string | null;
+      freeForever: boolean;
+      hasLetterhead: boolean;
+    };
     patients: AnyResult[];
+    monthlyTotal: number;
+    priceMxn: number;
+    paidCount: number;
+    overdueCount: number;
   };
   getPatientFollowup: {
     patient: AnyResult;
     dietSource: string;
     linkedAt: string;
+    paymentStatus: string;
+    paidUntil: string | null;
+    notes: string;
     evaluations: AnyResult[];
     workouts: AnyResult[];
     foodLogs: AnyResult[];
     doctorDiet: AnyResult | null;
   };
-  saveDoctorDiet: { ok: boolean; dietId: number };
-  getDoctorDietForPatient: { diet: AnyResult | null };
+  saveDoctorDiet: {
+    ok: boolean;
+    dietId: number;
+    qr: { username: string; code: string };
+  };
+  getDoctorDietForPatient: {
+    diet: AnyResult | null;
+    letterhead: string | null;
+    qr: { username: string; code: string } | null;
+  };
   [action: string]: unknown;
 }
 

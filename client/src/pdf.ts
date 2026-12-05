@@ -35,8 +35,30 @@ export interface PdfChart {
   decimals: number; // decimales al escribir los valores del eje
 }
 
-/** Un bloque del documento: una línea de texto o una gráfica completa. */
-export type PdfBlock = PdfLine | { chart: PdfChart; gapBefore?: number };
+/** Un código QR dibujado con rectángulos vectoriales (nítido al
+ * imprimir y al escanear desde el papel). `modules` es la matriz
+ * (true = módulo oscuro) que da qr.ts. */
+export interface PdfQr {
+  qr: { modules: boolean[][] };
+  size?: number; // lado en puntos (por defecto 150)
+  gapBefore?: number;
+}
+
+/** Una imagen JPEG incrustada (el membrete del consultorio): se
+ * dibuja arriba, con el ancho del contenido. */
+export interface PdfImage {
+  image: { jpeg: Uint8Array; width: number; height: number };
+  height: number; // alto en puntos con el que se dibuja
+  gapBefore?: number;
+}
+
+/** Un bloque del documento: una línea de texto, una gráfica completa,
+ * un QR o una imagen JPEG. */
+export type PdfBlock =
+  | PdfLine
+  | { chart: PdfChart; gapBefore?: number }
+  | PdfQr
+  | PdfImage;
 
 /** Alto que ocupa una gráfica en la página (título, área, ejes y leyenda). */
 const CHART_H = 208;
@@ -138,9 +160,25 @@ interface PageChart {
   top: number; // coordenada Y del borde superior del bloque de la gráfica
 }
 
+interface PageQr {
+  modules: boolean[][];
+  size: number;
+  top: number; // coordenada Y del borde superior del QR
+}
+
+interface PageImage {
+  jpeg: Uint8Array;
+  width: number;
+  height: number;
+  heightPt: number; // alto en puntos con el que se dibuja
+  top: number; // coordenada Y del borde superior de la imagen
+}
+
 interface BuiltPage {
   items: PageItem[];
   charts: PageChart[];
+  qrs: PageQr[];
+  images: PageImage[];
 }
 
 /**
@@ -150,12 +188,12 @@ interface BuiltPage {
  */
 export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
   const pages: BuiltPage[] = [];
-  let page: BuiltPage = { items: [], charts: [] };
+  let page: BuiltPage = { items: [], charts: [], qrs: [], images: [] };
   let y = TOP_Y;
 
   const newPage = () => {
     pages.push(page);
-    page = { items: [], charts: [] };
+    page = { items: [], charts: [], qrs: [], images: [] };
     y = TOP_Y;
   };
 
@@ -165,6 +203,27 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
       if (y - CHART_H < BOTTOM_Y) newPage();
       page.charts.push({ chart: block.chart, top: y });
       y -= CHART_H;
+      continue;
+    }
+    if ("qr" in block) {
+      const size = block.size ?? 150;
+      y -= block.gapBefore ?? 8;
+      if (y - size < BOTTOM_Y) newPage();
+      page.qrs.push({ modules: block.qr.modules, size, top: y });
+      y -= size;
+      continue;
+    }
+    if ("image" in block) {
+      y -= block.gapBefore ?? 8;
+      if (y - block.height < BOTTOM_Y) newPage();
+      page.images.push({
+        jpeg: block.image.jpeg,
+        width: block.image.width,
+        height: block.image.height,
+        heightPt: block.height,
+        top: y,
+      });
+      y -= block.height;
       continue;
     }
     const line = block;
@@ -184,6 +243,24 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
   }
   pages.push(page);
 
+  // Imágenes JPEG del documento (normalmente una: el membrete): cada
+  // una es un objeto XObject con su propio número, después de las
+  // páginas y sus contenidos.
+  const docImages: { jpeg: Uint8Array; width: number; height: number }[] = [];
+  const imageObjNum = new Map<Uint8Array, number>();
+  for (const p of pages) {
+    for (const img of p.images) {
+      if (!imageObjNum.has(img.jpeg)) {
+        imageObjNum.set(img.jpeg, 5 + pages.length * 2 + docImages.length);
+        docImages.push({
+          jpeg: img.jpeg,
+          width: img.width,
+          height: img.height,
+        });
+      }
+    }
+  }
+
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -194,14 +271,15 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
   const pushText = (s: string) => push(encoder.encode(s));
 
   // Objetos: 1 catálogo, 2 páginas, 3 fuente normal, 4 fuente negrita,
-  // y por cada página: objeto de página + su flujo de contenido.
+  // y por cada página: objeto de página + su flujo de contenido, y
+  // después un objeto por cada imagen JPEG del documento.
   const pageObjNums: number[] = [];
   const contentObjNums: number[] = [];
   pages.forEach((_, i) => {
     pageObjNums.push(5 + i * 2);
     contentObjNums.push(6 + i * 2);
   });
-  const totalObjs = 4 + pages.length * 2;
+  const totalObjs = 4 + pages.length * 2 + docImages.length;
   const offsets = new Array<number>(totalObjs + 1).fill(0);
 
   pushText("%PDF-1.4\n");
@@ -232,9 +310,16 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
   pages.forEach((built, i) => {
     const pageNum = pageObjNums[i] ?? 0;
     const contentNum = contentObjNums[i] ?? 0;
+    const xrefs = built.images
+      .map((img) => imageObjNum.get(img.jpeg))
+      .filter((n): n is number => n != null);
+    const xobj =
+      xrefs.length > 0
+        ? ` /XObject << ${xrefs.map((n) => `/Im${n} ${n} 0 R`).join(" ")} >>`
+        : "";
     writeObj(pageNum, () =>
       pushText(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentNum} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xobj} >> /Contents ${contentNum} 0 R >>`,
       ),
     );
 
@@ -258,6 +343,42 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
       );
       spush(toWinAnsiBytes(escapePdfText(text)));
       spushText(") Tj ET\n");
+    };
+
+    /** Dibuja un QR centrado: cada módulo oscuro es un rectángulo
+     * relleno. Un poco de solape (0.1 pt) evita líneas claras entre
+     * módulos al imprimir. `top` es el borde superior del QR. */
+    const drawQr = (modules: boolean[][], size: number, top: number) => {
+      const n = modules.length;
+      if (n === 0) return;
+      const m = size / n;
+      const x0 = MARGIN + (CONTENT_W - size) / 2;
+      spushText("0 0 0 rg\n");
+      for (let r = 0; r < n; r++) {
+        const row = modules[r];
+        if (!row) continue;
+        for (let c = 0; c < n; c++) {
+          if (!row[c]) continue;
+          const x = x0 + c * m;
+          const y = top - (r + 1) * m;
+          spushText(
+            `${f1(x)} ${f1(y)} ${f1(m + 0.1)} ${f1(m + 0.1)} re f\n`,
+          );
+        }
+      }
+    };
+
+    /** Dibuja una imagen JPEG con su proporción: el alto lo fija el
+     * bloque y el ancho sale de la proporción real de la imagen,
+     * centrada en el contenido. `top` es el borde superior. */
+    const drawImage = (img: PageImage, objNum: number) => {
+      const w = Math.min(CONTENT_W, img.heightPt * (img.width / img.height));
+      const h = img.heightPt;
+      const x = MARGIN + (CONTENT_W - w) / 2;
+      const y = img.top - h;
+      spushText(
+        `q ${f1(w)} 0 0 ${f1(h)} ${f1(x)} ${f1(y)} cm /Im${objNum} Do Q\n`,
+      );
     };
 
     const f1 = (n: number) => n.toFixed(1);
@@ -397,11 +518,30 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
     for (const item of built.items) {
       drawText(item.x, item.y, item.size, item.bold, item.color, item.text);
     }
+    for (const pq of built.qrs) {
+      drawQr(pq.modules, pq.size, pq.top);
+    }
+    for (const pi of built.images) {
+      const objNum = imageObjNum.get(pi.jpeg);
+      if (objNum != null) drawImage(pi, objNum);
+    }
 
     writeObj(contentNum, () => {
       pushText(`<< /Length ${streamLen} >>\nstream\n`);
       for (const c of streamChunks) push(c);
       pushText("endstream");
+    });
+  });
+
+  // Objetos de imagen JPEG (membrete): XObject con los bytes tal cual.
+  docImages.forEach((img, i) => {
+    const num = 5 + pages.length * 2 + i;
+    writeObj(num, () => {
+      pushText(
+        `<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.jpeg.length} >>\nstream\n`,
+      );
+      push(img.jpeg);
+      pushText("\nendstream");
     });
   });
 
@@ -421,5 +561,42 @@ export function buildPdf(blocks: PdfBlock[], header: string): Uint8Array {
     out.set(c, pos);
     pos += c.length;
   }
+  return out;
+}
+
+/** Ancho y alto de un JPEG (marcador SOF0/SOF2), o null si no es un
+ * JPEG válido. Se usa para incrustar el membrete en el PDF. */
+export function jpegDimensions(
+  bytes: Uint8Array,
+): { width: number; height: number } | null {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let pos = 2;
+  while (pos + 9 < bytes.length) {
+    if (bytes[pos] !== 0xff) return null;
+    const marker = bytes[pos + 1] ?? 0;
+    if (marker === 0xd9 || marker === 0xda) return null; // fin o inicio de datos
+    const len = ((bytes[pos + 2] ?? 0) << 8) | (bytes[pos + 3] ?? 0);
+    if (len < 2) return null;
+    if (marker === 0xc0 || marker === 0xc2) {
+      const height = ((bytes[pos + 5] ?? 0) << 8) | (bytes[pos + 6] ?? 0);
+      const width = ((bytes[pos + 7] ?? 0) << 8) | (bytes[pos + 8] ?? 0);
+      if (width > 0 && height > 0) return { width, height };
+      return null;
+    }
+    pos += 2 + len;
+  }
+  return null;
+}
+
+/** De una data URL "data:image/jpeg;base64,..." a sus bytes, o null
+ * si no es un JPEG en base64. */
+export function dataUrlToJpegBytes(dataUrl: string): Uint8Array | null {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(
+    dataUrl.trim(),
+  );
+  if (!m) return null;
+  const bin = atob(m[1] ?? "");
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }

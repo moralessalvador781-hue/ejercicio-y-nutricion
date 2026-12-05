@@ -103,6 +103,10 @@ export const accessCodes = pgTable("access_codes", {
   // Gimnasio al que pertenece el invitado (migración 0007): pasa a
   // la membresía al crear su usuario.
   gymId: integer("gym_id"),
+  // Nutriólogo al que pertenece el invitado (migración 0013): se liga
+  // con el código antes de crear su usuario, igual que el socio del
+  // gym, y el vínculo se crea al crear la cuenta (pago pendiente).
+  nutritionistId: integer("nutritionist_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -388,6 +392,13 @@ export const nutritionists = pgTable("nutritionists", {
   }),
   status: text("status").notNull().default("pendiente"),
   code: text("code").unique(),
+  // Gratis de por vida, marcado a mano por el creador (migración
+  // 0013): ningún nutriólogo queda gratis solo. Si está prendido, sus
+  // pacientes van pagados sin que pague $119 por cada uno.
+  freeForever: integer("free_forever").notNull().default(0),
+  // Membrete del consultorio (migración 0013): imagen en JPEG (data
+  // URL) que sale en el PDF y en la dieta digital de sus pacientes.
+  letterhead: text("letterhead").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -403,6 +414,12 @@ export const nutritionists = pgTable("nutritionists", {
 // diet_source: "automatica" (la dieta de la app, la de siempre) |
 // "doctor" (la dieta hecha por su nutriólogo; solo se puede elegir
 // si el nutriólogo ya le hizo una).
+// Cobro por paciente (migración 0013): el nutriólogo paga $119 al
+// mes por cada paciente; el creador confirma el pago y cubre 30 días
+// (paid_until). payment_status: "pendiente" | "confirmado" | "vencido".
+// Sin pago confirmado (y sin gratis marcado por el creador), el
+// paciente pierde la dieta del doctor y el vínculo.
+// notes: notas privadas de la cita, solo las ve el nutriólogo.
 export const patientNutritionistLinks = pgTable(
   "patient_nutritionist_links",
   {
@@ -411,6 +428,9 @@ export const patientNutritionistLinks = pgTable(
     nutritionistId: integer("nutritionist_id").notNull(),
     status: text("status").notNull().default("activo"), // activo | revocado
     dietSource: text("diet_source").notNull().default("automatica"),
+    paymentStatus: text("payment_status").notNull().default("pendiente"),
+    paidUntil: timestamp("paid_until", { withTimezone: true }),
+    notes: text("notes").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -470,4 +490,50 @@ export const gymMembers = pgTable("gym_members", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+// Tabla NUEVA del standalone (migración 0013): pagos del nutriólogo
+// por paciente. Cada vez que el creador confirma el pago de $119 de
+// un nutriólogo por un paciente, queda el registro: quién lo confirmó,
+// cuánto, por qué medio y hasta cuándo cubre (30 días). Es el historial
+// del cobro; el estado vigente vive en patient_nutritionist_links
+// (payment_status + paid_until).
+export const nutritionistPatientPayments = pgTable(
+  "nutritionist_patient_payments",
+  {
+    id: serial("id").primaryKey(),
+    linkId: integer("link_id").notNull(),
+    nutritionistId: integer("nutritionist_id").notNull(),
+    patientAccountId: integer("patient_account_id").notNull(),
+    amountMxn: integer("amount_mxn").notNull().default(119),
+    paymentMethod: text("payment_method").notNull().default(""),
+    confirmedBy: integer("confirmed_by"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    coversUntil: timestamp("covers_until", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+);
+
+// Tabla NUEVA del standalone (migración 0013): credenciales de
+// entrada por QR del paciente. El QR de su dieta codifica su usuario
+// y este código: al escanearlo entra directo a la app. El código es
+// aleatorio (10 caracteres sin ambigüedad), revocable (se regenera) y
+// solo entra si el paciente está activo (membresía propia, gym o pago
+// confirmado de su nutriólogo). No es la contraseña principal de la
+// cuenta: esa sigue con su hash y no se toca.
+export const patientQrCredentials = pgTable("patient_qr_credentials", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id").notNull().unique(),
+  code: text("code").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });

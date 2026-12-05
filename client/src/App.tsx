@@ -108,6 +108,12 @@ import {
   PlateRuleSteps,
 } from "./DietaVisual";
 import { downloadDietPdf, downloadDoctorDietPdf } from "./dietPdf";
+import {
+  clearQrLoginParams,
+  qrLoginUrl,
+  qrModules,
+  readQrLoginParams,
+} from "./qr";
 import { NutriologoView } from "./NutriologoView";
 import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
@@ -864,6 +870,93 @@ function Field({
 
 const inputCls =
   "w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2";
+
+// Código QR de entrada ("Escanea para entrar"): dibuja la matriz del
+// QR como SVG, con su zona de silencio en blanco para que escanee
+// bien. Se usa en la dieta digital y en el panel del nutriólogo.
+function QrImage({
+  username,
+  code,
+  size = 180,
+}: {
+  username: string;
+  code: string;
+  size?: number;
+}) {
+  const modules = useMemo(
+    () => qrModules(qrLoginUrl(username, code)),
+    [username, code],
+  );
+  const n = modules.length;
+  const quiet = 2; // módulos de silencio alrededor
+  const total = n + quiet * 2;
+  const m = size / total;
+  const rects: ReactNode[] = [];
+  for (let r = 0; r < n; r++) {
+    const row = modules[r];
+    if (!row) continue;
+    for (let c = 0; c < n; c++) {
+      if (!row[c]) continue;
+      rects.push(
+        <rect
+          key={`${r}-${c}`}
+          x={(c + quiet) * m}
+          y={(r + quiet) * m}
+          width={m + 0.1}
+          height={m + 0.1}
+          fill="#111"
+        />,
+      );
+    }
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={`Código QR para entrar a la app como ${username}`}
+      className="rounded-lg bg-white p-1"
+    >
+      <rect width={size} height={size} fill="#fff" />
+      {rects}
+    </svg>
+  );
+}
+
+// Una foto o logo a membrete JPEG: se achica a 1000 px de ancho como
+// mucho y se pasa a JPEG (calidad 0.85) para que pese poco en la base
+// y entre en el PDF. Si no se puede convertir, se rechaza.
+async function fileToLetterheadJpeg(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("No se pudo leer esa imagen."));
+      el.src = url;
+    });
+    const maxW = 1000;
+    const scale = Math.min(1, maxW / img.naturalWidth);
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No se pudo preparar la imagen.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    if (!dataUrl.startsWith("data:image/jpeg;base64,")) {
+      throw new Error("No se pudo convertir la imagen a JPG.");
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 /* ------------------------------ Entrada ------------------------------ */
 
@@ -3148,6 +3241,13 @@ function MyNutritionistPanel({
                 Código {link.code} · Vinculado el{" "}
                 {new Date(link.linkedAt).toLocaleDateString("es-MX")}
               </p>
+              {!link.paymentActive && (
+                <p className="text-sm font-semibold">
+                  La dieta de tu doctor está en pausa: tu nutriólogo no
+                  tiene tu pago activo. Pídele que lo active, o paga tu
+                  membresía para seguir usando la app.
+                </p>
+              )}
               <p className="font-semibold">¿Cuál dieta quieres ver?</p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -3254,11 +3354,22 @@ function NutritionistPanel({ token }: { token: string }) {
   >([]);
   const [nutName, setNutName] = useState("");
   const [nutCode, setNutCode] = useState<string | null>(null);
+  const [monthlyTotal, setMonthlyTotal] = useState(0);
+  const [priceMxn, setPriceMxn] = useState(119);
+  const [paidCount, setPaidCount] = useState(0);
+  const [overdueCount, setOverdueCount] = useState(0);
+  const [letterhead, setLetterhead] = useState<string | null>(null);
+  const [letterheadBusy, setLetterheadBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [followup, setFollowup] = useState<Awaited<
     ReturnType<typeof api.getPatientFollowup>
   > | null>(null);
   const [doctorDiet, setDoctorDiet] = useState<DietPlan | null>(null);
+  const [patientQr, setPatientQr] = useState<{
+    username: string;
+    code: string;
+  } | null>(null);
+  const [notesDraft, setNotesDraft] = useState("");
   const [draft, setDraft] = useState<Record<string, NutMealDraft>>(
     emptyNutDraft(),
   );
@@ -3272,6 +3383,12 @@ function NutritionistPanel({ token }: { token: string }) {
       setPatients(r.patients);
       setNutName(r.nutritionist.name);
       setNutCode(r.nutritionist.code);
+      setMonthlyTotal(r.monthlyTotal);
+      setPriceMxn(r.priceMxn);
+      setPaidCount(r.paidCount);
+      setOverdueCount(r.overdueCount);
+      const s = await api.getMyNutritionistStatus({ token });
+      setLetterhead(s.letterhead ?? null);
     } catch (err) {
       setError(
         err instanceof Error
@@ -3288,6 +3405,9 @@ function NutritionistPanel({ token }: { token: string }) {
     setSelectedId(accountId);
     setFollowup(null);
     setDoctorDiet(null);
+    setPatientQr(null);
+    const row = patients.find((p) => p.accountId === accountId);
+    setNotesDraft((row?.notes as string | undefined) ?? "");
     setDraft(emptyNutDraft());
     setError(null);
     setNotice(null);
@@ -3298,16 +3418,106 @@ function NutritionistPanel({ token }: { token: string }) {
         patientAccountId: accountId,
       });
       setFollowup(f);
+      setNotesDraft(f.notes ?? "");
       const d = await api.getDoctorDietForPatient({
         token,
         patientAccountId: accountId,
       });
       setDoctorDiet(d.diet as DietPlan | null);
+      setPatientQr(d.qr ?? null);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "No se pudo cargar el seguimiento del paciente.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadLetterhead(file: File) {
+    setError(null);
+    setNotice(null);
+    setLetterheadBusy(true);
+    try {
+      const dataUrl = await fileToLetterheadJpeg(file);
+      await api.setNutritionistLetterhead({ token, image: dataUrl });
+      setLetterhead(dataUrl);
+      setNotice(
+        "Membrete guardado: ya sale arriba en el PDF y en la dieta digital de tus pacientes.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo subir el membrete. Inténtalo de nuevo.",
+      );
+    } finally {
+      setLetterheadBusy(false);
+    }
+  }
+
+  async function removeLetterhead() {
+    setError(null);
+    setNotice(null);
+    setLetterheadBusy(true);
+    try {
+      await api.setNutritionistLetterhead({ token, image: "" });
+      setLetterhead(null);
+      setNotice("Membrete quitado.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo quitar el membrete.",
+      );
+    } finally {
+      setLetterheadBusy(false);
+    }
+  }
+
+  async function saveNotes() {
+    if (selectedId == null) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await api.savePatientNotes({
+        token,
+        patientAccountId: selectedId,
+        notes: notesDraft,
+      });
+      setNotice("Notas de la cita guardadas. Solo tú las ves.");
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron guardar las notas.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function regenerateQr() {
+    if (selectedId == null) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const r = await api.regeneratePatientQrCode({
+        token,
+        patientAccountId: selectedId,
+      });
+      setPatientQr({ username: r.username, code: r.code });
+      setNotice(
+        "Código nuevo generado: el QR viejo ya no entra y el nuevo sale en su próxima dieta.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo generar un código nuevo.",
       );
     } finally {
       setBusy(false);
@@ -3378,11 +3588,12 @@ function NutritionistPanel({ token }: { token: string }) {
     setNotice(null);
     setBusy(true);
     try {
-      await api.saveDoctorDiet({
+      const saved = await api.saveDoctorDiet({
         token,
         patientAccountId: selectedId,
         diet,
       });
+      setPatientQr(saved.qr ?? null);
       setNotice(
         "Dieta guardada. Tu paciente ya la puede ver en digital y bajarla en PDF.",
       );
@@ -3391,6 +3602,7 @@ function NutritionistPanel({ token }: { token: string }) {
         patientAccountId: selectedId,
       });
       setDoctorDiet(d.diet as DietPlan | null);
+      setPatientQr(d.qr ?? saved.qr ?? null);
       setDraft(emptyNutDraft());
       await load();
     } catch (err) {
@@ -3482,6 +3694,69 @@ function NutritionistPanel({ token }: { token: string }) {
       {error && <p className="text-red-500">{error}</p>}
       {notice && <p className="text-emerald-600">{notice}</p>}
 
+      <div className="space-y-2 rounded-lg bg-[var(--surface)] p-4">
+        <h3 className="font-display text-xl font-semibold tracking-wide uppercase">
+          Tu cobro de este mes
+        </h3>
+        <p className="text-sm">
+          Pagas <strong>${priceMxn} por paciente al mes</strong>: cobras la
+          app dentro de tu consulta y le pagas al creador ${priceMxn} por
+          cada paciente. Tienes {patients.length} paciente
+          {patients.length === 1 ? "" : "s"}: {paidCount} pagado
+          {paidCount === 1 ? "" : "s"} y {overdueCount} sin pagar.
+        </p>
+        <p className="text-sm">
+          <strong>Te toca pagar este mes: ${monthlyTotal}.</strong>{" "}
+          Cuando pagues, el creador confirma cada pago y se activa 30 días.
+          Sin pago confirmado, el paciente pierde su dieta del doctor y no
+          lo puedes atender hasta que se confirme.
+        </p>
+      </div>
+
+      <div className="space-y-3 rounded-lg bg-[var(--surface)] p-4">
+        <h3 className="font-display text-xl font-semibold tracking-wide uppercase">
+          Membrete de tu consultorio
+        </h3>
+        <p className="text-sm text-[var(--dim)]">
+          Sube la foto o el logo de tu consultorio: sale arriba en el PDF y
+          en la dieta digital de tus pacientes, como membrete. Solo tú ves
+          tu membrete.
+        </p>
+        {letterhead && (
+          <img
+            src={letterhead}
+            alt="Membrete de tu consultorio"
+            className="max-h-28 w-auto rounded-lg border border-[var(--border)] bg-white"
+          />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="font-display cursor-pointer rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase">
+            {letterheadBusy ? "Subiendo…" : "Subir membrete"}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              disabled={letterheadBusy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void uploadLetterhead(f);
+              }}
+            />
+          </label>
+          {letterhead && (
+            <button
+              type="button"
+              disabled={letterheadBusy}
+              onClick={() => void removeLetterhead()}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+            >
+              Quitar membrete
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -3508,6 +3783,7 @@ function NutritionistPanel({ token }: { token: string }) {
                 <th className="px-3 py-2">Entrenamientos (30 d)</th>
                 <th className="px-3 py-2">Comidas (30 d)</th>
                 <th className="px-3 py-2">Dieta que ve</th>
+                <th className="px-3 py-2">Pago</th>
               </tr>
             </thead>
             <tbody>
@@ -3519,7 +3795,15 @@ function NutritionistPanel({ token }: { token: string }) {
                       ? "bg-[var(--surface-alt)]"
                       : ""
                   }`}
-                  onClick={() => selectPatient(p.accountId)}
+                  onClick={() => {
+                    if (p.paid) {
+                      void selectPatient(p.accountId);
+                    } else {
+                      setError(
+                        "Ese paciente no tiene el pago activo: paga sus $119 y el creador confirma el pago para seguir atendiéndolo.",
+                      );
+                    }
+                  }}
                 >
                   <td className="px-3 py-2 font-semibold">
                     {p.name || p.username}
@@ -3542,6 +3826,23 @@ function NutritionistPanel({ token }: { token: string }) {
                     {p.dietSource === "doctor"
                       ? "La del doctor"
                       : "Automática"}
+                  </td>
+                  <td className="px-3 py-2">
+                    {p.paid ? (
+                      <>
+                        Pagado
+                        {p.paidUntil && (
+                          <span className="block text-xs text-[var(--dim)]">
+                            hasta{" "}
+                            {new Date(p.paidUntil).toLocaleDateString("es-MX")}
+                          </span>
+                        )}
+                      </>
+                    ) : p.paymentStatus === "vencido" ? (
+                      "Vencido · $119"
+                    ) : (
+                      "Pendiente · $119"
+                    )}
                   </td>
                 </tr>
               ))}
@@ -3616,6 +3917,31 @@ function NutritionistPanel({ token }: { token: string }) {
                 )}
               </section>
 
+              <section aria-label="Notas de la cita">
+                <h4 className="font-display text-xl font-semibold tracking-wide uppercase">
+                  Notas de la cita
+                </h4>
+                <p className="mt-1 text-sm text-[var(--dim)]">
+                  Tus notas privadas de este paciente: solo tú las ves, el
+                  paciente nunca las ve.
+                </p>
+                <textarea
+                  className={`${inputCls} mt-3 min-h-24`}
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  placeholder="Qué se habló en la cita, qué sigue, qué vigilar…"
+                  maxLength={2000}
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void saveNotes()}
+                  className="font-display mt-2 rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+                >
+                  Guardar notas
+                </button>
+              </section>
+
               {doctorDiet && (
                 <section aria-label="Dieta actual del doctor">
                   <h4 className="font-display text-xl font-semibold tracking-wide uppercase">
@@ -3630,6 +3956,40 @@ function NutritionistPanel({ token }: { token: string }) {
                     {doctorDiet.calories} kcal · {doctorDiet.proteinG} g de
                     proteína al día. Guardar una dieta nueva reemplaza esta.
                   </p>
+                </section>
+              )}
+
+              {patientQr && (
+                <section aria-label="Código QR de entrada del paciente">
+                  <h4 className="font-display text-xl font-semibold tracking-wide uppercase">
+                    QR de entrada
+                  </h4>
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    Este QR va en cada dieta que le haces: al escanearlo
+                    entra directo a la app. Solo entra si su pago está
+                    activo.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <QrImage
+                      username={patientQr.username}
+                      code={patientQr.code}
+                    />
+                    <div className="space-y-2 text-sm">
+                      <p className="font-semibold">Escanea para entrar</p>
+                      <p>Usuario: {patientQr.username}</p>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void regenerateQr()}
+                        className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+                      >
+                        Generar código nuevo
+                      </button>
+                      <p className="text-[var(--dim)]">
+                        Si se genera uno nuevo, el QR viejo ya no entra.
+                      </p>
+                    </div>
+                  </div>
                 </section>
               )}
 
@@ -4130,8 +4490,12 @@ function OwnerNutritionistPanel({ token }: { token: string }) {
         Revisa cada solicitud, verifica su cédula contra el Registro
         Nacional de Profesionistas de la SEP y apruébala o recházala. Sin
         cédula verificada y sin tu aprobación, el panel del nutriólogo no
-        se abre. El nutriólogo no paga nada: trae pacientes que pagan su
-        membresía.
+        se abre. El nutriólogo paga $119 al mes por cada paciente: cobra
+        la app dentro de su consulta y te paga a ti $119 por paciente;
+        puede cobrarle al paciente lo que quiera en su consulta por
+        encima de eso. Tú confirmas el pago por paciente y se activa 30
+        días. Nadie queda gratis solo: si quieres darle gratis a alguno,
+        márcalo tú a mano.
       </p>
       {error && <p className="text-red-500">{error}</p>}
       {notice && <p className="text-emerald-600">{notice}</p>}
@@ -4166,7 +4530,66 @@ function OwnerNutritionistPanel({ token }: { token: string }) {
                         : "Pendiente"}
                 </strong>
                 {a.code ? ` · Código ${a.code}` : ""}
+                {a.freeForever ? " · Gratis de por vida" : ""}
+                {a.hasLetterhead ? " · Con membrete" : ""}
               </p>
+              {a.status === "aprobado" && (
+                <div className="space-y-2 rounded-lg bg-[var(--surface)] p-3 text-sm">
+                  <p className="font-semibold">
+                    Cobro por paciente: {a.patientsPaid} pagado
+                    {a.patientsPaid === 1 ? "" : "s"} ·{" "}
+                    {a.patientsOverdue} sin pagar · Te debe este mes: $
+                    {a.monthlyTotal}
+                  </p>
+                  {a.patients.length === 0 ? (
+                    <p className="text-[var(--dim)]">
+                      Todavía no tiene pacientes ligados.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {a.patients.map((p) => (
+                        <li
+                          key={p.accountId}
+                          className="flex flex-wrap items-center gap-2"
+                        >
+                          <span className="font-semibold">
+                            {p.name || p.username}
+                          </span>
+                          <span className="text-[var(--dim)]">
+                            {p.paid
+                              ? `Pagado hasta ${p.paidUntil ? new Date(p.paidUntil).toLocaleDateString("es-MX") : "—"}`
+                              : p.paymentStatus === "vencido"
+                                ? "Vencido"
+                                : "Pendiente"}
+                          </span>
+                          {!p.paid && (
+                            <button
+                              type="button"
+                              disabled={busyId != null}
+                              onClick={() =>
+                                run(
+                                  `pay-${a.id}-${p.accountId}`,
+                                  () =>
+                                    api.confirmNutritionistPatientPayment({
+                                      token,
+                                      nutritionistId: a.id,
+                                      patientAccountId: p.accountId,
+                                      method: "Transferencia",
+                                    }),
+                                  `Pago confirmado para ${p.name || p.username}: activo 30 días.`,
+                                )
+                              }
+                              className="rounded-lg bg-[var(--accent)] px-3 py-1 text-sm font-semibold text-[#16181d] disabled:opacity-60"
+                            >
+                              Confirmar pago $119
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -4288,6 +4711,29 @@ function OwnerNutritionistPanel({ token }: { token: string }) {
                     className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
                   >
                     Nuevo código
+                  </button>
+                )}
+                {a.status === "aprobado" && (
+                  <button
+                    type="button"
+                    disabled={busyId != null}
+                    onClick={() =>
+                      run(
+                        `free-${a.id}`,
+                        () =>
+                          api.setNutritionistFreeForever({
+                            token,
+                            nutritionistId: a.id,
+                            free: !a.freeForever,
+                          }),
+                        a.freeForever
+                          ? "Ya no es gratis de por vida."
+                          : "Marcado gratis de por vida.",
+                      )
+                    }
+                    className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                  >
+                    {a.freeForever ? "Quitar gratis" : "Gratis de por vida"}
                   </button>
                 )}
               </div>
@@ -7044,6 +7490,85 @@ function JoinGymForm({
   );
 }
 
+// Entrar con el código del nutriólogo: su nutriólogo paga $119 al mes
+// por él y lo cobra dentro de su consulta. Al ligar el código, el
+// panel de arriba cambia solo para crear su usuario.
+function JoinNutritionistForm({
+  guestSession,
+  onGuest,
+}: {
+  guestSession: GuestSession;
+  onGuest: (g: GuestState) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const online = useOnlineStatus();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (code.trim() === "") {
+      setError("Escribe el código de tu nutriólogo.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.joinNutritionist({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+        code: code.trim(),
+      });
+      onGuest(res.guest as unknown as GuestState);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo ligar tu código de nutriólogo. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 border-t border-[var(--border)] pt-4">
+      <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+        ¿Tu nutriólogo te atiende con la app?
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Si tu nutriólogo usa la app, escribe su código y entras sin pagar
+        los $119: él paga por ti cada mes y lo cobra dentro de su
+        consulta. El código te lo da tu nutriólogo.
+      </p>
+      <form onSubmit={submit} className="mt-3 space-y-3">
+        <Field label="Código de tu nutriólogo" hint="Empieza con NUT-, por ejemplo: NUT-AB12CD.">
+          <input
+            className={inputCls}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="NUT-XXXXXX"
+            autoCapitalize="characters"
+            autoComplete="off"
+          />
+        </Field>
+        {error && (
+          <p role="alert" className="font-semibold text-[var(--accent-2)]">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy || !online}
+          className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {busy ? "Ligando…" : "Ligar mi código"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 // La raíz del acceso por correo: con la prueba activa (o el periodo
 // pagado vigente) la persona usa la app completa con sus datos
 // guardados bajo su correo, con el panel de su acceso arriba (pagar y,
@@ -7344,6 +7869,10 @@ function GuestRoot({
               </p>
             )}
             <JoinGymForm guestSession={guestSession} onGuest={handleGuest} />
+            <JoinNutritionistForm
+              guestSession={guestSession}
+              onGuest={handleGuest}
+            />
           </>
         )}
       </div>
@@ -7396,6 +7925,39 @@ export function App() {
   });
   const [renewing, setRenewing] = useState(false);
   const online = useOnlineStatus();
+  const [qrBusy, setQrBusy] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
+
+  // Entrada por QR de la dieta: al abrir la app desde el QR ("Escanea
+  // para entrar"), entra directo con el usuario y el código del
+  // paciente. Solo si está activo; si el pago está vencido, el QR no
+  // abre la puerta y se le dice por qué.
+  useEffect(() => {
+    if (session) return;
+    const params = readQrLoginParams();
+    if (!params) return;
+    setQrBusy(true);
+    api
+      .loginWithQrCode({ username: params.username, code: params.code })
+      .then((res) => {
+        clearQrLoginParams();
+        handleAuthed(
+          { token: res.token, username: res.username },
+          res.membership as Membership,
+        );
+      })
+      .catch((err) => {
+        clearQrLoginParams();
+        setQrError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo entrar con ese código QR.",
+        );
+      })
+      .finally(() => setQrBusy(false));
+    // Solo al abrir: no se reintenta al cambiar la sesión.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Al abrir (y al volver la conexión) se confirma la sesión con el
   // servidor: si la sesión ya no es válida, se cierra sola.
@@ -7489,14 +8051,29 @@ export function App() {
 
   if (!session) {
     return withUi(
-      <LandingView
-        onAuthed={handleAuthed}
-        onGuest={(gs, g) => {
-          persistGuestSession(gs);
-          persistCachedGuest(gs.email, g);
-          setGuestSession(gs);
-        }}
-      />,
+      <div>
+        {qrBusy && (
+          <p className="p-4 text-center font-semibold">
+            Entrando con tu código QR…
+          </p>
+        )}
+        {qrError && (
+          <p
+            role="alert"
+            className="mx-4 mt-4 rounded-lg bg-[var(--surface)] p-4 text-center font-semibold"
+          >
+            {qrError}
+          </p>
+        )}
+        <LandingView
+          onAuthed={handleAuthed}
+          onGuest={(gs, g) => {
+            persistGuestSession(gs);
+            persistCachedGuest(gs.email, g);
+            setGuestSession(gs);
+          }}
+        />
+      </div>,
     );
   }
 
@@ -7587,6 +8164,8 @@ function AccountApp({
     nutritionistName: string | null;
     dietSource: "automatica" | "doctor";
     hasDoctorDiet: boolean;
+    letterhead: string | null;
+    qr: { username: string; code: string } | null;
   } | null>(null);
   const [myNutriLinks, setMyNutriLinks] = useState<
     Awaited<ReturnType<typeof api.getMyNutritionist>>["links"]
@@ -7611,6 +8190,8 @@ function AccountApp({
         nutritionistName: d.nutritionistName,
         dietSource: (d.dietSource || "automatica") as "automatica" | "doctor",
         hasDoctorDiet: d.hasDoctorDiet,
+        letterhead: d.letterhead ?? null,
+        qr: d.qr ?? null,
       });
     } catch {
       // Sin conexión: se queda como estaba.
@@ -8067,6 +8648,8 @@ function AccountApp({
           doctorDiet={doctorDietState?.diet ?? null}
           dietSource={doctorDietState?.dietSource ?? "automatica"}
           nutritionistName={doctorDietState?.nutritionistName ?? null}
+          letterhead={doctorDietState?.letterhead ?? null}
+          doctorQr={doctorDietState?.qr ?? null}
           onSetDietSource={async (source) => {
             const link =
               myNutriLinks.find(
@@ -8689,6 +9272,8 @@ function DietaView({
   doctorDiet,
   dietSource,
   nutritionistName,
+  letterhead,
+  doctorQr,
   onSetDietSource,
 }: {
   profile: Profile | null;
@@ -8701,6 +9286,8 @@ function DietaView({
   doctorDiet: DietPlan | null;
   dietSource: "automatica" | "doctor";
   nutritionistName: string | null;
+  letterhead: string | null;
+  doctorQr: { username: string; code: string } | null;
   onSetDietSource: (source: "automatica" | "doctor") => void;
 }) {
   if (!profile || !metrics) {
@@ -8750,6 +9337,13 @@ function DietaView({
   if (doctorDiet && dietSource === "doctor") {
     return (
       <div className="space-y-8 pt-2">
+        {letterhead && (
+          <img
+            src={letterhead}
+            alt={`Membrete del consultorio de ${nutritionistName ?? "tu nutriólogo"}`}
+            className="max-h-28 w-auto rounded-lg bg-white"
+          />
+        )}
         <DietCover
           goalLabel={`Dieta de ${nutritionistName ?? "tu nutriólogo"}`}
           intro={`Hecha por ${nutritionistName ?? "tu nutriólogo"} solo para ti. ${doctorDiet.bmiNote}`}
@@ -8787,6 +9381,7 @@ function DietaView({
                 profile,
                 doctorDiet,
                 nutritionistName ?? "tu nutriólogo",
+                { letterhead, qr: doctorQr },
               )
             }
             className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
@@ -8794,6 +9389,22 @@ function DietaView({
             Descargar mi dieta en PDF
           </button>
         </div>
+
+        {doctorQr && (
+          <section aria-label="Código QR de entrada">
+            <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+              Escanea para entrar
+            </h3>
+            <p className="mt-1 text-[var(--dim)]">
+              Escanea este código con tu teléfono y entras directo a la
+              app. Solo entra si tu pago está activo.
+            </p>
+            <div className="mt-3">
+              <QrImage username={doctorQr.username} code={doctorQr.code} />
+            </div>
+            <p className="mt-2 text-sm">Usuario: {doctorQr.username}</p>
+          </section>
+        )}
 
         <section aria-label="Resumen de tu día">
           <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">

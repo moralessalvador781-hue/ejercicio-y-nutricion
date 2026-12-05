@@ -333,6 +333,41 @@ async function main() {
   );
 
   // 11. A sí ve a su paciente, con los datos del Excel.
+  // Sin pago confirmado, el progreso del paciente se oculta (el
+  // cobro por paciente: $119 al mes, confirmado por el creador); con
+  // el pago confirmado, los datos del Excel aparecen.
+  const patientsAUnpaid = (await actions.listMyPatients({
+    token: regA.token,
+  })) as {
+    patients: {
+      accountId: number;
+      username: string;
+      dietSource: string;
+      weightKg: number | null;
+      waterLiters: number | null;
+    }[];
+  };
+  check(
+    "nutrióloga A ve 1 paciente",
+    patientsAUnpaid.patients.length === 1,
+  );
+  check(
+    "nutrióloga A ve al paciente 1, no al 2",
+    patientsAUnpaid.patients[0]?.username === p1.username,
+  );
+  check(
+    "sin pago: el peso del paciente se oculta",
+    patientsAUnpaid.patients[0]?.weightKg === null,
+  );
+  check(
+    "Excel: la dieta que ve es la automática",
+    patientsAUnpaid.patients[0]?.dietSource === "automatica",
+  );
+  await actions.confirmNutritionistPatientPayment({
+    token: OWNER_TOKEN,
+    nutritionistId: nutA.id,
+    patientAccountId: p1.id,
+  });
   const patientsA = (await actions.listMyPatients({ token: regA.token })) as {
     patients: {
       accountId: number;
@@ -343,20 +378,11 @@ async function main() {
       waterLiters: number | null;
     }[];
   };
-  check("nutrióloga A ve 1 paciente", patientsA.patients.length === 1);
   check(
-    "nutrióloga A ve al paciente 1, no al 2",
-    patientsA.patients[0]?.username === p1.username,
-  );
-  check(
-    "Excel: el paciente trae usuario, peso y agua",
+    "Excel: con pago, el paciente trae usuario, peso y agua",
     !!patientsA.patients[0] &&
       typeof patientsA.patients[0].weightKg === "number" &&
       typeof patientsA.patients[0].waterLiters === "number",
-  );
-  check(
-    "Excel: la dieta que ve es la automática",
-    patientsA.patients[0]?.dietSource === "automatica",
   );
 
   // 12. La dieta del doctor solo existe con código: A la guarda.

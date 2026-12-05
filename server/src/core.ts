@@ -396,6 +396,107 @@ export function isNutritionistApproved(
   );
 }
 
+/* ------------------- Cobro por paciente del nutriólogo ------------------- */
+// El nutriólogo paga $119 al mes por cada paciente vinculado: cobra
+// la app dentro de su consulta (el paciente le paga a él) y él le paga
+// a Salvador $119 por paciente; puede cobrarle al paciente lo que
+// quiera en su consulta por encima de esos $119. El creador confirma
+// el pago por paciente y cubre 30 días. Sin pago confirmado (y sin
+// gratis marcado a mano por el creador), el paciente pierde la dieta
+// del doctor y el vínculo, y solo sigue si paga su propia membresía.
+export const NUTRITIONIST_PATIENT_PRICE_MXN = MEMBERSHIP_PRICE_MXN;
+
+export type PatientNutritionistLinkRow =
+  typeof schema.patientNutritionistLinks.$inferSelect;
+export type NutritionistPatientPaymentRow =
+  typeof schema.nutritionistPatientPayments.$inferSelect;
+export type PatientQrCredentialRow =
+  typeof schema.patientQrCredentials.$inferSelect;
+
+// Código de entrada por QR del paciente: 10 caracteres sin
+// ambigüedad (sin 0/O/1/I). Es revocable: se regenera y el QR viejo
+// deja de entrar.
+const PATIENT_QR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function newPatientQrCode(): string {
+  const bytes = randomBytes(10);
+  let out = "";
+  for (const b of bytes) {
+    out += PATIENT_QR_ALPHABET[b % PATIENT_QR_ALPHABET.length];
+  }
+  return out;
+}
+
+// Un vínculo paciente–nutriólogo está pagado cuando el nutriólogo
+// está aprobado y (el creador lo marcó gratis o tiene un pago
+// confirmado vigente). El barrido solo actualiza la etiqueta a
+// "vencido"; el vencimiento real lo decide la fecha, aquí mismo.
+export function isNutritionistLinkPaid(
+  link: PatientNutritionistLinkRow,
+  nut: NutritionistRow | null,
+): boolean {
+  if (!isNutritionistApproved(nut)) return false;
+  if (nut?.freeForever === 1) return true;
+  return (
+    link.paymentStatus === "confirmado" &&
+    link.paidUntil != null &&
+    link.paidUntil.getTime() > Date.now()
+  );
+}
+
+// Vínculos activos de un paciente con sus nutriólogos (para el acceso
+// y para saber si la dieta del doctor está vigente).
+export async function loadNutritionistLinksForPatient(
+  accountId: number,
+): Promise<{ link: PatientNutritionistLinkRow; nut: NutritionistRow | null }[]> {
+  const links = await db
+    .select()
+    .from(schema.patientNutritionistLinks)
+    .where(
+      and(
+        eq(schema.patientNutritionistLinks.patientAccountId, accountId),
+        eq(schema.patientNutritionistLinks.status, "activo"),
+      ),
+    );
+  const out: { link: PatientNutritionistLinkRow; nut: NutritionistRow | null }[] = [];
+  for (const link of links) {
+    out.push({ link, nut: await loadNutritionistById(link.nutritionistId) });
+  }
+  return out;
+}
+
+// Acceso a la app por nutriólogo: hasta dónde cubre el pago
+// confirmado de algún nutriólogo por este paciente (o gratis, si
+// algún nutriólogo lo tiene marcado gratis por el creador).
+export async function nutritionistAccessFor(
+  accountId: number,
+): Promise<{
+  untilMs: number;
+  free: boolean;
+  nutritionistName: string | null;
+}> {
+  const pairs = await loadNutritionistLinksForPatient(accountId);
+  let untilMs = 0;
+  let free = false;
+  let nutritionistName: string | null = null;
+  for (const { link, nut } of pairs) {
+    if (!nut) continue;
+    if (nut.freeForever === 1 && isNutritionistApproved(nut)) {
+      free = true;
+      nutritionistName = nut.name;
+      continue;
+    }
+    if (isNutritionistLinkPaid(link, nut) && link.paidUntil != null) {
+      const ms = link.paidUntil.getTime();
+      if (ms > untilMs) {
+        untilMs = ms;
+        nutritionistName = nut.name;
+      }
+    }
+  }
+  return { untilMs, free, nutritionistName };
+}
+
 /* ------------------------------- Hashing ------------------------------- */
 
 export function sha256Hex(text: string): string {
@@ -524,6 +625,16 @@ export interface MembershipOut {
   // depende del pago del gym, no de un pago propio de $119.
   gymId: number | null;
   gymName: string | null;
+  // Acceso por nutriólogo (null si no tiene vínculo pagado ni gratis):
+  // el nutriólogo paga $119 al mes por este paciente y lo cobra dentro
+  // de su consulta; mientras el pago esté confirmado, el paciente entra
+  // sin pagar su membresía por su cuenta.
+  nutritionistAccess: {
+    active: boolean;
+    paidUntil: string | null;
+    free: boolean;
+    nutritionistName: string | null;
+  } | null;
 }
 
 export async function toMembershipOut(
@@ -573,6 +684,7 @@ export async function toMembershipOut(
       paymentCodeSentAt: null,
       gymId,
       gymName,
+      nutritionistAccess: null,
     };
   }
   const activeUntil = m?.activeUntil ?? null;
@@ -602,6 +714,7 @@ export async function toMembershipOut(
     paymentCodeSentAt: m?.codeSentAt ? m.codeSentAt.toISOString() : null,
     gymId,
     gymName,
+    nutritionistAccess: null,
   };
 }
 
@@ -637,26 +750,50 @@ export async function membershipOutFor(accountId: number): Promise<MembershipOut
   // gym_members) sigue con la regla anterior: acceso mientras el gym
   // esté activo.
   const gym = m?.gymId != null ? await loadGymById(m.gymId) : null;
+  const ownUntil = m?.activeUntil?.getTime() ?? 0;
+  let gymUntil = 0;
   if (gym) {
-    const ownUntil = m?.activeUntil?.getTime() ?? 0;
-    let gymUntil = 0;
     const member = await loadGymMemberByAccountId(accountId);
     if (member) {
       gymUntil = gymMemberAccessUntilMs(gym, member);
     } else if (isGymActive(gym)) {
       gymUntil = gym.activeUntil?.getTime() ?? 0;
     }
-    const effective =
-      Math.max(ownUntil, gymUntil) > 0
-        ? new Date(Math.max(ownUntil, gymUntil))
-        : null;
-    return toMembershipOut(
-      m ? { ...m, activeUntil: effective } : null,
-      owner,
-      gym,
-    );
   }
-  return toMembershipOut(m, owner, gym);
+  // Paciente de nutriólogo: su nutriólogo paga $119 al mes por él y lo
+  // cobra dentro de su consulta; mientras el pago esté confirmado (o el
+  // creador marcó gratis al nutriólogo), el paciente entra sin pagar su
+  // membresía por su cuenta. Si el pago vence y no tiene otro acceso,
+  // pierde la entrada hasta pagar por su cuenta.
+  const nutAcc = await nutritionistAccessFor(accountId);
+  const effective =
+    Math.max(ownUntil, gymUntil, nutAcc.untilMs) > 0
+      ? new Date(Math.max(ownUntil, gymUntil, nutAcc.untilMs))
+      : null;
+  // Sin fila de membresía todavía (el paciente nunca entró por su
+  // cuenta: su primera entrada puede ser por el QR de la dieta), el
+  // pago del nutriólogo también tiene que abrirle la puerta: sin
+  // fila, el effective se perdía y el QR decía "acceso no activo".
+  const memberRow =
+    m ??
+    (effective
+      ? ({ accountId, activeUntil: effective } as MembershipRow)
+      : null);
+  const out = await toMembershipOut(
+    memberRow ? { ...memberRow, activeUntil: effective } : null,
+    owner,
+    gym,
+  );
+  out.nutritionistAccess = {
+    active: nutAcc.free || nutAcc.untilMs > Date.now(),
+    paidUntil:
+      nutAcc.untilMs > 0 ? new Date(nutAcc.untilMs).toISOString() : null,
+    free: nutAcc.free,
+    nutritionistName: nutAcc.nutritionistName,
+  };
+  // Nutriólogo marcado gratis por el creador: acceso sin fecha de vencimiento.
+  if (nutAcc.free) out.active = true;
+  return out;
 }
 
 // Activa o extiende la membresía 30 días (desde hoy o desde el
@@ -722,6 +859,12 @@ export interface GuestOut {
   gymId: number | null;
   gymName: string | null;
   gymActive: boolean;
+  // Nutriólogo del invitado (null si no es su paciente): con el código
+  // ligado puede crear su usuario sin pagar los $119; su nutriólogo
+  // paga por él cada mes y lo cobra dentro de su consulta.
+  nutritionistId: number | null;
+  nutritionistName: string | null;
+  nutritionistActive: boolean;
 }
 
 export async function loadAccessByEmail(email: string): Promise<AccessRow | null> {
@@ -752,10 +895,20 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
   const status = row.paymentStatus;
   const gym = row.gymId != null ? await loadGymById(row.gymId) : null;
   const gymActive = isGymActive(gym);
+  // Paciente de nutriólogo: se ligó con el código antes de crear su
+  // usuario; el nutriólogo paga $119 al mes por él. Para crear la
+  // cuenta basta que el nutriólogo esté aprobado; el acceso después
+  // depende de que confirme el pago (o de que el paciente pague por
+  // su cuenta).
+  const nut =
+    row.nutritionistId != null
+      ? await loadNutritionistById(row.nutritionistId)
+      : null;
+  const nutritionistActive = isNutritionistApproved(nut);
   const offerOn = await getNewUserOffer();
   let expectedPriceMxn = MEMBERSHIP_PRICE_MXN;
   let membershipMonth: number | null = null;
-  if (!freeForever && row.gymId == null) {
+  if (!freeForever && row.gymId == null && row.nutritionistId == null) {
     const pricing = await expectedPriceForGuest(row.email);
     expectedPriceMxn = pricing.expectedPriceMxn;
     membershipMonth = pricing.month;
@@ -788,12 +941,19 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
     freeForever,
     canCreateAccount:
       row.accountId == null &&
-      (paidActive || freeForever || gymActive || !(await creatorAccountExists())),
+      (paidActive ||
+        freeForever ||
+        gymActive ||
+        nutritionistActive ||
+        !(await creatorAccountExists())),
     hasAccount: row.accountId != null,
     paymentCodeSentAt: row.payCodeSentAt ? row.payCodeSentAt.toISOString() : null,
     gymId: row.gymId ?? null,
     gymName: gym?.name ?? null,
     gymActive,
+    nutritionistId: row.nutritionistId ?? null,
+    nutritionistName: nut?.name ?? null,
+    nutritionistActive,
   };
 }
 

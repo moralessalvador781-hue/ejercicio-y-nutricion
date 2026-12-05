@@ -5,7 +5,8 @@
 // o compartir. Sin el texto de descargo que Salvador pidió quitar de
 // la dieta (2026-11-26): no va ni en pantalla ni en el PDF.
 
-import { buildPdf, wrapText, type PdfBlock } from "./pdf";
+import { buildPdf, dataUrlToJpegBytes, jpegDimensions, wrapText, type PdfBlock } from "./pdf";
+import { qrLoginUrl, qrModules } from "./qr";
 import { buildDiet, conditionKeys, CONDITION_LABELS, type DietPlan } from "./diet";
 import type { LocalProfile, Metrics } from "./offline";
 
@@ -243,10 +244,17 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
 // físico (PDF para imprimir o guardar): la misma dieta que ve en
 // digital en la app, con el nombre de quien la hizo. La dieta
 // automática sigue en downloadDietPdf; esta es solo la del doctor.
+// Arriba va el membrete del consultorio (si el nutriólogo subió su
+// imagen) y al final el QR de entrada ("Escanea para entrar") con el
+// usuario y el código del paciente para entrar directo a la app.
 export function downloadDoctorDietPdf(
   profile: LocalProfile,
   doctorDiet: DietPlan,
   nutritionistName: string,
+  opts: {
+    letterhead?: string | null;
+    qr?: { username: string; code: string } | null;
+  } = {},
 ): void {
   const today = new Date().toLocaleDateString("es-MX", {
     day: "numeric",
@@ -254,6 +262,21 @@ export function downloadDoctorDietPdf(
     year: "numeric",
   });
   const blocks: PdfBlock[] = [];
+
+  // Membrete del consultorio arriba, como membrete: la imagen del
+  // nutriólogo (siempre JPEG). Alto máximo 110 pt, con su proporción.
+  if (opts.letterhead) {
+    const bytes = dataUrlToJpegBytes(opts.letterhead);
+    const dims = bytes ? jpegDimensions(bytes) : null;
+    if (bytes && dims) {
+      const height = Math.min(110, (504 * dims.height) / dims.width);
+      blocks.push({
+        image: { jpeg: bytes, width: dims.width, height: dims.height },
+        height,
+        gapBefore: 0,
+      });
+    }
+  }
 
   blocks.push({ text: "Mi dieta hecha por mi nutriólogo", size: 21, bold: true });
   blocks.push({
@@ -306,6 +329,24 @@ export function downloadDoctorDietPdf(
 
   section(blocks, "Recomendación de tu nutriólogo");
   for (const tip of doctorDiet.tips) paragraph(blocks, tip);
+
+  // QR de entrada al final de la dieta: se emite siempre, en cada
+  // dieta nueva. Codifica el usuario y el código del paciente para
+  // entrar directo a la app al escanearlo. Solo entra si el paciente
+  // está activo (el QR no abre la puerta si el pago está vencido).
+  if (opts.qr) {
+    section(blocks, "Escanea para entrar");
+    paragraph(
+      blocks,
+      "Escanea este código con tu teléfono y entras directo a la app.",
+    );
+    blocks.push({
+      qr: { modules: qrModules(qrLoginUrl(opts.qr.username, opts.qr.code)) },
+      size: 150,
+      gapBefore: 8,
+    });
+    paragraph(blocks, `Usuario: ${opts.qr.username}`, { gapBefore: 8 });
+  }
 
   const bytes = buildPdf(blocks, "Ejercicio y Nutrición — Mi dieta del doctor");
   const blob = new Blob([bytes.buffer as ArrayBuffer], {

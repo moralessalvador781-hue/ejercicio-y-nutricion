@@ -371,6 +371,57 @@ async function loadActiveLink(
   return rows[0] ?? null;
 }
 
+// Vínculo PAGADO entre un paciente y su nutriólogo (o null): el
+// nutriólogo tiene un pago confirmado vigente por este paciente, o el
+// creador lo marcó gratis. Sin pago, el paciente pierde la dieta del
+// doctor y el vínculo: el nutriólogo no ve su seguimiento ni le hace
+// dieta hasta que se confirme el pago.
+async function loadPaidLink(
+  patientAccountId: number,
+  nutritionistId: number,
+) {
+  const link = await loadActiveLink(patientAccountId, nutritionistId);
+  if (!link) return null;
+  const nut = await core.loadNutritionistById(nutritionistId);
+  if (!core.isNutritionistLinkPaid(link, nut)) return null;
+  return link;
+}
+
+// Credenciales de entrada por QR de un paciente (o null si no tiene):
+// su usuario y su código aleatorio, que el QR de su dieta codifica
+// para entrar directo a la app. Si no tiene, se le crean al guardar
+// su primera dieta.
+async function loadQrCredentials(accountId: number) {
+  const rows = await db
+    .select()
+    .from(schema.patientQrCredentials)
+    .where(eq(schema.patientQrCredentials.accountId, accountId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+async function ensureQrCredentials(accountId: number) {
+  const existing = await loadQrCredentials(accountId);
+  if (existing) return existing;
+  const inserted = await db
+    .insert(schema.patientQrCredentials)
+    .values({ accountId, code: core.newPatientQrCode() })
+    .returning();
+  const row = inserted[0];
+  if (!row) throw new Error("No se pudieron crear las credenciales QR.");
+  return row;
+}
+
+// Una lista guardada como texto ("maní, gluten") a arreglo, como lo
+// espera el panel del nutriólogo.
+function splitList(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return text
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 // La dieta activa del doctor para un paciente (o null si no tiene).
 async function loadActiveDoctorDiet(patientAccountId: number) {
   const rows = await db
@@ -461,6 +512,40 @@ export const actions: Record<string, Handler> = {
     }
     const token = await core.createSession(account.id);
     return { token, username: account.username, membership: await membershipOutFor(account.id) };
+  },
+
+  // Entrar escaneando el QR de la dieta: el QR codifica el usuario y
+  // el código de acceso del paciente. El código es aleatorio y
+  // revocable (se regenera) y solo entra si el paciente está activo:
+  // membresía propia, gym o pago confirmado de su nutriólogo. Si el
+  // nutriólogo dejó de pagar por él, el QR ya no abre la puerta.
+  loginWithQrCode: async (raw) => {
+    const args = parse(
+      z.object({
+        username: usernameField,
+        code: z.string().trim().min(6).max(20),
+      }),
+      raw,
+    );
+    const account = await accountByUsername(args.username);
+    const cred = account ? await loadQrCredentials(account.id) : null;
+    if (!account || !cred || cred.code !== args.code.trim().toUpperCase()) {
+      throw new Error(
+        "Ese código QR ya no es válido: pide una dieta nueva a tu nutriólogo o entra con tu usuario y tu contraseña.",
+      );
+    }
+    const membership = await membershipOutFor(account.id);
+    if (!membership.active) {
+      throw new Error(
+        "Tu acceso no está activo: pídele a tu nutriólogo que confirme tu pago, o paga tu membresía para entrar.",
+      );
+    }
+    await db
+      .update(schema.patientQrCredentials)
+      .set({ lastUsedAt: new Date(), updatedAt: new Date() })
+      .where(eq(schema.patientQrCredentials.id, cred.id));
+    const token = await core.createSession(account.id);
+    return { token, username: account.username, membership };
   },
 
   logout: async (raw) => {
@@ -880,6 +965,24 @@ export const actions: Record<string, Handler> = {
       .update(schema.accessCodes)
       .set({ accountId: account.id, updatedAt: new Date() })
       .where(eq(schema.accessCodes.id, row.id));
+    // Paciente de nutriólogo (se ligó con el código antes de crear su
+    // usuario): el vínculo nace con el pago pendiente; el nutriólogo
+    // lo ve en su panel y confirma los $119 para activarlo 30 días.
+    if (row.nutritionistId != null) {
+      const nut = await core.loadNutritionistById(row.nutritionistId);
+      if (nut && core.isNutritionistApproved(nut)) {
+        await db
+          .insert(schema.patientNutritionistLinks)
+          .values({
+            patientAccountId: account.id,
+            nutritionistId: nut.id,
+            status: "activo",
+            dietSource: "automatica",
+            paymentStatus: "pendiente",
+          })
+          .onConflictDoNothing();
+      }
+    }
     if (args.username === OWNER_USERNAME) await claimLegacyRows(account.id);
     const token = await core.createSession(account.id);
     return { token, username: account.username, membership: await membershipOutFor(account.id) };
@@ -1489,6 +1592,34 @@ export const actions: Record<string, Handler> = {
     return { guest: await toGuestOut(fresh ?? row) };
   },
 
+  // El paciente de un nutriólogo entra con el código de su doctor:
+  // liga su correo al nutriólogo para que, al crear su usuario, no
+  // tenga que pagar los $119 individuales: su nutriólogo paga por él
+  // cada mes y lo cobra dentro de su consulta.
+  joinNutritionist: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        guestToken: z.string().max(200),
+        code: z.string().trim().min(4).max(20),
+      }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const nut = await core.loadNutritionistByCode(args.code);
+    if (!nut || !core.isNutritionistApproved(nut)) {
+      throw new Error(
+        "Ese código no es de un nutriólogo activo: pídelo de nuevo a tu nutriólogo.",
+      );
+    }
+    await db
+      .update(schema.accessCodes)
+      .set({ nutritionistId: nut.id, updatedAt: new Date() })
+      .where(eq(schema.accessCodes.id, row.id));
+    const fresh = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(fresh ?? row) };
+  },
+
   // Un usuario que ya tiene cuenta puede ligarse a su gym con el
   // código: desde ahí su acceso depende del pago del gym.
   linkGymCode: async (raw) => {
@@ -1887,6 +2018,24 @@ export const actions: Record<string, Handler> = {
     const account = await requireAccount(args.token);
     const nut = await core.loadNutritionistByAccountId(account.id);
     if (!nut) return { applied: false };
+    // Su cobro de este mes: $119 por cada paciente ligado que no esté
+    // pagado; gratis de por vida = $0. Lo ve él en su panel y el
+    // creador lo ve igual en el suyo.
+    const myLinks = await db
+      .select()
+      .from(schema.patientNutritionistLinks)
+      .where(
+        and(
+          eq(schema.patientNutritionistLinks.nutritionistId, nut.id),
+          eq(schema.patientNutritionistLinks.status, "activo"),
+        ),
+      );
+    const paidFlags = myLinks.map((l) => core.isNutritionistLinkPaid(l, nut));
+    const monthlyTotal =
+      nut.freeForever === 1
+        ? 0
+        : paidFlags.filter((p) => !p).length *
+          core.NUTRITIONIST_PATIENT_PRICE_MXN;
     return {
       applied: true,
       name: nut.name,
@@ -1897,11 +2046,21 @@ export const actions: Record<string, Handler> = {
       status: nut.status,
       code: nut.code,
       createdAt: nut.createdAt.toISOString(),
+      freeForever: nut.freeForever === 1,
+      hasLetterhead: nut.letterhead !== "",
+      letterhead: nut.letterhead || null,
+      priceMxn: core.NUTRITIONIST_PATIENT_PRICE_MXN,
+      monthlyTotal,
+      paidCount: paidFlags.filter((p) => p).length,
+      overdueCount: paidFlags.filter((p) => !p).length,
     };
   },
 
   // Solicitudes de nutriólogos (solo el creador): todas, con su
-  // cédula, su estado de verificación y su estado de aprobación.
+  // cédula, su estado de verificación y su estado de aprobación, y
+  // con su cobro por paciente: quiénes tiene ligados, quiénes van
+  // pagados y quiénes vencidos, y cuánto debe este mes ($119 por
+  // paciente ligado que no esté pagado ni gratis).
   listNutritionistApplications: async (raw) => {
     const args = parse(z.object({ token: tokenField }), raw);
     const account = await requireAccount(args.token);
@@ -1913,23 +2072,56 @@ export const actions: Record<string, Handler> = {
       .from(schema.nutritionists)
       .orderBy(desc(schema.nutritionists.createdAt));
     const accounts = await db.select().from(schema.accounts);
+    const profiles = await db.select().from(schema.profiles);
+    const links = await db
+      .select()
+      .from(schema.patientNutritionistLinks)
+      .where(eq(schema.patientNutritionistLinks.status, "activo"));
     return {
-      nutritionists: nuts.map((n) => ({
-        id: n.id,
-        username: accounts.find((a) => a.id === n.accountId)?.username ?? "",
-        name: n.name,
-        email: n.email,
-        cedula: n.cedula,
-        cedulaStatus: n.cedulaStatus,
-        cedulaDetail: n.cedulaDetail,
-        cedulaAttempts: n.cedulaAttempts,
-        cedulaCheckedAt: n.cedulaCheckedAt
-          ? n.cedulaCheckedAt.toISOString()
-          : null,
-        status: n.status,
-        code: n.code,
-        createdAt: n.createdAt.toISOString(),
-      })),
+      nutritionists: nuts.map((n) => {
+        const myLinks = links.filter((l) => l.nutritionistId === n.id);
+        const patients = myLinks.map((l) => {
+          const a = accounts.find((x) => x.id === l.patientAccountId);
+          const p = profiles.find((x) => x.accountId === l.patientAccountId);
+          const paid = core.isNutritionistLinkPaid(l, n);
+          return {
+            accountId: l.patientAccountId,
+            username: a?.username ?? "",
+            name: p?.name ?? a?.username ?? "",
+            paymentStatus: l.paymentStatus,
+            paidUntil: l.paidUntil ? l.paidUntil.toISOString() : null,
+            paid,
+            amountDue:
+              n.freeForever === 1 || paid
+                ? 0
+                : core.NUTRITIONIST_PATIENT_PRICE_MXN,
+            linkedAt: l.createdAt.toISOString(),
+          };
+        });
+        const monthlyTotal = patients.reduce((s, p) => s + p.amountDue, 0);
+        return {
+          id: n.id,
+          username: accounts.find((a) => a.id === n.accountId)?.username ?? "",
+          name: n.name,
+          email: n.email,
+          cedula: n.cedula,
+          cedulaStatus: n.cedulaStatus,
+          cedulaDetail: n.cedulaDetail,
+          cedulaAttempts: n.cedulaAttempts,
+          cedulaCheckedAt: n.cedulaCheckedAt
+            ? n.cedulaCheckedAt.toISOString()
+            : null,
+          status: n.status,
+          code: n.code,
+          createdAt: n.createdAt.toISOString(),
+          freeForever: n.freeForever === 1,
+          hasLetterhead: n.letterhead !== "",
+          patients,
+          patientsPaid: patients.filter((p) => p.paid).length,
+          patientsOverdue: patients.filter((p) => !p.paid).length,
+          monthlyTotal,
+        };
+      }),
     };
   },
 
@@ -2101,6 +2293,189 @@ export const actions: Record<string, Handler> = {
     return { ok: true, code };
   },
 
+  // El creador confirma el pago de $119 de un nutriólogo por un
+  // paciente: activa 30 días (desde hoy o desde el vencimiento
+  // vigente) y queda registrado quién lo confirmó, por qué medio y
+  // hasta cuándo cubre. El nutriólogo cobra la app dentro de su
+  // consulta y le paga a Salvador $119 por paciente al mes.
+  confirmNutritionistPatientPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+        patientAccountId: z.number().int().positive(),
+        method: z.string().trim().max(60).default(""),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    if (!link) {
+      throw new Error("Ese paciente no está ligado con ese nutriólogo.");
+    }
+    const now = new Date();
+    const base =
+      link.paidUntil != null && link.paidUntil.getTime() > now.getTime()
+        ? link.paidUntil
+        : now;
+    const until = new Date(
+      base.getTime() + core.MEMBERSHIP_DAYS * 24 * 60 * 60 * 1000,
+    );
+    await db
+      .update(schema.patientNutritionistLinks)
+      .set({
+        paymentStatus: "confirmado",
+        paidUntil: until,
+        updatedAt: now,
+      })
+      .where(eq(schema.patientNutritionistLinks.id, link.id));
+    await db.insert(schema.nutritionistPatientPayments).values({
+      linkId: link.id,
+      nutritionistId: nut.id,
+      patientAccountId: args.patientAccountId,
+      amountMxn: core.NUTRITIONIST_PATIENT_PRICE_MXN,
+      paymentMethod: args.method,
+      confirmedBy: account.id,
+      confirmedAt: now,
+      coversUntil: until,
+    });
+    return {
+      ok: true,
+      paidUntil: until.toISOString(),
+      amountMxn: core.NUTRITIONIST_PATIENT_PRICE_MXN,
+    };
+  },
+
+  // El creador marca gratis de por vida a un nutriólogo (o se lo
+  // quita): con la marca, sus pacientes van pagados sin que pague
+  // $119 por cada uno. Ningún nutriólogo queda gratis solo: la marca
+  // solo la pone el creador, a mano, desde su panel.
+  setNutritionistFreeForever: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+        free: z.boolean(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    await db
+      .update(schema.nutritionists)
+      .set({ freeForever: args.free ? 1 : 0, updatedAt: new Date() })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { ok: true, freeForever: args.free };
+  },
+
+  // El nutriólogo sube el membrete de su consultorio (foto o logo):
+  // sale en el PDF y en la dieta digital de sus pacientes. Siempre
+  // en JPEG (la app lo convierte al subir); vacío lo quita. Solo su
+  // propio membrete: nadie ve el de otro nutriólogo.
+  setNutritionistLetterhead: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        image: z.string().max(700000),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const nut = await requireApprovedNutritionist(account.id);
+    const image = args.image.trim();
+    if (
+      image !== "" &&
+      !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)
+    ) {
+      throw new Error(
+        "Esa imagen no se pudo usar como membrete: súbela de nuevo como foto (JPG).",
+      );
+    }
+    await db
+      .update(schema.nutritionists)
+      .set({ letterhead: image, updatedAt: new Date() })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { ok: true, hasLetterhead: image !== "" };
+  },
+
+  // Notas de la cita (nutriólogo): notas privadas por paciente, solo
+  // las ve el nutriólogo que las escribió. El paciente nunca las ve.
+  // Exige el pago activo del paciente: sin pago, no se atiende.
+  savePatientNotes: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        patientAccountId: z.number().int().positive(),
+        notes: z.string().max(2000),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const nut = await requireApprovedNutritionist(account.id);
+    const link = await loadPaidLink(args.patientAccountId, nut.id);
+    if (!link) {
+      throw new Error(
+        "Ese paciente no tiene el pago activo: confirma el pago para seguir atendiéndolo.",
+      );
+    }
+    await db
+      .update(schema.patientNutritionistLinks)
+      .set({ notes: args.notes.trim(), updatedAt: new Date() })
+      .where(eq(schema.patientNutritionistLinks.id, link.id));
+    return { ok: true };
+  },
+
+  // Regenerar el código QR de entrada de un paciente: el QR viejo
+  // deja de entrar y el nuevo sale en su próxima dieta. Lo puede
+  // hacer el paciente (su propio código) o su nutriólogo.
+  regeneratePatientQrCode: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        patientAccountId: z.number().int().positive().optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    let targetId = account.id;
+    if (args.patientAccountId != null) {
+      const nut = await requireApprovedNutritionist(account.id);
+      const link = await loadActiveLink(args.patientAccountId, nut.id);
+      if (!link) {
+        throw new Error("Ese paciente no está ligado contigo.");
+      }
+      targetId = args.patientAccountId;
+    }
+    const target = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, targetId))
+      .limit(1);
+    if (!target[0]) throw new Error("Ese paciente no existe.");
+    const code = core.newPatientQrCode();
+    const existing = await loadQrCredentials(targetId);
+    if (existing) {
+      await db
+        .update(schema.patientQrCredentials)
+        .set({ code, updatedAt: new Date() })
+        .where(eq(schema.patientQrCredentials.id, existing.id));
+    } else {
+      await db
+        .insert(schema.patientQrCredentials)
+        .values({ accountId: targetId, code });
+    }
+    return { username: target[0].username, code };
+  },
+
   // El paciente se liga a su nutriólogo con el código: tiene que
   // aceptar compartir su avance (accept=true). Sin ese sí, no hay
   // vínculo y el nutriólogo no ve nada.
@@ -2175,7 +2550,10 @@ export const actions: Record<string, Handler> = {
   },
 
   // Mis nutriólogos ligados (paciente): con qué dieta ve cada uno y
-  // si ya le hizo una dieta.
+  // si ya le hizo una dieta. La dieta del doctor solo se ve si el
+  // pago está al corriente; si está en pausa, el paciente solo ve la
+  // automática. El paciente nunca ve montos ni pagos: solo si su
+  // dieta del doctor está activa o en pausa.
   getMyNutritionist: async (raw) => {
     const args = parse(z.object({ token: tokenField }), raw);
     const account = await requireAccount(args.token);
@@ -2195,28 +2573,33 @@ export const actions: Record<string, Handler> = {
       code: string;
       dietSource: string;
       hasDoctorDiet: boolean;
+      paymentActive: boolean;
       linkedAt: string;
     }[] = [];
     for (const link of links) {
       const nut = await core.loadNutritionistById(link.nutritionistId);
       if (!nut || !core.isNutritionistApproved(nut)) continue;
-      const diet = await db
-        .select({ id: schema.doctorDiets.id })
-        .from(schema.doctorDiets)
-        .where(
-          and(
-            eq(schema.doctorDiets.nutritionistId, nut.id),
-            eq(schema.doctorDiets.patientAccountId, account.id),
-            eq(schema.doctorDiets.active, 1),
-          ),
-        )
-        .limit(1);
+      const paid = core.isNutritionistLinkPaid(link, nut);
+      const diet = paid
+        ? await db
+            .select({ id: schema.doctorDiets.id })
+            .from(schema.doctorDiets)
+            .where(
+              and(
+                eq(schema.doctorDiets.nutritionistId, nut.id),
+                eq(schema.doctorDiets.patientAccountId, account.id),
+                eq(schema.doctorDiets.active, 1),
+              ),
+            )
+            .limit(1)
+        : [];
       out.push({
         nutritionistId: nut.id,
         name: nut.name,
         code: nut.code ?? "",
-        dietSource: link.dietSource,
-        hasDoctorDiet: diet.length > 0,
+        dietSource: paid ? link.dietSource : "automatica",
+        hasDoctorDiet: paid && diet.length > 0,
+        paymentActive: paid,
         linkedAt: link.createdAt.toISOString(),
       });
     }
@@ -2225,7 +2608,8 @@ export const actions: Record<string, Handler> = {
 
   // El paciente elige qué dieta ver: la automática de la app o la de
   // su doctor. La del doctor solo se puede elegir si su nutriólogo
-  // ya le hizo una y el vínculo sigue activo.
+  // ya le hizo una, el vínculo sigue activo Y el pago está al
+  // corriente: sin pago confirmado, solo se ve la automática.
   setDietSource: async (raw) => {
     const args = parse(
       z.object({
@@ -2241,6 +2625,12 @@ export const actions: Record<string, Handler> = {
       throw new Error("No estás ligado con ese nutriólogo.");
     }
     if (args.source === "doctor") {
+      const paidLink = await loadPaidLink(account.id, args.nutritionistId);
+      if (!paidLink) {
+        throw new Error(
+          "La dieta de tu doctor está en pausa: tu nutriólogo no tiene tu pago activo. Pídele que lo active, o sigue con la automática.",
+        );
+      }
       const diet = await loadActiveDoctorDiet(account.id);
       if (!diet || diet.nutritionistId !== args.nutritionistId) {
         throw new Error(
@@ -2256,8 +2646,10 @@ export const actions: Record<string, Handler> = {
   },
 
   // La dieta del doctor para el paciente (o null): solo si tiene un
-  // vínculo activo con dieta "doctor" y una dieta activa de ese
-  // nutriólogo. Sin código del doctor, se activa la automática.
+  // vínculo activo con dieta "doctor", una dieta activa de ese
+  // nutriólogo Y el pago al corriente. Sin código del doctor o sin
+  // pago, se activa la automática. Con la dieta del doctor vienen su
+  // membrete y su QR de entrada ("Escanea para entrar").
   getDoctorDiet: async (raw) => {
     const args = parse(z.object({ token: tokenField }), raw);
     const account = await requireAccount(args.token);
@@ -2275,8 +2667,10 @@ export const actions: Record<string, Handler> = {
     for (const link of links) {
       const nut = await core.loadNutritionistById(link.nutritionistId);
       if (!nut || !core.isNutritionistApproved(nut)) continue;
+      if (!core.isNutritionistLinkPaid(link, nut)) continue;
       const diet = await loadActiveDoctorDiet(account.id);
       if (!diet || diet.nutritionistId !== nut.id) continue;
+      const qr = await ensureQrCredentials(account.id);
       return {
         diet: doctorDietToPlan(
           diet.meals as DoctorMealInput[],
@@ -2293,10 +2687,12 @@ export const actions: Record<string, Handler> = {
         nutritionistName: nut.name,
         dietSource: "doctor" as const,
         hasDoctorDiet: true,
+        letterhead: nut.letterhead || null,
+        qr: { username: account.username, code: qr.code },
       };
     }
     // ¿Tiene dieta del doctor aunque esté viendo la automática? Para
-    // mostrarle el cambio en "Mi dieta".
+    // mostrarle el cambio en "Mi dieta". Solo si el pago está al corriente.
     const anyDiet = await loadActiveDoctorDiet(account.id);
     let hasDoctorDiet = false;
     let nutritionistName: string | null = null;
@@ -2304,7 +2700,7 @@ export const actions: Record<string, Handler> = {
       const nut = await core.loadNutritionistById(anyDiet.nutritionistId);
       if (nut && core.isNutritionistApproved(nut)) {
         const link = await loadActiveLink(account.id, nut.id);
-        if (link) {
+        if (link && core.isNutritionistLinkPaid(link, nut)) {
           hasDoctorDiet = true;
           nutritionistName = nut.name;
         }
@@ -2315,12 +2711,19 @@ export const actions: Record<string, Handler> = {
       nutritionistName,
       dietSource: "automatica" as const,
       hasDoctorDiet,
+      letterhead: null,
+      qr: null,
     };
   },
 
   // Mis pacientes (nutriólogo): solo los ligados conmigo, con su
-  // avance para la cita. Nunca veo pacientes de otros nutriólogos
-  // ni pagos de nadie.
+  // avance para la cita y con su estado de pago ($119 al mes por
+  // paciente). Nunca veo pacientes de otros nutriólogos ni pagos de
+  // nadie. El paciente sin pago confirmado aparece en la lista con su
+  // estado (para cobrarle), pero sin su avance: sin pago, no se le
+  // atiende. Los campos del panel (correo, edad, sexo, último peso,
+  // entrenamientos y comidas de 30 días) van con los nombres que el
+  // panel espera.
   listMyPatients: async (raw) => {
     const args = parse(z.object({ token: tokenField }), raw);
     const account = await requireAccount(args.token);
@@ -2355,10 +2758,12 @@ export const actions: Record<string, Handler> = {
       const a = accounts.find((x) => x.id === link.patientAccountId);
       if (!a) continue;
       const profile = profiles.find((p) => p.accountId === a.id) ?? null;
+      const paid = core.isNutritionistLinkPaid(link, nut);
       const myEvals = evals
         .filter((e) => e.profileId === profile?.id)
         .sort((x, y) => (x.date < y.date ? -1 : 1))
         .slice(-90);
+      const latestEval = myEvals[myEvals.length - 1] ?? null;
       const myWorkouts = workouts.filter(
         (w) => w.profileId === profile?.id && w.date >= monthAgo,
       );
@@ -2374,7 +2779,8 @@ export const actions: Record<string, Handler> = {
       const accesoActivo =
         m?.freeForever === 1 ||
         (m?.activeUntil != null && m.activeUntil.getTime() > now) ||
-        core.isGymActive(gym);
+        core.isGymActive(gym) ||
+        paid;
       const myDiet = diets.find(
         (d) => d.patientAccountId === a.id && d.nutritionistId === nut.id,
       );
@@ -2402,41 +2808,73 @@ export const actions: Record<string, Handler> = {
         userCode: userCodeFor(a.id),
         username: a.username,
         name: profile?.name ?? a.username,
+        email: m?.codeEmail ?? "",
+        age: profile?.age ?? null,
+        sex: profile?.sex ?? null,
         goal: profile?.goal ?? "",
-        weightKg: profile?.weightKg ?? null,
-        waistCm: profile?.waistCm ?? null,
-        hipCm: profile?.hipCm ?? null,
-        neckCm: profile?.neckCm ?? null,
-        allergies: profile?.allergies ?? null,
-        conditions: profile?.conditions ?? null,
-        dietSource: link.dietSource,
-        hasDoctorDiet: !!myDiet,
-        doctorCalories: myDiet?.calories ?? null,
+        weightKg: paid ? (profile?.weightKg ?? null) : null,
+        waistCm: paid ? (profile?.waistCm ?? null) : null,
+        hipCm: paid ? (profile?.hipCm ?? null) : null,
+        neckCm: paid ? (profile?.neckCm ?? null) : null,
+        heightCm: profile?.heightCm ?? null,
+        allergies: splitList(profile?.allergies),
+        conditions: splitList(profile?.conditions),
+        notEating: splitList(profile?.dislikes),
+        dietSource: paid ? link.dietSource : "automatica",
+        hasDoctorDiet: paid && !!myDiet,
+        doctorCalories: paid ? (myDiet?.calories ?? null) : null,
         autoCalories: metrics?.targetCalories ?? null,
         autoProteinG: metrics?.proteinG ?? null,
         waterLiters: profile
           ? Math.round(profile.weightKg * 0.035 * 10) / 10
           : null,
-        weightHistory: myEvals.map((e) => ({
-          date: e.date,
-          weightKg: e.weightKg,
-        })),
-        workoutsLast30: myWorkouts.length,
-        lastWorkoutDate: lastWorkout?.date ?? null,
-        foodLogsLast30: myFoods.length,
+        weightHistory: paid
+          ? myEvals.map((e) => ({
+              date: e.date,
+              weightKg: e.weightKg,
+            }))
+          : [],
+        latestWeightKg: paid ? (latestEval?.weightKg ?? null) : null,
+        latestEvalDate: paid ? (latestEval?.date ?? null) : null,
+        workoutsLast30: paid ? myWorkouts.length : 0,
+        workouts30d: paid ? myWorkouts.length : 0,
+        lastWorkoutDate: paid ? (lastWorkout?.date ?? null) : null,
+        foodLogsLast30: paid ? myFoods.length : 0,
+        foodLogs30d: paid ? myFoods.length : 0,
         accesoActivo,
         linkedAt: link.createdAt.toISOString(),
+        paymentStatus: link.paymentStatus,
+        paidUntil: link.paidUntil ? link.paidUntil.toISOString() : null,
+        paid,
+        amountDue:
+          nut.freeForever === 1 || paid
+            ? 0
+            : core.NUTRITIONIST_PATIENT_PRICE_MXN,
+        notes: link.notes,
       });
     }
+    const monthlyTotal = patients.reduce((s, p) => s + p.amountDue, 0);
     return {
-      nutritionist: { id: nut.id, name: nut.name, code: nut.code },
+      nutritionist: {
+        id: nut.id,
+        name: nut.name,
+        code: nut.code,
+        freeForever: nut.freeForever === 1,
+        hasLetterhead: nut.letterhead !== "",
+      },
       patients,
+      monthlyTotal,
+      priceMxn: core.NUTRITIONIST_PATIENT_PRICE_MXN,
+      paidCount: patients.filter((p) => p.paid).length,
+      overdueCount: patients.filter((p) => !p.paid).length,
     };
   },
 
   // Bitácora de seguimiento de un paciente (nutriólogo): línea de
   // tiempo con su peso, entrenamientos y comidas, para llegar a la
-  // cita con la base lista. Solo si el paciente está ligado conmigo.
+  // cita con la base lista. Solo si el paciente está ligado conmigo
+  // Y tiene el pago activo: sin pago, no se le atiende. Incluye mis
+  // notas privadas de la cita, que solo yo veo.
   getPatientFollowup: async (raw) => {
     const args = parse(
       z.object({
@@ -2447,9 +2885,11 @@ export const actions: Record<string, Handler> = {
     );
     const account = await requireAccount(args.token);
     const nut = await requireApprovedNutritionist(account.id);
-    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    const link = await loadPaidLink(args.patientAccountId, nut.id);
     if (!link) {
-      throw new Error("Ese paciente no está ligado contigo.");
+      throw new Error(
+        "Ese paciente no tiene el pago activo: confirma el pago para seguir atendiéndolo.",
+      );
     }
     const aRows = await db
       .select()
@@ -2508,6 +2948,9 @@ export const actions: Record<string, Handler> = {
       },
       dietSource: link.dietSource,
       linkedAt: link.createdAt.toISOString(),
+      paymentStatus: link.paymentStatus,
+      paidUntil: link.paidUntil ? link.paidUntil.toISOString() : null,
+      notes: link.notes,
       evaluations: evals.map((e) => ({
         date: e.date,
         weightKg: e.weightKg,
@@ -2549,7 +2992,8 @@ export const actions: Record<string, Handler> = {
   },
 
   // La dieta del doctor para un paciente (nutriólogo, para editarla):
-  // solo si el paciente está ligado conmigo.
+  // solo si el paciente está ligado conmigo Y tiene el pago activo.
+  // Con la dieta vienen mi membrete y el QR de entrada del paciente.
   getDoctorDietForPatient: async (raw) => {
     const args = parse(
       z.object({
@@ -2560,12 +3004,22 @@ export const actions: Record<string, Handler> = {
     );
     const account = await requireAccount(args.token);
     const nut = await requireApprovedNutritionist(account.id);
-    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    const link = await loadPaidLink(args.patientAccountId, nut.id);
     if (!link) {
-      throw new Error("Ese paciente no está ligado contigo.");
+      throw new Error(
+        "Ese paciente no tiene el pago activo: confirma el pago para seguir atendiéndolo.",
+      );
     }
     const diet = await loadActiveDoctorDiet(args.patientAccountId);
-    if (!diet || diet.nutritionistId !== nut.id) return { diet: null };
+    if (!diet || diet.nutritionistId !== nut.id) {
+      return { diet: null, letterhead: nut.letterhead || null, qr: null };
+    }
+    const qr = await ensureQrCredentials(args.patientAccountId);
+    const patientRows = await db
+      .select({ username: schema.accounts.username })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, args.patientAccountId))
+      .limit(1);
     return {
       diet: {
         id: diet.id,
@@ -2584,13 +3038,19 @@ export const actions: Record<string, Handler> = {
         notes: diet.notes,
         updatedAt: diet.updatedAt.toISOString(),
       },
+      letterhead: nut.letterhead || null,
+      qr: { username: patientRows[0]?.username ?? "", code: qr.code },
     };
   },
 
   // El nutriólogo hace la dieta de su paciente desde su panel: por
   // comida, con alimento + cantidad + calorías. Se guarda y queda
   // activa para ese paciente (las anteriores se desactivan); el
-  // paciente la ve cuando elige "la de mi doctor" en su app.
+  // paciente la ve cuando elige "la de mi doctor" en su app. Exige el
+  // pago activo del paciente: sin pago, no se le hace dieta. Cada
+  // dieta nueva lleva su QR de entrada ("Escanea para entrar"): al
+  // guardarla se crean las credenciales QR del paciente si no las
+  // tenía y se devuelven para mostrar el QR.
   saveDoctorDiet: async (raw) => {
     const args = parse(
       z.object({
@@ -2602,9 +3062,11 @@ export const actions: Record<string, Handler> = {
     );
     const account = await requireAccount(args.token);
     const nut = await requireApprovedNutritionist(account.id);
-    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    const link = await loadPaidLink(args.patientAccountId, nut.id);
     if (!link) {
-      throw new Error("Ese paciente no está ligado contigo.");
+      throw new Error(
+        "Ese paciente no tiene el pago activo: confirma el pago para seguir atendiéndolo.",
+      );
     }
     const patient = await db
       .select()
@@ -2638,7 +3100,12 @@ export const actions: Record<string, Handler> = {
       .returning();
     const diet = inserted[0];
     if (!diet) throw new Error("No se pudo guardar la dieta.");
-    return { ok: true, dietId: diet.id };
+    const qr = await ensureQrCredentials(args.patientAccountId);
+    return {
+      ok: true,
+      dietId: diet.id,
+      qr: { username: patient[0].username, code: qr.code },
+    };
   },
 
   /* ------------- Presencia: latido y conectados (solo el creador) ------------- */
