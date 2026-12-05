@@ -54,7 +54,9 @@ export class InferenceNotConfiguredError extends Error {
 
 export function inferenceConfigured(): boolean {
   return Boolean(
-    process.env.INFERENCE_API_KEY ?? process.env.NEON_AI_GATEWAY_TOKEN,
+    process.env.INFERENCE_API_KEY ??
+      process.env.GROQ_API_KEY ??
+      process.env.NEON_AI_GATEWAY_TOKEN,
   );
 }
 
@@ -74,11 +76,13 @@ interface Provider {
 }
 
 // Resolución del proveedor, en orden:
-//  1. Variables explícitas INFERENCE_* (Groq por defecto).
+//  1. Variables explícitas INFERENCE_* (Groq por defecto). GROQ_API_KEY
+//     se acepta como alias de INFERENCE_API_KEY (misma clave de Groq).
 //  2. Neon AI Gateway (NEON_AI_GATEWAY_*, inyectadas por `neon deploy`).
 //  3. Nada: se lanza InferenceNotConfiguredError y la app degrada.
 function resolveProvider(): Provider {
-  const explicitKey = process.env.INFERENCE_API_KEY ?? "";
+  const explicitKey =
+    process.env.INFERENCE_API_KEY ?? process.env.GROQ_API_KEY ?? "";
   if (explicitKey) {
     return {
       baseUrl: process.env.INFERENCE_BASE_URL ?? DEFAULT_BASE_URL,
@@ -116,6 +120,8 @@ interface ChatMessage {
 async function chat(args: {
   model: string;
   messages: ChatMessage[];
+  json?: boolean;
+  temperature?: number;
 }): Promise<string> {
   const provider = resolveProvider();
   const res = await fetch(`${provider.baseUrl.replace(/\/$/, "")}/chat/completions`, {
@@ -127,8 +133,10 @@ async function chat(args: {
     body: JSON.stringify({
       model: args.model,
       messages: args.messages,
-      response_format: { type: "json_object" },
-      temperature: 0.2,
+      ...(args.json === false
+        ? {}
+        : { response_format: { type: "json_object" } }),
+      temperature: args.temperature ?? 0.2,
     }),
   });
   if (!res.ok) {
@@ -140,6 +148,26 @@ async function chat(args: {
   const text = data.choices?.[0]?.message?.content ?? "";
   if (!text) throw new Error("El proveedor de inferencia no devolvió texto.");
   return text;
+}
+
+// Chat de texto libre (sin JSON): lo usa "Tu nutriólogo" para
+// responder en español sencillo. El modelo es el de texto del
+// proveedor (Groq llama-3.3-70b-versatile por defecto).
+export async function completeText(args: {
+  system: string;
+  user: string;
+  temperature?: number;
+}): Promise<string> {
+  const model = resolveProvider().textModel;
+  return chat({
+    model,
+    messages: [
+      { role: "system", content: args.system },
+      { role: "user", content: args.user },
+    ],
+    json: false,
+    temperature: args.temperature ?? 0.3,
+  });
 }
 
 export interface FoodEstimate {

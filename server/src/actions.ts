@@ -42,9 +42,14 @@ import {
 } from "./core.js";
 import {
   analyzeFoodImage,
+  inferenceConfigured,
   translateArray,
   InferenceNotConfiguredError,
 } from "./services/inference.js";
+import {
+  askNutritionist as askNutritionistService,
+  sanitizeNutritionistContext,
+} from "./services/nutritionist.js";
 import { CARD_TOTALS, createPaymentLink } from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
 import { runPaymentSweep } from "./payments-sweep.js";
@@ -1673,6 +1678,44 @@ export const actions: Record<string, Handler> = {
       note: est.notes,
       dayCalories,
     };
+  },
+
+  // "Tu nutriólogo": el asistente responde con los datos reales de
+  // la persona (su dieta, su objetivo, sus alergias, sus condiciones
+  // y su presupuesto), que el cliente manda con cada pregunta.
+  // Sin clave de Groq en el servidor, la acción NO lanza error: le
+  // dice al cliente configured:false y la app muestra que el
+  // asistente se activa cuando se conecte la clave.
+  nutritionistStatus: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    await requireAccount(args.token);
+    return { configured: inferenceConfigured() };
+  },
+
+  askNutritionist: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        question: z.string().trim().min(1).max(500),
+        context: z.unknown(),
+      }),
+      raw,
+    );
+    await requireAccount(args.token);
+    const context = sanitizeNutritionistContext(args.context);
+    try {
+      return await askNutritionistService({
+        question: args.question,
+        context,
+      });
+    } catch (err) {
+      if (err instanceof InferenceNotConfiguredError) {
+        return { configured: false, medical: false, answer: null };
+      }
+      throw new Error(
+        "Tu nutriólogo no pudo responder ahora. Inténtalo de nuevo en un momento.",
+      );
+    }
   },
 
   getFoodLog: async (raw) => {

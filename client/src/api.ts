@@ -127,6 +127,12 @@ export interface ActionResults {
   syncPushSubscription: { ok: boolean };
   deletePushSubscription: { ok: boolean };
   markReminderShown: { claimed: boolean };
+  nutritionistStatus: { configured: boolean };
+  askNutritionist: {
+    configured: boolean;
+    medical: boolean;
+    answer: string | null;
+  };
   [action: string]: unknown;
 }
 

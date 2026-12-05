@@ -106,6 +106,7 @@ import {
   PlateRuleSteps,
 } from "./DietaVisual";
 import { downloadDietPdf } from "./dietPdf";
+import { NutriologoView } from "./NutriologoView";
 import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
 import nutriImg from "./assets/nutri.jpg";
@@ -135,7 +136,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "nutriologo" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -6103,6 +6104,7 @@ function AccountApp({
     { id: "rutina", label: uiText(lang, "rutina") },
     { id: "metas", label: uiText(lang, "metas") },
     { id: "dieta", label: uiText(lang, "dieta") },
+    { id: "nutriologo", label: "Tu nutriólogo" },
     { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
     { id: "evaluacion", label: uiText(lang, "evaluacion") },
@@ -6314,6 +6316,14 @@ function AccountApp({
           dietAdjustments={local.dietAdjustments ?? []}
           onSetDietCycle={handleSetDietCycle}
           onMonthlyDietUpdate={handleMonthlyDietUpdate}
+          goEval={() => setTab("evaluacion")}
+        />
+      )}
+      {tab === "nutriologo" && (
+        <NutriologoView
+          token={session.token}
+          profile={profile}
+          metrics={metrics}
           goEval={() => setTab("evaluacion")}
         />
       )}
