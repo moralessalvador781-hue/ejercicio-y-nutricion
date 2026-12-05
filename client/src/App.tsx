@@ -9,6 +9,14 @@ XAxis,
 YAxis,
 } from "recharts";
 import { actionFields } from "./fields";
+import {
+  currentWatermarkIdentity,
+  devToolsOpenBySize,
+  isBlockedShortcut,
+  isDesktopPointer,
+  isEditableTarget,
+  watermarkLabel,
+} from "./antiCopy.ts";
 import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
@@ -327,6 +335,11 @@ function VideoEmbed({ exercise }: { exercise: Exercise }) {
     setBuffering(true);
     reloadKeepingTime();
   };
+  // Marca de agua personal del video: lleva el usuario de quien está
+  // viendo la app, para que una grabación quede marcada con su origen.
+  // Se lee de la sesión guardada en el dispositivo; si no hay sesión,
+  // sale el aviso genérico.
+  const watermark = watermarkLabel(currentWatermarkIdentity());
   if (exercise.youtube) {
     // El iframe de YouTube carga de inmediato (loading="eager", sin
     // IntersectionObserver de por medio) y la página ya trae la
@@ -349,6 +362,15 @@ function VideoEmbed({ exercise }: { exercise: Exercise }) {
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
           />
+          {/* Marca de agua personal también sobre el video de YouTube:
+              el iframe es de YouTube, pero esta capa es nuestra y queda
+              visible en cualquier captura o grabación. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 bottom-8 rounded bg-black/35 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
+          >
+            {watermark}
+          </div>
         </div>
         {exercise.videoNote && (
           <p className="mt-1.5 text-xs text-[var(--dim)]">
@@ -451,12 +473,13 @@ function VideoEmbed({ exercise }: { exercise: Exercise }) {
           </div>
         )}
         {/* Marca de agua visible sobre el video: cualquier captura o
-            grabación de pantalla queda marcada como contenido de la app. */}
+            grabación de pantalla queda marcada como contenido de la app
+            y con el usuario que la está viendo. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-2 bottom-8 rounded bg-black/35 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
         >
-          Ejercicio y Nutrición · Contenido protegido
+          {watermark}
         </div>
       </div>
       {exercise.videoNote && (
@@ -8238,9 +8261,17 @@ function AccountApp({
   // menú contextual queda desactivado sobre el contenido, y cuando la
   // ventana pierde el foco o la pestaña se oculta —como pasa al abrir
   // herramientas de captura— el contenido se tapa con el aviso de
-  // contenido protegido. Los videos llevan además marca de agua
-  // visible y el botón de descarga desactivado.
+  // contenido protegido. Además: los atajos para abrir las herramientas
+  // del navegador y ver el código fuente están bloqueados, imprimir
+  // deja la hoja en blanco, y si las herramientas se abren acopladas
+  // (la ventana interior se achica) el contenido también se tapa. Los
+  // videos llevan además marca de agua visible con el usuario y el
+  // botón de descarga desactivado. Nada de esto es imposible de rodear
+  // en una app web —el navegador tiene que bajar el código para que
+  // funcione— pero lo pone muy difícil y cualquier grabación queda
+  // marcada con quién la hizo.
   const [shielded, setShielded] = useState(false);
+  const [devToolsOpen, setDevToolsOpen] = useState(false);
   useEffect(() => {
     const onVis = () => setShielded(document.hidden);
     const onBlur = () => setShielded(true);
@@ -8252,6 +8283,61 @@ function AccountApp({
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+  // Candados a nivel de documento (cubren todas las pantallas de la
+  // cuenta): menú contextual, copiar y cortar bloqueados salvo en los
+  // campos de texto; atajos de herramientas, código fuente, impresión
+  // y guardado bloqueados; al imprimir, el contenido se tapa y el CSS
+  // de impresión deja la hoja en blanco.
+  useEffect(() => {
+    const onContextMenu = (e: MouseEvent) => {
+      if (!isEditableTarget(e.target)) e.preventDefault();
+    };
+    const onCopy = (e: ClipboardEvent) => {
+      if (!isEditableTarget(e.target)) e.preventDefault();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isBlockedShortcut(e)) e.preventDefault();
+    };
+    const onBeforePrint = () => setShielded(true);
+    const onAfterPrint = () => setShielded(false);
+    document.addEventListener("contextmenu", onContextMenu);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      document.removeEventListener("contextmenu", onContextMenu);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+    };
+  }, []);
+  // Herramientas del desarrollador acopladas: si la ventana interior se
+  // achica mucho frente a la exterior, se tapa el contenido. Solo en
+  // computadora: en el teléfono el teclado virtual achica la ventana y
+  // daría falsos positivos.
+  useEffect(() => {
+    if (!isDesktopPointer()) return;
+    const check = () =>
+      setDevToolsOpen(
+        devToolsOpenBySize(
+          window.outerWidth,
+          window.innerWidth,
+          window.outerHeight,
+          window.innerHeight,
+        ),
+      );
+    check();
+    const t = window.setInterval(check, 2000);
+    window.addEventListener("resize", check);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener("resize", check);
     };
   }, []);
   // Vigilante de recordatorios: revisa la hora cada 30 segundos y
@@ -8473,7 +8559,7 @@ function AccountApp({
         if (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA") e.preventDefault();
       }}
     >
-      {shielded && (
+      {shielded || devToolsOpen ? (
         <div
           role="alert"
           className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-[var(--bg)] px-6 text-center"
@@ -8488,7 +8574,17 @@ function AccountApp({
             viéndolos.
           </p>
         </div>
-      )}
+      ) : null}
+      {/* Marca de agua personal fija: siempre visible sobre cualquier
+          pantalla de contenido, para que una grabación o captura quede
+          marcada con el usuario que la hizo. No estorba: no recibe
+          toques y es pequeña y semitransparente. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed right-2 bottom-2 z-40 rounded bg-black/40 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
+      >
+        {watermarkLabel(session.username)}
+      </div>
       <div className="flex flex-wrap items-center gap-2 pt-3 text-sm">
         <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
           Cuenta: <strong>{session.username}</strong>
