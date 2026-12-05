@@ -57,7 +57,7 @@ async function addBankNotice(email: string, amount: number) {
     .insert(schema.bankNotifications)
     .values({
       amountMxn: amount,
-      concept: `pg-pago ${email}`,
+      concept: `pg-pago ejercicio ${email}`,
       senderName: "Prueba",
       bankReference: `pg-ref-${tag}-${amount}`,
       matchedKind: "",

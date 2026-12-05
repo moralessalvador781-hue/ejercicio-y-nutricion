@@ -1803,10 +1803,10 @@ function MembershipView({
               </strong>
             </p>
             <p className="font-semibold">
-              Al pagar, escribe tu nombre de usuario (
-              {session.username}) en el concepto o referencia de la
-              transferencia: así el servidor detecta tu pago solo, sin que
-              reportes nada.
+              Al pagar, escribe en el concepto o referencia de la
+              transferencia la palabra ejercicio o nutrición junto con tu
+              nombre de usuario ({session.username}): así el servidor detecta
+              tu pago solo, sin que reportes nada.
             </p>
           </div>
         ) : (
@@ -2715,10 +2715,10 @@ function IntlPaymentPanel({
         </p>
         <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
           No tienes que reportar nada: al hacer la transferencia escribe
-          tu correo en el concepto o referencia, y el servidor detecta tu
-          pago solo, desde la notificación real del banco. Tú solo ves tu
-          estado: esperando pago, pago detectado, código enviado e
-          ingreso listo.
+          en el concepto o referencia la palabra ejercicio o nutrición
+          junto con tu correo, y el servidor detecta tu pago solo, desde
+          la notificación real del banco. Tú solo ves tu estado: esperando
+          pago, pago detectado, código enviado e ingreso listo.
         </p>
       </div>
     </div>
@@ -7221,9 +7221,10 @@ function GuestPaymentForms({
               <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
             </p>
           <p className="font-semibold">
-            Al pagar, escribe tu correo ({guestSession.email}) en el
-            concepto o referencia de la transferencia: así el servidor
-            detecta tu pago solo, sin que reportes nada.
+            Al pagar, escribe en el concepto o referencia de la
+            transferencia la palabra ejercicio o nutrición junto con tu
+            correo ({guestSession.email}): así el servidor detecta tu pago
+            solo, sin que reportes nada.
           </p>
         </div>
       ) : (
