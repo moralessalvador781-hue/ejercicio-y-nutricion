@@ -121,7 +121,11 @@ function codeHtml(title: string, intro: string, code: string, outro: string) {
 </div>`;
 }
 
-export function sendAccessCodeEmail(email: string, code: string) {
+export function sendAccessCodeEmail(
+  email: string,
+  code: string,
+  offerOn = true,
+) {
   return sendEmail({
     to: email,
     subject: "Tu código de acceso — Ejercicio y Nutrición",
@@ -129,7 +133,9 @@ export function sendAccessCodeEmail(email: string, code: string) {
       "Tu código de acceso",
       "Este es tu código de ACCESO para entrar a tu prueba gratuita de 24 horas en Ejercicio y Nutrición (no es un código de pago). Escríbelo en la página para entrar:",
       code,
-      "Ya dentro, la membresía cuesta $99 pesos al mes. Sin este código no hay acceso.",
+      offerOn
+        ? "Ya dentro, la membresía cuesta $119 pesos al mes, y por ser nuevo usuario pagas $99 los primeros 2 meses. Sin este código no hay acceso."
+        : "Ya dentro, la membresía cuesta $119 pesos al mes. Sin este código no hay acceso.",
     ),
   });
 }

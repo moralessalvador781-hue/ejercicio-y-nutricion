@@ -1,6 +1,6 @@
 -- Ejercicio y Nutrición — migración 0007: gimnasios.
 -- Un gimnasio paga una cuota fija al mes ($1,990) y todos sus socios
--- entran a la app con el código del gym, sin pagar los $99
+-- entran a la app con el código del gym, sin pagar los $119
 -- individuales. El creador crea el gym, confirma su pago (30 días) y
 -- puede pausarlo: al pausar, sus socios pierden el acceso.
 -- Los socios quedan ligados al gym con gym_id en su membresía (y en

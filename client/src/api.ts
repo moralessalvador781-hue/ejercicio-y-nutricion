@@ -15,7 +15,18 @@ export interface ActionResults {
     evaluations: AnyResult[];
     workoutLogs: AnyResult[];
   };
-  getSession: { username: string | null; membership: AnyResult | null };
+  getSession: {
+    username: string | null;
+    membership: AnyResult | null;
+    newUserOffer?: boolean;
+  };
+  getPublicPricing: {
+    newUserOffer: boolean;
+    regularPriceMxn: number;
+    newUserPriceMxn: number;
+  };
+  getNewUserOffer: { newUserOffer: boolean };
+  setNewUserOffer: { newUserOffer: boolean };
   getFoodLog: {
     entries: AnyResult[];
     dayCalories: number;
@@ -40,6 +51,7 @@ export interface ActionResults {
       paymentReportedAt: string | null;
       trialEndsAt: string | null;
       activeUntil: string | null;
+      expectedPriceMxn: number;
     }[];
   };
   confirmDepositPayment: {
@@ -118,7 +130,9 @@ export interface ActionResults {
       activeUntil: string | null;
       createdAt: string;
       gymName: string | null;
+      membershipMonth: number | null;
     }[];
+    newUserOffer: boolean;
   };
   joinGym: { guest: AnyResult };
   linkGymCode: { membership: AnyResult };

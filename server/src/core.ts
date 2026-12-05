@@ -3,7 +3,7 @@
 // actions.ts de Muse (mismas reglas, mismos textos), cambiando
 // ctx.db por Drizzle/Postgres y los envíos del agente por Resend.
 import { createHash, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { db, schema } from "./db.js";
 import {
   sendAccessCodeEmail,
@@ -11,7 +11,14 @@ import {
   sendPaymentCodeEmail,
 } from "./services/email.js";
 
-export const MEMBERSHIP_PRICE_MXN = 99;
+export const MEMBERSHIP_PRICE_MXN = 119;
+// Precio de nuevo usuario: $99 los 2 primeros meses de membresía;
+// desde el tercer mes paga el precio regular ($119). La oferta la
+// prende o apaga el creador con el interruptor de su panel (tabla
+// settings, clave "new_user_offer"): apagada, todos pagan $119 desde
+// el primer mes.
+export const NEW_USER_PRICE_MXN = 99;
+export const NEW_USER_MONTHS = 2;
 // El único creador es el usuario "salvador" (corrección 2026-11-26):
 // NO es la primera cuenta que se registre.
 export const OWNER_USERNAME = "salvador";
@@ -32,6 +39,159 @@ export type AccessRow = typeof schema.accessCodes.$inferSelect;
 export type GymRow = typeof schema.gyms.$inferSelect;
 
 export const GYM_PRICE_MXN = 1990;
+
+/* ----------------- Oferta para nuevos usuarios y meses ----------------- */
+// Un "mes pagado" es un pago confirmado: cargo de Stripe pagado, aviso
+// de banco asignado a la persona, o confirmación manual del creador.
+// Cada pago compra 30 días, así que el conteo de pagos es el conteo de
+// meses: con 0 o 1 pagos va en sus primeros 2 meses ($99 con la oferta
+// prendida); con 2 o más pagos ya va desde el tercer mes ($119).
+// Sin la tabla settings (migración 0010 sin aplicar), la oferta se toma
+// como prendida para no romper la página.
+
+export async function getNewUserOffer(): Promise<boolean> {
+  try {
+    const rows = await db
+      .select()
+      .from(schema.settings)
+      .where(eq(schema.settings.key, "new_user_offer"))
+      .limit(1);
+    return rows[0]?.value !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export async function setNewUserOffer(on: boolean): Promise<void> {
+  const value = on ? "1" : "0";
+  await db
+    .insert(schema.settings)
+    .values({ key: "new_user_offer", value })
+    .onConflictDoUpdate({
+      target: schema.settings.key,
+      set: { value },
+    });
+}
+
+// Precio que le toca pagar a alguien con este conteo de meses pagados.
+export function expectedPriceMxnForPaidMonths(
+  paidMonths: number,
+  offerOn: boolean,
+): number {
+  return offerOn && paidMonths < NEW_USER_MONTHS
+    ? NEW_USER_PRICE_MXN
+    : MEMBERSHIP_PRICE_MXN;
+}
+
+// En qué mes de membresía va: con 0 pagos está en el mes 1; con 1 pago
+// sigue en su mes 1 (el primer mes pagado está corriendo); con 2 pagos
+// va en el mes 2, y así.
+export function membershipMonthForPaidMonths(paidMonths: number): number {
+  return Math.max(1, paidMonths);
+}
+
+export async function countPaidMonthsForMember(
+  accountId: number,
+  username: string,
+): Promise<number> {
+  const stripe = await db
+    .select({ id: schema.stripePayments.id })
+    .from(schema.stripePayments)
+    .where(
+      and(
+        eq(schema.stripePayments.status, "pagado"),
+        eq(schema.stripePayments.accountId, accountId),
+      ),
+    );
+  const bank = await db
+    .select({ id: schema.bankNotifications.id })
+    .from(schema.bankNotifications)
+    .where(
+      and(
+        eq(schema.bankNotifications.matchedKind, "member"),
+        eq(schema.bankNotifications.matchedKey, username),
+      ),
+    );
+  const manual = await db
+    .select({ id: schema.paymentConfirmations.id })
+    .from(schema.paymentConfirmations)
+    .where(
+      and(
+        eq(schema.paymentConfirmations.kind, "member"),
+        eq(schema.paymentConfirmations.memberUsername, username),
+      ),
+    );
+  return stripe.length + bank.length + manual.length;
+}
+
+export async function countPaidMonthsForGuest(
+  email: string,
+): Promise<number> {
+  const stripe = await db
+    .select({ id: schema.stripePayments.id })
+    .from(schema.stripePayments)
+    .where(
+      and(
+        eq(schema.stripePayments.status, "pagado"),
+        eq(schema.stripePayments.guestEmail, email),
+      ),
+    );
+  const bank = await db
+    .select({ id: schema.bankNotifications.id })
+    .from(schema.bankNotifications)
+    .where(
+      and(
+        eq(schema.bankNotifications.matchedKind, "guest"),
+        eq(schema.bankNotifications.matchedKey, email),
+      ),
+    );
+  const manual = await db
+    .select({ id: schema.paymentConfirmations.id })
+    .from(schema.paymentConfirmations)
+    .where(
+      and(
+        eq(schema.paymentConfirmations.kind, "guest"),
+        eq(schema.paymentConfirmations.guestEmail, email),
+      ),
+    );
+  return stripe.length + bank.length + manual.length;
+}
+
+// Precio que le toca pagar ahora a un miembro (por su cuenta, no de gym).
+export async function expectedPriceForMember(
+  accountId: number,
+): Promise<{ paidMonths: number; month: number; expectedPriceMxn: number; offerOn: boolean }> {
+  const offerOn = await getNewUserOffer();
+  const accounts = await db
+    .select({ username: schema.accounts.username })
+    .from(schema.accounts)
+    .where(eq(schema.accounts.id, accountId))
+    .limit(1);
+  const paidMonths = await countPaidMonthsForMember(
+    accountId,
+    accounts[0]?.username ?? "",
+  );
+  return {
+    paidMonths,
+    month: membershipMonthForPaidMonths(paidMonths),
+    expectedPriceMxn: expectedPriceMxnForPaidMonths(paidMonths, offerOn),
+    offerOn,
+  };
+}
+
+// Precio que le toca pagar ahora a un invitado (por correo).
+export async function expectedPriceForGuest(
+  email: string,
+): Promise<{ paidMonths: number; month: number; expectedPriceMxn: number; offerOn: boolean }> {
+  const offerOn = await getNewUserOffer();
+  const paidMonths = await countPaidMonthsForGuest(email);
+  return {
+    paidMonths,
+    month: membershipMonthForPaidMonths(paidMonths),
+    expectedPriceMxn: expectedPriceMxnForPaidMonths(paidMonths, offerOn),
+    offerOn,
+  };
+}
 
 /* ------------------------------- Gimnasios ------------------------------- */
 // Código del gym: GYM- + 6 caracteres sin ambigüedad (sin 0/O/1/I).
@@ -178,6 +338,13 @@ export async function requireAccount(token: string): Promise<AccountRow> {
 
 export interface MembershipOut {
   priceMxn: number;
+  // Oferta para nuevos usuarios, prendida o apagada (interruptor del creador).
+  newUserOffer: boolean;
+  // Lo que le toca pagar ahora a esta persona: $99 si va en sus
+  // primeros 2 meses con la oferta prendida, $119 en lo demás.
+  expectedPriceMxn: number;
+  // En qué mes de membresía va (null si es gratis de por vida o socio de gym).
+  membershipMonth: number | null;
   paymentCardNumber: string;
   paymentClabe: string;
   active: boolean;
@@ -194,22 +361,41 @@ export interface MembershipOut {
   paymentEmail: string;
   paymentCodeSentAt: string | null;
   // Gimnasio del socio (null en usuarios individuales): su acceso
-  // depende del pago del gym, no de un pago propio de $99.
+  // depende del pago del gym, no de un pago propio de $119.
   gymId: number | null;
   gymName: string | null;
 }
 
-export function toMembershipOut(
+export async function toMembershipOut(
   m: MembershipRow | null,
   isOwner = false,
   gym: GymRow | null = null,
-): MembershipOut {
+): Promise<MembershipOut> {
   const freeForever = isOwner || (m?.freeForever ?? 0) === 1;
   const gymId = m?.gymId ?? null;
   const gymName = gym?.name ?? null;
+  const offerOn = await getNewUserOffer();
+  let expectedPriceMxn = MEMBERSHIP_PRICE_MXN;
+  let membershipMonth: number | null = null;
+  if (!freeForever && gymId == null) {
+    if (m != null) {
+      const pricing = await expectedPriceForMember(m.accountId);
+      expectedPriceMxn = pricing.expectedPriceMxn;
+      membershipMonth = pricing.month;
+    } else {
+      // Sin membresía todavía: va en el mes 1.
+      membershipMonth = 1;
+      expectedPriceMxn = offerOn
+        ? NEW_USER_PRICE_MXN
+        : MEMBERSHIP_PRICE_MXN;
+    }
+  }
   if (freeForever) {
     return {
       priceMxn: MEMBERSHIP_PRICE_MXN,
+      newUserOffer: offerOn,
+      expectedPriceMxn,
+      membershipMonth,
       paymentCardNumber: PAYMENT_CARD_NUMBER,
       paymentClabe: PAYMENT_CLABE,
       active: true,
@@ -233,6 +419,9 @@ export function toMembershipOut(
   const status = m?.paymentStatus;
   return {
     priceMxn: MEMBERSHIP_PRICE_MXN,
+    newUserOffer: offerOn,
+    expectedPriceMxn,
+    membershipMonth,
     paymentCardNumber: PAYMENT_CARD_NUMBER,
     paymentClabe: PAYMENT_CLABE,
     active: activeUntil != null && activeUntil.getTime() > Date.now(),
@@ -331,6 +520,13 @@ export async function activateMembership(
 export interface GuestOut {
   email: string;
   priceMxn: number;
+  // Oferta para nuevos usuarios, prendida o apagada (interruptor del creador).
+  newUserOffer: boolean;
+  // Lo que le toca pagar ahora a esta persona: $99 si va en sus
+  // primeros 2 meses con la oferta prendida, $119 en lo demás.
+  expectedPriceMxn: number;
+  // En qué mes de membresía va (null si es gratis de por vida o socio de gym).
+  membershipMonth: number | null;
   paymentCardNumber: string;
   paymentClabe: string;
   trialStartedAt: string | null;
@@ -352,7 +548,7 @@ export interface GuestOut {
   hasAccount: boolean;
   paymentCodeSentAt: string | null;
   // Gimnasio del invitado (null si no es socio de gym): con el gym
-  // activo puede crear su usuario sin pagar los $99 individuales.
+  // activo puede crear su usuario sin pagar los $119 individuales.
   gymId: number | null;
   gymName: string | null;
   gymActive: boolean;
@@ -386,9 +582,20 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
   const status = row.paymentStatus;
   const gym = row.gymId != null ? await loadGymById(row.gymId) : null;
   const gymActive = isGymActive(gym);
+  const offerOn = await getNewUserOffer();
+  let expectedPriceMxn = MEMBERSHIP_PRICE_MXN;
+  let membershipMonth: number | null = null;
+  if (!freeForever && row.gymId == null) {
+    const pricing = await expectedPriceForGuest(row.email);
+    expectedPriceMxn = pricing.expectedPriceMxn;
+    membershipMonth = pricing.month;
+  }
   return {
     email: row.email,
     priceMxn: MEMBERSHIP_PRICE_MXN,
+    newUserOffer: offerOn,
+    expectedPriceMxn,
+    membershipMonth,
     paymentCardNumber: PAYMENT_CARD_NUMBER,
     paymentClabe: PAYMENT_CLABE,
     trialStartedAt: row.trialStartedAt ? row.trialStartedAt.toISOString() : null,
@@ -485,7 +692,7 @@ export async function issueAccessCode(row: AccessRow): Promise<void> {
       updatedAt: now,
     })
     .where(eq(schema.accessCodes.id, row.id));
-  await sendAccessCodeEmail(row.email, code);
+  await sendAccessCodeEmail(row.email, code, await getNewUserOffer());
 }
 
 // Variante detallada: devuelve el código y si el correo se envió.

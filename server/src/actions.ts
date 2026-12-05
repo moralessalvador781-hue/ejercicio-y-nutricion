@@ -19,13 +19,19 @@ import * as core from "./core.js";
 import {
   ACCESS_CODE_MS,
   MEMBERSHIP_PRICE_MXN,
+  NEW_USER_PRICE_MXN,
   OWNER_USERNAME,
   SESSION_MAX_AGE_MS,
   TRIAL_MS,
   activateGuestAccess,
   activateMembership,
+  countPaidMonthsForGuest,
+  countPaidMonthsForMember,
   ensureAccessRow,
   ensureMembership,
+  expectedPriceForGuest,
+  expectedPriceForMember,
+  getNewUserOffer,
   issueAccessCode,
   issueGuestPaymentCode,
   issueGuestPaymentCodeDetailed,
@@ -35,9 +41,11 @@ import {
   issueMemberPaymentCodeDetailed,
   loadAccessByEmail,
   loadMembership,
+  membershipMonthForPaidMonths,
   membershipOutFor,
   requireAccess,
   requireAccount,
+  setNewUserOffer,
   toGuestOut,
 } from "./core.js";
 import {
@@ -50,7 +58,7 @@ import {
   askNutritionist as askNutritionistService,
   sanitizeNutritionistContext,
 } from "./services/nutritionist.js";
-import { CARD_TOTALS, createPaymentLink } from "./services/stripe.js";
+import { cardTotalMajorFor, createPaymentLink } from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
 import { runPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep } from "./push-sweep.js";
@@ -330,7 +338,46 @@ export const actions: Record<string, Handler> = {
     return {
       username: account.username,
       membership: await membershipOutFor(account.id),
+      newUserOffer: await getNewUserOffer(),
     };
+  },
+
+  // Precio público (sin sesión): solo dice si la oferta para nuevos
+  // usuarios está prendida. La página pública muestra $119 al mes y,
+  // con la oferta prendida, que el nuevo usuario paga $99 los
+  // primeros 2 meses.
+  getPublicPricing: async () => {
+    return {
+      newUserOffer: await getNewUserOffer(),
+      regularPriceMxn: MEMBERSHIP_PRICE_MXN,
+      newUserPriceMxn: NEW_USER_PRICE_MXN,
+    };
+  },
+
+  // Interruptor "Oferta para nuevos usuarios" (solo el creador): qué
+  // dice y cómo se mueve. Prendido: los nuevos pagan $99 los primeros
+  // 2 meses y $119 desde el tercer mes. Apagado: todos pagan $119
+  // desde el primer mes.
+  getNewUserOffer: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    return { newUserOffer: await getNewUserOffer() };
+  },
+
+  setNewUserOffer: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, on: z.boolean() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    await setNewUserOffer(args.on);
+    return { newUserOffer: args.on };
   },
 
   /* ------------------------------ Membresía ------------------------------ */
@@ -712,19 +759,25 @@ export const actions: Record<string, Handler> = {
     const account = await requireAccount(args.token);
     const before = await membershipOutFor(account.id);
     if (before.freeForever) return { membership: before };
+    // El total lo calcula el servidor según lo que le toca pagar a
+    // esta persona (nuevo usuario con la oferta prendida: $99 los
+    // primeros 2 meses; en lo demás: $119). El monto que manda el
+    // cliente nunca decide el cobro.
+    const pricing = await expectedPriceForMember(account.id);
+    const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
+    const total = cardTotalMajorFor(args.currency, isNewUser);
     const link = await createPaymentLink({
       kind: "tarjeta",
       email: args.email,
       accountId: account.id,
       currencyCode: args.currency,
-      amountMajor: args.amount,
+      newUser: isNewUser,
     });
-    const total = CARD_TOTALS[args.currency.toUpperCase()];
     await sendPaymentLinkEmail({
       email: args.email,
       url: link.url,
       kind: "tarjeta",
-      totalLabel: total?.label ?? `${args.amount} ${args.currency}`,
+      totalLabel: total.label,
     });
     const m = await ensureMembership(account.id);
     await db
@@ -733,7 +786,7 @@ export const actions: Record<string, Handler> = {
         paymentStatus: "en_revision",
         paymentMethod: "tarjeta",
         paymentReference: `Stripe ${args.currency} · ${args.country}`,
-        paymentAmount: args.amount,
+        paymentAmount: total.major,
         codeEmail: args.email,
         paymentReportedAt: new Date(),
         updatedAt: new Date(),
@@ -756,18 +809,20 @@ export const actions: Record<string, Handler> = {
     const row = await requireAccess(args.email, args.guestToken);
     const out0 = await toGuestOut(row);
     if (out0.paidActive || out0.freeForever || out0.hasAccount) return { guest: out0 };
+    const pricing = await expectedPriceForGuest(args.email);
+    const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
+    const total = cardTotalMajorFor(args.currency, isNewUser);
     const link = await createPaymentLink({
       kind: "tarjeta",
       email: args.email,
       currencyCode: args.currency,
-      amountMajor: args.amount,
+      newUser: isNewUser,
     });
-    const total = CARD_TOTALS[args.currency.toUpperCase()];
     await sendPaymentLinkEmail({
       email: args.email,
       url: link.url,
       kind: "tarjeta",
-      totalLabel: total?.label ?? `${args.amount} ${args.currency}`,
+      totalLabel: total.label,
     });
     await db
       .update(schema.accessCodes)
@@ -775,7 +830,7 @@ export const actions: Record<string, Handler> = {
         paymentStatus: "en_revision",
         paymentMethod: "tarjeta",
         paymentReference: `Stripe ${args.currency} · ${args.country}`,
-        paymentAmount: args.amount,
+        paymentAmount: total.major,
         paymentReportedAt: new Date(),
         updatedAt: new Date(),
       })
@@ -789,7 +844,9 @@ export const actions: Record<string, Handler> = {
     const account = await requireAccount(args.token);
     const before = await membershipOutFor(account.id);
     if (before.freeForever) return { membership: before };
-    const link = await createPaymentLink({ kind: "oxxo", email: args.email, accountId: account.id });
+    const pricing = await expectedPriceForMember(account.id);
+    const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
+    const link = await createPaymentLink({ kind: "oxxo", email: args.email, accountId: account.id, newUser: isNewUser });
     await sendPaymentLinkEmail({ email: args.email, url: link.url, kind: "oxxo", totalLabel: "" });
     const m = await ensureMembership(account.id);
     await db
@@ -798,7 +855,7 @@ export const actions: Record<string, Handler> = {
         paymentStatus: "en_revision",
         paymentMethod: "oxxo",
         paymentReference: "Vale de Oxxo (Stripe)",
-        paymentAmount: MEMBERSHIP_PRICE_MXN,
+        paymentAmount: pricing.expectedPriceMxn,
         codeEmail: args.email,
         paymentReportedAt: new Date(),
         updatedAt: new Date(),
@@ -815,7 +872,9 @@ export const actions: Record<string, Handler> = {
     const row = await requireAccess(args.email, args.guestToken);
     const out0 = await toGuestOut(row);
     if (out0.paidActive || out0.freeForever || out0.hasAccount) return { guest: out0 };
-    const link = await createPaymentLink({ kind: "oxxo", email: args.email });
+    const pricing = await expectedPriceForGuest(args.email);
+    const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
+    const link = await createPaymentLink({ kind: "oxxo", email: args.email, newUser: isNewUser });
     await sendPaymentLinkEmail({ email: args.email, url: link.url, kind: "oxxo", totalLabel: "" });
     await db
       .update(schema.accessCodes)
@@ -823,7 +882,7 @@ export const actions: Record<string, Handler> = {
         paymentStatus: "en_revision",
         paymentMethod: "oxxo",
         paymentReference: "Vale de Oxxo (Stripe)",
-        paymentAmount: MEMBERSHIP_PRICE_MXN,
+        paymentAmount: pricing.expectedPriceMxn,
         paymentReportedAt: new Date(),
         updatedAt: new Date(),
       })
@@ -950,7 +1009,7 @@ export const actions: Record<string, Handler> = {
 
   /* ---------------- Gimnasios (solo el creador) ---------------- */
   // Un gym paga una cuota fija al mes y sus socios entran con el
-  // código del gym, sin pagar los $99 individuales. El creador crea
+  // código del gym, sin pagar los $119 individuales. El creador crea
   // el gym, confirma su pago (30 días) y puede pausarlo: al pausar,
   // sus socios pierden el acceso. Los socios se ligan con gym_id en
   // su membresía (o en su acceso por correo, que pasa a la membresía
@@ -1156,6 +1215,7 @@ export const actions: Record<string, Handler> = {
       throw new Error("Esta opción es solo de la cuenta del creador de la página.");
     }
     const now = Date.now();
+    const offerOn = await getNewUserOffer();
     const accounts = await db.select().from(schema.accounts);
     const memberships = await db.select().from(schema.memberships);
     const guests = await db.select().from(schema.accessCodes);
@@ -1168,6 +1228,8 @@ export const actions: Record<string, Handler> = {
       activeUntil: string | null;
       createdAt: string;
       gymName: string | null;
+      // En qué mes de membresía va (null si es gratis de por vida).
+      membershipMonth: number | null;
     }[] = [];
     for (const a of accounts) {
       if (a.username === OWNER_USERNAME) continue;
@@ -1190,6 +1252,12 @@ export const actions: Record<string, Handler> = {
         activeUntil: m?.activeUntil ? m.activeUntil.toISOString() : null,
         createdAt: a.createdAt.toISOString(),
         gymName: null,
+        membershipMonth:
+          paid === "gratis"
+            ? null
+            : membershipMonthForPaidMonths(
+                await countPaidMonthsForMember(a.id, a.username),
+              ),
       });
     }
     for (const g of guests) {
@@ -1218,15 +1286,21 @@ export const actions: Record<string, Handler> = {
             : null,
         createdAt: g.createdAt.toISOString(),
         gymName: null,
+        membershipMonth:
+          paid === "gratis"
+            ? null
+            : membershipMonthForPaidMonths(
+                await countPaidMonthsForGuest(g.email),
+              ),
       });
     }
     users.sort((x, y) => y.createdAt.localeCompare(x.createdAt));
-    return { users };
+    return { users, newUserOffer: offerOn };
   },
 
   // El socio de un gym entra con el código del gym: liga su correo
   // al gym para que, al crear su usuario, su acceso dependa del pago
-  // del gym y no de un pago propio de $99.
+  // del gym y no de un pago propio de $119.
   joinGym: async (raw) => {
     const args = parse(
       z.object({
@@ -1363,29 +1437,36 @@ export const actions: Record<string, Handler> = {
     }
     const now = Date.now();
     const guests = await db.select().from(schema.accessCodes);
-    const waitingGuests = guests
-      .filter(
-        (g) =>
-          g.accountId == null &&
-          g.freeForever !== 1 &&
-          g.paymentStatus !== "confirmado" &&
-          (g.paymentStatus === "en_revision" || g.trialStartedAt != null),
-      )
-      .map((g) => ({
-        kind: "guest" as const,
-        email: g.email,
-        username: "",
-        paymentStatus: g.paymentStatus,
-        paymentMethod: g.paymentMethod,
-        paymentReference: g.paymentReference,
-        paymentAmount: g.paymentAmount,
-        payerName: g.payerName,
-        paymentReportedAt: g.paymentReportedAt
-          ? g.paymentReportedAt.toISOString()
-          : null,
-        trialEndsAt: g.trialEndsAt ? g.trialEndsAt.toISOString() : null,
-        activeUntil: g.activeUntil ? g.activeUntil.toISOString() : null,
-      }));
+    const waitingGuests = await Promise.all(
+      guests
+        .filter(
+          (g) =>
+            g.accountId == null &&
+            g.freeForever !== 1 &&
+            g.paymentStatus !== "confirmado" &&
+            (g.paymentStatus === "en_revision" || g.trialStartedAt != null),
+        )
+        .map(async (g) => ({
+          kind: "guest" as const,
+          email: g.email,
+          username: "",
+          paymentStatus: g.paymentStatus,
+          paymentMethod: g.paymentMethod,
+          paymentReference: g.paymentReference,
+          paymentAmount: g.paymentAmount,
+          payerName: g.payerName,
+          paymentReportedAt: g.paymentReportedAt
+            ? g.paymentReportedAt.toISOString()
+            : null,
+          trialEndsAt: g.trialEndsAt ? g.trialEndsAt.toISOString() : null,
+          activeUntil: g.activeUntil ? g.activeUntil.toISOString() : null,
+          // Lo que le toca pagar ahora ($99 si va en sus primeros 2
+          // meses con la oferta prendida, $119 en lo demás): el monto
+          // que el creador ve ya puesto al confirmar a mano.
+          expectedPriceMxn: (await expectedPriceForGuest(g.email))
+            .expectedPriceMxn,
+        })),
+    );
     const accounts = await db.select().from(schema.accounts);
     const memberships = await db.select().from(schema.memberships);
     const waitingMembers: {
@@ -1400,6 +1481,7 @@ export const actions: Record<string, Handler> = {
       paymentReportedAt: string | null;
       trialEndsAt: string | null;
       activeUntil: string | null;
+      expectedPriceMxn: number;
     }[] = [];
     for (const a of accounts) {
       if (a.username === OWNER_USERNAME) continue;
@@ -1422,6 +1504,8 @@ export const actions: Record<string, Handler> = {
             : null,
           trialEndsAt: null,
           activeUntil: m.activeUntil ? m.activeUntil.toISOString() : null,
+          expectedPriceMxn: (await expectedPriceForMember(a.id))
+            .expectedPriceMxn,
         });
       }
     }

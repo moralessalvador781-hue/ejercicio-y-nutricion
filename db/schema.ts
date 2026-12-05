@@ -223,7 +223,7 @@ export const stripePayments = pgTable("stripe_payments", {
 // por el webhook firmado /webhooks/bank-notification (ver
 // docs/PAGOS-SIN-STRIPE.md). Cada aviso queda guardado tal cual llegó;
 // la revisión de 10 minutos lo cruza contra membresías e invitados en
-// revisión por monto ($99 o equivalente) y por el concepto/referencia
+// revisión por monto ($119 o equivalente) y por el concepto/referencia
 // (correo o usuario que la app pide poner al pagar).
 export const bankNotifications = pgTable("bank_notifications", {
   id: serial("id").primaryKey(),
@@ -241,7 +241,7 @@ export const bankNotifications = pgTable("bank_notifications", {
 
 // Tabla NUEVA del standalone: gimnasios (migración 0007). Un gym
 // paga una cuota fija al mes y sus socios entran con su código, sin
-// pagar los $99 individuales. El creador confirma el pago (30 días)
+// pagar los $119 individuales. El creador confirma el pago (30 días)
 // y puede pausar el gym: al pausar, sus socios pierden el acceso.
 export const gyms = pgTable("gyms", {
   id: serial("id").primaryKey(),
@@ -260,6 +260,16 @@ export const gyms = pgTable("gyms", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+// Tabla NUEVA del standalone (migración 0010): ajustes del servidor
+// en clave/valor, que solo mueve el creador desde su panel. El
+// primero: "new_user_offer" — oferta para nuevos usuarios ($99 los 2
+// primeros meses, $119 desde el tercer mes). '1' = prendida,
+// '0' = apagada. Sin fila, la oferta se toma como prendida.
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull().default(""),
 });
 
 // Tabla NUEVA del standalone: confirmaciones de pago por depósito /

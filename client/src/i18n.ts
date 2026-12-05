@@ -2,7 +2,7 @@
 //
 // - País: define la moneda y el precio que la persona ve (el total ya
 //   incluye la comisión del pago internacional: la paga el cliente por
-//   encima, para que al dueño le lleguen los $99 MXN íntegros) y cómo
+//   encima, para que al dueño le lleguen los $119 MXN íntegros) y cómo
 //   puede pagar (México: depósito/transferencia; otros países: tarjeta
 //   por Stripe o transferencia internacional a la CLABE).
 // - Idioma: la interfaz se muestra en el idioma elegido. Los textos de
@@ -16,6 +16,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api } from "./api";
 
+export const MEMBERSHIP_PRICE_MXN = 119;
+export const NEW_USER_PRICE_MXN = 99;
+
 export type Lang = "es" | "en" | "pt" | "fr" | "de";
 
 export interface Country {
@@ -26,20 +29,35 @@ export interface Country {
   // Total a pagar en su moneda, comisión internacional ya incluida.
   price: number;
   priceLabel: string;
+  // Total de NUEVO USUARIO con la oferta prendida (primeros 2 meses):
+  // el regular escalado por 99/119.
+  newUserPrice: number;
+  newUserPriceLabel: string;
+}
+
+// Precio que le toca pagar a esta persona en su país: regular o de
+// nuevo usuario (primeros 2 meses con la oferta prendida).
+export function priceFor(
+  country: Country,
+  isNewUser: boolean,
+): { price: number; label: string } {
+  return isNewUser
+    ? { price: country.newUserPrice, label: country.newUserPriceLabel }
+    : { price: country.price, label: country.priceLabel };
 }
 
 export const COUNTRIES: Country[] = [
-  { code: "MX", name: "México", lang: "es", currency: "MXN", price: 99, priceLabel: "$99 MXN" },
-  { code: "US", name: "Estados Unidos", lang: "en", currency: "USD", price: 7, priceLabel: "US$7" },
-  { code: "ES", name: "España", lang: "es", currency: "EUR", price: 7, priceLabel: "7 €" },
-  { code: "CO", name: "Colombia", lang: "es", currency: "COP", price: 24400, priceLabel: "$24.400 COP" },
-  { code: "AR", name: "Argentina", lang: "es", currency: "ARS", price: 5550, priceLabel: "$5.550 ARS" },
-  { code: "CL", name: "Chile", lang: "es", currency: "CLP", price: 6110, priceLabel: "$6.110 CLP" },
-  { code: "PE", name: "Perú", lang: "es", currency: "PEN", price: 24, priceLabel: "S/24" },
-  { code: "BR", name: "Brasil", lang: "pt", currency: "BRL", price: 33, priceLabel: "R$33" },
-  { code: "FR", name: "Francia", lang: "fr", currency: "EUR", price: 7, priceLabel: "7 €" },
-  { code: "DE", name: "Alemania", lang: "de", currency: "EUR", price: 7, priceLabel: "7 €" },
-  { code: "GB", name: "Reino Unido", lang: "en", currency: "GBP", price: 6, priceLabel: "£6" },
+  { code: "MX", name: "México", lang: "es", currency: "MXN", price: 119, priceLabel: "$119 MXN", newUserPrice: 99, newUserPriceLabel: "$99 MXN" },
+  { code: "US", name: "Estados Unidos", lang: "en", currency: "USD", price: 8, priceLabel: "US$8", newUserPrice: 7, newUserPriceLabel: "US$7" },
+  { code: "ES", name: "España", lang: "es", currency: "EUR", price: 8, priceLabel: "8 €", newUserPrice: 7, newUserPriceLabel: "7 €" },
+  { code: "CO", name: "Colombia", lang: "es", currency: "COP", price: 29300, priceLabel: "$29.300 COP", newUserPrice: 24400, newUserPriceLabel: "$24.400 COP" },
+  { code: "AR", name: "Argentina", lang: "es", currency: "ARS", price: 6700, priceLabel: "$6.700 ARS", newUserPrice: 5550, newUserPriceLabel: "$5.550 ARS" },
+  { code: "CL", name: "Chile", lang: "es", currency: "CLP", price: 7300, priceLabel: "$7.300 CLP", newUserPrice: 6110, newUserPriceLabel: "$6.110 CLP" },
+  { code: "PE", name: "Perú", lang: "es", currency: "PEN", price: 29, priceLabel: "S/29", newUserPrice: 24, newUserPriceLabel: "S/24" },
+  { code: "BR", name: "Brasil", lang: "pt", currency: "BRL", price: 40, priceLabel: "R$40", newUserPrice: 33, newUserPriceLabel: "R$33" },
+  { code: "FR", name: "Francia", lang: "fr", currency: "EUR", price: 8, priceLabel: "8 €", newUserPrice: 7, newUserPriceLabel: "7 €" },
+  { code: "DE", name: "Alemania", lang: "de", currency: "EUR", price: 8, priceLabel: "8 €", newUserPrice: 7, newUserPriceLabel: "7 €" },
+  { code: "GB", name: "Reino Unido", lang: "en", currency: "GBP", price: 7, priceLabel: "£7", newUserPrice: 6, newUserPriceLabel: "£6" },
 ];
 
 export const LANGS: { code: Lang; name: string }[] = [

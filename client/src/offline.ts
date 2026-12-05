@@ -340,6 +340,13 @@ export interface GuestSession {
 export interface GuestState {
   email: string;
   priceMxn: number;
+  // Oferta para nuevos usuarios, prendida o apagada (interruptor del creador).
+  newUserOffer?: boolean;
+  // Lo que le toca pagar ahora: $99 si va en sus primeros 2 meses con
+  // la oferta prendida, $119 en lo demás.
+  expectedPriceMxn?: number;
+  // En qué mes de membresía va (null si es gratis de por vida o socio de gym).
+  membershipMonth?: number | null;
   paymentCardNumber: string;
   paymentClabe: string;
   trialStartedAt: string | null;

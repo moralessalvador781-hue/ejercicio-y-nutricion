@@ -81,6 +81,7 @@ applyTheme,
 loadTheme,
 loadUiPrefs,
 persistUiPrefs,
+priceFor,
 uiText,
 useTranslated,
 useUi,
@@ -880,6 +881,15 @@ function LandingView({
   const [mode, setMode] = useState<"codigo" | "entrar">("codigo");
   const online = useOnlineStatus();
   const { country } = useUi();
+  // Oferta para nuevos usuarios (la prende o apaga el creador desde su
+  // panel): prendida, el nuevo usuario paga $99 los primeros 2 meses.
+  const [offerOn, setOfferOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api
+      .getPublicPricing()
+      .then((r) => setOfferOn(r.newUserOffer))
+      .catch(() => {});
+  }, []);
 
   // Flujo del código por correo.
   const [email, setEmail] = useState("");
@@ -1050,6 +1060,13 @@ function LandingView({
             (ya incluye la comisión del pago internacional, para que el
             cobro llegue completo). Ya dentro pagas con tarjeta por
             Stripe o por transferencia internacional.
+            {offerOn === true && (
+              <>
+                {" "}
+                Por ser nuevo usuario pagas {country.newUserPriceLabel} los
+                primeros 2 meses.
+              </>
+            )}
           </p>
         )}
       </div>
@@ -1067,6 +1084,12 @@ function LandingView({
             : "Paga con tarjeta por Stripe o transferencia internacional."}
         </p>
       </div>
+      {offerOn === true && (
+        <p className="mt-2 rounded-lg bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
+          Por ser nuevo usuario pagas {country.newUserPriceLabel} los
+          primeros 2 meses; desde el tercer mes, {country.priceLabel} al mes.
+        </p>
+      )}
 
       <div
         className="mt-6 grid grid-cols-2 gap-2"
@@ -1124,6 +1147,13 @@ function LandingView({
                 <strong className="text-[var(--text)]">Ya dentro, pagas {country.priceLabel} al mes</strong>{" "}
                 por transferencia a la CLABE y la app detecta tu pago sola. Sin
                 reportar nada.
+                {offerOn === true && (
+                  <>
+                    {" "}
+                    Por ser nuevo usuario pagas {country.newUserPriceLabel} los
+                    primeros 2 meses.
+                  </>
+                )}
               </li>
             </ol>
           </details>
@@ -1251,8 +1281,15 @@ function LandingView({
         </p>
       )}
       <p className="mt-4 text-sm text-[var(--dim)]">
-        La membresía cuesta $99 al mes: se paga por transferencia a la CLABE
-        y se activa por 30 días en cuanto se confirma el pago.
+        La membresía cuesta {country.priceLabel} al mes
+        {offerOn === true && (
+          <>
+            , y por ser nuevo usuario pagas {country.newUserPriceLabel} los
+            primeros 2 meses
+          </>
+        )}
+        : se paga por transferencia a la CLABE y se activa por 30 días en
+        cuanto se confirma el pago.
       </p>
     </div>
   );
@@ -1295,6 +1332,13 @@ function MembershipView({
   // para que nadie intente confirmar un pago que no se ha reflejado.
   const confirmed = membership.paymentStatus === "confirmado";
 
+  // Lo que le toca pagar ahora a esta persona: $99 si va en sus
+  // primeros 2 meses con la oferta prendida, $119 en lo demás.
+  const expectedMxn = Number(membership.expectedPriceMxn ?? 119);
+  const isNewUserPrice =
+    membership.newUserOffer === true && expectedMxn === 99;
+  const payPrice = priceFor(country, isNewUserPrice);
+
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
     setError(null);
@@ -1323,7 +1367,7 @@ function MembershipView({
         email: cardEmail,
         country: country.name,
         currency: country.currency,
-        amount: country.price,
+        amount: payPrice.price,
       });
       onMembership(res.membership);
       setNotice(
@@ -1417,15 +1461,19 @@ function MembershipView({
         )}
         <p className="mt-2">
           <strong className="text-xl">
-            {country.code === "MX"
-              ? "$99 al mes"
-              : `${country.priceLabel} al mes`}
+            {payPrice.label} al mes
           </strong>{" "}
           — tu evaluación, tu
           rutina con videos, tu dieta y tu progreso; la app sigue
           funcionando sin internet mientras tu membresía esté activa (los
           videos de YouTube sí necesitan conexión).
         </p>
+        {isNewUserPrice && (
+          <p className="mt-2 rounded-lg bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
+            Precio de nuevo usuario: pagas {payPrice.label} este mes y el
+            próximo; desde el tercer mes, {country.priceLabel} al mes.
+          </p>
+        )}
 
         {!online && !membership.active && (
           <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
@@ -1615,7 +1663,7 @@ function MembershipView({
 // Solo en la cuenta del creador: la lista de las demás cuentas para
 // marcar cuál entra gratis de por vida (la de Chaparrita, cuando se
 // registre). Marcarla no le pide pago nunca; desmarcarla le vuelve a
-// aplicar la membresía de $99 al mes.
+// aplicar la membresía de $119 al mes.
 function OwnerFreePanel({ token }: { token: string }) {
   const [accounts, setAccounts] = useState<
     { username: string; freeForever: boolean }[] | null
@@ -1809,7 +1857,7 @@ function OwnerFreePanel({ token }: { token: string }) {
 
 // Selector de país e idioma: el país define la moneda y el precio que
 // se ve (con la comisión del pago internacional ya incluida, pagada
-// por el cliente por encima de los $99 MXN) y el idioma traduce la app.
+// por el cliente por encima de los $119 MXN) y el idioma traduce la app.
 function PaisIdiomaSelector() {
   const { country, lang, setCountryCode, setLang } = useUi();
   return (
@@ -2334,7 +2382,7 @@ function PaymentStatusBlock({
 // Stripe (la app manda el enlace de pago al correo) o por transferencia
 // internacional a la CLABE. El precio que se ve ya incluye la comisión
 // del pago internacional: la paga el cliente por encima, para que al
-// dueño le lleguen los $99 MXN completos. La cuenta receptora es de
+// dueño le lleguen los $119 MXN completos. La cuenta receptora es de
 // Spin by OXXO, que no tiene un código SWIFT/BIC público: la app lo
 // dice tal cual en vez de inventar uno, y ofrece la tarjeta como vía.
 function IntlPaymentPanel({
@@ -2362,7 +2410,7 @@ function IntlPaymentPanel({
           </strong>{" "}
           Ese total ya incluye la comisión del pago internacional: la
           comisión va por encima y la pagas tú, para que el cobro llegue
-          completo (los $99 MXN íntegros). Fuera de México no aplica el
+          completo (los $119 MXN íntegros). Fuera de México no aplica el
           depósito local: paga con tarjeta o por transferencia
           internacional.
         </p>
@@ -2795,6 +2843,10 @@ function OwnerGymPanels({ token }: { token: string }) {
   const [newGymName, setNewGymName] = useState("");
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [references, setReferences] = useState<Record<number, string>>({});
+  // Interruptor "Oferta para nuevos usuarios" (solo el creador):
+  // prendida, los nuevos pagan $99 los primeros 2 meses y $119 desde
+  // el tercer mes; apagada, todos pagan $119 desde el primer mes.
+  const [offerOn, setOfferOn] = useState<boolean | null>(null);
 
   const refresh = () => {
     api
@@ -2805,7 +2857,10 @@ function OwnerGymPanels({ token }: { token: string }) {
       );
     api
       .listIndividualUsers({ token })
-      .then((r) => setUsers(r.users))
+      .then((r) => {
+        setUsers(r.users);
+        setOfferOn(r.newUserOffer);
+      })
       .catch((e) =>
         setError(e instanceof Error ? e.message : "No se pudo cargar los usuarios."),
       );
@@ -2848,16 +2903,38 @@ function OwnerGymPanels({ token }: { token: string }) {
     if (!users) return;
     downloadCsv(
       `usuarios-individuales-${today}.csv`,
-      ["Código de usuario", "Usuario", "Correo", "Pagó", "Acceso hasta", "Fecha de registro"],
+      ["Código de usuario", "Usuario", "Correo", "Pagó", "Mes de membresía", "Acceso hasta", "Fecha de registro"],
       users.map((u) => [
         u.userCode,
         u.username,
         u.email,
         u.pago,
+        u.membershipMonth != null ? `Mes ${u.membershipMonth}` : "",
         fmtFechaCorta(u.activeUntil),
         fmtFechaCorta(u.createdAt),
       ]),
     );
+  };
+
+  const toggleOffer = async () => {
+    if (offerOn === null) return;
+    const next = !offerOn;
+    setError(null);
+    setNotice(null);
+    setBusy("offer");
+    try {
+      const res = await api.setNewUserOffer({ token, on: next });
+      setOfferOn(res.newUserOffer);
+      setNotice(
+        res.newUserOffer
+          ? "Oferta prendida: los usuarios nuevos pagan $99 los primeros 2 meses y $119 desde el tercer mes."
+          : "Oferta apagada: todos pagan $119 desde el primer mes.",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cambiar la oferta.");
+    } finally {
+      setBusy(null);
+    }
   };
 
   const createGym = async (e: FormEvent) => {
@@ -2961,6 +3038,30 @@ function OwnerGymPanels({ token }: { token: string }) {
         genera con los datos de ahorita: cada usuario nuevo ya sale en la
         siguiente descarga, sin anotar nada a mano.
       </p>
+      <div className="mt-3 rounded-lg bg-[var(--surface-alt)] px-3 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-bold">Oferta para nuevos usuarios</p>
+          <button
+            type="button"
+            disabled={busy === "offer" || offerOn === null}
+            onClick={() => void toggleOffer()}
+            className="font-display rounded-lg bg-[var(--accent)] px-3 py-1.5 text-base font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+          >
+            {busy === "offer"
+              ? "Guardando…"
+              : offerOn === null
+                ? "Cargando…"
+                : offerOn
+                  ? "Prendida"
+                  : "Apagada"}
+          </button>
+        </div>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Precio regular: $119 al mes. Prendida: los usuarios nuevos pagan
+          $99 los primeros 2 meses y $119 desde el tercer mes. Apagada:
+          todos pagan $119 desde el primer mes.
+        </p>
+      </div>
       <div className="mt-3 flex gap-2">
         <button
           type="button"
@@ -3155,6 +3256,7 @@ function OwnerGymPanels({ token }: { token: string }) {
                     <th className="py-1 pr-2">Usuario</th>
                     <th className="py-1 pr-2">Correo</th>
                     <th className="py-1 pr-2">Pagó</th>
+                    <th className="py-1 pr-2">Mes</th>
                     <th className="py-1 pr-2">Acceso hasta</th>
                     <th className="py-1">Registro</th>
                   </tr>
@@ -3174,6 +3276,11 @@ function OwnerGymPanels({ token }: { token: string }) {
                           : u.pago === "gratis"
                             ? "Gratis"
                             : "No"}
+                      </td>
+                      <td className="py-1 pr-2">
+                        {u.membershipMonth != null
+                          ? `Mes ${u.membershipMonth}`
+                          : "—"}
                       </td>
                       <td className="py-1 pr-2">{fmtFechaCorta(u.activeUntil)}</td>
                       <td className="py-1">{fmtFechaCorta(u.createdAt)}</td>
@@ -3245,7 +3352,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
 
   const confirm = (p: PendingDepositPayment) => {
     const key = keyOf(p);
-    const amount = Number(amounts[key] ?? p.paymentAmount ?? 99);
+    const amount = Number(amounts[key] ?? p.expectedPriceMxn ?? p.paymentAmount ?? 119);
     if (!Number.isFinite(amount) || amount <= 0) {
       setError("Escribe el monto que viste en tu banco.");
       return;
@@ -3359,7 +3466,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
                       inputMode="numeric"
                       min={1}
                       className={`${inputCls} mt-1`}
-                      value={amounts[key] ?? p.paymentAmount ?? 99}
+                      value={amounts[key] ?? p.expectedPriceMxn ?? p.paymentAmount ?? 119}
                       onChange={(e) =>
                         setAmounts((prev) => ({ ...prev, [key]: e.target.value }))
                       }
@@ -4871,7 +4978,7 @@ function persistCachedMembership(username: string, m: Membership): void {
 // guardada en el dispositivo): se muestra la tarjeta de membresía
 // mientras el servidor confirma el estado real.
 const UNKNOWN_ACCESS: NonNullable<Membership> = {
-  priceMxn: 99,
+  priceMxn: 119,
   paymentCardNumber: "",
   paymentClabe: "",
   active: false,
@@ -4959,6 +5066,12 @@ function GuestPaymentForms({
   // para que nadie intente confirmar un pago que no se ha reflejado.
   const confirmed = guest.paymentStatus === "confirmado";
 
+  // Lo que le toca pagar ahora a esta persona: $99 si va en sus
+  // primeros 2 meses con la oferta prendida, $119 en lo demás.
+  const expectedMxn = Number(guest.expectedPriceMxn ?? 119);
+  const isNewUserPrice = guest.newUserOffer === true && expectedMxn === 99;
+  const payPrice = priceFor(country, isNewUserPrice);
+
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
     setError(null);
@@ -4983,7 +5096,7 @@ function GuestPaymentForms({
         guestToken: guestSession.guestToken,
         country: country.name,
         currency: country.currency,
-        amount: country.price,
+        amount: payPrice.price,
       });
       onGuest(res.guest);
       setNotice(
@@ -5302,7 +5415,7 @@ function CreateAccountForm({
   );
 }
 
-// Entrar con el código del gimnasio: el socio no paga los $99, su
+// Entrar con el código del gimnasio: el socio no paga los $119, su
 // acceso depende del pago del gym. Al ligar el código, el panel de
 // arriba cambia solo para crear su usuario.
 function JoinGymForm({
@@ -5350,7 +5463,7 @@ function JoinGymForm({
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
         Si tu gimnasio ya paga la app, escribe su código y entras sin
-        pagar los $99. El código te lo da tu gimnasio.
+        pagar los $119. El código te lo da tu gimnasio.
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <Field label="Código del gimnasio" hint="Empieza con GYM-, por ejemplo: GYM-AB12CD.">
@@ -5477,6 +5590,13 @@ function GuestRoot({
 
   const access = localGuestAccess(guest);
 
+  // Lo que le toca pagar ahora a esta persona: $99 si va en sus
+  // primeros 2 meses con la oferta prendida, $119 en lo demás.
+  const guestExpectedMxn = Number(access?.expectedPriceMxn ?? 119);
+  const guestIsNewUserPrice =
+    access?.newUserOffer === true && guestExpectedMxn === 99;
+  const guestPayPrice = priceFor(country, guestIsNewUserPrice);
+
   if (access?.hasAccount) {
     return (
       <div className="mx-auto w-full max-w-md px-4 pt-10 pb-16">
@@ -5561,7 +5681,7 @@ function GuestRoot({
                 evaluación, define tu meta y tu rutina y tu dieta se
                 generan solas. Para seguir después de la prueba, haz tu
                 pago de{" "}
-                {country.code === "MX" ? "$99" : country.priceLabel} al mes
+                {guestPayPrice.label} al mes
                 aquí mismo y, en cuanto se confirme,
                 podrás crear tu usuario.
               </p>
@@ -5647,7 +5767,7 @@ function GuestRoot({
           <>
             <p className="mt-2">
               <strong className="text-xl">
-                {country.code === "MX" ? "$99 al mes" : `${country.priceLabel} al mes`}
+                {guestPayPrice.label} al mes
               </strong>{" "}
               — para seguir
               usando tu evaluación, tu rutina con videos, tu dieta y tu

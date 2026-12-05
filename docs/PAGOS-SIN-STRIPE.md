@@ -11,7 +11,7 @@ cliente (sigue sin haber reporte manual de pago en la app):
 1. La app pide el enlace: el servidor crea una Checkout Session de
    Stripe (tarjeta, o vale de Oxxo con referencia y código de barras)
    y lo manda al correo con Brevo. El total ya incluye la comisión:
-   al dueño le llegan los $99 íntegros.
+   al dueño le llegan los $119 íntegros.
 2. La activación llega SOLO por el webhook firmado de Stripe
    (`POST /webhooks/stripe`, firma verificada con
    `STRIPE_WEBHOOK_SECRET`): `checkout.session.completed` para
@@ -56,9 +56,16 @@ servidor. La vía montada es esta:
    `x-bank-webhook-secret: <BANK_WEBHOOK_SECRET>`.
 3. El aviso queda guardado en `bank_notifications`. La revisión de
    10 minutos (y «Comprobar mi pago», y al entrar) lo cruza:
-   - Monto ≈ $99 MXN (tolerancia asimétrica: hasta +25% por tipo
-     de cambio en pagos internacionales, solo -5% hacia abajo: un
-     abono del precio anterior, $89, ya no activa nada).
+   - Monto ≈ el precio que le toca a esa persona (tolerancia
+     asimétrica: hasta +25% por tipo de cambio en pagos
+     internacionales, solo -5% hacia abajo). Precio regular: $119 MXN
+     (se acepta $113.05–$148.75). Con la oferta para nuevos usuarios
+     prendida, los primeros 2 meses de membresía se acepta $99 MXN
+     (rango $94.05–$123.75) y también $119; desde el tercer mes solo
+     $119. Con la oferta apagada, todos pagan $119 desde el primer
+     mes. Un abono que no cuadra con el precio que le toca a esa
+     persona no activa nada y queda sin asignar para que el creador
+     lo resuelva a mano.
    - Atribución: el concepto/referencia trae el CORREO del invitado o
      el USUARIO del miembro — eso es lo que la app pide poner al
      pagar. Sin esa seña, el abono no se asigna a nadie.
@@ -90,3 +97,22 @@ pagó.
   cuanto el aviso firmado llega y se cruza — al entrar, al pulsar
   «Comprobar mi pago» o en el barrido de 10 minutos, lo que pase
   primero). No se espera a ningún barrido horario.
+
+## Oferta para nuevos usuarios ($99 los 2 primeros meses)
+
+- Precio regular: **$119 MXN/mes**. Con la oferta prendida, un usuario
+  nuevo paga **$99 los primeros 2 meses** y $119 desde el tercer mes.
+  Si el usuario nuevo paga $119 directo, también se acepta.
+- El interruptor "Oferta para nuevos usuarios" está en el panel de
+  creador (sección Gimnasios y usuarios) y se guarda en la tabla
+  `settings` (clave `new_user_offer`, '1' prendida, '0' apagada).
+  Apagada, todos pagan $119 desde el primer mes.
+- En qué mes va cada usuario se sabe por el conteo de meses pagados:
+  cada pago confirmado (Stripe, aviso de banco asignado o confirmación
+  manual del creador) es un mes. Con 0 o 1 pagos va en sus primeros
+  2 meses; con 2 o más, desde el tercer mes.
+- La página pública, el correo del código de acceso, el enlace de
+  tarjeta/Oxxo y la detección de transferencias respetan lo que diga
+  el interruptor. En otros países, el precio de nuevo usuario es el
+  regular escalado por 99/119 (US$7, 7 €, $24.400 COP, $5.550 ARS,
+  $6.110 CLP, S/24, R$33, £6).
