@@ -468,6 +468,37 @@ export const doctorDiets = pgTable("doctor_diets", {
     .defaultNow(),
 });
 
+// Platos armados por el usuario en "Arma tu plato" (migración 0014):
+// un plato guardado por cuenta y comida del día (Desayuno, Comida,
+// Cena...). Reemplaza esa comida en su dieta automática; solo su dueño
+// lo ve, nunca otro usuario. Si el paciente tiene dieta del doctor
+// activa y pagada, no puede guardar (lo frena la acción
+// saveCustomPlate, no la base).
+export const customPlates = pgTable(
+  "custom_plates",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    mealName: text("meal_name").notNull(),
+    name: text("name").notNull().default(""),
+    items: text("items").notNull().default("[]"),
+    calories: integer("calories").notNull().default(0),
+    proteinG: doublePrecision("protein_g").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("custom_plates_account_meal_unique").on(
+      t.accountId,
+      t.mealName,
+    ),
+  ],
+);
+
 // Tabla NUEVA del standalone (migración 0012): clientes agregados a
 // mano por el dueño de su gym. El dueño escribe nombre y apellido y
 // la página le genera al cliente su usuario y su contraseña (la

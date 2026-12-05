@@ -966,6 +966,345 @@ function foodGroupOptions(
   });
 }
 
+/* ------------- Constructor de platos ("Arma tu plato") ------------- */
+// Catálogo estructurado con kcal y proteína por porción casera, para
+// que la persona arme su plato tocando ingredientes y vea el total en
+// vivo. Los textos son los mismos de foodGroupOptions (mismo filtro
+// por alergias, gustos y condiciones), solo que aquí cada opción trae
+// sus números y su nombre corto para armar el nombre del platillo.
+//
+// Valores estándar por porción casera (fuente: valores habituales de
+// tablas de composición de alimentos: pollo cocido ~165 kcal y 31 g de
+// proteína por 100 g; pescado ~130 kcal y 26 g; res magra ~210 kcal y
+// 29 g; huevo ~70 kcal y 6 g por pieza; arroz cocido ~200 kcal por
+// taza; tortilla de maíz ~60 kcal por pieza; aceite de oliva ~120 kcal
+// por cucharada; leche ~100 kcal y 8 g de proteína por vaso; yogur
+// natural ~100 kcal y 10 g por taza). Las porciones del plan de
+// Fernanda usan su proteína por porción base (FERNANDA_PROTEIN_FOODS)
+// y kcal estándar para esa porción. Todo aproximado, como el resto del
+// menú: el plan es educativo, no clínico.
+
+export interface PlateBuilderOption {
+  id: string;
+  group: string;
+  label: string;
+  qty: string;
+  // Kcal y proteína de UNA porción (la cantidad de `qty`).
+  kcal: number;
+  proteinG: number;
+  // Veces que se puede agregar la misma opción en un plato.
+  maxPortions: number;
+  // Nombre corto para el nombre del platillo ("Pollo a la plancha").
+  dish: string;
+  // Nombre corto para acompañamientos ("arroz", "ensalada").
+  short: string;
+}
+
+export interface PlateGroup {
+  name: string;
+  blurb: string;
+  options: PlateBuilderOption[];
+}
+
+// Un ingrediente ya elegido en "Tu plato", con sus porciones.
+export interface PlateItem {
+  optionId: string;
+  group: string;
+  label: string;
+  qty: string;
+  dish: string;
+  short: string;
+  kcal: number;
+  proteinG: number;
+  portions: number;
+}
+
+// Un plato guardado por el usuario para una comida del día.
+export interface SavedPlate {
+  mealName: string;
+  name: string;
+  items: PlateItem[];
+  calories: number;
+  proteinG: number;
+}
+
+// Suma de un plato: cada ingrediente aporta sus kcal y proteína por
+// porción, multiplicadas por sus porciones.
+export function sumPlate(items: PlateItem[]): {
+  calories: number;
+  proteinG: number;
+} {
+  return {
+    calories: items.reduce((s, it) => s + it.kcal * it.portions, 0),
+    proteinG:
+      Math.round(
+        items.reduce((s, it) => s + it.proteinG * it.portions, 0) * 10,
+      ) / 10,
+  };
+}
+
+function capFirst(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+// Nombre exacto del platillo a partir de lo elegido: proteína +
+// carbohidrato + verdura, como se nombran los platos en México.
+// "Pollo a la plancha con arroz y ensalada". Sin proteína, el plato
+// se nombra por su carbohidrato o su verdura; con un solo ingrediente,
+// por ese ingrediente.
+export function namePlate(items: PlateItem[]): string {
+  if (items.length === 0) return "Tu plato";
+  const protein = items.find((i) => i.group === "Proteínas");
+  const carb = items.find((i) => i.group === "Carbohidratos");
+  const veg = items.find((i) => i.group === "Verduras");
+  let name: string;
+  if (protein) name = protein.dish;
+  else if (carb) name = capFirst(carb.short);
+  else if (veg) name = "Ensalada de verduras";
+  else name = items[0].dish;
+  if (protein && carb) name += ` con ${carb.short}`;
+  if (veg && (protein || carb)) name += ` y ${veg.short}`;
+  return name;
+}
+
+// ¿Por qué no se puede guardar el plato? Cuando el paciente tiene una
+// dieta del doctor activa y pagada, esa manda sobre la automática:
+// el plato solo se arma para practicar, no reemplaza su comida.
+export function plateSaveBlockedReason(
+  hasPaidDoctorDiet: boolean,
+): string | null {
+  if (!hasPaidDoctorDiet) return null;
+  return "Tu nutriólogo te hizo una dieta y esa manda sobre la automática: puedes armar tu plato para practicar y ver sus calorías y proteína, pero no se puede guardar como tu comida.";
+}
+
+type PlateDef = Omit<PlateBuilderOption, "group">;
+
+function cheapFirstPlate(options: PlateBuilderOption[]): PlateBuilderOption[] {
+  const hasCheap = (o: PlateBuilderOption) =>
+    CHEAP_PROTEINS.some((k) => norm(o.label).includes(k));
+  return [...options].sort((a, b) => Number(hasCheap(b)) - Number(hasCheap(a)));
+}
+
+// Kcal estándar de una porción base del plan de Fernanda.
+const FERNANDA_FOOD_KCAL: Record<string, number> = {
+  tilapia: 40,
+  atun: 45,
+  pollo: 50,
+  claras: 35,
+  jamon: 50,
+  res: 60,
+  yogur: 45,
+  leche: 50,
+};
+
+const FERNANDA_FOOD_DISH: Record<string, string> = {
+  tilapia: "Tilapia a la plancha",
+  atun: "Atún",
+  pollo: "Pollo a la plancha",
+  claras: "Claras cocidas",
+  jamon: "Jamón de pavo",
+  res: "Res a la plancha",
+  yogur: "Yogur griego natural",
+  leche: "Leche descremada",
+};
+
+// Grupos estructurados para el constructor: mismas opciones y mismo
+// filtro que foodGroupOptions, con kcal y proteína por porción.
+export function plateBuilderGroups(
+  profile: LocalProfile,
+  mainMealProteinG: number,
+): PlateGroup[] {
+  const prot = proteinGrams(mainMealProteinG);
+  const eggs = Math.min(4, Math.max(2, Math.round(mainMealProteinG / 12)));
+  const blocked = blockedKeywords(profile);
+  const fernanda = isFernandaPlan(profile);
+
+  // Opciones de proteína del plan de Fernanda, desde su tabla: la
+  // porción base exacta con su proteína y sus kcal estándar.
+  const fernandaProtein = (
+    word: string,
+  ): Omit<PlateDef, "id" | "group"> | null => {
+    const food = fernandaFoodByWord(word);
+    if (!food) return null;
+    return {
+      label: food.label,
+      qty: formatScaledQty(food, 1),
+      kcal: FERNANDA_FOOD_KCAL[word] ?? 50,
+      proteinG: food.proteinG,
+      maxPortions: Math.max(1, Math.round(food.capPortions)),
+      dish: FERNANDA_FOOD_DISH[word] ?? food.label,
+      short: food.word === "atun" ? "atún" : food.word,
+    };
+  };
+
+  const defs: { name: string; blurb: string; options: PlateDef[] }[] =
+    fernanda
+      ? [
+          {
+            name: "Proteínas",
+            blurb:
+              "Te ayudan a mantener y crear músculo. Elige una en cada comida principal.",
+            options: (
+              ["tilapia", "atun", "pollo", "claras", "jamon", "res"] as const
+            ).flatMap((w) => {
+              const o = fernandaProtein(w);
+              return o ? [{ ...o, id: `proteinas-${w}` }] : [];
+            }),
+          },
+          {
+            name: "Carbohidratos",
+            blurb:
+              "Te dan energía para el día. Elige uno en cada comida principal.",
+            options: [
+              { id: "carbohidratos-tortillas", label: "Tortillas", qty: "1 pza", kcal: 60, proteinG: 1.5, maxPortions: 3, dish: "Tortillas", short: "tortillas" },
+              { id: "carbohidratos-arroz", label: "Arroz", qty: "1/4 de taza", kcal: 50, proteinG: 1, maxPortions: 3, dish: "Arroz", short: "arroz" },
+              { id: "carbohidratos-tostadas", label: "Tostadas horneadas", qty: "2 pzas", kcal: 70, proteinG: 1, maxPortions: 3, dish: "Tostadas horneadas", short: "tostadas" },
+              { id: "carbohidratos-elote", label: "Elote", qty: "1 pza", kcal: 100, proteinG: 3, maxPortions: 2, dish: "Elote", short: "elote" },
+            ],
+          },
+          {
+            name: "Verduras",
+            blurb:
+              "Llenan el plato sin muchas calorías: come las que quieras.",
+            options: [
+              { id: "verduras-calabacita", label: "Calabacita", qty: "1 pza", kcal: 25, proteinG: 1, maxPortions: 3, dish: "Calabacita", short: "calabacita" },
+              { id: "verduras-brocoli", label: "Brócoli", qty: "1 taza", kcal: 30, proteinG: 3, maxPortions: 3, dish: "Brócoli", short: "brócoli" },
+              { id: "verduras-chayote", label: "Chayote", qty: "1/2 pza", kcal: 20, proteinG: 1, maxPortions: 3, dish: "Chayote", short: "chayote" },
+              { id: "verduras-zanahoria", label: "Zanahoria", qty: "1 pza", kcal: 30, proteinG: 1, maxPortions: 3, dish: "Zanahoria", short: "zanahoria" },
+            ],
+          },
+          {
+            name: "Frutas",
+            blurb:
+              "El postre natural: 1 o 2 piezas al día, mejor entera que en jugo.",
+            options: [
+              { id: "frutas-manzana", label: "Manzana verde", qty: "1/2 pza", kcal: 40, proteinG: 0.3, maxPortions: 2, dish: "Manzana verde", short: "manzana" },
+              { id: "frutas-naranja", label: "Naranja", qty: "2 pzas", kcal: 120, proteinG: 2, maxPortions: 2, dish: "Naranja", short: "naranja" },
+              { id: "frutas-fresas", label: "Fresas", qty: "8 pzas", kcal: 30, proteinG: 0.6, maxPortions: 2, dish: "Fresas", short: "fresas" },
+            ],
+          },
+          {
+            name: "Grasas buenas",
+            blurb:
+              "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+            options: [
+              { id: "grasas-aguacate", label: "Aguacate", qty: "1/3 de pza", kcal: 80, proteinG: 1, maxPortions: 2, dish: "Aguacate", short: "aguacate" },
+              { id: "grasas-crema", label: "Crema", qty: "1 cda", kcal: 50, proteinG: 0.5, maxPortions: 2, dish: "Crema", short: "crema" },
+              { id: "grasas-aceite", label: "Aceite de oliva", qty: "1 cdita", kcal: 40, proteinG: 0, maxPortions: 2, dish: "Aceite de oliva", short: "aceite de oliva" },
+            ],
+          },
+          {
+            name: "Lácteos",
+            blurb: "Aportan proteína y calcio. Elige uno al día.",
+            options: [
+              { id: "lacteos-leche", label: "Leche descremada", qty: "1/2 taza", kcal: 50, proteinG: 4, maxPortions: 2, dish: "Leche descremada", short: "leche" },
+              { id: "lacteos-yogur", label: "Yogur griego natural", qty: "3 cdas", kcal: 45, proteinG: 4.5, maxPortions: 2, dish: "Yogur griego natural", short: "yogur" },
+            ],
+          },
+        ]
+      : [
+          {
+            name: "Proteínas",
+            blurb:
+              "Te ayudan a mantener y crear músculo. Elige una en cada comida principal.",
+            options: [
+              { id: "proteinas-pollo", label: "Pechuga de pollo a la plancha", qty: `${prot} g`, kcal: Math.round(prot * 1.65), proteinG: Math.round(prot * 0.31), maxPortions: 2, dish: "Pollo a la plancha", short: "pollo" },
+              { id: "proteinas-pescado", label: "Pescado a la plancha o al horno", qty: `${prot} g`, kcal: Math.round(prot * 1.3), proteinG: Math.round(prot * 0.26), maxPortions: 2, dish: "Pescado a la plancha", short: "pescado" },
+              { id: "proteinas-res", label: "Carne de res magra a la plancha", qty: `${prot} g`, kcal: Math.round(prot * 2.1), proteinG: Math.round(prot * 0.29), maxPortions: 2, dish: "Res a la plancha", short: "res" },
+              { id: "proteinas-huevos", label: "Huevos cocidos o revueltos", qty: `${eggs} pzas`, kcal: eggs * 70, proteinG: eggs * 6, maxPortions: 2, dish: "Huevos cocidos", short: "huevo" },
+            ],
+          },
+          {
+            name: "Carbohidratos",
+            blurb:
+              "Te dan energía para el día. Elige uno en cada comida principal.",
+            options: [
+              { id: "carbohidratos-arroz", label: "Arroz cocido", qty: "1 taza", kcal: 200, proteinG: 4, maxPortions: 2, dish: "Arroz cocido", short: "arroz" },
+              { id: "carbohidratos-tortillas", label: "Tortillas de maíz", qty: "2 pzas", kcal: 120, proteinG: 3, maxPortions: 2, dish: "Tortillas de maíz", short: "tortillas" },
+              { id: "carbohidratos-papa", label: "Papa cocida", qty: "1 pza", kcal: 150, proteinG: 4, maxPortions: 2, dish: "Papa cocida", short: "papa" },
+              { id: "carbohidratos-pan", label: "Pan integral", qty: "2 reb", kcal: 160, proteinG: 6, maxPortions: 2, dish: "Pan integral", short: "pan" },
+            ],
+          },
+          {
+            name: "Verduras",
+            blurb:
+              "Llenan el plato sin muchas calorías: come las que quieras.",
+            options: [
+              { id: "verduras-ensalada", label: "Ensalada verde", qty: "1 taza", kcal: 25, proteinG: 1, maxPortions: 3, dish: "Ensalada verde", short: "ensalada" },
+              { id: "verduras-cocidas", label: "Verduras cocidas", qty: "1 taza", kcal: 40, proteinG: 2, maxPortions: 3, dish: "Verduras cocidas", short: "verduras" },
+              { id: "verduras-nopales", label: "Nopales", qty: "1 taza", kcal: 35, proteinG: 2, maxPortions: 3, dish: "Nopales", short: "nopales" },
+              { id: "verduras-sopa", label: "Sopa de verduras", qty: "1 taza", kcal: 60, proteinG: 2, maxPortions: 3, dish: "Sopa de verduras", short: "sopa de verduras" },
+            ],
+          },
+          {
+            name: "Frutas",
+            blurb:
+              "El postre natural: 1 o 2 piezas al día, mejor entera que en jugo.",
+            options: [
+              { id: "frutas-manzana", label: "Manzana o pera", qty: "1 pza", kcal: 80, proteinG: 1, maxPortions: 2, dish: "Manzana", short: "manzana" },
+              { id: "frutas-platano", label: "Plátano", qty: "1 pza", kcal: 105, proteinG: 1, maxPortions: 2, dish: "Plátano", short: "plátano" },
+              { id: "frutas-papaya", label: "Papaya o melón", qty: "1 taza", kcal: 60, proteinG: 1, maxPortions: 2, dish: "Papaya", short: "papaya" },
+              { id: "frutas-naranja", label: "Naranja o mandarinas", qty: "1 pza", kcal: 90, proteinG: 2, maxPortions: 2, dish: "Naranja", short: "naranja" },
+            ],
+          },
+          {
+            name: "Grasas buenas",
+            blurb:
+              "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+            options: [
+              { id: "grasas-aceite", label: "Aceite de oliva", qty: "1 cda", kcal: 120, proteinG: 0, maxPortions: 2, dish: "Aceite de oliva", short: "aceite de oliva" },
+              { id: "grasas-aguacate", label: "Aguacate", qty: "¼ pza", kcal: 60, proteinG: 1, maxPortions: 2, dish: "Aguacate", short: "aguacate" },
+              { id: "grasas-nueces", label: "Nueces o almendras", qty: "30 g", kcal: 170, proteinG: 5, maxPortions: 2, dish: "Nueces", short: "nueces" },
+              { id: "grasas-crema", label: "Crema de cacahuate", qty: "1 cda", kcal: 95, proteinG: 4, maxPortions: 2, dish: "Crema de cacahuate", short: "crema de cacahuate" },
+            ],
+          },
+          {
+            name: "Lácteos",
+            blurb: "Aportan proteína y calcio. Elige uno al día.",
+            options: [
+              { id: "lacteos-leche", label: "Leche", qty: "1 vaso", kcal: 100, proteinG: 8, maxPortions: 2, dish: "Leche", short: "leche" },
+              { id: "lacteos-yogur", label: "Yogur natural", qty: "1 taza", kcal: 100, proteinG: 10, maxPortions: 2, dish: "Yogur natural", short: "yogur" },
+              { id: "lacteos-panela", label: "Queso panela", qty: "30 g", kcal: 80, proteinG: 7, maxPortions: 2, dish: "Queso panela", short: "queso panela" },
+              { id: "lacteos-cottage", label: "Queso cottage", qty: "½ taza", kcal: 90, proteinG: 12, maxPortions: 2, dish: "Queso cottage", short: "queso cottage" },
+            ],
+          },
+        ];
+
+  return defs.map((d) => {
+    let options: PlateBuilderOption[] = d.options
+      .filter((o) => isSafe(`${o.label} ${o.qty}`, blocked))
+      .map((o) => ({ ...o, group: d.name }));
+    if (options.length === 0 && GROUP_FALLBACKS[d.name]) {
+      // Respaldo de Lácteos con alergia a la lactosa: bebida de soya.
+      options = [
+        { id: "lacteos-respaldo-soya", group: d.name, label: "Bebida de soya", qty: "1 vaso", kcal: 90, proteinG: 7, maxPortions: 2, dish: "Bebida de soya", short: "soya" },
+        { id: "lacteos-respaldo-yogur", group: d.name, label: "Yogur de soya", qty: "1 taza", kcal: 100, proteinG: 6, maxPortions: 2, dish: "Yogur de soya", short: "yogur de soya" },
+      ].filter((o) => isSafe(`${o.label} ${o.qty}`, blocked));
+    }
+    if (options.length === 0) {
+      // Grupo sin opciones que sí pueda comer: línea informativa, no
+      // seleccionable (0 porciones).
+      options = [
+        {
+          id: `${d.name}-vacio`,
+          group: d.name,
+          label: GROUP_EMPTY_LINE,
+          qty: "",
+          kcal: 0,
+          proteinG: 0,
+          maxPortions: 0,
+          dish: GROUP_EMPTY_LINE,
+          short: "",
+        },
+      ];
+    }
+    if (d.name === "Proteínas" && profile.budget === "economico") {
+      options = cheapFirstPlate(options);
+    }
+    return { name: d.name, blurb: d.blurb, options };
+  });
+}
+
 const BMI_NOTES: Record<Metrics["bmiCategory"], string> = {
   bajo_peso:
     "Tu IMC está en bajo peso: el plan suma un superávit moderado sobre tu gasto diario y reparte la comida en 5 tiempos para que sea más fácil comer lo suficiente. Prioriza alimentos con energía y proteína en cada comida (huevo, leche, queso, aguacate, crema de cacahuate) y no te saltes las colaciones.",

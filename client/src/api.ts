@@ -292,6 +292,18 @@ export interface ActionResults {
     letterhead: string | null;
     qr: { username: string; code: string } | null;
   };
+  getCustomPlates: {
+    plates: {
+      mealName: string;
+      name: string;
+      items: AnyResult[];
+      calories: number;
+      proteinG: number;
+      updatedAt: string;
+    }[];
+  };
+  saveCustomPlate: { ok: boolean; plate: AnyResult };
+  deleteCustomPlate: { ok: boolean };
   listMyPatients: {
     nutritionist: {
       id: number;

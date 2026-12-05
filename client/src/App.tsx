@@ -94,17 +94,20 @@ import {
   buildDiet,
   getDietCycle,
   monthlyDietStatus,
+  plateBuilderGroups,
   todayISO,
   type DietCycle,
   type DietPlan,
+  type SavedPlate,
 } from "./diet";
 import {
+  CustomPlateCard,
   DietCover,
   DietCyclePanel,
   KeysStrip,
   MealCard,
   MotivationalFooter,
-  PlateGroupCard,
+  PlateBuilder,
   PlateRuleSteps,
 } from "./DietaVisual";
 import { downloadDietPdf, downloadDoctorDietPdf } from "./dietPdf";
@@ -6803,11 +6806,17 @@ function MujeresView({
   metrics,
   goEval,
   goDieta,
+  token,
+  username,
+  hasDoctorDiet,
 }: {
   profile: LocalProfile | null;
   metrics: Metrics | null;
   goEval: () => void;
   goDieta: () => void;
+  token: string;
+  username: string;
+  hasDoctorDiet: boolean;
 }) {
   const women = WOMEN_EXERCISE_IDS.map((id) => EXERCISE_BY_ID.get(id))
     .filter((e): e is Exercise => e != null)
@@ -6869,7 +6878,14 @@ function MujeresView({
         </div>
         {profile && metrics ? (
           <div className="mt-3">
-            <DietaView profile={profile} metrics={metrics} goEval={goEval} />
+            <DietaView
+              profile={profile}
+              metrics={metrics}
+              goEval={goEval}
+              token={token}
+              username={username}
+              hasDoctorDiet={hasDoctorDiet}
+            />
           </div>
         ) : (
           <p className="mt-3 text-sm text-[var(--dim)]">
@@ -8651,6 +8667,9 @@ function AccountApp({
           nutritionistName={doctorDietState?.nutritionistName ?? null}
           letterhead={doctorDietState?.letterhead ?? null}
           doctorQr={doctorDietState?.qr ?? null}
+          token={session.token}
+          username={session.username}
+          hasDoctorDiet={doctorDietState?.hasDoctorDiet ?? false}
           onSetDietSource={async (source) => {
             const link =
               myNutriLinks.find(
@@ -8704,6 +8723,9 @@ function AccountApp({
           metrics={metrics}
           goEval={() => setTab("evaluacion")}
           goDieta={() => setTab("dieta")}
+          token={session.token}
+          username={session.username}
+          hasDoctorDiet={doctorDietState?.hasDoctorDiet ?? false}
         />
       )}
       {tab === "comida" && <ComidaView token={session.token} />}
@@ -9265,32 +9287,138 @@ function RoutineDayBlock({ day, isToday }: { day: RoutineDay; isToday: boolean }
 function DietaView({
   profile,
   metrics,
-  evaluations,
-  dietAdjustments,
-  onSetDietCycle,
-  onMonthlyDietUpdate,
+  evaluations = [],
+  dietAdjustments = [],
+  onSetDietCycle = () => {},
+  onMonthlyDietUpdate = () => {},
   goEval,
-  doctorDiet,
-  dietSource,
-  nutritionistName,
-  letterhead,
-  doctorQr,
-  onSetDietSource,
+  doctorDiet = null,
+  dietSource = "automatica",
+  nutritionistName = null,
+  letterhead = null,
+  doctorQr = null,
+  onSetDietSource = () => {},
+  token = "",
+  username = "",
+  hasDoctorDiet = false,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
-  evaluations: LocalState["evaluations"];
-  dietAdjustments: DietAdjustment[];
-  onSetDietCycle: (cycle: DietCycle) => void;
-  onMonthlyDietUpdate: () => void;
+  evaluations?: LocalState["evaluations"];
+  dietAdjustments?: DietAdjustment[];
+  onSetDietCycle?: (cycle: DietCycle) => void;
+  onMonthlyDietUpdate?: () => void;
   goEval: () => void;
-  doctorDiet: DietPlan | null;
-  dietSource: "automatica" | "doctor";
-  nutritionistName: string | null;
-  letterhead: string | null;
-  doctorQr: { username: string; code: string } | null;
-  onSetDietSource: (source: "automatica" | "doctor") => void;
+  doctorDiet?: DietPlan | null;
+  dietSource?: "automatica" | "doctor";
+  nutritionistName?: string | null;
+  letterhead?: string | null;
+  doctorQr?: { username: string; code: string } | null;
+  onSetDietSource?: (source: "automatica" | "doctor") => void;
+  token?: string;
+  username?: string;
+  hasDoctorDiet?: boolean;
 }) {
+  // Platos armados del usuario: se cargan del servidor y se guardan
+  // en el teléfono, para que se vean también sin internet. Solo los
+  // ve su dueño: el servidor los filtra por su cuenta.
+  const [customPlates, setCustomPlates] = useState<SavedPlate[]>([]);
+  const platesCacheKey = `ejercicio-y-nutricion:platos:${username}`;
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const raw = window.localStorage.getItem(platesCacheKey);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const cached = parsed.filter(
+            (p): p is SavedPlate =>
+              !!p &&
+              typeof p === "object" &&
+              typeof (p as SavedPlate).mealName === "string" &&
+              Array.isArray((p as SavedPlate).items),
+          );
+          if (cached.length > 0) setCustomPlates(cached);
+        }
+      }
+    } catch {
+      // Sin almacenamiento: se sigue con lo del servidor.
+    }
+    // Sin sesión no hay platos que cargar del servidor: se queda lo
+    // guardado en el teléfono (si lo hay).
+    if (!token) return;
+    api
+      .getCustomPlates({ token })
+      .then((res) => {
+        if (cancelled) return;
+        const plates: SavedPlate[] = (res.plates ?? []).map((p) => ({
+          mealName: String(p.mealName),
+          name: String(p.name),
+          items: Array.isArray(p.items)
+            ? (p.items as unknown as SavedPlate["items"])
+            : [],
+          calories: Number(p.calories) || 0,
+          proteinG: Number(p.proteinG) || 0,
+        }));
+        setCustomPlates(plates);
+        try {
+          window.localStorage.setItem(platesCacheKey, JSON.stringify(plates));
+        } catch {
+          // Sin almacenamiento: se siguen viendo en memoria.
+        }
+      })
+      .catch(() => {
+        // Sin conexión: se queda lo guardado en el teléfono.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, platesCacheKey]);
+
+  const persistPlates = (next: SavedPlate[]) => {
+    setCustomPlates(next);
+    try {
+      window.localStorage.setItem(platesCacheKey, JSON.stringify(next));
+    } catch {
+      // Sin almacenamiento: se siguen viendo en memoria.
+    }
+  };
+
+  const handleSavePlate = async (mealName: string, plate: SavedPlate) => {
+    const res = await api.saveCustomPlate({
+      token,
+      mealName,
+      name: plate.name,
+      items: plate.items,
+    });
+    const returned = res.plate as unknown as Partial<SavedPlate> | null;
+    const saved: SavedPlate = {
+      mealName,
+      name:
+        typeof returned?.name === "string" && returned.name
+          ? returned.name
+          : plate.name,
+      items: plate.items,
+      calories:
+        typeof returned?.calories === "number"
+          ? returned.calories
+          : plate.calories,
+      proteinG:
+        typeof returned?.proteinG === "number"
+          ? returned.proteinG
+          : plate.proteinG,
+    };
+    persistPlates([
+      ...customPlates.filter((p) => p.mealName !== mealName),
+      saved,
+    ]);
+  };
+
+  const handleRemovePlate = async (mealName: string) => {
+    await api.deleteCustomPlate({ token, mealName });
+    persistPlates(customPlates.filter((p) => p.mealName !== mealName));
+  };
+
   if (!profile || !metrics) {
     return (
       <div className="space-y-4 pt-6">
@@ -9573,9 +9701,20 @@ function DietaView({
           calorías.
         </p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {diet.meals.map((meal) => (
-            <MealCard key={meal.name} meal={meal} />
-          ))}
+          {diet.meals.map((meal) => {
+            const saved = customPlates.find(
+              (p) => p.mealName === meal.name,
+            );
+            return saved ? (
+              <CustomPlateCard
+                key={meal.name}
+                plate={saved}
+                onRemove={() => void handleRemovePlate(meal.name)}
+              />
+            ) : (
+              <MealCard key={meal.name} meal={meal} />
+            );
+          })}
         </div>
       </section>
 
@@ -9585,17 +9724,31 @@ function DietaView({
         </h3>
         <p className="mt-1 max-w-prose text-[var(--dim)]">
           ¿No te gusta el menú del día? Arma tu plato con lo que tengas:
-          elige una opción de cada grupo. Todas las opciones de un grupo
-          valen parecido, así que cualquier combinación te sirve.
+          toca cada ingrediente y se va agregando a tu plato, con sus
+          calorías y su proteína. Todas las opciones de un grupo valen
+          parecido, así que cualquier combinación te sirve.
         </p>
         <PlateRuleSteps steps={diet.plateRule} />
         <p className="mt-3 max-w-prose text-[var(--dim)]">
           {diet.plateExtra}
         </p>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {diet.foodGroups.map((group) => (
-            <PlateGroupCard key={group.name} group={group} />
-          ))}
+        <div className="mt-4">
+          <PlateBuilder
+            groups={plateBuilderGroups(
+              effectiveProfile,
+              (diet.meals.find((m) => m.name === "Comida") ?? diet.meals[0])
+                ?.proteinG ?? Math.round(effectiveMetrics.proteinG / 3),
+            )}
+            meals={diet.meals.map((m) => ({
+              name: m.name,
+              calories: m.calories,
+              proteinG: m.proteinG,
+            }))}
+            savedPlates={customPlates}
+            doctorActive={hasDoctorDiet}
+            onSave={handleSavePlate}
+            onRemove={handleRemovePlate}
+          />
         </div>
       </section>
 

@@ -438,6 +438,53 @@ async function loadActiveDoctorDiet(patientAccountId: number) {
   return rows[0] ?? null;
 }
 
+// ¿El paciente tiene una dieta del doctor activa y pagada? Si la
+// tiene, esa dieta manda sobre la automática: no puede guardar un
+// plato armado como su comida (saveCustomPlate lo frena).
+async function hasPaidDoctorDiet(patientAccountId: number): Promise<boolean> {
+  const diet = await loadActiveDoctorDiet(patientAccountId);
+  if (!diet) return false;
+  const nut = await core.loadNutritionistById(diet.nutritionistId);
+  if (!nut || !core.isNutritionistApproved(nut)) return false;
+  const link = await loadActiveLink(patientAccountId, nut.id);
+  return !!link && core.isNutritionistLinkPaid(link, nut);
+}
+
+// Un ingrediente de un plato guardado, como viene del cliente.
+// Se valida cada campo antes de guardarlo.
+const plateItemSchema = z.object({
+  optionId: z.string().min(1).max(80),
+  group: z.string().min(1).max(40),
+  label: z.string().min(1).max(120),
+  qty: z.string().max(40),
+  dish: z.string().max(120),
+  short: z.string().max(60),
+  kcal: z.number().int().min(0).max(1500),
+  proteinG: z.number().min(0).max(150),
+  portions: z.number().int().min(1).max(10),
+});
+
+// Lee los ingredientes guardados de un plato: si el texto no es una
+// lista válida, se devuelve la lista vacía en vez de romper la dieta.
+function parsePlateItems(raw: string): z.infer<typeof plateItemSchema>[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (it): it is z.infer<typeof plateItemSchema> =>
+        !!it &&
+        typeof it === "object" &&
+        typeof (it as Record<string, unknown>).optionId === "string" &&
+        typeof (it as Record<string, unknown>).label === "string" &&
+        typeof (it as Record<string, unknown>).kcal === "number" &&
+        typeof (it as Record<string, unknown>).proteinG === "number" &&
+        typeof (it as Record<string, unknown>).portions === "number",
+    );
+  } catch {
+    return [];
+  }
+}
+
 /* -------------------------------- Acciones ------------------------------- */
 
 export const actions: Record<string, Handler> = {
@@ -2714,6 +2761,119 @@ export const actions: Record<string, Handler> = {
       letterhead: null,
       qr: null,
     };
+  },
+
+  // Platos armados en "Arma tu plato": cada usuario guarda un plato
+  // por comida del día, que reemplaza esa comida en su dieta
+  // automática. Solo su dueño lo ve (todo se filtra por su cuenta).
+  // Si tiene dieta del doctor activa y pagada, esa manda y no puede
+  // guardar: el plato solo se arma para practicar.
+  getCustomPlates: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.customPlates)
+      .where(eq(schema.customPlates.accountId, account.id))
+      .orderBy(schema.customPlates.mealName);
+    return {
+      plates: rows.map((r) => ({
+        mealName: r.mealName,
+        name: r.name,
+        items: parsePlateItems(r.items),
+        calories: r.calories,
+        proteinG: r.proteinG,
+        updatedAt: r.updatedAt.toISOString(),
+      })),
+    };
+  },
+
+  saveCustomPlate: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        mealName: z.string().min(1).max(60),
+        name: z.string().min(1).max(120),
+        items: z.array(plateItemSchema).min(1).max(20),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (await hasPaidDoctorDiet(account.id)) {
+      throw new Error(
+        "Tu nutriólogo te hizo una dieta y esa manda sobre la automática: puedes armar tu plato para practicar, pero no se puede guardar como tu comida.",
+      );
+    }
+    // Los totales se recalculan en el servidor, no se confía en los
+    // del cliente: cada ingrediente aporta sus kcal y proteína por
+    // porción, multiplicadas por sus porciones.
+    const calories = args.items.reduce(
+      (s, it) => s + it.kcal * it.portions,
+      0,
+    );
+    const proteinG =
+      Math.round(
+        args.items.reduce((s, it) => s + it.proteinG * it.portions, 0) * 10,
+      ) / 10;
+    const itemsJson = JSON.stringify(args.items);
+    const existing = await db
+      .select()
+      .from(schema.customPlates)
+      .where(
+        and(
+          eq(schema.customPlates.accountId, account.id),
+          eq(schema.customPlates.mealName, args.mealName),
+        ),
+      )
+      .limit(1);
+    if (existing[0]) {
+      await db
+        .update(schema.customPlates)
+        .set({
+          name: args.name,
+          items: itemsJson,
+          calories,
+          proteinG,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.customPlates.id, existing[0].id));
+    } else {
+      await db.insert(schema.customPlates).values({
+        accountId: account.id,
+        mealName: args.mealName,
+        name: args.name,
+        items: itemsJson,
+        calories,
+        proteinG,
+      });
+    }
+    return {
+      ok: true,
+      plate: {
+        mealName: args.mealName,
+        name: args.name,
+        items: args.items,
+        calories,
+        proteinG,
+      },
+    };
+  },
+
+  deleteCustomPlate: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, mealName: z.string().min(1).max(60) }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    await db
+      .delete(schema.customPlates)
+      .where(
+        and(
+          eq(schema.customPlates.accountId, account.id),
+          eq(schema.customPlates.mealName, args.mealName),
+        ),
+      );
+    return { ok: true };
   },
 
   // Mis pacientes (nutriólogo): solo los ligados conmigo, con su
