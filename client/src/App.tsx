@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
 CartesianGrid,
 Line,
@@ -106,7 +106,7 @@ import {
   PlateGroupCard,
   PlateRuleSteps,
 } from "./DietaVisual";
-import { downloadDietPdf } from "./dietPdf";
+import { downloadDietPdf, downloadDoctorDietPdf } from "./dietPdf";
 import { NutriologoView } from "./NutriologoView";
 import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
@@ -137,7 +137,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "nutriologo" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -878,7 +878,7 @@ function LandingView({
   onAuthed: (session: LocalSession, membership: Membership) => void;
   onGuest: (session: GuestSession, guest: GuestState) => void;
 }) {
-  const [mode, setMode] = useState<"codigo" | "entrar">("codigo");
+  const [mode, setMode] = useState<"codigo" | "entrar" | "nutriologo">("codigo");
   const online = useOnlineStatus();
   const { country } = useUi();
   // Oferta para nuevos usuarios (la prende o apaga el creador desde su
@@ -907,6 +907,60 @@ function LandingView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Flujo del registro de nutriólogo: se registra con su cédula
+  // profesional (se verifica contra el Registro Nacional de
+  // Profesionistas de la SEP) y el creador aprueba su registro. Sin
+  // cédula verificada y sin aprobación, su panel no se abre.
+  const [nutName, setNutName] = useState("");
+  const [nutEmail, setNutEmail] = useState("");
+  const [nutCedula, setNutCedula] = useState("");
+  const [nutUsername, setNutUsername] = useState("");
+  const [nutPassword, setNutPassword] = useState("");
+
+  async function submitNutritionist(e: FormEvent) {
+    e.preventDefault();
+    if (nutName.trim().length < 5) {
+      setError("Escribe tu nombre completo.");
+      return;
+    }
+    if (!/^\d{7,8}$/.test(nutCedula.trim())) {
+      setError("La cédula son 7 u 8 dígitos: escríbela sin letras ni guiones.");
+      return;
+    }
+    if (nutUsername.trim().length < 3 || nutPassword.length < 6) {
+      setError("Elige un nombre de usuario y una contraseña de al menos 6 caracteres.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await api.registerNutritionist({
+        username: nutUsername.trim(),
+        password: nutPassword,
+        name: nutName.trim(),
+        email: nutEmail.trim(),
+        cedula: nutCedula.trim(),
+      });
+      setNotice(res.message);
+      const session = await api.getSession({ token: res.token });
+      if (session.membership) {
+        onAuthed(
+          { token: res.token, username: res.username },
+          session.membership as unknown as Membership,
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo registrar tu solicitud. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submitEmail(e: FormEvent) {
     e.preventDefault();
@@ -1092,7 +1146,7 @@ function LandingView({
       )}
 
       <div
-        className="mt-6 grid grid-cols-2 gap-2"
+        className="mt-6 grid grid-cols-3 gap-2"
         role="group"
         aria-label="Cómo quieres entrar"
       >
@@ -1100,7 +1154,7 @@ function LandingView({
           type="button"
           aria-pressed={mode === "codigo"}
           onClick={() => setMode("codigo")}
-          className={`font-display rounded-lg py-2 text-xl font-bold tracking-wide uppercase ${
+          className={`font-display rounded-lg py-2 text-lg font-bold tracking-wide uppercase ${
             mode === "codigo"
               ? "bg-[var(--text)] text-[var(--bg)]"
               : "bg-[var(--surface-alt)]"
@@ -1112,13 +1166,25 @@ function LandingView({
           type="button"
           aria-pressed={mode === "entrar"}
           onClick={() => setMode("entrar")}
-          className={`font-display rounded-lg py-2 text-xl font-bold tracking-wide uppercase ${
+          className={`font-display rounded-lg py-2 text-lg font-bold tracking-wide uppercase ${
             mode === "entrar"
               ? "bg-[var(--text)] text-[var(--bg)]"
               : "bg-[var(--surface-alt)]"
           }`}
         >
           Ya tengo usuario
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === "nutriologo"}
+          onClick={() => setMode("nutriologo")}
+          className={`font-display rounded-lg py-2 text-lg font-bold tracking-wide uppercase ${
+            mode === "nutriologo"
+              ? "bg-[var(--text)] text-[var(--bg)]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Soy nutriólogo
         </button>
       </div>
 
@@ -1266,6 +1332,82 @@ function LandingView({
             ¿Todavía no tienes usuario? Primero entra con el código de tu
             correo en «Empezar mi prueba»: ya dentro y con tu pago
             confirmado, ahí creas tu usuario.
+          </p>
+        </form>
+      )}
+
+      {mode === "nutriologo" && (
+        <form onSubmit={submitNutritionist} className="mt-5 space-y-4">
+          <p className="text-sm text-[var(--dim)]">
+            ¿Eres nutriólogo? Regístrate con tu cédula profesional y el
+            creador aprueba tu registro. Con tu panel sigues a tus
+            pacientes, les haces su dieta y descargas tu Excel. El panel
+            es gratis para ti: tus pacientes pagan su membresía.
+          </p>
+          <Field label="Tu nombre completo">
+            <input
+              className={inputCls}
+              value={nutName}
+              onChange={(e) => setNutName(e.target.value)}
+              placeholder="Ejemplo: Fernanda Tovar"
+              autoComplete="name"
+            />
+          </Field>
+          <Field label="Tu correo electrónico">
+            <input
+              type="email"
+              className={inputCls}
+              value={nutEmail}
+              onChange={(e) => setNutEmail(e.target.value)}
+              placeholder="nombre@correo.com"
+              autoComplete="email"
+            />
+          </Field>
+          <Field
+            label="Tu cédula profesional"
+            hint="Se verifica contra el Registro Nacional de Profesionistas de la SEP. Sin cédula verificada no se abre tu panel."
+          >
+            <input
+              className={inputCls}
+              value={nutCedula}
+              onChange={(e) => setNutCedula(e.target.value.replace(/\D/g, ""))}
+              placeholder="7 u 8 dígitos, sin letras ni guiones"
+              inputMode="numeric"
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="Nombre de usuario para entrar">
+            <input
+              className={inputCls}
+              value={nutUsername}
+              onChange={(e) => setNutUsername(e.target.value)}
+              placeholder="Ejemplo: fernanda.nut"
+              autoComplete="username"
+              autoCapitalize="none"
+            />
+          </Field>
+          <Field label="Contraseña">
+            <input
+              type="password"
+              className={inputCls}
+              value={nutPassword}
+              onChange={(e) => setNutPassword(e.target.value)}
+              placeholder="Al menos 6 caracteres"
+              autoComplete="new-password"
+            />
+          </Field>
+          <button
+            type="submit"
+            disabled={busy || !online}
+            className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+          >
+            {busy ? "Un momento…" : "Registrarme como nutriólogo"}
+          </button>
+          <p className="text-sm text-[var(--dim)]">
+            Tu cédula se verifica en el Registro Nacional de Profesionistas
+            y el creador aprueba tu registro. Si ya te registraste, entra
+            con tu usuario en «Ya tengo usuario» para ver el estado de tu
+            registro.
           </p>
         </form>
       )}
@@ -2831,6 +2973,987 @@ function downloadCsv(
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/* --------------------------- Mi nutriólogo --------------------------- */
+
+// El paciente pone el código que le dio su nutriólogo y acepta
+// compartir su avance. Sin ese sí, el nutriólogo no ve nada. El
+// paciente puede quitar el vínculo cuando quiera, y elegir si ve la
+// dieta de su doctor o la automática.
+function MyNutritionistPanel({
+  token,
+  onChanged,
+}: {
+  token: string;
+  onChanged: () => void;
+}) {
+  const [links, setLinks] = useState<
+    Awaited<ReturnType<typeof api.getMyNutritionist>>["links"]
+  >([]);
+  const [code, setCode] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const r = await api.getMyNutritionist({ token });
+      setLinks(r.links);
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+  }, [token]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function link() {
+    if (!code.trim()) {
+      setError("Escribe el código que te dio tu nutriólogo.");
+      return;
+    }
+    if (!accepted) {
+      setError(
+        "Para compartir tu avance con tu nutriólogo, marca la casilla de que estás de acuerdo.",
+      );
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const r = await api.linkNutritionistCode({
+        token,
+        code: code.trim(),
+      });
+      setNotice(`Listo: ahora ${r.nutritionistName} puede ver tu avance.`);
+      setCode("");
+      setAccepted(false);
+      await load();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo ligar el código. Revísalo e inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlink(nutritionistId: number) {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await api.unlinkNutritionist({ token, nutritionistId });
+      setNotice("Se quitó el vínculo con tu nutriólogo.");
+      await load();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo quitar el vínculo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeSource(
+    nutritionistId: number,
+    source: "automatica" | "doctor",
+  ) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.setDietSource({ token, nutritionistId, source });
+      await load();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo cambiar la dieta.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6 pt-2">
+      <SectionTitle>Mi nutriólogo</SectionTitle>
+      <p className="max-w-prose text-[var(--dim)]">
+        Si tu nutriólogo usa la app, te da su código y tú decides
+        compartir tu avance con él. Solo él ve tu peso, tus
+        entrenamientos, tu dieta, tu agua y tus medidas. Nadie más ve
+        nada. Puedes quitar el vínculo cuando quieras.
+      </p>
+      {error && <p className="text-red-500">{error}</p>}
+      {notice && <p className="text-emerald-600">{notice}</p>}
+
+      <div className="space-y-3 rounded-lg bg-[var(--surface)] p-4">
+        <h3 className="font-display text-xl font-semibold tracking-wide uppercase">
+          Ligar el código de mi nutriólogo
+        </h3>
+        <Field label="Código de tu nutriólogo">
+          <input
+            className={inputCls}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="Ejemplo: NUT-ABC123"
+            autoComplete="off"
+          />
+        </Field>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+            className="mt-1"
+          />
+          <span>
+            Estoy de acuerdo en compartir mi avance (peso, entrenamientos,
+            dieta, agua y medidas) con mi nutriólogo para que me dé
+            seguimiento.
+          </span>
+        </label>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={link}
+          className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {busy ? "Un momento…" : "Compartir mi avance"}
+        </button>
+      </div>
+
+      {links.length === 0 ? (
+        <p className="text-[var(--dim)]">
+          Todavía no compartes tu avance con ningún nutriólogo.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {links.map((link) => (
+            <div
+              key={link.nutritionistId}
+              className="space-y-2 rounded-lg bg-[var(--surface)] p-4"
+            >
+              <p className="font-semibold">{link.name}</p>
+              <p className="text-sm text-[var(--dim)]">
+                Código {link.code} · Vinculado el{" "}
+                {new Date(link.linkedAt).toLocaleDateString("es-MX")}
+              </p>
+              <p className="font-semibold">¿Cuál dieta quieres ver?</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-pressed={link.dietSource === "automatica"}
+                  disabled={busy}
+                  onClick={() =>
+                    changeSource(link.nutritionistId, "automatica")
+                  }
+                  className={`font-display rounded-lg px-4 py-2 text-lg font-bold tracking-wide uppercase ${
+                    link.dietSource === "automatica"
+                      ? "bg-[var(--text)] text-[var(--bg)]"
+                      : "bg-[var(--surface-alt)]"
+                  }`}
+                >
+                  La automática
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={link.dietSource === "doctor"}
+                  disabled={busy || !link.hasDoctorDiet}
+                  onClick={() => changeSource(link.nutritionistId, "doctor")}
+                  className={`font-display rounded-lg px-4 py-2 text-lg font-bold tracking-wide uppercase ${
+                    link.dietSource === "doctor"
+                      ? "bg-[var(--text)] text-[var(--bg)]"
+                      : "bg-[var(--surface-alt)]"
+                  } disabled:opacity-50`}
+                  title={
+                    link.hasDoctorDiet
+                      ? undefined
+                      : "Tu nutriólogo todavía no te ha hecho una dieta"
+                  }
+                >
+                  La de mi doctor
+                </button>
+              </div>
+              {!link.hasDoctorDiet && (
+                <p className="text-sm text-[var(--dim)]">
+                  Tu nutriólogo todavía no te ha hecho una dieta: cuando la
+                  tenga, aquí podrás cambiar a la dieta de tu doctor.
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => unlink(link.nutritionistId)}
+                className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+              >
+                Quitar vínculo
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------- Panel de nutriólogo ------------------------- */
+
+// Panel del nutriólogo aprobado: solo ve a SUS pacientes, nunca a los
+// de otro nutriólogo, nunca pagos ni el panel del creador. Por paciente
+// ve peso y gráfica, entrenamientos, dieta, agua y medidas, su bitácora
+// de seguimiento y puede hacerle su dieta y descargar su Excel.
+const NUT_MEAL_KEYS = [
+  "desayuno",
+  "comida",
+  "cena",
+  "colacion1",
+  "colacion2",
+] as const;
+const NUT_MEAL_LABELS: Record<string, string> = {
+  desayuno: "Desayuno",
+  comida: "Comida",
+  cena: "Cena",
+  colacion1: "Colación 1",
+  colacion2: "Colación 2",
+};
+type NutFoodDraft = {
+  food: string;
+  quantity: string;
+  calories: string;
+  proteinG: string;
+};
+type NutMealDraft = { foods: NutFoodDraft[]; notes: string };
+function emptyNutDraft(): Record<string, NutMealDraft> {
+  return Object.fromEntries(
+    NUT_MEAL_KEYS.map((k) => [
+      k,
+      {
+        foods: [
+          { food: "", quantity: "", calories: "", proteinG: "" },
+          { food: "", quantity: "", calories: "", proteinG: "" },
+        ],
+        notes: "",
+      },
+    ]),
+  ) as Record<string, NutMealDraft>;
+}
+
+function NutritionistPanel({ token }: { token: string }) {
+  const [patients, setPatients] = useState<
+    Awaited<ReturnType<typeof api.listMyPatients>>["patients"]
+  >([]);
+  const [nutName, setNutName] = useState("");
+  const [nutCode, setNutCode] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [followup, setFollowup] = useState<Awaited<
+    ReturnType<typeof api.getPatientFollowup>
+  > | null>(null);
+  const [doctorDiet, setDoctorDiet] = useState<DietPlan | null>(null);
+  const [draft, setDraft] = useState<Record<string, NutMealDraft>>(
+    emptyNutDraft(),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api.listMyPatients({ token });
+      setPatients(r.patients);
+      setNutName(r.nutritionist.name);
+      setNutCode(r.nutritionist.code);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar tu lista de pacientes.",
+      );
+    }
+  }, [token]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function selectPatient(accountId: number) {
+    setSelectedId(accountId);
+    setFollowup(null);
+    setDoctorDiet(null);
+    setDraft(emptyNutDraft());
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const f = await api.getPatientFollowup({
+        token,
+        patientAccountId: accountId,
+      });
+      setFollowup(f);
+      const d = await api.getDoctorDietForPatient({
+        token,
+        patientAccountId: accountId,
+      });
+      setDoctorDiet(d.diet as DietPlan | null);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar el seguimiento del paciente.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function setFood(
+    mealKey: string,
+    index: number,
+    field: keyof NutFoodDraft,
+    value: string,
+  ) {
+    setDraft((prev) => ({
+      ...prev,
+      [mealKey]: {
+        ...prev[mealKey],
+        foods: prev[mealKey].foods.map((f, i) =>
+          i === index ? { ...f, [field]: value } : f,
+        ),
+      },
+    }));
+  }
+
+  function setMealNotes(mealKey: string, value: string) {
+    setDraft((prev) => ({
+      ...prev,
+      [mealKey]: { ...prev[mealKey], notes: value },
+    }));
+  }
+
+  async function saveDiet() {
+    if (selectedId == null) return;
+    // La dieta se guarda en el formato del servidor: por comida,
+    // nombre, calorías, proteína y opciones de alimento + cantidad +
+    // calorías. La proteína se escribe por alimento para que el
+    // resumen del paciente salga completo.
+    const meals = NUT_MEAL_KEYS.map((key) => {
+      const foods = draft[key].foods.filter((f) => f.food.trim());
+      return {
+        name: NUT_MEAL_LABELS[key],
+        calories: foods.reduce((s, f) => s + (Number(f.calories) || 0), 0),
+        proteinG: foods.reduce((s, f) => s + (Number(f.proteinG) || 0), 0),
+        options: foods.map(
+          (f) =>
+            `${f.food.trim()} — ${f.quantity.trim() || "porción"} (${Number(f.calories) || 0} kcal)`,
+        ),
+      };
+    }).filter((m) => m.options.length > 0);
+    if (meals.length === 0) {
+      setError("Escribe al menos un alimento en alguna comida.");
+      return;
+    }
+    const diet = {
+      meals,
+      calories: meals.reduce((s, m) => s + m.calories, 0),
+      proteinG: meals.reduce((s, m) => s + m.proteinG, 0),
+      notes: NUT_MEAL_KEYS.map((k) => draft[k].notes.trim())
+        .filter(Boolean)
+        .join(" "),
+    };
+    if (diet.calories < 500) {
+      setError(
+        "La dieta debe sumar al menos 500 kcal en el día: revisa las calorías de cada alimento.",
+      );
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await api.saveDoctorDiet({
+        token,
+        patientAccountId: selectedId,
+        diet,
+      });
+      setNotice(
+        "Dieta guardada. Tu paciente ya la puede ver en digital y bajarla en PDF.",
+      );
+      const d = await api.getDoctorDietForPatient({
+        token,
+        patientAccountId: selectedId,
+      });
+      setDoctorDiet(d.diet as DietPlan | null);
+      setDraft(emptyNutDraft());
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar la dieta. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function downloadExcel() {
+    downloadCsv(
+      "pacientes-nutriologo.csv",
+      [
+        "Usuario",
+        "Nombre",
+        "Correo",
+        "Edad",
+        "Sexo",
+        "Peso (kg)",
+        "Último peso (kg)",
+        "Fecha del último peso",
+        "Estatura (cm)",
+        "Meta",
+        "Alergias",
+        "Condiciones",
+        "No come",
+        "Dieta que ve",
+        "Entrenamientos últimos 30 días",
+        "Comidas registradas últimos 30 días",
+        "Vinculado desde",
+      ],
+      patients.map((p) => [
+        p.username,
+        p.name,
+        p.email,
+        p.age,
+        p.sex,
+        p.weightKg,
+        p.latestWeightKg,
+        p.latestEvalDate,
+        p.heightCm,
+        p.goal,
+        (p.allergies ?? []).join(", "),
+        (p.conditions ?? []).join(", "),
+        (p.notEating ?? []).join(", "),
+        p.dietSource === "doctor" ? "La del doctor" : "Automática",
+        p.workouts30d,
+        p.foodLogs30d,
+        p.linkedAt,
+      ]),
+    );
+  }
+
+  const selected = patients.find((p) => p.accountId === selectedId) ?? null;
+  const timeline = followup
+    ? [
+        ...followup.evaluations.map((e) => ({
+          date: e.date as string,
+          kind: "Peso",
+          text: `${e.weightKg} kg · IMC ${e.bmi}`,
+        })),
+        ...followup.workouts.map((w) => ({
+          date: w.date as string,
+          kind: "Entrenamiento",
+          text: `${w.dayLabel} · ${w.focus}`,
+        })),
+        ...followup.foodLogs.map((f) => ({
+          date: f.date as string,
+          kind: "Comida",
+          text: `${f.detail} · ${f.calories} kcal`,
+        })),
+      ].sort((a, b) => b.date.localeCompare(a.date))
+    : [];
+
+  return (
+    <div className="space-y-6 pt-2">
+      <SectionTitle>Panel de nutriólogo</SectionTitle>
+      <p className="max-w-prose text-[var(--dim)]">
+        {nutName ? `Hola, ${nutName}. ` : ""}Aquí ves solo a tus pacientes:
+        su peso, sus entrenamientos, su dieta, su agua y sus medidas. Nadie
+        más ve a tus pacientes. Tu código es{" "}
+        <strong>{nutCode ?? "…"}</strong>: dáselo a cada paciente para que
+        te comparta su avance.
+      </p>
+      {error && <p className="text-red-500">{error}</p>}
+      {notice && <p className="text-emerald-600">{notice}</p>}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={downloadExcel}
+          className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Descargar Excel
+        </button>
+      </div>
+
+      {patients.length === 0 ? (
+        <p className="text-[var(--dim)]">
+          Todavía no tienes pacientes. Dales tu código para que te
+          compartan su avance.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg bg-[var(--surface)]">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-[var(--border)]">
+                <th className="px-3 py-2">Paciente</th>
+                <th className="px-3 py-2">Peso</th>
+                <th className="px-3 py-2">Último peso</th>
+                <th className="px-3 py-2">Entrenamientos (30 d)</th>
+                <th className="px-3 py-2">Comidas (30 d)</th>
+                <th className="px-3 py-2">Dieta que ve</th>
+              </tr>
+            </thead>
+            <tbody>
+              {patients.map((p) => (
+                <tr
+                  key={p.accountId}
+                  className={`cursor-pointer border-b border-[var(--border)] last:border-0 ${
+                    p.accountId === selectedId
+                      ? "bg-[var(--surface-alt)]"
+                      : ""
+                  }`}
+                  onClick={() => selectPatient(p.accountId)}
+                >
+                  <td className="px-3 py-2 font-semibold">
+                    {p.name || p.username}
+                    <span className="block text-xs font-normal text-[var(--dim)]">
+                      @{p.username}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">{p.weightKg} kg</td>
+                  <td className="px-3 py-2">
+                    {p.latestWeightKg ? `${p.latestWeightKg} kg` : "—"}
+                    {p.latestEvalDate && (
+                      <span className="block text-xs text-[var(--dim)]">
+                        {p.latestEvalDate}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">{p.workouts30d}</td>
+                  <td className="px-3 py-2">{p.foodLogs30d}</td>
+                  <td className="px-3 py-2">
+                    {p.dietSource === "doctor"
+                      ? "La del doctor"
+                      : "Automática"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected && (
+        <div className="space-y-6 rounded-lg bg-[var(--surface)] p-4">
+          <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+            {selected.name || selected.username}
+          </h3>
+          <div className="grid gap-2 text-sm sm:grid-cols-2">
+            <p>
+              <strong>Edad:</strong> {selected.age} años ·{" "}
+              <strong>Sexo:</strong>{" "}
+              {selected.sex === "femenino" ? "Femenino" : "Masculino"}
+            </p>
+            <p>
+              <strong>Peso:</strong> {selected.weightKg} kg ·{" "}
+              <strong>Estatura:</strong> {selected.heightCm} cm
+            </p>
+            <p>
+              <strong>Meta:</strong> {GOAL_LABELS[selected.goal] ?? selected.goal}
+            </p>
+            <p>
+              <strong>Agua al día:</strong> unos {selected.waterLiters}{" "}
+              litros
+            </p>
+            <p>
+              <strong>Alergias:</strong>{" "}
+              {(selected.allergies ?? []).join(", ") || "Ninguna"}
+            </p>
+            <p>
+              <strong>Condiciones:</strong>{" "}
+              {(selected.conditions ?? []).join(", ") || "Ninguna"}
+            </p>
+            <p>
+              <strong>No come:</strong>{" "}
+              {(selected.notEating ?? []).join(", ") || "De todo"}
+            </p>
+            <p>
+              <strong>Dieta que ve:</strong>{" "}
+              {selected.dietSource === "doctor"
+                ? "La del doctor"
+                : "Automática"}
+            </p>
+          </div>
+
+          {busy && !followup && <p>Cargando seguimiento…</p>}
+
+          {followup && (
+            <>
+              <section aria-label="Bitácora de seguimiento">
+                <h4 className="font-display text-xl font-semibold tracking-wide uppercase">
+                  Bitácora de seguimiento
+                </h4>
+                {timeline.length === 0 ? (
+                  <p className="mt-2 text-[var(--dim)]">
+                    Este paciente todavía no tiene registros de peso,
+                    entrenamientos ni comidas.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {timeline.slice(0, 30).map((t, i) => (
+                      <li key={`${t.date}-${t.kind}-${i}`} className="text-sm">
+                        <strong>{t.date}</strong> · {t.kind}: {t.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {doctorDiet && (
+                <section aria-label="Dieta actual del doctor">
+                  <h4 className="font-display text-xl font-semibold tracking-wide uppercase">
+                    Dieta actual que le hiciste
+                  </h4>
+                  <div className="mt-3 grid gap-4 lg:grid-cols-2">
+                    {doctorDiet.meals.map((meal) => (
+                      <MealCard key={meal.name} meal={meal} />
+                    ))}
+                  </div>
+                  <p className="mt-3 text-sm text-[var(--dim)]">
+                    {doctorDiet.calories} kcal · {doctorDiet.proteinG} g de
+                    proteína al día. Guardar una dieta nueva reemplaza esta.
+                  </p>
+                </section>
+              )}
+
+              <section aria-label="Hacerle su dieta">
+                <h4 className="font-display text-xl font-semibold tracking-wide uppercase">
+                  Hacerle su dieta
+                </h4>
+                <p className="mt-1 text-sm text-[var(--dim)]">
+                  Escribe cada comida con alimento, cantidad y calorías.
+                  Queda guardada en su app: él la ve en digital con todas
+                  las opciones y la puede bajar en PDF para imprimirla.
+                </p>
+                <div className="mt-4 space-y-5">
+                  {NUT_MEAL_KEYS.map((key) => (
+                    <div key={key} className="space-y-2">
+                      <h5 className="font-semibold">
+                        {NUT_MEAL_LABELS[key]}
+                      </h5>
+                      {draft[key].foods.map((f, i) => (
+                        <div
+                          key={i}
+                          className="grid grid-cols-[1fr_1fr_4rem_4rem] gap-2"
+                        >
+                          <input
+                            className={inputCls}
+                            value={f.food}
+                            onChange={(e) =>
+                              setFood(key, i, "food", e.target.value)
+                            }
+                            placeholder="Alimento"
+                          />
+                          <input
+                            className={inputCls}
+                            value={f.quantity}
+                            onChange={(e) =>
+                              setFood(key, i, "quantity", e.target.value)
+                            }
+                            placeholder="Cantidad (ej. 2 piezas)"
+                          />
+                          <input
+                            className={inputCls}
+                            value={f.calories}
+                            onChange={(e) =>
+                              setFood(
+                                key,
+                                i,
+                                "calories",
+                                e.target.value.replace(/\D/g, ""),
+                              )
+                            }
+                            placeholder="kcal"
+                            inputMode="numeric"
+                          />
+                          <input
+                            className={inputCls}
+                            value={f.proteinG}
+                            onChange={(e) =>
+                              setFood(
+                                key,
+                                i,
+                                "proteinG",
+                                e.target.value.replace(/\D/g, ""),
+                              )
+                            }
+                            placeholder="prot. g"
+                            inputMode="numeric"
+                          />
+                        </div>
+                      ))}
+                      <input
+                        className={inputCls}
+                        value={draft[key].notes}
+                        onChange={(e) => setMealNotes(key, e.target.value)}
+                        placeholder="Nota para esta comida (opcional)"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={saveDiet}
+                  className="font-display mt-4 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                >
+                  {busy ? "Guardando…" : "Guardar dieta"}
+                </button>
+              </section>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --------------------- Aprobación de nutriólogos --------------------- */
+
+// Solo el creador ve esto, junto al panel de gimnasios: revisa cada
+// solicitud de nutriólogo, verifica su cédula contra el Registro
+// Nacional de Profesionistas de la SEP y la aprueba o la rechaza. Sin
+// cédula verificada y sin aprobación, el panel del nutriólogo no se
+// abre.
+function OwnerNutritionistPanel({ token }: { token: string }) {
+  const [apps, setApps] = useState<
+    Awaited<ReturnType<typeof api.listNutritionistApplications>>["nutritionists"]
+  >([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api.listNutritionistApplications({ token });
+      setApps(r.nutritionists);
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+  }, [token]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(
+    key: string,
+    fn: () => Promise<unknown>,
+    doneMsg?: string,
+  ) {
+    setError(null);
+    setNotice(null);
+    setBusyId(key);
+    try {
+      await fn();
+      if (doneMsg) setNotice(doneMsg);
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo hacer esa acción.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const cedulaLabel: Record<string, string> = {
+    verificada: "Verificada",
+    pendiente: "Pendiente",
+    no_encontrada: "No encontrada",
+    nombre_no_coincide: "El nombre no coincide",
+    portal_no_responde: "El portal no responde",
+    no_valida: "No válida",
+  };
+
+  return (
+    <div className="space-y-4 rounded-lg bg-[var(--surface)] p-4">
+      <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Nutriologos
+      </h3>
+      <p className="text-sm text-[var(--dim)]">
+        Revisa cada solicitud, verifica su cédula contra el Registro
+        Nacional de Profesionistas de la SEP y apruébala o recházala. Sin
+        cédula verificada y sin tu aprobación, el panel del nutriólogo no
+        se abre. El nutriólogo no paga nada: trae pacientes que pagan su
+        membresía.
+      </p>
+      {error && <p className="text-red-500">{error}</p>}
+      {notice && <p className="text-emerald-600">{notice}</p>}
+      {apps.length === 0 ? (
+        <p className="text-[var(--dim)]">
+          No hay solicitudes de nutriólogos.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {apps.map((a) => (
+            <div
+              key={a.id}
+              className="space-y-2 rounded-lg bg-[var(--surface-alt)] p-3"
+            >
+              <p className="font-semibold">
+                {a.name} · @{a.username}
+              </p>
+              <p className="text-sm text-[var(--dim)]">
+                {a.email} · Cédula {a.cedula} ·{" "}
+                {cedulaLabel[a.cedulaStatus] ?? a.cedulaStatus}
+                {a.cedulaDetail ? ` (${a.cedulaDetail})` : ""}
+              </p>
+              <p className="text-sm">
+                Estado:{" "}
+                <strong>
+                  {a.status === "aprobado"
+                    ? "Aprobado"
+                    : a.status === "rechazado"
+                      ? "Rechazado"
+                      : a.status === "pausado"
+                        ? "Pausado"
+                        : "Pendiente"}
+                </strong>
+                {a.code ? ` · Código ${a.code}` : ""}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busyId != null}
+                  onClick={() =>
+                    run(`retry-${a.id}`, () =>
+                      api.retryCedulaCheck({ token, nutritionistId: a.id }),
+                    )
+                  }
+                  className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                >
+                  Verificar cédula
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId != null}
+                  onClick={() =>
+                    run(
+                      `manual-${a.id}`,
+                      () =>
+                        api.verifyCedulaManual({
+                          token,
+                          nutritionistId: a.id,
+                        }),
+                      "Cédula verificada a mano.",
+                    )
+                  }
+                  className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                >
+                  Verificar a mano
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId != null}
+                  onClick={() =>
+                    run(
+                      `approve-${a.id}`,
+                      () =>
+                        api.approveNutritionist({
+                          token,
+                          nutritionistId: a.id,
+                        }),
+                      "Nutriólogo aprobado: ya tiene su código.",
+                    )
+                  }
+                  className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold text-[#16181d] disabled:opacity-60"
+                >
+                  Aprobar
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId != null}
+                  onClick={() =>
+                    run(
+                      `reject-${a.id}`,
+                      () =>
+                        api.rejectNutritionist({
+                          token,
+                          nutritionistId: a.id,
+                        }),
+                      "Solicitud rechazada.",
+                    )
+                  }
+                  className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                >
+                  Rechazar
+                </button>
+                {a.status === "aprobado" && (
+                  <button
+                    type="button"
+                    disabled={busyId != null}
+                    onClick={() =>
+                      run(`pause-${a.id}`, () =>
+                        api.setNutritionistStatus({
+                          token,
+                          nutritionistId: a.id,
+                          status: "pausado",
+                        }),
+                      )
+                    }
+                    className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                  >
+                    Pausar
+                  </button>
+                )}
+                {a.status === "pausado" && (
+                  <button
+                    type="button"
+                    disabled={busyId != null}
+                    onClick={() =>
+                      run(`resume-${a.id}`, () =>
+                        api.setNutritionistStatus({
+                          token,
+                          nutritionistId: a.id,
+                          status: "aprobado",
+                        }),
+                      )
+                    }
+                    className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                  >
+                    Reanudar
+                  </button>
+                )}
+                {a.status === "aprobado" && (
+                  <button
+                    type="button"
+                    disabled={busyId != null}
+                    onClick={() =>
+                      run(
+                        `regen-${a.id}`,
+                        () =>
+                          api.regenerateNutritionistCode({
+                            token,
+                            nutritionistId: a.id,
+                          }),
+                        "Código nuevo generado.",
+                      )
+                    }
+                    className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                  >
+                    Nuevo código
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function OwnerGymPanels({ token }: { token: string }) {
@@ -6019,6 +7142,55 @@ function AccountApp({
 }) {
   const { lang } = useUi();
   const [tab, setTab] = useState<Tab>("hoy");
+  // Nutriología: estado de mi registro como nutriólogo (si lo tengo) y
+  // la dieta que me dejó mi doctor, si compartí mi avance con uno.
+  // La dieta del doctor solo se activa con su código y con mi sí; sin
+  // código, se activa la automática.
+  const [nutStatus, setNutStatus] = useState<{
+    applied: boolean;
+    name?: string;
+    cedulaStatus?: string;
+    cedulaDetail?: string;
+    status?: string;
+    code?: string | null;
+  } | null>(null);
+  const [doctorDietState, setDoctorDietState] = useState<{
+    diet: DietPlan | null;
+    nutritionistName: string | null;
+    dietSource: "automatica" | "doctor";
+    hasDoctorDiet: boolean;
+  } | null>(null);
+  const [myNutriLinks, setMyNutriLinks] = useState<
+    Awaited<ReturnType<typeof api.getMyNutritionist>>["links"]
+  >([]);
+  const refreshNutritionistData = useCallback(async () => {
+    try {
+      const s = await api.getMyNutritionistStatus({ token: session.token });
+      setNutStatus(s);
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+    try {
+      const l = await api.getMyNutritionist({ token: session.token });
+      setMyNutriLinks(l.links);
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+    try {
+      const d = await api.getDoctorDiet({ token: session.token });
+      setDoctorDietState({
+        diet: d.diet as DietPlan | null,
+        nutritionistName: d.nutritionistName,
+        dietSource: (d.dietSource || "automatica") as "automatica" | "doctor",
+        hasDoctorDiet: d.hasDoctorDiet,
+      });
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+  }, [session.token]);
+  useEffect(() => {
+    void refreshNutritionistData();
+  }, [refreshNutritionistData]);
   // Candado anticopia y anticaptura: el contenido no se puede
   // seleccionar ni copiar (los campos de texto sí se pueden editar), el
   // menú contextual queda desactivado sobre el contenido, y cuando la
@@ -6224,6 +7396,10 @@ function AccountApp({
     { id: "rutina", label: uiText(lang, "rutina") },
     { id: "metas", label: uiText(lang, "metas") },
     { id: "dieta", label: uiText(lang, "dieta") },
+    { id: "mi-nutriologo", label: "Mi nutriólogo" },
+    ...(nutStatus?.applied && nutStatus.status === "aprobado"
+      ? [{ id: "panel-nutriologo" as Tab, label: "Panel de nutriólogo" }]
+      : []),
     { id: "nutriologo", label: "Tu nutriólogo" },
     { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
@@ -6317,6 +7493,9 @@ function AccountApp({
       {membership.isOwner && <OwnerFreePanel token={session.token} />}
       {membership.isOwner && <OwnerStatsPanel token={session.token} />}
       {membership.isOwner && <OwnerGymPanels token={session.token} />}
+      {membership.isOwner && (
+        <OwnerNutritionistPanel token={session.token} />
+      )}
       {membership.isOwner && <ConnectedNowPanel token={session.token} />}
       {membership.isOwner && (
         <OwnerDepositPaymentsPanel token={session.token} />
@@ -6437,8 +7616,35 @@ function AccountApp({
           onSetDietCycle={handleSetDietCycle}
           onMonthlyDietUpdate={handleMonthlyDietUpdate}
           goEval={() => setTab("evaluacion")}
+          doctorDiet={doctorDietState?.diet ?? null}
+          dietSource={doctorDietState?.dietSource ?? "automatica"}
+          nutritionistName={doctorDietState?.nutritionistName ?? null}
+          onSetDietSource={async (source) => {
+            const link =
+              myNutriLinks.find(
+                (l) => l.name === doctorDietState?.nutritionistName,
+              ) ?? myNutriLinks[0];
+            if (!link) return;
+            try {
+              await api.setDietSource({
+                token: session.token,
+                nutritionistId: link.nutritionistId,
+                source,
+              });
+              await refreshNutritionistData();
+            } catch {
+              // Sin conexión: el cambio no se guardó.
+            }
+          }}
         />
       )}
+      {tab === "mi-nutriologo" && (
+        <MyNutritionistPanel
+          token={session.token}
+          onChanged={refreshNutritionistData}
+        />
+      )}
+      {tab === "panel-nutriologo" && <NutritionistPanel token={session.token} />}
       {tab === "nutriologo" && (
         <NutriologoView
           token={session.token}
@@ -7031,6 +8237,10 @@ function DietaView({
   onSetDietCycle,
   onMonthlyDietUpdate,
   goEval,
+  doctorDiet,
+  dietSource,
+  nutritionistName,
+  onSetDietSource,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
@@ -7039,6 +8249,10 @@ function DietaView({
   onSetDietCycle: (cycle: DietCycle) => void;
   onMonthlyDietUpdate: () => void;
   goEval: () => void;
+  doctorDiet: DietPlan | null;
+  dietSource: "automatica" | "doctor";
+  nutritionistName: string | null;
+  onSetDietSource: (source: "automatica" | "doctor") => void;
 }) {
   if (!profile || !metrics) {
     return (
@@ -7078,6 +8292,121 @@ function DietaView({
         )[evaluations.length - 1]
       : undefined;
   const latestWeightKg = latestEval ? latestEval.weightKg : profile.weightKg;
+  // La dieta del doctor manda sobre la automática cuando está activa:
+  // el paciente compartió su avance con su nutriólogo y eligió ver la
+  // dieta que su doctor le hizo. Se ve igual que la automática (foto,
+  // cantidades, cambios de comida) y se puede bajar en PDF para
+  // imprimirla. La automática no se quita: el paciente cambia cuando
+  // quiera.
+  if (doctorDiet && dietSource === "doctor") {
+    return (
+      <div className="space-y-8 pt-2">
+        <DietCover
+          goalLabel={`Dieta de ${nutritionistName ?? "tu nutriólogo"}`}
+          intro={`Hecha por ${nutritionistName ?? "tu nutriólogo"} solo para ti. ${doctorDiet.bmiNote}`}
+        />
+        <div className="space-y-2">
+          <p className="font-semibold">¿Cuál dieta quieres ver?</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={true}
+              onClick={() => onSetDietSource("doctor")}
+              className="font-display rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase"
+            >
+              La de mi doctor
+            </button>
+            <button
+              type="button"
+              aria-pressed={false}
+              onClick={() => onSetDietSource("automatica")}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+            >
+              La automática
+            </button>
+          </div>
+          <p className="text-sm text-[var(--dim)]">
+            La dieta de tu doctor manda sobre la automática mientras esté
+            activa. Puedes cambiar cuando quieras.
+          </p>
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={() =>
+              downloadDoctorDietPdf(
+                profile,
+                doctorDiet,
+                nutritionistName ?? "tu nutriólogo",
+              )
+            }
+            className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            Descargar mi dieta en PDF
+          </button>
+        </div>
+
+        <section aria-label="Resumen de tu día">
+          <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+            Resumen de tu día
+          </h3>
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat
+              label="Calorías al día"
+              value={`${doctorDiet.calories} kcal`}
+              hint={GOAL_LABELS[profile.goal]}
+            />
+            <Stat
+              label="Proteína"
+              value={`${doctorDiet.proteinG} g`}
+              hint={`Repartida en las ${doctorDiet.meals.length} comidas`}
+            />
+            <Stat
+              label="Carbohidratos"
+              value={`${doctorDiet.carbsG} g`}
+              hint="El resto de tu energía del día"
+            />
+            <Stat
+              label="Grasas"
+              value={`${doctorDiet.fatG} g`}
+              hint="Prefiere aguacate, nueces y aceites vegetales"
+            />
+          </div>
+        </section>
+
+        <KeysStrip waterLiters={doctorDiet.waterLiters} />
+
+        <section aria-label="Menú de ejemplo del día">
+          <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+            Tu día, comida por comida
+          </h3>
+          <p className="mt-1 text-[var(--dim)]">
+            Agua simple en el día: unos {doctorDiet.waterLiters} litros.
+            Cada comida trae las opciones que te dejó tu nutriólogo; las
+            porciones ya están ajustadas a ti.
+          </p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {doctorDiet.meals.map((meal) => (
+              <MealCard key={meal.name} meal={meal} />
+            ))}
+          </div>
+        </section>
+
+        <section aria-label="Recomendación de tu nutriólogo">
+          <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+            Recomendación de tu nutriólogo
+          </h3>
+          <ul className="mt-3 list-disc space-y-2 pl-5">
+            {doctorDiet.tips.map((t) => (
+              <li key={t} className="max-w-prose">
+                {t}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="space-y-8 pt-2">
       <DietCover
@@ -7098,6 +8427,36 @@ function DietaView({
         onSetCycle={onSetDietCycle}
         onUpdate={onMonthlyDietUpdate}
       />
+      {doctorDiet && (
+        <div className="space-y-2 rounded-lg bg-[var(--surface)] p-4">
+          <p className="font-semibold">
+            Tu nutriólogo {nutritionistName ?? ""} te hizo una dieta
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={dietSource === "automatica"}
+              onClick={() => onSetDietSource("automatica")}
+              className="font-display rounded-lg bg-[var(--text)] px-4 py-2 text-lg font-bold tracking-wide text-[var(--bg)] uppercase"
+            >
+              La automática
+            </button>
+            <button
+              type="button"
+              aria-pressed={dietSource === "doctor"}
+              onClick={() => onSetDietSource("doctor")}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-lg font-bold tracking-wide uppercase"
+            >
+              La de mi doctor
+            </button>
+          </div>
+          <p className="text-sm text-[var(--dim)]">
+            Estás viendo la dieta automática de la app. Si quieres, cambia
+            a la dieta que te hizo tu doctor: esa manda sobre la
+            automática mientras esté activa.
+          </p>
+        </div>
+      )}
       <div>
         <button
           type="button"

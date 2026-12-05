@@ -13,6 +13,7 @@
 import {
   doublePrecision,
   integer,
+  jsonb,
   pgTable,
   serial,
   text,
@@ -355,3 +356,90 @@ export const pushSent = pgTable(
     uniqueIndex("push_sent_unique").on(t.subscriptionId, t.kind, t.dayKey),
   ],
 );
+
+// Tabla NUEVA del standalone (migración 0011): nutriólogos con panel
+// propio. Se registra con su cédula profesional, verificada por
+// número contra el Registro Nacional de Profesionistas de la SEP;
+// el creador aprueba cada registro y el nutriólogo recibe un código
+// único (NUT-XXXXXX) para que sus pacientes se liguen con él.
+// cedula_status: "pendiente" (el portal no ha respondido o no se ha
+// comprobado) | "verificada" (el portal confirmó la cédula) |
+// "rechazada" (el portal no la encontró o el nombre no coincide) |
+// "manual" (el creador la verificó a mano en el portal).
+// status: "pendiente" | "aprobado" | "rechazado" | "pausado".
+// Sin cédula verificada (automática o a mano) y sin aprobación del
+// creador, el panel no se abre.
+export const nutritionists = pgTable("nutritionists", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id").notNull().unique(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  cedula: text("cedula").notNull(),
+  cedulaStatus: text("cedula_status").notNull().default("pendiente"),
+  cedulaCheckedAt: timestamp("cedula_checked_at", { withTimezone: true }),
+  cedulaDetail: text("cedula_detail").notNull().default(""),
+  cedulaAttempts: integer("cedula_attempts").notNull().default(0),
+  cedulaLastAttemptAt: timestamp("cedula_last_attempt_at", {
+    withTimezone: true,
+  }),
+  status: text("status").notNull().default("pendiente"),
+  code: text("code").unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Tabla NUEVA del standalone (migración 0011): vínculo paciente–
+// nutriólogo. El paciente pone el código del nutriólogo y acepta
+// compartir su avance: solo con el vínculo activo el nutriólogo ve a
+// ese paciente. El paciente puede revocarlo cuando quiera.
+// diet_source: "automatica" (la dieta de la app, la de siempre) |
+// "doctor" (la dieta hecha por su nutriólogo; solo se puede elegir
+// si el nutriólogo ya le hizo una).
+export const patientNutritionistLinks = pgTable(
+  "patient_nutritionist_links",
+  {
+    id: serial("id").primaryKey(),
+    patientAccountId: integer("patient_account_id").notNull(),
+    nutritionistId: integer("nutritionist_id").notNull(),
+    status: text("status").notNull().default("activo"), // activo | revocado
+    dietSource: text("diet_source").notNull().default("automatica"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("links_patient_nutritionist").on(t.patientAccountId, t.nutritionistId)],
+);
+
+// Tabla NUEVA del standalone (migración 0011): dieta hecha por el
+// nutriólogo para su paciente, desde su panel. Se guarda por comida
+// (nombre, calorías, proteína y opciones de alimento + cantidad +
+// calorías), en el mismo formato de DietMeal de la app, para que el
+// paciente la vea en digital con todas sus opciones y en físico, en
+// PDF. Solo una dieta activa por paciente: al guardar una nueva, las
+// anteriores se desactivan.
+export const doctorDiets = pgTable("doctor_diets", {
+  id: serial("id").primaryKey(),
+  nutritionistId: integer("nutritionist_id").notNull(),
+  patientAccountId: integer("patient_account_id").notNull(),
+  meals: jsonb("meals").notNull(),
+  calories: integer("calories").notNull(),
+  proteinG: integer("protein_g").notNull(),
+  fatG: integer("fat_g").notNull().default(0),
+  carbsG: integer("carbs_g").notNull().default(0),
+  waterLiters: doublePrecision("water_liters").notNull().default(2),
+  notes: text("notes").notNull().default(""),
+  active: integer("active").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

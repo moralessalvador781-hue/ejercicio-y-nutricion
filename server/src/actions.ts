@@ -63,6 +63,7 @@ import { sendPaymentLinkEmail } from "./services/email.js";
 import { runPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep } from "./push-sweep.js";
 import { getVapidPublicKey } from "./services/push.js";
+import { attemptCedulaVerification } from "./services/sep.js";
 
 export interface ActionMeta {
   internal: boolean; // true si llegó x-internal-key válido
@@ -243,6 +244,134 @@ async function claimLegacyRows(accountId: number): Promise<void> {
     .update(schema.workoutLogs)
     .set({ accountId })
     .where(isNull(schema.workoutLogs.accountId));
+}
+
+/* ----------------------------- Nutriólogos ------------------------------ */
+// Ayudas del panel de nutriólogos: la dieta del doctor se guarda en el
+// mismo formato de DietMeal de la app (nombre, calorías, proteína y
+// opciones de alimento + cantidad + calorías), para que el paciente la
+// vea en digital con todas sus opciones y en físico, en PDF.
+
+const cedulaField = z
+  .string()
+  .trim()
+  .regex(/^\d{7,8}$/, "La cédula son 7 u 8 dígitos: escríbela sin letras ni guiones.");
+
+const doctorMealField = z.object({
+  name: z.string().trim().min(2).max(60),
+  calories: z.number().int().min(0).max(3000),
+  proteinG: z.number().int().min(0).max(300),
+  options: z
+    .array(z.string().trim().min(2).max(200))
+    .min(1)
+    .max(10),
+});
+
+const doctorDietField = z.object({
+  meals: z.array(doctorMealField).min(1).max(8),
+  calories: z.number().int().min(500).max(6000),
+  proteinG: z.number().int().min(0).max(500),
+  fatG: z.number().int().min(0).max(300).default(0),
+  carbsG: z.number().int().min(0).max(800).default(0),
+  waterLiters: z.number().min(0).max(6).default(2),
+  notes: z.string().trim().max(1000).default(""),
+});
+
+type DoctorMealInput = z.infer<typeof doctorMealField>;
+
+// La dieta del doctor, en el formato DietPlan que la app ya sabe
+// mostrar (pantalla y PDF): mismas comidas, mismo resumen. Lo que no
+// trae la dieta del doctor (Arma tu plato, consejos automáticos) va
+// vacío y la pantalla no muestra esas secciones.
+function doctorDietToPlan(
+  meals: DoctorMealInput[],
+  totals: {
+    calories: number;
+    proteinG: number;
+    fatG: number;
+    carbsG: number;
+    waterLiters: number;
+    notes: string;
+  },
+  nutritionistName: string,
+) {
+  const totalMealCalories =
+    meals.reduce((sum, m) => sum + m.calories, 0) || totals.calories;
+  return {
+    calories: totals.calories,
+    proteinG: totals.proteinG,
+    fatG: totals.fatG,
+    carbsG: totals.carbsG,
+    waterLiters: totals.waterLiters,
+    bmiNote: `Dieta hecha para ti por ${nutritionistName}.`,
+    meals: meals.map((m) => ({
+      name: m.name,
+      pct:
+        totalMealCalories > 0
+          ? Math.round((m.calories / totalMealCalories) * 100)
+          : 0,
+      calories: m.calories,
+      proteinG: m.proteinG,
+      options: m.options,
+    })),
+    tips:
+      totals.notes.trim() !== ""
+        ? [totals.notes.trim()]
+        : [
+            "Sigue tu dieta como te la dejó tu nutriólogo: las porciones ya están ajustadas a ti.",
+          ],
+    conditionNotes: [],
+    foodGroups: [],
+    plateRule: [],
+    plateExtra: "",
+  };
+}
+
+// El nutriólogo de una cuenta, solo si su panel está activo (aprobado
+// por el creador y con cédula verificada). Sin eso, el panel no se abre.
+async function requireApprovedNutritionist(accountId: number) {
+  const nut = await core.loadNutritionistByAccountId(accountId);
+  if (!core.isNutritionistApproved(nut)) {
+    throw new Error(
+      "Tu panel de nutriólogo no está activo: falta que se verifique tu cédula y que el creador apruebe tu registro.",
+    );
+  }
+  return nut as NonNullable<typeof nut>;
+}
+
+// Vínculo activo entre un paciente y un nutriólogo (o null si no hay).
+async function loadActiveLink(
+  patientAccountId: number,
+  nutritionistId: number,
+) {
+  const rows = await db
+    .select()
+    .from(schema.patientNutritionistLinks)
+    .where(
+      and(
+        eq(schema.patientNutritionistLinks.patientAccountId, patientAccountId),
+        eq(schema.patientNutritionistLinks.nutritionistId, nutritionistId),
+        eq(schema.patientNutritionistLinks.status, "activo"),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// La dieta activa del doctor para un paciente (o null si no tiene).
+async function loadActiveDoctorDiet(patientAccountId: number) {
+  const rows = await db
+    .select()
+    .from(schema.doctorDiets)
+    .where(
+      and(
+        eq(schema.doctorDiets.patientAccountId, patientAccountId),
+        eq(schema.doctorDiets.active, 1),
+      ),
+    )
+    .orderBy(desc(schema.doctorDiets.updatedAt))
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 /* -------------------------------- Acciones ------------------------------- */
@@ -1354,6 +1483,852 @@ export const actions: Record<string, Handler> = {
       .set({ gymId: gym.id, updatedAt: new Date() })
       .where(eq(schema.memberships.id, m.id));
     return { membership: await membershipOutFor(account.id) };
+  },
+
+  /* ---------------- Nutriólogos (panel por nutriólogo) ---------------- */
+  // Un nutriólogo se registra con su cédula profesional, verificada
+  // por número contra el Registro Nacional de Profesionistas de la
+  // SEP; el creador aprueba cada registro y el nutriólogo recibe un
+  // código único (NUT-XXXXXX). El paciente pone el código y acepta
+  // compartir su avance: solo así el nutriólogo ve a ese paciente.
+  // Cada nutriólogo ve SOLO a sus pacientes; ningún paciente ve a
+  // otro; ningún nutriólogo ve pagos ni el panel de creador.
+  // El nutriólogo hace la dieta de su paciente desde su panel y queda
+  // guardada; la dieta automática de la app NO se quita: el paciente
+  // elige cuál ver, y la del doctor solo se activa con el código y
+  // manda sobre la automática cuando está activa. El panel es gratis
+  // para el nutriólogo: él trae pacientes que pagan su membresía.
+
+  registerNutritionist: async (raw) => {
+    const args = parse(
+      z.object({
+        username: usernameField,
+        password: passwordField,
+        name: z.string().trim().min(5).max(120),
+        email: emailField,
+        cedula: cedulaField,
+      }),
+      raw,
+    );
+    if (await accountByUsername(args.username)) {
+      throw new Error(
+        "Ese nombre de usuario ya existe: elige otro o entra con tu cuenta.",
+      );
+    }
+    const sameCedula = await db
+      .select()
+      .from(schema.nutritionists)
+      .where(eq(schema.nutritionists.cedula, args.cedula))
+      .limit(1);
+    if (sameCedula[0]) {
+      throw new Error(
+        "Esa cédula ya está registrada: si es tuya, entra con tu usuario y revisa el estado de tu registro.",
+      );
+    }
+    // Registro profesional: NO pasa por el bloqueo de MIGRATION_MODE
+    // del registro de miembros (ese es solo para que nadie se quede
+    // con el usuario "salvador" en base vacía). La cuenta del
+    // nutriólogo se crea aquí, pero su panel solo se abre cuando el
+    // creador apruebe su registro y su cédula esté verificada.
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username: args.username,
+        passwordHash: core.hashPassword(salt, args.password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const account = inserted[0];
+    if (!account) throw new Error("No se pudo crear la cuenta.");
+    await ensureMembership(account.id);
+    const nutRows = await db
+      .insert(schema.nutritionists)
+      .values({
+        accountId: account.id,
+        name: args.name,
+        email: args.email,
+        cedula: args.cedula,
+        cedulaStatus: "pendiente",
+        status: "pendiente",
+      })
+      .returning();
+    const nut = nutRows[0];
+    if (!nut) throw new Error("No se pudo registrar tu solicitud.");
+    // Primer intento de verificación de la cédula en la SEP, sin
+    // bloquear la respuesta: si el portal no responde, queda
+    // pendiente y el barrido lo reintenta cada hora.
+    void attemptCedulaVerification(nut).catch((err) =>
+      console.error("[sep] verificación inicial:", err),
+    );
+    const token = await core.createSession(account.id);
+    return {
+      token,
+      username: account.username,
+      message:
+        "Tu solicitud quedó registrada. Estamos verificando tu cédula en el Registro Nacional de Profesionistas; cuando el creador apruebe tu registro, se abre tu panel.",
+    };
+  },
+
+  // Estado del registro de nutriólogo de la cuenta que entró (o que
+  // no se ha registrado como nutriólogo).
+  getMyNutritionistStatus: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const nut = await core.loadNutritionistByAccountId(account.id);
+    if (!nut) return { applied: false };
+    return {
+      applied: true,
+      name: nut.name,
+      email: nut.email,
+      cedula: nut.cedula,
+      cedulaStatus: nut.cedulaStatus,
+      cedulaDetail: nut.cedulaDetail,
+      status: nut.status,
+      code: nut.code,
+      createdAt: nut.createdAt.toISOString(),
+    };
+  },
+
+  // Solicitudes de nutriólogos (solo el creador): todas, con su
+  // cédula, su estado de verificación y su estado de aprobación.
+  listNutritionistApplications: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nuts = await db
+      .select()
+      .from(schema.nutritionists)
+      .orderBy(desc(schema.nutritionists.createdAt));
+    const accounts = await db.select().from(schema.accounts);
+    return {
+      nutritionists: nuts.map((n) => ({
+        id: n.id,
+        username: accounts.find((a) => a.id === n.accountId)?.username ?? "",
+        name: n.name,
+        email: n.email,
+        cedula: n.cedula,
+        cedulaStatus: n.cedulaStatus,
+        cedulaDetail: n.cedulaDetail,
+        cedulaAttempts: n.cedulaAttempts,
+        cedulaCheckedAt: n.cedulaCheckedAt
+          ? n.cedulaCheckedAt.toISOString()
+          : null,
+        status: n.status,
+        code: n.code,
+        createdAt: n.createdAt.toISOString(),
+      })),
+    };
+  },
+
+  // Reintento manual de la verificación de una cédula (solo el
+  // creador): vuelve a preguntar al portal de la SEP ahora mismo.
+  retryCedulaCheck: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    const status = await attemptCedulaVerification(nut);
+    const fresh = await core.loadNutritionistById(nut.id);
+    return {
+      cedulaStatus: status,
+      cedulaDetail: fresh?.cedulaDetail ?? "",
+    };
+  },
+
+  // El creador verifica la cédula a mano (la revisó él mismo en el
+  // portal de la SEP desde su teléfono): queda como verificada, con
+  // el detalle de quién la verificó. Sin esto o sin la verificación
+  // automática, el panel no se abre.
+  verifyCedulaManual: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    const now = new Date();
+    await db
+      .update(schema.nutritionists)
+      .set({
+        cedulaStatus: "manual",
+        cedulaCheckedAt: now,
+        cedulaDetail:
+          "Verificada a mano por el creador: revisó la cédula en el Registro Nacional de Profesionistas.",
+        updatedAt: now,
+      })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { cedulaStatus: "manual" };
+  },
+
+  // Aprobar a un nutriólogo (solo el creador): exige cédula
+  // verificada (automática o a mano) y genera su código único.
+  approveNutritionist: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    if (nut.cedulaStatus !== "verificada" && nut.cedulaStatus !== "manual") {
+      throw new Error(
+        "Primero verifica su cédula en el Registro Nacional de Profesionistas: sin cédula verificada no se abre su panel.",
+      );
+    }
+    let code = nut.code ?? "";
+    if (!code) {
+      for (let i = 0; i < 5; i++) {
+        code = core.newNutritionistCode();
+        if (!(await core.loadNutritionistByCode(code))) break;
+        if (i === 4) throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+      }
+    }
+    await db
+      .update(schema.nutritionists)
+      .set({ status: "aprobado", code, updatedAt: new Date() })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { ok: true, code };
+  },
+
+  rejectNutritionist: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    await db
+      .update(schema.nutritionists)
+      .set({ status: "rechazado", updatedAt: new Date() })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { ok: true };
+  },
+
+  // Pausar o reanudar a un nutriólogo aprobado (solo el creador): al
+  // pausar, su código deja de funcionar y sus pacientes vuelven a la
+  // dieta automática.
+  setNutritionistStatus: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+        status: z.enum(["aprobado", "pausado"]),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    if (nut.status !== "aprobado" && nut.status !== "pausado") {
+      throw new Error("Primero aprueba a este nutriólogo.");
+    }
+    await db
+      .update(schema.nutritionists)
+      .set({ status: args.status, updatedAt: new Date() })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { ok: true, status: args.status };
+  },
+
+  regenerateNutritionistCode: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const nut = await core.loadNutritionistById(args.nutritionistId);
+    if (!nut) throw new Error("Ese nutriólogo no existe.");
+    let code = "";
+    for (let i = 0; i < 5; i++) {
+      code = core.newNutritionistCode();
+      if (!(await core.loadNutritionistByCode(code))) break;
+      if (i === 4) throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+    }
+    await db
+      .update(schema.nutritionists)
+      .set({ code, updatedAt: new Date() })
+      .where(eq(schema.nutritionists.id, nut.id));
+    return { ok: true, code };
+  },
+
+  // El paciente se liga a su nutriólogo con el código: tiene que
+  // aceptar compartir su avance (accept=true). Sin ese sí, no hay
+  // vínculo y el nutriólogo no ve nada.
+  linkNutritionistCode: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        code: z.string().trim().min(4).max(20),
+        accept: z
+          .boolean()
+          .refine((v) => v === true, {
+            message:
+              "Acepta compartir tu avance con tu nutriólogo para ligarte con él.",
+          }),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const nut = await core.loadNutritionistByCode(args.code);
+    if (!nut || !core.isNutritionistApproved(nut)) {
+      throw new Error(
+        "Ese código no es de un nutriólogo activo: pídelo de nuevo a tu nutriólogo.",
+      );
+    }
+    const existing = await db
+      .select()
+      .from(schema.patientNutritionistLinks)
+      .where(
+        and(
+          eq(schema.patientNutritionistLinks.patientAccountId, account.id),
+          eq(schema.patientNutritionistLinks.nutritionistId, nut.id),
+        ),
+      )
+      .limit(1);
+    if (existing[0]) {
+      await db
+        .update(schema.patientNutritionistLinks)
+        .set({ status: "activo", updatedAt: new Date() })
+        .where(eq(schema.patientNutritionistLinks.id, existing[0].id));
+    } else {
+      await db.insert(schema.patientNutritionistLinks).values({
+        patientAccountId: account.id,
+        nutritionistId: nut.id,
+        status: "activo",
+        dietSource: "automatica",
+      });
+    }
+    return { nutritionistName: nut.name, code: nut.code };
+  },
+
+  // El paciente quita el vínculo cuando quiera: su nutriólogo deja
+  // de verlo y su dieta vuelve a la automática.
+  unlinkNutritionist: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    await db
+      .update(schema.patientNutritionistLinks)
+      .set({ status: "revocado", updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.patientNutritionistLinks.patientAccountId, account.id),
+          eq(schema.patientNutritionistLinks.nutritionistId, args.nutritionistId),
+        ),
+      );
+    return { ok: true };
+  },
+
+  // Mis nutriólogos ligados (paciente): con qué dieta ve cada uno y
+  // si ya le hizo una dieta.
+  getMyNutritionist: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const links = await db
+      .select()
+      .from(schema.patientNutritionistLinks)
+      .where(
+        and(
+          eq(schema.patientNutritionistLinks.patientAccountId, account.id),
+          eq(schema.patientNutritionistLinks.status, "activo"),
+        ),
+      )
+      .orderBy(desc(schema.patientNutritionistLinks.updatedAt));
+    const out: {
+      nutritionistId: number;
+      name: string;
+      code: string;
+      dietSource: string;
+      hasDoctorDiet: boolean;
+      linkedAt: string;
+    }[] = [];
+    for (const link of links) {
+      const nut = await core.loadNutritionistById(link.nutritionistId);
+      if (!nut || !core.isNutritionistApproved(nut)) continue;
+      const diet = await db
+        .select({ id: schema.doctorDiets.id })
+        .from(schema.doctorDiets)
+        .where(
+          and(
+            eq(schema.doctorDiets.nutritionistId, nut.id),
+            eq(schema.doctorDiets.patientAccountId, account.id),
+            eq(schema.doctorDiets.active, 1),
+          ),
+        )
+        .limit(1);
+      out.push({
+        nutritionistId: nut.id,
+        name: nut.name,
+        code: nut.code ?? "",
+        dietSource: link.dietSource,
+        hasDoctorDiet: diet.length > 0,
+        linkedAt: link.createdAt.toISOString(),
+      });
+    }
+    return { links: out };
+  },
+
+  // El paciente elige qué dieta ver: la automática de la app o la de
+  // su doctor. La del doctor solo se puede elegir si su nutriólogo
+  // ya le hizo una y el vínculo sigue activo.
+  setDietSource: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        nutritionistId: z.number().int().positive(),
+        source: z.enum(["automatica", "doctor"]),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const link = await loadActiveLink(account.id, args.nutritionistId);
+    if (!link) {
+      throw new Error("No estás ligado con ese nutriólogo.");
+    }
+    if (args.source === "doctor") {
+      const diet = await loadActiveDoctorDiet(account.id);
+      if (!diet || diet.nutritionistId !== args.nutritionistId) {
+        throw new Error(
+          "Tu nutriólogo todavía no te ha hecho una dieta: pídesela en tu próxima cita.",
+        );
+      }
+    }
+    await db
+      .update(schema.patientNutritionistLinks)
+      .set({ dietSource: args.source, updatedAt: new Date() })
+      .where(eq(schema.patientNutritionistLinks.id, link.id));
+    return { ok: true, dietSource: args.source };
+  },
+
+  // La dieta del doctor para el paciente (o null): solo si tiene un
+  // vínculo activo con dieta "doctor" y una dieta activa de ese
+  // nutriólogo. Sin código del doctor, se activa la automática.
+  getDoctorDiet: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const links = await db
+      .select()
+      .from(schema.patientNutritionistLinks)
+      .where(
+        and(
+          eq(schema.patientNutritionistLinks.patientAccountId, account.id),
+          eq(schema.patientNutritionistLinks.status, "activo"),
+          eq(schema.patientNutritionistLinks.dietSource, "doctor"),
+        ),
+      )
+      .orderBy(desc(schema.patientNutritionistLinks.updatedAt));
+    for (const link of links) {
+      const nut = await core.loadNutritionistById(link.nutritionistId);
+      if (!nut || !core.isNutritionistApproved(nut)) continue;
+      const diet = await loadActiveDoctorDiet(account.id);
+      if (!diet || diet.nutritionistId !== nut.id) continue;
+      return {
+        diet: doctorDietToPlan(
+          diet.meals as DoctorMealInput[],
+          {
+            calories: diet.calories,
+            proteinG: diet.proteinG,
+            fatG: diet.fatG,
+            carbsG: diet.carbsG,
+            waterLiters: diet.waterLiters,
+            notes: diet.notes,
+          },
+          nut.name,
+        ),
+        nutritionistName: nut.name,
+        dietSource: "doctor" as const,
+        hasDoctorDiet: true,
+      };
+    }
+    // ¿Tiene dieta del doctor aunque esté viendo la automática? Para
+    // mostrarle el cambio en "Mi dieta".
+    const anyDiet = await loadActiveDoctorDiet(account.id);
+    let hasDoctorDiet = false;
+    let nutritionistName: string | null = null;
+    if (anyDiet) {
+      const nut = await core.loadNutritionistById(anyDiet.nutritionistId);
+      if (nut && core.isNutritionistApproved(nut)) {
+        const link = await loadActiveLink(account.id, nut.id);
+        if (link) {
+          hasDoctorDiet = true;
+          nutritionistName = nut.name;
+        }
+      }
+    }
+    return {
+      diet: null,
+      nutritionistName,
+      dietSource: "automatica" as const,
+      hasDoctorDiet,
+    };
+  },
+
+  // Mis pacientes (nutriólogo): solo los ligados conmigo, con su
+  // avance para la cita. Nunca veo pacientes de otros nutriólogos
+  // ni pagos de nadie.
+  listMyPatients: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const nut = await requireApprovedNutritionist(account.id);
+    const links = await db
+      .select()
+      .from(schema.patientNutritionistLinks)
+      .where(
+        and(
+          eq(schema.patientNutritionistLinks.nutritionistId, nut.id),
+          eq(schema.patientNutritionistLinks.status, "activo"),
+        ),
+      )
+      .orderBy(desc(schema.patientNutritionistLinks.updatedAt));
+    const accounts = await db.select().from(schema.accounts);
+    const profiles = await db.select().from(schema.profiles);
+    const memberships = await db.select().from(schema.memberships);
+    const evals = await db.select().from(schema.evaluations);
+    const workouts = await db.select().from(schema.workoutLogs);
+    const foods = await db.select().from(schema.foodLogs);
+    const diets = await db
+      .select()
+      .from(schema.doctorDiets)
+      .where(eq(schema.doctorDiets.active, 1));
+    const now = Date.now();
+    const today = new Date().toISOString().slice(0, 10);
+    const monthAgo = new Date(now - 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const patients = [];
+    for (const link of links) {
+      const a = accounts.find((x) => x.id === link.patientAccountId);
+      if (!a) continue;
+      const profile = profiles.find((p) => p.accountId === a.id) ?? null;
+      const myEvals = evals
+        .filter((e) => e.profileId === profile?.id)
+        .sort((x, y) => (x.date < y.date ? -1 : 1))
+        .slice(-90);
+      const myWorkouts = workouts.filter(
+        (w) => w.profileId === profile?.id && w.date >= monthAgo,
+      );
+      const lastWorkout = workouts
+        .filter((w) => w.profileId === profile?.id)
+        .sort((x, y) => (x.date < y.date ? 1 : -1))[0];
+      const myFoods = foods.filter(
+        (f) => f.accountId === a.id && f.date >= monthAgo,
+      );
+      const m = memberships.find((x) => x.accountId === a.id);
+      const gym =
+        m?.gymId != null ? await core.loadGymById(m.gymId) : null;
+      const accesoActivo =
+        m?.freeForever === 1 ||
+        (m?.activeUntil != null && m.activeUntil.getTime() > now) ||
+        core.isGymActive(gym);
+      const myDiet = diets.find(
+        (d) => d.patientAccountId === a.id && d.nutritionistId === nut.id,
+      );
+      const metrics = profile
+        ? computeMetrics({
+            sex: profile.sex as "femenino" | "masculino",
+            age: profile.age,
+            weightKg: profile.weightKg,
+            heightCm: profile.heightCm,
+            waistCm: profile.waistCm,
+            neckCm: profile.neckCm,
+            hipCm: profile.hipCm,
+            goal: profile.goal as
+              | "bajar_grasa"
+              | "subir_peso"
+              | "ganar_musculo"
+              | "mantenerse"
+              | "diabetes"
+              | "gastrointestinal",
+            daysPerWeek: profile.daysPerWeek,
+          })
+        : null;
+      patients.push({
+        accountId: a.id,
+        userCode: userCodeFor(a.id),
+        username: a.username,
+        name: profile?.name ?? a.username,
+        goal: profile?.goal ?? "",
+        weightKg: profile?.weightKg ?? null,
+        waistCm: profile?.waistCm ?? null,
+        hipCm: profile?.hipCm ?? null,
+        neckCm: profile?.neckCm ?? null,
+        allergies: profile?.allergies ?? null,
+        conditions: profile?.conditions ?? null,
+        dietSource: link.dietSource,
+        hasDoctorDiet: !!myDiet,
+        doctorCalories: myDiet?.calories ?? null,
+        autoCalories: metrics?.targetCalories ?? null,
+        autoProteinG: metrics?.proteinG ?? null,
+        waterLiters: profile
+          ? Math.round(profile.weightKg * 0.035 * 10) / 10
+          : null,
+        weightHistory: myEvals.map((e) => ({
+          date: e.date,
+          weightKg: e.weightKg,
+        })),
+        workoutsLast30: myWorkouts.length,
+        lastWorkoutDate: lastWorkout?.date ?? null,
+        foodLogsLast30: myFoods.length,
+        accesoActivo,
+        linkedAt: link.createdAt.toISOString(),
+      });
+    }
+    return {
+      nutritionist: { id: nut.id, name: nut.name, code: nut.code },
+      patients,
+    };
+  },
+
+  // Bitácora de seguimiento de un paciente (nutriólogo): línea de
+  // tiempo con su peso, entrenamientos y comidas, para llegar a la
+  // cita con la base lista. Solo si el paciente está ligado conmigo.
+  getPatientFollowup: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        patientAccountId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const nut = await requireApprovedNutritionist(account.id);
+    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    if (!link) {
+      throw new Error("Ese paciente no está ligado contigo.");
+    }
+    const aRows = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, args.patientAccountId))
+      .limit(1);
+    const patient = aRows[0];
+    if (!patient) throw new Error("Ese paciente no existe.");
+    const pRows = await db
+      .select()
+      .from(schema.profiles)
+      .where(eq(schema.profiles.accountId, patient.id))
+      .limit(1);
+    const profile = pRows[0] ?? null;
+    const evals = profile
+      ? await db
+          .select()
+          .from(schema.evaluations)
+          .where(eq(schema.evaluations.profileId, profile.id))
+          .orderBy(asc(schema.evaluations.date))
+      : [];
+    const workouts = profile
+      ? await db
+          .select()
+          .from(schema.workoutLogs)
+          .where(eq(schema.workoutLogs.profileId, profile.id))
+          .orderBy(desc(schema.workoutLogs.date))
+          .limit(90)
+      : [];
+    const foods = await db
+      .select()
+      .from(schema.foodLogs)
+      .where(eq(schema.foodLogs.accountId, patient.id))
+      .orderBy(desc(schema.foodLogs.date))
+      .limit(100);
+    const diet = await loadActiveDoctorDiet(patient.id);
+    return {
+      patient: {
+        accountId: patient.id,
+        userCode: userCodeFor(patient.id),
+        username: patient.username,
+        name: profile?.name ?? patient.username,
+        goal: profile?.goal ?? "",
+        age: profile?.age ?? null,
+        weightKg: profile?.weightKg ?? null,
+        heightCm: profile?.heightCm ?? null,
+        waistCm: profile?.waistCm ?? null,
+        neckCm: profile?.neckCm ?? null,
+        hipCm: profile?.hipCm ?? null,
+        allergies: profile?.allergies ?? null,
+        conditions: profile?.conditions ?? null,
+        medications: profile?.medications ?? null,
+        dislikes: profile?.dislikes ?? null,
+        budget: profile?.budget ?? null,
+        mealsPerDay: profile?.mealsPerDay ?? null,
+      },
+      dietSource: link.dietSource,
+      linkedAt: link.createdAt.toISOString(),
+      evaluations: evals.map((e) => ({
+        date: e.date,
+        weightKg: e.weightKg,
+        bmi: e.bmi,
+        targetCalories: e.targetCalories,
+        proteinG: e.proteinG,
+      })),
+      workouts: workouts.map((w) => ({
+        date: w.date,
+        dayLabel: w.dayLabel,
+        focus: w.focus,
+      })),
+      foodLogs: foods.map((f) => ({
+        date: f.date,
+        detail: f.detail,
+        calories: f.calories,
+        proteinG: f.proteinG,
+      })),
+      doctorDiet: diet
+        ? {
+            id: diet.id,
+            ...doctorDietToPlan(
+              diet.meals as DoctorMealInput[],
+              {
+                calories: diet.calories,
+                proteinG: diet.proteinG,
+                fatG: diet.fatG,
+                carbsG: diet.carbsG,
+                waterLiters: diet.waterLiters,
+                notes: diet.notes,
+              },
+              nut.name,
+            ),
+            notes: diet.notes,
+            updatedAt: diet.updatedAt.toISOString(),
+          }
+        : null,
+    };
+  },
+
+  // La dieta del doctor para un paciente (nutriólogo, para editarla):
+  // solo si el paciente está ligado conmigo.
+  getDoctorDietForPatient: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        patientAccountId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const nut = await requireApprovedNutritionist(account.id);
+    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    if (!link) {
+      throw new Error("Ese paciente no está ligado contigo.");
+    }
+    const diet = await loadActiveDoctorDiet(args.patientAccountId);
+    if (!diet || diet.nutritionistId !== nut.id) return { diet: null };
+    return {
+      diet: {
+        id: diet.id,
+        ...doctorDietToPlan(
+          diet.meals as DoctorMealInput[],
+          {
+            calories: diet.calories,
+            proteinG: diet.proteinG,
+            fatG: diet.fatG,
+            carbsG: diet.carbsG,
+            waterLiters: diet.waterLiters,
+            notes: diet.notes,
+          },
+          nut.name,
+        ),
+        notes: diet.notes,
+        updatedAt: diet.updatedAt.toISOString(),
+      },
+    };
+  },
+
+  // El nutriólogo hace la dieta de su paciente desde su panel: por
+  // comida, con alimento + cantidad + calorías. Se guarda y queda
+  // activa para ese paciente (las anteriores se desactivan); el
+  // paciente la ve cuando elige "la de mi doctor" en su app.
+  saveDoctorDiet: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        patientAccountId: z.number().int().positive(),
+        diet: doctorDietField,
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const nut = await requireApprovedNutritionist(account.id);
+    const link = await loadActiveLink(args.patientAccountId, nut.id);
+    if (!link) {
+      throw new Error("Ese paciente no está ligado contigo.");
+    }
+    const patient = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, args.patientAccountId))
+      .limit(1);
+    if (!patient[0]) throw new Error("Ese paciente no existe.");
+    await db
+      .update(schema.doctorDiets)
+      .set({ active: 0, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.doctorDiets.patientAccountId, args.patientAccountId),
+          eq(schema.doctorDiets.active, 1),
+        ),
+      );
+    const inserted = await db
+      .insert(schema.doctorDiets)
+      .values({
+        nutritionistId: nut.id,
+        patientAccountId: args.patientAccountId,
+        meals: args.diet.meals,
+        calories: args.diet.calories,
+        proteinG: args.diet.proteinG,
+        fatG: args.diet.fatG,
+        carbsG: args.diet.carbsG,
+        waterLiters: args.diet.waterLiters,
+        notes: args.diet.notes,
+        active: 1,
+      })
+      .returning();
+    const diet = inserted[0];
+    if (!diet) throw new Error("No se pudo guardar la dieta.");
+    return { ok: true, dietId: diet.id };
   },
 
   /* ------------- Presencia: latido y conectados (solo el creador) ------------- */

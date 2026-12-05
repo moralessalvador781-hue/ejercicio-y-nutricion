@@ -37,6 +37,8 @@ export type AccountRow = typeof schema.accounts.$inferSelect;
 export type MembershipRow = typeof schema.memberships.$inferSelect;
 export type AccessRow = typeof schema.accessCodes.$inferSelect;
 export type GymRow = typeof schema.gyms.$inferSelect;
+export type NutritionistRow = typeof schema.nutritionists.$inferSelect;
+export type DoctorDietRow = typeof schema.doctorDiets.$inferSelect;
 
 export const GYM_PRICE_MXN = 1990;
 
@@ -233,6 +235,70 @@ export function isGymActive(gym: GymRow | null): boolean {
     gym.status === "activo" &&
     gym.activeUntil != null &&
     gym.activeUntil.getTime() > Date.now()
+  );
+}
+
+/* ----------------------------- Nutriólogos ----------------------------- */
+// Código del nutriólogo: NUT- + 6 caracteres sin ambigüedad (sin
+// 0/O/1/I). El paciente lo pone en la app y acepta compartir su
+// avance: solo así el nutriólogo ve a ese paciente.
+
+const NUTRITIONIST_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function newNutritionistCode(): string {
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code +=
+      NUTRITIONIST_CODE_ALPHABET[
+        Math.floor(Math.random() * NUTRITIONIST_CODE_ALPHABET.length)
+      ];
+  }
+  return `NUT-${code}`;
+}
+
+export async function loadNutritionistById(
+  id: number,
+): Promise<NutritionistRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.nutritionists)
+    .where(eq(schema.nutritionists.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function loadNutritionistByCode(
+  code: string,
+): Promise<NutritionistRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.nutritionists)
+    .where(eq(schema.nutritionists.code, code.trim().toUpperCase()))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function loadNutritionistByAccountId(
+  accountId: number,
+): Promise<NutritionistRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.nutritionists)
+    .where(eq(schema.nutritionists.accountId, accountId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Un nutriólogo puede usar su panel y su código solo cuando el
+// creador lo aprobó Y su cédula está verificada (automática contra
+// la SEP o a mano por el creador). Sin eso, el panel no se abre.
+export function isNutritionistApproved(
+  n: NutritionistRow | null,
+): boolean {
+  return (
+    n != null &&
+    n.status === "aprobado" &&
+    (n.cedulaStatus === "verificada" || n.cedulaStatus === "manual")
   );
 }
 

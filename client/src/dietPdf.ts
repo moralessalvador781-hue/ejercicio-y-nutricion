@@ -6,7 +6,7 @@
 // la dieta (2026-11-26): no va ni en pantalla ni en el PDF.
 
 import { buildPdf, wrapText, type PdfBlock } from "./pdf";
-import { buildDiet, conditionKeys, CONDITION_LABELS } from "./diet";
+import { buildDiet, conditionKeys, CONDITION_LABELS, type DietPlan } from "./diet";
 import type { LocalProfile, Metrics } from "./offline";
 
 const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
@@ -233,6 +233,96 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
   const a = document.createElement("a");
   a.href = url;
   a.download = `dieta-${slug}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// Descarga de la dieta hecha por el nutriólogo del paciente, en
+// físico (PDF para imprimir o guardar): la misma dieta que ve en
+// digital en la app, con el nombre de quien la hizo. La dieta
+// automática sigue en downloadDietPdf; esta es solo la del doctor.
+export function downloadDoctorDietPdf(
+  profile: LocalProfile,
+  doctorDiet: DietPlan,
+  nutritionistName: string,
+): void {
+  const today = new Date().toLocaleDateString("es-MX", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const blocks: PdfBlock[] = [];
+
+  blocks.push({ text: "Mi dieta hecha por mi nutriólogo", size: 21, bold: true });
+  blocks.push({
+    text: `Ejercicio y Nutrición · Hecha por ${nutritionistName} · ${today}`,
+    size: 10,
+    color: [0.42, 0.45, 0.42],
+    gapBefore: 4,
+  });
+
+  section(blocks, "Tus datos");
+  paragraph(blocks, `Nombre: ${profile.name}`);
+  paragraph(
+    blocks,
+    `Edad: ${profile.age} años · Sexo: ${profile.sex === "femenino" ? "Femenino" : "Masculino"}`,
+  );
+  paragraph(
+    blocks,
+    `Peso: ${profile.weightKg} kg · Estatura: ${profile.heightCm} cm`,
+  );
+  paragraph(
+    blocks,
+    `Meta: ${GOAL_LABELS[profile.goal]} · Nivel: ${LEVEL_LABELS[profile.level]} · Entrenas ${profile.daysPerWeek} días por semana, ${PLACE_LABELS[profile.place].toLowerCase()}`,
+  );
+
+  section(blocks, "Tu resumen de cada día");
+  paragraph(blocks, `Calorías: ${doctorDiet.calories} kcal`, { bold: true });
+  paragraph(
+    blocks,
+    `Proteína: ${doctorDiet.proteinG} g, repartida en las ${doctorDiet.meals.length} comidas`,
+  );
+  paragraph(blocks, `Carbohidratos: ${doctorDiet.carbsG} g`);
+  paragraph(blocks, `Grasas: ${doctorDiet.fatG} g`);
+  paragraph(blocks, `Agua simple: unos ${doctorDiet.waterLiters} litros al día`);
+
+  section(blocks, "Tu día, comida por comida");
+  paragraph(
+    blocks,
+    "Cada comida trae las opciones que te dejó tu nutriólogo; las porciones ya están ajustadas a ti.",
+    { color: [0.42, 0.45, 0.42] },
+  );
+  for (const meal of doctorDiet.meals) {
+    blocks.push({
+      text: `${meal.name} — aprox. ${meal.calories} kcal · ${meal.proteinG} g de proteína`,
+      size: 12,
+      bold: true,
+      gapBefore: 12,
+    });
+    for (const option of meal.options) bullet(blocks, option);
+  }
+
+  section(blocks, "Recomendación de tu nutriólogo");
+  for (const tip of doctorDiet.tips) paragraph(blocks, tip);
+
+  const bytes = buildPdf(blocks, "Ejercicio y Nutrición — Mi dieta del doctor");
+  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+    type: "application/pdf",
+  });
+  const url = URL.createObjectURL(blob);
+  const slug =
+    profile.name
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "mi-dieta";
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `dieta-doctor-${slug}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();

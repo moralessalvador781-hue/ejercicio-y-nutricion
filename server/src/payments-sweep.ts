@@ -10,6 +10,7 @@
 //     transferencias SPEI).
 import { pollPendingStripePayments } from "./services/stripe.js";
 import { activateStripePayment, matchBankNotifications } from "./services/detection.js";
+import { retryPendingCedulaChecks } from "./services/sep.js";
 
 export async function runPaymentSweep(): Promise<{
   stripeActivated: number;
@@ -35,6 +36,13 @@ export async function runPaymentSweep(): Promise<{
     bankMatched = await matchBankNotifications();
   } catch (err) {
     console.error("[sweep] Banco:", err);
+  }
+  // Cédulas de nutriólogos pendientes: el portal de la SEP a veces no
+  // responde; cada fila se reintenta como mucho una vez por hora.
+  try {
+    await retryPendingCedulaChecks();
+  } catch (err) {
+    console.error("[sweep] Cédulas:", err);
   }
   if (stripeActivated || bankMatched) {
     console.log(

@@ -147,6 +147,74 @@ export interface ActionResults {
     medical: boolean;
     answer: string | null;
   };
+  registerNutritionist: { token: string; username: string; message: string };
+  getMyNutritionistStatus: {
+    applied: boolean;
+    name?: string;
+    email?: string;
+    cedula?: string;
+    cedulaStatus?: string;
+    cedulaDetail?: string;
+    status?: string;
+    code?: string | null;
+    createdAt?: string;
+  };
+  listNutritionistApplications: {
+    nutritionists: {
+      id: number;
+      username: string;
+      name: string;
+      email: string;
+      cedula: string;
+      cedulaStatus: string;
+      cedulaDetail: string;
+      cedulaAttempts: number;
+      cedulaCheckedAt: string | null;
+      status: string;
+      code: string | null;
+      createdAt: string;
+    }[];
+  };
+  retryCedulaCheck: { cedulaStatus: string; cedulaDetail: string };
+  verifyCedulaManual: { cedulaStatus: string };
+  approveNutritionist: { ok: boolean; code: string };
+  rejectNutritionist: { ok: boolean };
+  setNutritionistStatus: { ok: boolean; status: string };
+  regenerateNutritionistCode: { ok: boolean; code: string };
+  linkNutritionistCode: { nutritionistName: string; code: string | null };
+  unlinkNutritionist: { ok: boolean };
+  getMyNutritionist: {
+    links: {
+      nutritionistId: number;
+      name: string;
+      code: string;
+      dietSource: string;
+      hasDoctorDiet: boolean;
+      linkedAt: string;
+    }[];
+  };
+  setDietSource: { ok: boolean; dietSource: string };
+  getDoctorDiet: {
+    diet: AnyResult | null;
+    nutritionistName: string | null;
+    dietSource: string;
+    hasDoctorDiet: boolean;
+  };
+  listMyPatients: {
+    nutritionist: { id: number; name: string; code: string | null };
+    patients: AnyResult[];
+  };
+  getPatientFollowup: {
+    patient: AnyResult;
+    dietSource: string;
+    linkedAt: string;
+    evaluations: AnyResult[];
+    workouts: AnyResult[];
+    foodLogs: AnyResult[];
+    doctorDiet: AnyResult | null;
+  };
+  saveDoctorDiet: { ok: boolean; dietId: number };
+  getDoctorDietForPatient: { diet: AnyResult | null };
   [action: string]: unknown;
 }
 
