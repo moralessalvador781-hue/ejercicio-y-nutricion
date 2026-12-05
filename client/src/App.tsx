@@ -137,7 +137,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -3721,6 +3721,345 @@ function NutritionistPanel({ token }: { token: string }) {
   );
 }
 
+/* --------------------- Panel del dueño del gimnasio --------------------- */
+
+// Solo la cuenta del dueño de un gym ve este panel: agrega a cada
+// cliente a mano (nombre + apellido) y la página le genera su usuario
+// y su contraseña (la contraseña es el código). Cada mes marca quién
+// pagó su mes en el gym: al que pagó se le activa el acceso 30 días;
+// al que no, se le cierra. El dueño solo ve a sus clientes.
+type GymOwnerMemberRow = Awaited<
+  ReturnType<typeof api.listMyGymMembers>
+>["members"][number];
+
+function GymOwnerPanel({ token }: { token: string }) {
+  const [gym, setGym] = useState<Awaited<
+    ReturnType<typeof api.listMyGymMembers>
+  >["gym"] | null>(null);
+  const [members, setMembers] = useState<GymOwnerMemberRow[]>([]);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [created, setCreated] = useState<{
+    firstName: string;
+    lastName: string;
+    username: string;
+    password: string;
+  } | null>(null);
+  const [newPass, setNewPass] = useState<{
+    username: string;
+    password: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api.listMyGymMembers({ token });
+      setGym(r.gym);
+      setMembers(r.members);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar tu panel del gym.",
+      );
+    }
+  }, [token]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("No se pudo copiar: cópialo a mano de la pantalla.");
+    }
+  };
+
+  const addMember = async (e: FormEvent) => {
+    e.preventDefault();
+    if (firstName.trim().length < 2 || lastName.trim().length < 2) {
+      setError("Escribe el nombre y el apellido del cliente.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setCreated(null);
+    setNewPass(null);
+    setBusy("add");
+    try {
+      const r = await api.addGymMember({
+        token,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      });
+      setCreated({
+        firstName: r.firstName,
+        lastName: r.lastName,
+        username: r.username,
+        password: r.password,
+      });
+      setNotice(
+        `Cliente agregado: ${r.firstName} ${r.lastName}. Entrégale su usuario y su contraseña.`,
+      );
+      setFirstName("");
+      setLastName("");
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo agregar al cliente.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setPaid = async (m: GymOwnerMemberRow, paid: boolean) => {
+    setError(null);
+    setNotice(null);
+    setBusy(`paid-${m.accountId}`);
+    try {
+      await api.setGymMemberPaid({
+        token,
+        memberAccountId: m.accountId,
+        paid,
+      });
+      setNotice(
+        paid
+          ? `${m.firstName} ${m.lastName} marcado como pagado: tiene acceso 30 días.`
+          : `${m.firstName} ${m.lastName} sin acceso: no se marcó su pago.`,
+      );
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cambiar el pago del cliente.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const resetPassword = async (m: GymOwnerMemberRow) => {
+    setError(null);
+    setNotice(null);
+    setCreated(null);
+    setBusy(`pass-${m.accountId}`);
+    try {
+      const r = await api.resetGymMemberPassword({
+        token,
+        memberAccountId: m.accountId,
+      });
+      setNewPass({ username: r.username, password: r.password });
+      setNotice(
+        `Nueva contraseña para ${m.firstName} ${m.lastName}: entrégasela, la anterior ya no funciona.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo generar la contraseña nueva.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section aria-label="Panel del gym" className="mt-4">
+      <SectionTitle>Panel del gym</SectionTitle>
+      {gym == null ? (
+        <p className="mt-2 font-semibold">
+          {error ?? "Cargando tu panel…"}
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            {gym.name} · Código del gym: <strong>{gym.code}</strong> · Tu
+            pago a Salvador:{" "}
+            <strong>
+              {gymEstado({
+                status: gym.status,
+                activeUntil: gym.activeUntil,
+              } as GymRow)}
+            </strong>
+            {gym.activeUntil
+              ? ` · acceso hasta ${fmtFechaCorta(gym.activeUntil)}`
+              : ""}
+            . Solo tú ves a tus clientes.
+          </p>
+          <p className="mt-2 text-sm">
+            Agrega a cada cliente con su nombre y apellido: la página le
+            genera su usuario y su contraseña (la contraseña es el código).
+            Cada mes marca quién pagó su mes en el gym: al que pagó se le
+            activa el acceso 30 días; al que no, se le cierra.
+          </p>
+          {error && (
+            <p role="alert" className="mt-3 font-semibold text-[var(--accent-2)]">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] px-3 py-2 font-semibold">
+              {notice}
+            </p>
+          )}
+          <form
+            onSubmit={addMember}
+            className="mt-4 flex flex-wrap items-end gap-2 rounded-xl bg-[var(--surface)] p-4"
+          >
+            <div className="min-w-40 flex-1">
+              <Field label="Nombre del cliente">
+                <input
+                  className={inputCls}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Ejemplo: María"
+                />
+              </Field>
+            </div>
+            <div className="min-w-40 flex-1">
+              <Field label="Apellido del cliente">
+                <input
+                  className={inputCls}
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Ejemplo: García"
+                />
+              </Field>
+            </div>
+            <button
+              type="submit"
+              disabled={busy === "add"}
+              className="font-display rounded-lg bg-[var(--accent)] px-4 py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+            >
+              {busy === "add" ? "Agregando…" : "Agregar cliente"}
+            </button>
+          </form>
+          {created && (
+            <div
+              role="status"
+              className="mt-3 rounded-xl bg-[var(--accent)] p-4 text-[#16181d]"
+            >
+              <p className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+                Datos de {created.firstName} {created.lastName}
+              </p>
+              <p className="mt-2">
+                Usuario: <strong>{created.username}</strong>
+              </p>
+              <p>
+                Contraseña (código): <strong>{created.password}</strong>
+              </p>
+              <p className="mt-1 text-sm">
+                Entrégale estos datos: con ellos entra a la app. La
+                contraseña solo se muestra esta vez.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  void copyText(
+                    `Usuario: ${created.username}\nContraseña: ${created.password}`,
+                  )
+                }
+                className="mt-2 rounded-lg bg-black/10 px-3 py-1.5 font-bold"
+              >
+                {copied ? "Copiado" : "Copiar usuario y contraseña"}
+              </button>
+            </div>
+          )}
+          {newPass && (
+            <div
+              role="status"
+              className="mt-3 rounded-xl bg-[var(--accent)] p-4 text-[#16181d]"
+            >
+              <p className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+                Contraseña nueva
+              </p>
+              <p className="mt-2">
+                Usuario: <strong>{newPass.username}</strong>
+              </p>
+              <p>
+                Contraseña nueva: <strong>{newPass.password}</strong>
+              </p>
+              <p className="mt-1 text-sm">
+                Entrégasela al cliente: la anterior ya no funciona.
+              </p>
+            </div>
+          )}
+          {members.length === 0 ? (
+            <p className="mt-4 font-semibold">
+              Todavía no has agregado clientes. Agrega al primero con su
+              nombre y apellido.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {members.map((m) => (
+                <li
+                  key={m.accountId}
+                  className="rounded-lg bg-[var(--surface)] px-3 py-3"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    <p className="font-display text-xl leading-none font-bold">
+                      {m.firstName} {m.lastName}
+                    </p>
+                    <p className="text-sm font-semibold">
+                      Usuario: <strong>{m.username}</strong> · {m.userCode}
+                    </p>
+                    <p className="text-sm font-semibold">
+                      Estado:{" "}
+                      <strong>
+                        {m.accessActive ? "Con acceso" : "Sin acceso"}
+                      </strong>
+                    </p>
+                    <p className="text-sm">
+                      Acceso hasta {fmtFechaCorta(m.accessUntil)}
+                    </p>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {m.paid ? (
+                      <button
+                        type="button"
+                        disabled={busy === `paid-${m.accountId}`}
+                        onClick={() => void setPaid(m, false)}
+                        className="font-display rounded-lg bg-[var(--surface-alt)] px-3 py-2 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+                      >
+                        Quitar acceso
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy === `paid-${m.accountId}`}
+                        onClick={() => void setPaid(m, true)}
+                        className="font-display rounded-lg bg-[var(--accent)] px-3 py-2 text-base font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                      >
+                        Marcar pagado
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy === `pass-${m.accountId}`}
+                      onClick={() => void resetPassword(m)}
+                      className="font-display rounded-lg bg-[var(--surface-alt)] px-3 py-2 text-base font-bold tracking-wide uppercase disabled:opacity-60"
+                    >
+                      Nueva contraseña
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /* --------------------- Aprobación de nutriólogos --------------------- */
 
 // Solo el creador ve esto, junto al panel de gimnasios: revisa cada
@@ -3966,6 +4305,10 @@ function OwnerGymPanels({ token }: { token: string }) {
   const [newGymName, setNewGymName] = useState("");
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [references, setReferences] = useState<Record<number, string>>({});
+  // Dueño de cada gym (solo el creador lo asigna): usuario y
+  // contraseña con los que el dueño entra a su propio panel.
+  const [ownerUsernames, setOwnerUsernames] = useState<Record<number, string>>({});
+  const [ownerPasswords, setOwnerPasswords] = useState<Record<number, string>>({});
   // Interruptor "Oferta para nuevos usuarios" (solo el creador):
   // prendida, los nuevos pagan $99 los primeros 2 meses y $119 desde
   // el tercer mes; apagada, todos pagan $119 desde el primer mes.
@@ -4146,6 +4489,34 @@ function OwnerGymPanels({ token }: { token: string }) {
     }
   };
 
+  const assignOwner = async (g: GymRow) => {
+    const username = (ownerUsernames[g.id] ?? "").trim().toLowerCase();
+    const password = ownerPasswords[g.id] ?? "";
+    if (username.length < 3) {
+      setError("Escribe el usuario del dueño del gimnasio (al menos 3 caracteres).");
+      return;
+    }
+    if (password.length < 6) {
+      setError("La contraseña del dueño debe tener al menos 6 caracteres.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(`owner-${g.id}`);
+    try {
+      const res = await api.setGymOwner({ token, gymId: g.id, username, password });
+      setNotice(
+        `Dueño de ${g.name}: ${res.ownerUsername}. Entrégale su usuario y su contraseña para que entre a su panel.`,
+      );
+      setOwnerPasswords((prev) => ({ ...prev, [g.id]: "" }));
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo asignar al dueño.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const tabBtn =
     "font-display rounded-lg px-4 py-2 text-lg font-bold tracking-wide uppercase";
   return (
@@ -4321,6 +4692,59 @@ function OwnerGymPanels({ token }: { token: string }) {
                       className="font-display rounded-lg bg-[var(--surface)] px-3 py-2 text-base font-bold tracking-wide uppercase disabled:opacity-60"
                     >
                       Nuevo código
+                    </button>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg bg-[var(--surface)] px-3 py-3">
+                    <p className="w-full text-sm">
+                      Dueño:{" "}
+                      <strong>
+                        {g.ownerUsername ? g.ownerUsername : "Sin dueño todavía"}
+                      </strong>
+                      . El dueño entra a su propio panel para agregar a sus
+                      clientes y marcar cada mes quién pagó.
+                    </p>
+                    <div className="w-44">
+                      <Field label="Usuario del dueño">
+                        <input
+                          className={inputCls}
+                          value={ownerUsernames[g.id] ?? g.ownerUsername}
+                          onChange={(e) =>
+                            setOwnerUsernames((prev) => ({
+                              ...prev,
+                              [g.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Ejemplo: gym-hit-fit"
+                        />
+                      </Field>
+                    </div>
+                    <div className="w-44">
+                      <Field label="Contraseña del dueño">
+                        <input
+                          className={inputCls}
+                          type="password"
+                          value={ownerPasswords[g.id] ?? ""}
+                          onChange={(e) =>
+                            setOwnerPasswords((prev) => ({
+                              ...prev,
+                              [g.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Mínimo 6 caracteres"
+                        />
+                      </Field>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy === `owner-${g.id}`}
+                      onClick={() => void assignOwner(g)}
+                      className="font-display rounded-lg bg-[var(--accent)] px-3 py-2 text-base font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+                    >
+                      {busy === `owner-${g.id}`
+                        ? "Asignando…"
+                        : g.ownerUsername
+                          ? "Cambiar dueño"
+                          : "Asignar dueño"}
                     </button>
                   </div>
                   {g.members.length > 0 && (
@@ -7188,9 +7612,25 @@ function AccountApp({
       // Sin conexión: se queda como estaba.
     }
   }, [session.token]);
+  // Dueño de gimnasio: si la cuenta que entró es dueña de un gym, ve
+  // su pestaña "Panel del gym" para agregar a sus clientes y marcar
+  // cada mes quién pagó. Solo ve a sus clientes.
+  const [gymOwnerStatus, setGymOwnerStatus] = useState<{
+    isGymOwner: boolean;
+    gym: { id: number; name: string } | null;
+  } | null>(null);
+  const refreshGymOwnerStatus = useCallback(async () => {
+    try {
+      const s = await api.getMyGymOwnerStatus({ token: session.token });
+      setGymOwnerStatus(s);
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+  }, [session.token]);
   useEffect(() => {
     void refreshNutritionistData();
-  }, [refreshNutritionistData]);
+    void refreshGymOwnerStatus();
+  }, [refreshNutritionistData, refreshGymOwnerStatus]);
   // Candado anticopia y anticaptura: el contenido no se puede
   // seleccionar ni copiar (los campos de texto sí se pueden editar), el
   // menú contextual queda desactivado sobre el contenido, y cuando la
@@ -7399,6 +7839,9 @@ function AccountApp({
     { id: "mi-nutriologo", label: "Mi nutriólogo" },
     ...(nutStatus?.applied && nutStatus.status === "aprobado"
       ? [{ id: "panel-nutriologo" as Tab, label: "Panel de nutriólogo" }]
+      : []),
+    ...(gymOwnerStatus?.isGymOwner
+      ? [{ id: "panel-gym" as Tab, label: "Panel del gym" }]
       : []),
     { id: "nutriologo", label: "Tu nutriólogo" },
     { id: "recetas", label: uiText(lang, "recetas") },
@@ -7645,6 +8088,7 @@ function AccountApp({
         />
       )}
       {tab === "panel-nutriologo" && <NutritionistPanel token={session.token} />}
+      {tab === "panel-gym" && <GymOwnerPanel token={session.token} />}
       {tab === "nutriologo" && (
         <NutriologoView
           token={session.token}

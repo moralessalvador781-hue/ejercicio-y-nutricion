@@ -81,6 +81,7 @@ export interface ActionResults {
       id: number;
       name: string;
       code: string;
+      ownerUsername: string;
       status: string;
       paymentStatus: string;
       paymentMethod: string;
@@ -94,10 +95,65 @@ export interface ActionResults {
         userCode: string;
         username: string;
         email: string;
+        firstName: string;
+        lastName: string;
         activeUntil: string | null;
         paid: boolean;
       }[];
     }[];
+  };
+  getMyGymOwnerStatus: {
+    isGymOwner: boolean;
+    gym: {
+      id: number;
+      name: string;
+      code: string;
+      status: string;
+      paymentStatus: string;
+      activeUntil: string | null;
+    } | null;
+  };
+  setGymOwner: { gymId: number; ownerUsername: string };
+  listMyGymMembers: {
+    gym: {
+      id: number;
+      name: string;
+      code: string;
+      status: string;
+      paymentStatus: string;
+      activeUntil: string | null;
+    };
+    members: {
+      accountId: number;
+      userCode: string;
+      firstName: string;
+      lastName: string;
+      username: string;
+      paid: boolean;
+      paidUntil: string | null;
+      accessActive: boolean;
+      accessUntil: string | null;
+      createdAt: string;
+    }[];
+  };
+  addGymMember: {
+    accountId: number;
+    userCode: string;
+    firstName: string;
+    lastName: string;
+    username: string;
+    password: string;
+  };
+  setGymMemberPaid: {
+    ok: boolean;
+    accountId: number;
+    paid: boolean;
+    paidUntil: string | null;
+  };
+  resetGymMemberPassword: {
+    accountId: number;
+    username: string;
+    password: string;
   };
   createGym: {
     gym: {

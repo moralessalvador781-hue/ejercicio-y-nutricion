@@ -244,10 +244,14 @@ export const bankNotifications = pgTable("bank_notifications", {
 // paga una cuota fija al mes y sus socios entran con su código, sin
 // pagar los $119 individuales. El creador confirma el pago (30 días)
 // y puede pausar el gym: al pausar, sus socios pierden el acceso.
+// ownerAccountId (migración 0012): la cuenta del dueño del gym, que
+// entra a su propio panel para agregar a sus clientes a mano y marcar
+// cada mes quién pagó. Solo el creador la asigna.
 export const gyms = pgTable("gyms", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   code: text("code").notNull().unique(),
+  ownerAccountId: integer("owner_account_id"),
   status: text("status").notNull().default("activo"), // activo | pausado
   paymentStatus: text("payment_status").notNull().default(""),
   paymentMethod: text("payment_method").notNull().default(""),
@@ -436,6 +440,30 @@ export const doctorDiets = pgTable("doctor_diets", {
   waterLiters: doublePrecision("water_liters").notNull().default(2),
   notes: text("notes").notNull().default(""),
   active: integer("active").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Tabla NUEVA del standalone (migración 0012): clientes agregados a
+// mano por el dueño de su gym. El dueño escribe nombre y apellido y
+// la página le genera al cliente su usuario y su contraseña (la
+// contraseña es el código): el cliente entra a la app con esos datos.
+// paid: 1 = el gym marcó que pagó su mes en el gym; paidUntil: hasta
+// cuándo cubre ese pago (30 días desde que se marcó). Sin marca
+// vigente, el cliente no entra por el gym (puede seguir pagando su
+// membresía por su cuenta). Una cuenta es cliente de un solo gym.
+export const gymMembers = pgTable("gym_members", {
+  id: serial("id").primaryKey(),
+  gymId: integer("gym_id").notNull(),
+  accountId: integer("account_id").notNull().unique(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  paid: integer("paid").notNull().default(0), // 0 | 1
+  paidUntil: timestamp("paid_until", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

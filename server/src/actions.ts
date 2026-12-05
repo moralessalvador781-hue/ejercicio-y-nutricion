@@ -339,6 +339,19 @@ async function requireApprovedNutritionist(accountId: number) {
   return nut as NonNullable<typeof nut>;
 }
 
+// El gym del que una cuenta es dueña (migración 0012): solo el dueño
+// de ese gym ve y mueve a sus clientes. Sin gym propio, el panel del
+// dueño no se abre.
+async function requireGymOwner(accountId: number) {
+  const gym = await core.loadGymByOwnerAccountId(accountId);
+  if (!gym) {
+    throw new Error(
+      "Esta opción es solo para la cuenta del dueño de un gimnasio.",
+    );
+  }
+  return gym;
+}
+
 // Vínculo activo entre un paciente y un nutriólogo (o null si no hay).
 async function loadActiveLink(
   patientAccountId: number,
@@ -1158,6 +1171,7 @@ export const actions: Record<string, Handler> = {
     const accounts = await db.select().from(schema.accounts);
     const memberships = await db.select().from(schema.memberships);
     const guests = await db.select().from(schema.accessCodes);
+    const gymMembers = await db.select().from(schema.gymMembers);
     const now = Date.now();
     return {
       gyms: gyms.map((g) => {
@@ -1166,7 +1180,19 @@ export const actions: Record<string, Handler> = {
           .map((m) => {
             const a = accounts.find((x) => x.id === m.accountId);
             const ownUntil = m.activeUntil?.getTime() ?? 0;
-            const gymUntil = g.activeUntil?.getTime() ?? 0;
+            // Cliente agregado a mano por el dueño (migración 0012):
+            // su acceso depende de la marca de pago del dueño; el
+            // socio viejo del código compartido sigue con la regla
+            // anterior (acceso mientras el gym esté activo).
+            const row = gymMembers.find(
+              (x) => x.gymId === g.id && x.accountId === m.accountId,
+            );
+            const gymUntil =
+              row != null
+                ? core.gymMemberAccessUntilMs(g, row)
+                : core.isGymActive(g)
+                  ? (g.activeUntil?.getTime() ?? 0)
+                  : 0;
             const until = Math.max(ownUntil, gymUntil);
             return {
               userCode: userCodeFor(m.accountId),
@@ -1177,15 +1203,21 @@ export const actions: Record<string, Handler> = {
                 m.codeEmail ||
                 guests.find((x) => x.accountId === m.accountId)?.email ||
                 "",
+              // Nombre que el dueño le puso al agregar al cliente
+              // (los clientes de gym no tienen correo).
+              firstName: row?.firstName ?? "",
+              lastName: row?.lastName ?? "",
               activeUntil:
                 until > 0 ? new Date(until).toISOString() : null,
-              paid: core.isGymActive(g) || ownUntil > now,
+              paid: gymUntil > 0 || ownUntil > now,
             };
           });
         return {
           id: g.id,
           name: g.name,
           code: g.code,
+          ownerUsername:
+            accounts.find((x) => x.id === g.ownerAccountId)?.username ?? "",
           status: g.status,
           paymentStatus: g.paymentStatus,
           paymentMethod: g.paymentMethod,
@@ -1483,6 +1515,284 @@ export const actions: Record<string, Handler> = {
       .set({ gymId: gym.id, updatedAt: new Date() })
       .where(eq(schema.memberships.id, m.id));
     return { membership: await membershipOutFor(account.id) };
+  },
+
+  /* -------- Panel del dueño del gimnasio (migración 0012) -------- */
+  // El creador crea la cuenta del dueño de cada gym (setGymOwner) y
+  // el dueño entra con su propia cuenta a su propio panel: solo ve a
+  // sus clientes, nunca a los de otros gyms, ni pagos de la app, ni el
+  // panel de creador. El dueño agrega a cada cliente a mano (nombre +
+  // apellido) y la página le genera su usuario y su contraseña (la
+  // contraseña es el código): el cliente entra a la app con esos
+  // datos. Cada mes el dueño marca quién pagó su mes en el gym: al
+  // que pagó se le activa el acceso 30 días; al que no, se le cierra.
+  // El socio paga en el gym; el gym paga a Salvador ($1,990 al mes).
+  // El usuario normal sin gym no cambia: paga su membresía y usa la
+  // app normal, sin ver nada de gyms.
+
+  // Si la cuenta que entró es dueña de un gym, su gym; si no, no es
+  // dueña de ninguno (la pestaña "Panel del gym" solo sale con gym).
+  getMyGymOwnerStatus: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const gym = await core.loadGymByOwnerAccountId(account.id);
+    if (!gym) return { isGymOwner: false, gym: null };
+    return {
+      isGymOwner: true,
+      gym: {
+        id: gym.id,
+        name: gym.name,
+        code: gym.code,
+        status: gym.status,
+        paymentStatus: gym.paymentStatus,
+        activeUntil: gym.activeUntil
+          ? gym.activeUntil.toISOString()
+          : null,
+      },
+    };
+  },
+
+  // El creador asigna (o cambia) al dueño de un gym: crea su cuenta
+  // con el usuario y la contraseña que le pasa, o le cambia la
+  // contraseña si ese usuario ya es el dueño de este gym.
+  setGymOwner: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        gymId: z.number().int().positive(),
+        username: usernameField,
+        password: passwordField,
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const gym = await core.loadGymById(args.gymId);
+    if (!gym) throw new Error("Ese gimnasio no existe.");
+    const existing = await accountByUsername(args.username);
+    if (existing) {
+      if (existing.id === account.id) {
+        throw new Error("El dueño no puede ser tu propia cuenta de creador.");
+      }
+      const otherGym = await core.loadGymByOwnerAccountId(existing.id);
+      if (otherGym && otherGym.id !== gym.id) {
+        throw new Error(
+          `Ese usuario ya es dueño de ${otherGym.name}: usa otro usuario.`,
+        );
+      }
+      if (otherGym && otherGym.id === gym.id) {
+        // Ya es el dueño: solo se le cambia la contraseña.
+        const salt = core.randomHex(16);
+        await db
+          .update(schema.accounts)
+          .set({
+            passwordHash: core.hashPassword(salt, args.password),
+            passwordSalt: salt,
+          })
+          .where(eq(schema.accounts.id, existing.id));
+        return { gymId: gym.id, ownerUsername: existing.username };
+      }
+      throw new Error(
+        "Ese usuario ya existe: usa otro nombre de usuario para el dueño.",
+      );
+    }
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username: args.username,
+        passwordHash: core.hashPassword(salt, args.password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const owner = inserted[0];
+    if (!owner) throw new Error("No se pudo crear la cuenta del dueño.");
+    await ensureMembership(owner.id);
+    await db
+      .update(schema.gyms)
+      .set({ ownerAccountId: owner.id, updatedAt: new Date() })
+      .where(eq(schema.gyms.id, gym.id));
+    return { gymId: gym.id, ownerUsername: owner.username };
+  },
+
+  // Clientes del gym del dueño que entró (solo los suyos).
+  listMyGymMembers: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const gym = await requireGymOwner(account.id);
+    const rows = await db
+      .select()
+      .from(schema.gymMembers)
+      .where(eq(schema.gymMembers.gymId, gym.id))
+      .orderBy(desc(schema.gymMembers.createdAt));
+    const accounts = await db.select().from(schema.accounts);
+    const memberships = await db.select().from(schema.memberships);
+    const now = Date.now();
+    return {
+      gym: {
+        id: gym.id,
+        name: gym.name,
+        code: gym.code,
+        status: gym.status,
+        paymentStatus: gym.paymentStatus,
+        activeUntil: gym.activeUntil ? gym.activeUntil.toISOString() : null,
+      },
+      members: rows.map((r) => {
+        const a = accounts.find((x) => x.id === r.accountId);
+        const m = memberships.find((x) => x.accountId === r.accountId);
+        const ownUntil = m?.activeUntil?.getTime() ?? 0;
+        const gymUntil = core.gymMemberAccessUntilMs(gym, r);
+        const until = Math.max(ownUntil, gymUntil);
+        return {
+          accountId: r.accountId,
+          userCode: userCodeFor(r.accountId),
+          firstName: r.firstName,
+          lastName: r.lastName,
+          username: a?.username ?? "",
+          paid: r.paid === 1,
+          paidUntil: r.paidUntil ? r.paidUntil.toISOString() : null,
+          accessActive: until > now,
+          accessUntil: until > 0 ? new Date(until).toISOString() : null,
+          createdAt: r.createdAt.toISOString(),
+        };
+      }),
+    };
+  },
+
+  // El dueño agrega a un cliente a mano: escribe nombre y apellido y
+  // la página le genera su usuario y su contraseña (la contraseña es
+  // el código). El cliente entra a la app con esos datos. El acceso
+  // nace apagado: se prende cuando el dueño marca que pagó su mes.
+  addGymMember: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        firstName: z.string().trim().min(2).max(60),
+        lastName: z.string().trim().min(2).max(60),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const gym = await requireGymOwner(account.id);
+    let base = core.memberUsernameBase(args.firstName, args.lastName);
+    if (base.length < 3) base = "cliente";
+    let username = base;
+    for (let i = 2; i <= 50; i++) {
+      if (!(await accountByUsername(username))) break;
+      username = `${base}${i}`.slice(0, 30);
+      if (i === 50) {
+        throw new Error("No se pudo generar un usuario único: inténtalo de nuevo.");
+      }
+    }
+    const password = core.newMemberPassword();
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username,
+        passwordHash: core.hashPassword(salt, password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const member = inserted[0];
+    if (!member) throw new Error("No se pudo crear la cuenta del cliente.");
+    const m = await ensureMembership(member.id);
+    await db
+      .update(schema.memberships)
+      .set({ gymId: gym.id, updatedAt: new Date() })
+      .where(eq(schema.memberships.id, m.id));
+    await db.insert(schema.gymMembers).values({
+      gymId: gym.id,
+      accountId: member.id,
+      firstName: args.firstName,
+      lastName: args.lastName,
+      paid: 0,
+      paidUntil: null,
+    });
+    return {
+      accountId: member.id,
+      userCode: userCodeFor(member.id),
+      firstName: args.firstName,
+      lastName: args.lastName,
+      username,
+      password,
+    };
+  },
+
+  // El dueño marca cada mes quién pagó su mes en el gym: pagó = acceso
+  // 30 días desde hoy; no pagó = se le cierra el acceso (si quiere
+  // seguir, paga su membresía por su cuenta).
+  setGymMemberPaid: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        memberAccountId: z.number().int().positive(),
+        paid: z.boolean(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const gym = await requireGymOwner(account.id);
+    const row = await core.loadGymMember(gym.id, args.memberAccountId);
+    if (!row) {
+      throw new Error("Ese cliente no es de tu gimnasio.");
+    }
+    const now = new Date();
+    const paidUntil = args.paid
+      ? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+      : null;
+    await db
+      .update(schema.gymMembers)
+      .set({ paid: args.paid ? 1 : 0, paidUntil, updatedAt: now })
+      .where(eq(schema.gymMembers.id, row.id));
+    return {
+      ok: true,
+      accountId: row.accountId,
+      paid: args.paid,
+      paidUntil: paidUntil ? paidUntil.toISOString() : null,
+    };
+  },
+
+  // El dueño le genera una contraseña nueva a un cliente suyo (si se
+  // le olvidó): se le entrega una sola vez en la respuesta.
+  resetGymMemberPassword: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        memberAccountId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const gym = await requireGymOwner(account.id);
+    const row = await core.loadGymMember(gym.id, args.memberAccountId);
+    if (!row) {
+      throw new Error("Ese cliente no es de tu gimnasio.");
+    }
+    const memberAccount = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, row.accountId))
+      .limit(1);
+    if (!memberAccount[0]) {
+      throw new Error("La cuenta de ese cliente ya no existe.");
+    }
+    const password = core.newMemberPassword();
+    const salt = core.randomHex(16);
+    await db
+      .update(schema.accounts)
+      .set({
+        passwordHash: core.hashPassword(salt, password),
+        passwordSalt: salt,
+      })
+      .where(eq(schema.accounts.id, row.accountId));
+    return {
+      accountId: row.accountId,
+      username: memberAccount[0].username,
+      password,
+    };
   },
 
   /* ---------------- Nutriólogos (panel por nutriólogo) ---------------- */

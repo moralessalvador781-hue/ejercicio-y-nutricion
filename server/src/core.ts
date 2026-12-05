@@ -37,6 +37,7 @@ export type AccountRow = typeof schema.accounts.$inferSelect;
 export type MembershipRow = typeof schema.memberships.$inferSelect;
 export type AccessRow = typeof schema.accessCodes.$inferSelect;
 export type GymRow = typeof schema.gyms.$inferSelect;
+export type GymMemberRow = typeof schema.gymMembers.$inferSelect;
 export type NutritionistRow = typeof schema.nutritionists.$inferSelect;
 export type DoctorDietRow = typeof schema.doctorDiets.$inferSelect;
 
@@ -236,6 +237,99 @@ export function isGymActive(gym: GymRow | null): boolean {
     gym.activeUntil != null &&
     gym.activeUntil.getTime() > Date.now()
   );
+}
+
+// El gym del que una cuenta es dueña (migración 0012): el dueño entra
+// a su propio panel para agregar a sus clientes y marcar cada mes
+// quién pagó. Una cuenta es dueña de un solo gym.
+export async function loadGymByOwnerAccountId(
+  accountId: number,
+): Promise<GymRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.gyms)
+    .where(eq(schema.gyms.ownerAccountId, accountId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Cliente agregado a mano por el dueño de su gym (migración 0012).
+export async function loadGymMember(
+  gymId: number,
+  accountId: number,
+): Promise<GymMemberRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.gymMembers)
+    .where(
+      and(
+        eq(schema.gymMembers.gymId, gymId),
+        eq(schema.gymMembers.accountId, accountId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function loadGymMemberByAccountId(
+  accountId: number,
+): Promise<GymMemberRow | null> {
+  const rows = await db
+    .select()
+    .from(schema.gymMembers)
+    .where(eq(schema.gymMembers.accountId, accountId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Acceso por el gym de un cliente agregado a mano: vale hasta donde
+// cubran a la vez el pago del gym a Salvador y el pago marcado del
+// cliente en su gym (30 días desde que el dueño lo marcó). Devuelve
+// el tiempo en ms o 0 si no tiene acceso por el gym. El cliente que
+// además pagó su membresía por su cuenta sigue entrando por su propio
+// pago (eso lo combina quien llama con Math.max).
+export function gymMemberAccessUntilMs(
+  gym: GymRow | null,
+  member: GymMemberRow | null,
+): number {
+  if (gym == null || member == null) return 0;
+  if (!isGymActive(gym)) return 0;
+  if (member.paid !== 1) return 0;
+  if (member.paidUntil == null || member.paidUntil.getTime() <= Date.now())
+    return 0;
+  return Math.min(
+    (gym.activeUntil as Date).getTime(),
+    member.paidUntil.getTime(),
+  );
+}
+
+// Usuario del cliente que agrega el gym: nombre.apellido en
+// minúsculas, sin acentos, solo letras, números, punto y guion. El
+// servidor agrega un número si ya existe (maria.garcia2).
+export function memberUsernameBase(firstName: string, lastName: string): string {
+  const clean = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, ".")
+      .replace(/\.+/g, ".")
+      .replace(/^\.|\.$/g, "");
+  const base = `${clean(firstName)}.${clean(lastName)}`.replace(/^\.|\.$/g, "");
+  return base.slice(0, 27);
+}
+
+// Contraseña del cliente que agrega el gym: es el código con el que
+// entra a la app (8 caracteres sin ambigüedad, sin 0/O/1/I).
+const MEMBER_PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function newMemberPassword(): string {
+  const bytes = randomBytes(8);
+  let out = "";
+  for (const b of bytes) {
+    out += MEMBER_PASSWORD_ALPHABET[b % MEMBER_PASSWORD_ALPHABET.length];
+  }
+  return out;
 }
 
 /* ----------------------------- Nutriólogos ----------------------------- */
@@ -535,13 +629,23 @@ export async function ensureMembership(accountId: number): Promise<MembershipRow
 export async function membershipOutFor(accountId: number): Promise<MembershipOut> {
   const owner = await isOwnerAccount(accountId);
   const m = await loadMembership(accountId);
-  // Socio de gimnasio: su acceso depende del pago del gym. Si el gym
-  // está activo, su acceso llega hasta donde pagó el gym (o hasta su
-  // propio pago, el que sea más largo).
+  // Socio de gimnasio: su acceso depende del pago del gym y, si el
+  // dueño lo agregó a mano, de que el dueño haya marcado que pagó su
+  // mes en el gym (ver gymMemberAccessUntilMs). Si además pagó su
+  // membresía por su cuenta, entra por su propio pago, el que sea más
+  // largo. El socio viejo del código compartido (sin fila en
+  // gym_members) sigue con la regla anterior: acceso mientras el gym
+  // esté activo.
   const gym = m?.gymId != null ? await loadGymById(m.gymId) : null;
-  if (gym && isGymActive(gym)) {
+  if (gym) {
     const ownUntil = m?.activeUntil?.getTime() ?? 0;
-    const gymUntil = gym.activeUntil?.getTime() ?? 0;
+    let gymUntil = 0;
+    const member = await loadGymMemberByAccountId(accountId);
+    if (member) {
+      gymUntil = gymMemberAccessUntilMs(gym, member);
+    } else if (isGymActive(gym)) {
+      gymUntil = gym.activeUntil?.getTime() ?? 0;
+    }
     const effective =
       Math.max(ownUntil, gymUntil) > 0
         ? new Date(Math.max(ownUntil, gymUntil))
