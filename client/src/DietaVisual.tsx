@@ -3,9 +3,10 @@
 // del platillo y cantidades exactas, "Arma tu plato" con foto por
 // grupo y pie motivador. Solo presentación: los datos, las calorías,
 // la proteína y los filtros salen de buildDiet (diet.ts) sin cambios.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   DietMeal,
+  DietPlan,
   DishRecipe,
   FoodGroup,
   PlateBuilderOption,
@@ -14,6 +15,7 @@ import type {
   SavedPlate,
 } from "./diet";
 import {
+  conditionKeys,
   formatFechaCorta,
   monthlyAdjustmentChange,
   namePlate,
@@ -22,6 +24,7 @@ import {
   searchDishes,
   dishOriginBadge,
   sumPlate,
+  todayISO,
   type DietCycle,
 } from "./diet";
 import { CAFE_QUETZAL_LINE } from "./cafeQuetzal";
@@ -39,11 +42,18 @@ import {
   fmtChefClock,
   genericChefGuide,
   loadChefGuide,
+  loadChefSeenIds,
+  markChefDishSeen,
+  mealForHour,
+  recommendChefDish,
   saveChefGuide,
   setChefVoiceEnabled,
   speakChefGuide,
+  speakChefRecommendation,
   stopChefVoice,
+  type ChefCandidateDish,
   type ChefGuide,
+  type ChefRecommendation,
 } from "./chef";
 import {
   DIET_COVER,
@@ -699,6 +709,7 @@ export function DishBreakdown({
   meals,
   savedPlates,
   doctorActive,
+  doctorDiet = null,
   onSave,
   onRemove,
   token = "",
@@ -707,17 +718,25 @@ export function DishBreakdown({
   meals: { name: string; calories: number; proteinG: number }[];
   savedPlates: SavedPlate[];
   doctorActive: boolean;
+  // La dieta que le hizo su nutriólogo, si la tiene: la recomendación
+  // del chef solo ofrece platillos cuya proteína dejó el doctor.
+  doctorDiet?: DietPlan | null;
   onSave: (mealName: string, plate: SavedPlate) => Promise<void>;
   onRemove: (mealName: string) => Promise<void>;
   token?: string;
 }) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mealName, setMealName] = useState(() =>
-    meals.some((m) => m.name === "Comida")
-      ? "Comida"
-      : (meals[0]?.name ?? ""),
-  );
+  // La comida que toca según la hora: en la mañana el desayuno, al
+  // mediodía la comida y en la noche la cena.
+  const [mealName, setMealName] = useState(() => {
+    const now = mealForHour(new Date().getHours());
+    return meals.some((m) => m.name === now)
+      ? now
+      : meals.some((m) => m.name === "Comida")
+        ? "Comida"
+        : (meals[0]?.name ?? "");
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -727,8 +746,14 @@ export function DishBreakdown({
   const [chefGuide, setChefGuide] = useState<ChefGuide | null>(null);
   const [chefBasic, setChefBasic] = useState(false);
   // Voz del chef: lee los pasos en voz alta; la persona la apaga y
-  // sigue leyendo los pasos en texto.
+  // sigue leyendo los pasos en texto. Este mismo interruptor apaga
+  // también la voz de la recomendación del chef.
   const [chefVoiceOn, setChefVoiceOn] = useState(chefVoiceEnabled());
+  // Platillos que la persona ya vio en esta sección: la recomendación
+  // les baja puntos para variar y no repetir siempre el mismo.
+  const [chefSeenIds, setChefSeenIds] = useState<string[]>(() =>
+    loadChefSeenIds(),
+  );
   // Temporizador del chef: cuenta preparación + cocción, como el de
   // ejercicios (iniciar, pausar, reiniciar). Al terminar avisa dentro
   // de la app y, si la persona tiene los avisos prendidos, el
@@ -757,6 +782,80 @@ export function DishBreakdown({
   // Sin texto muestra unas sugerencias; al escribir, los que coinciden.
   const shown = query.trim() ? results : results.slice(0, 8);
 
+  // Recomendación del chef: un platillo para la comida que toca,
+  // según la meta, la hora, los filtros médicos y lo ya visto. Los
+  // candidatos ya vienen filtrados por alergias y condiciones
+  // (searchDishes) y ajustados a la meta de esta comida (scaleDish).
+  const chefCandidates = useMemo<ChefCandidateDish[]>(() => {
+    if (!target) return [];
+    const out: ChefCandidateDish[] = [];
+    for (const d of results) {
+      const s = scaleDish(d, target.calories, target.proteinG, profile);
+      if (s.noProtein || s.items.length === 0) continue;
+      out.push({
+        id: d.id,
+        name: d.name,
+        blurb: d.blurb,
+        proteinLabel:
+          s.items.find((it) => it.group === "Proteínas")?.label ??
+          s.items[0].label,
+        labels: s.items.map((it) => it.label),
+        calories: s.totals.calories,
+        proteinG: s.totals.proteinG,
+        removed: s.removed,
+        hasVegetables: s.items.some((it) => it.group === "Verduras"),
+      });
+    }
+    return out;
+    // searchDishes devuelve una lista nueva en cada render: se
+    // recalcula solo cuando cambia lo que la arma (la búsqueda, la
+    // comida o el perfil).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, profile, countryCode, target]);
+
+  // Lo que el doctor dejó para esta comida (sus opciones juntas):
+  // solo eso puede recomendar el chef con la dieta del doctor activa.
+  const doctorMealText = useMemo(() => {
+    if (!doctorActive || !doctorDiet) return null;
+    const meal = doctorDiet.meals.find((m) => m.name === mealName);
+    const options = meal
+      ? meal.options
+      : doctorDiet.meals.flatMap((m) => m.options);
+    return options.join(" ");
+  }, [doctorActive, doctorDiet, mealName]);
+
+  const chefRecommendation = useMemo<ChefRecommendation | null>(() => {
+    if (!target || chefCandidates.length === 0) return null;
+    return recommendChefDish(chefCandidates, {
+      goal: profile.goal,
+      mealName,
+      hour: new Date().getHours(),
+      dateISO: todayISO(),
+      targetCalories: target.calories,
+      targetProteinG: target.proteinG,
+      conditionKeys: conditionKeys(profile),
+      seenIds: chefSeenIds,
+      doctorMealText,
+    });
+  }, [
+    chefCandidates,
+    profile,
+    mealName,
+    target,
+    chefSeenIds,
+    doctorMealText,
+  ]);
+
+  const markSeen = (dishId: string) => {
+    setChefSeenIds(markChefDishSeen(dishId));
+  };
+
+  // Escucha la recomendación del chef con la voz del teléfono.
+  const listenChefRecommendation = () => {
+    if (!chefRecommendation || !chefVoiceOn) return;
+    speakChefRecommendation(chefRecommendation.text);
+  };
+
   const totals = scaled ? scaled.totals : { calories: 0, proteinG: 0 };
   // ¿Cómo va el platillo contra la meta de esta comida? Lenguaje sencillo.
   const compareText =
@@ -775,6 +874,7 @@ export function DishBreakdown({
 
   const pick = (dish: DishRecipe) => {
     setSelectedId(dish.id);
+    markSeen(dish.id);
     setError(null);
     setNotice(null);
     setChefOpen(false);
@@ -998,6 +1098,65 @@ export function DishBreakdown({
 
   return (
     <div className="space-y-4">
+      {/* Recomendación del chef: al entrar, el chef dice qué platillo
+          le conviene para la comida que toca, según su meta, la hora
+          y sus filtros médicos. Solo vive en esta sección. */}
+      {chefRecommendation ? (
+        <section
+          aria-label="Recomendación del chef"
+          className="rounded-xl bg-[var(--surface)] p-4 shadow-sm"
+        >
+          <p className="text-xs font-semibold tracking-wide text-[var(--accent-ink)] uppercase">
+            Recomendación del chef
+          </p>
+          <p className="mt-1">{chefRecommendation.text}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={listenChefRecommendation}
+              disabled={!chefVoiceOn || !chefVoiceSupported()}
+              className="font-display rounded-lg bg-[var(--accent)] px-4 py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-50"
+            >
+              Escuchar recomendación
+            </button>
+            <button
+              type="button"
+              onClick={toggleChefVoice}
+              className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-sm font-semibold"
+            >
+              {chefVoiceOn
+                ? "Voz del chef: prendida"
+                : "Voz del chef: apagada"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const dish = results.find(
+                  (d) => d.id === chefRecommendation.dish.id,
+                );
+                if (dish) pick(dish);
+              }}
+              className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-sm font-semibold"
+            >
+              Ver este platillo
+            </button>
+          </div>
+          {chefVoiceOn && !chefVoiceSupported() ? (
+            <p className="mt-2 text-xs text-[var(--dim)]">
+              Este navegador no tiene voz en español: la recomendación
+              se sigue leyendo en texto.
+            </p>
+          ) : null}
+          {doctorActive && !chefRecommendation.doctorRespected ? (
+            <p className="mt-2 text-xs text-[var(--dim)]">
+              Tu nutriólogo te hizo una dieta y ningún platillo
+              coincidió con lo que te dejó para esta comida: te
+              muestro uno que sí puedes comer por tus alergias y tu
+              condición.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       <div>
         <label htmlFor="quiero-comer" className="font-semibold">
           ¿Qué se te antoja comer?

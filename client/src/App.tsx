@@ -10306,6 +10306,7 @@ function DietaView({
             }))}
             savedPlates={customPlates}
             doctorActive={hasDoctorDiet}
+            doctorDiet={doctorDiet}
             onSave={handleSavePlate}
             onRemove={handleRemovePlate}
             token={token}

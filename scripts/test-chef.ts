@@ -8,20 +8,31 @@
 import { computeMetrics as clientMetrics } from "../client/src/offline.ts";
 import {
   chefCacheKey,
+  chefCandidateScore,
   chefReadyText,
+  chefRecommendationText,
   chefSpeechText,
   chefTotalSeconds,
   chefVoiceEnabled,
   detectCookMethod,
+  doctorDishAllowed,
   fmtChefClock,
   genericChefGuide,
   loadChefGuide,
+  loadChefSeenIds,
+  markChefDishSeen,
+  mealForHour,
   pickSpanishVoice,
+  recommendChefDish,
   saveChefGuide,
+  speakChefRecommendation,
+  type ChefCandidateDish,
   type ChefGuideItem,
+  type ChefRecommendationContext,
 } from "../client/src/chef.ts";
 import {
   buildDiet,
+  conditionKeys,
   scaleDish,
   searchDishes,
   type DishRecipe,
@@ -320,6 +331,229 @@ check(
   "sin navegador, la voz queda prendida por defecto",
   chefVoiceEnabled() === true,
 );
+
+/* ------------------------- Recomendación del chef ------------------------- */
+
+// Candidatos como los arma la vista "Quiero comer…": ya filtrados por
+// alergias y condiciones (searchDishes) y ajustados a la meta de la
+// comida (scaleDish).
+function candidatesFor(
+  prof: LocalProfile,
+  mealName: string,
+): ChefCandidateDish[] {
+  const diet = buildDiet(prof, clientMetrics(prof));
+  const m =
+    diet.meals.find((x) => x.name === mealName) ?? diet.meals[0];
+  const out: ChefCandidateDish[] = [];
+  for (const d of searchDishes("", prof)) {
+    const s = scaleDish(d, m.calories, m.proteinG, prof);
+    if (s.noProtein || s.items.length === 0) continue;
+    out.push({
+      id: d.id,
+      name: d.name,
+      blurb: d.blurb,
+      proteinLabel:
+        s.items.find((it) => it.group === "Proteínas")?.label ??
+        s.items[0].label,
+      labels: s.items.map((it) => it.label),
+      calories: s.totals.calories,
+      proteinG: s.totals.proteinG,
+      removed: s.removed,
+      hasVegetables: s.items.some((it) => it.group === "Verduras"),
+    });
+  }
+  return out;
+}
+
+function recCtx(
+  prof: LocalProfile,
+  mealName: string,
+  over: Partial<ChefRecommendationContext> = {},
+): ChefRecommendationContext {
+  const diet = buildDiet(prof, clientMetrics(prof));
+  const m =
+    diet.meals.find((x) => x.name === mealName) ?? diet.meals[0];
+  return {
+    goal: prof.goal,
+    mealName,
+    hour: 13,
+    dateISO: "2026-12-05",
+    targetCalories: m.calories,
+    targetProteinG: m.proteinG,
+    conditionKeys: conditionKeys(prof),
+    seenIds: [],
+    doctorMealText: null,
+    ...over,
+  };
+}
+
+check(
+  "la comida que toca sale de la hora: mañana desayuno, mediodía comida, noche cena",
+  mealForHour(8) === "Desayuno" &&
+    mealForHour(10) === "Colación de media mañana" &&
+    mealForHour(13) === "Comida" &&
+    mealForHour(17) === "Colación de la tarde" &&
+    mealForHour(20) === "Cena",
+  `${mealForHour(8)} / ${mealForHour(13)} / ${mealForHour(20)}`,
+);
+
+const pBajar = profile({ goal: "bajar_grasa" });
+const recBajar = recommendChefDish(
+  candidatesFor(pBajar, "Comida"),
+  recCtx(pBajar, "Comida"),
+);
+const recMusculo = recommendChefDish(
+  candidatesFor(p, "Comida"),
+  recCtx(p, "Comida"),
+);
+check(
+  "la recomendación para bajar de peso habla de bajar de peso y nombra su platillo",
+  !!recBajar &&
+    /bajar de peso/.test(recBajar.text) &&
+    recBajar.text.includes(recBajar.dish.name),
+  recBajar?.text,
+);
+check(
+  "la recomendación para ganar músculo habla de músculo y es distinta a la de bajar de peso",
+  !!recMusculo &&
+    /músculos/.test(recMusculo.text) &&
+    recMusculo.text !== recBajar?.text,
+  recMusculo?.text,
+);
+const recDesayuno = recommendChefDish(
+  candidatesFor(p, "Desayuno"),
+  recCtx(p, "Desayuno", { hour: 8 }),
+);
+const recCena = recommendChefDish(
+  candidatesFor(p, "Cena"),
+  recCtx(p, "Cena", { hour: 20 }),
+);
+check(
+  "la recomendación cambia con la comida del día: desayuno y cena dicen distinto",
+  !!recDesayuno &&
+    !!recCena &&
+    /desayuno/.test(recDesayuno.text) &&
+    /cena/.test(recCena.text) &&
+    recDesayuno.text !== recCena.text,
+  `${recDesayuno?.text} / ${recCena?.text}`,
+);
+check(
+  "la recomendación son dos frases sencillas, sin curas ni diagnósticos",
+  !!recBajar &&
+    recBajar.text.split(".").filter((s) => s.trim()).length === 2 &&
+    !/cura|diagnóstico/i.test(recBajar.text),
+  recBajar?.text,
+);
+check(
+  "la misma persona, el mismo día y la misma comida dan la misma recomendación",
+  recommendChefDish(candidatesFor(pBajar, "Comida"), recCtx(pBajar, "Comida"))
+    ?.dish.id === recBajar?.dish.id,
+);
+
+// Con lactosa, el platillo recomendado no lleva queso en sus
+// ingredientes (ya se quitó en el desglose).
+const recLactosa = recommendChefDish(
+  candidatesFor(pLactosa, "Comida"),
+  recCtx(pLactosa, "Comida"),
+);
+check(
+  "con lactosa, el platillo recomendado no lleva queso",
+  !!recLactosa &&
+    !recLactosa.dish.labels.some((l) => /queso/i.test(l)),
+  recLactosa?.dish.labels.join(", "),
+);
+
+// Dieta del doctor: solo se recomienda la proteína que el doctor dejó
+// para esa comida (pollo o tilapia); el alambre de res queda fuera.
+const doctorText =
+  "Pollo a la plancha con arroz y verduras. Tilapia a la plancha con ensalada.";
+const candsComida = candidatesFor(p, "Comida");
+const alambreCand = candsComida.find((c) => c.id === "alambre")!;
+const polloCand = candsComida.find((c) => c.id === "tacos-pollo")!;
+check(
+  "con dieta del doctor, el alambre de res no está permitido y el pollo sí",
+  !doctorDishAllowed(alambreCand, doctorText) &&
+    doctorDishAllowed(polloCand, doctorText),
+  `${alambreCand.proteinLabel} / ${polloCand.proteinLabel}`,
+);
+const recDoctor = recommendChefDish(
+  candsComida,
+  recCtx(p, "Comida", { doctorMealText: doctorText }),
+);
+check(
+  "con dieta del doctor, se recomienda pollo o pescado, nunca res, y se dice que el doctor lo dejó",
+  !!recDoctor &&
+    recDoctor.doctorRespected &&
+    recDoctor.dish.id !== "alambre" &&
+    /pollo|pescado|tilapia/i.test(recDoctor.dish.proteinLabel) &&
+    /nutriólogo/.test(recDoctor.text),
+  recDoctor?.text,
+);
+const twinA: ChefCandidateDish = {
+  id: "plato-a",
+  name: "Plato A",
+  blurb: "",
+  proteinLabel: "Pollo a la plancha",
+  labels: ["Pollo a la plancha", "Arroz cocido"],
+  calories: 500,
+  proteinG: 40,
+  removed: [],
+  hasVegetables: false,
+};
+const twinB: ChefCandidateDish = { ...twinA, id: "plato-b", name: "Plato B" };
+const twinCtx = recCtx(p, "Comida");
+const firstPick = recommendChefDish([twinA, twinB], twinCtx);
+const secondPick = recommendChefDish([twinA, twinB], {
+  ...twinCtx,
+  seenIds: firstPick ? [firstPick.dish.id] : [],
+});
+check(
+  "un platillo ya visto pierde y la recomendación cambia al otro",
+  !!firstPick &&
+    !!secondPick &&
+    firstPick.dish.id !== secondPick.dish.id,
+  `${firstPick?.dish.id} -> ${secondPick?.dish.id}`,
+);
+check(
+  "ver un platillo baja sus puntos",
+  chefCandidateScore(twinA, twinCtx) >
+    chefCandidateScore(twinA, { ...twinCtx, seenIds: ["plato-a"] }),
+);
+// Si ningún platillo coincide con lo del doctor (aquí los dos llevan
+// pollo y el doctor solo dejó tofu), igual se recomienda uno seguro y
+// se avisa con doctorRespected false.
+const recDoctorSinCoincidencia = recommendChefDish(
+  [twinA, twinB],
+  recCtx(p, "Comida", { doctorMealText: "Tofu con verduras y arroz." }),
+);
+check(
+  "si ningún platillo coincide con lo del doctor, igual se recomienda uno seguro y se avisa",
+  !!recDoctorSinCoincidencia &&
+    recDoctorSinCoincidencia.doctorRespected === false,
+  recDoctorSinCoincidencia?.text,
+);
+check(
+  "el texto de la recomendación se arma con el platillo y su razón",
+  !!recBajar &&
+    chefRecommendationText(recBajar.dish, recCtx(pBajar, "Comida"), false) ===
+      recBajar.text,
+);
+
+// Vistos en el teléfono: se guardan y se vuelven a leer.
+markChefDishSeen("alambre");
+check(
+  "el platillo marcado como visto queda guardado",
+  loadChefSeenIds().includes("alambre"),
+  loadChefSeenIds().join(", "),
+);
+check(
+  "sin navegador, escuchar la recomendación devuelve false",
+  speakChefRecommendation("Hola, te recomiendo el caldo de pollo.") === false,
+);
+
+console.log("\nEjemplos de recomendación:");
+console.log(`  Bajar de peso, comida: ${recBajar?.text}`);
+console.log(`  Ganar músculo, desayuno: ${recDesayuno?.text}`);
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 if (fail > 0) process.exit(1);

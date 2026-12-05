@@ -416,3 +416,412 @@ export function stopChefVoice(): void {
   }
 }
 
+// Lee cualquier texto del chef en voz alta con la voz en español del
+// sistema (es-MX preferida). Devuelve false si no hay voz o la
+// persona la apagó. Antes de hablar, corta cualquier lectura anterior.
+export function speakChefText(text: string): boolean {
+  if (!chefVoiceEnabled() || !chefVoiceSupported() || !text.trim())
+    return false;
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "es-MX";
+    utter.rate = 0.95;
+    const voices = synth.getVoices();
+    const voice = pickSpanishVoice(
+      voices.map((v) => ({ lang: v.lang, name: v.name })),
+    );
+    if (voice) {
+      const real = voices.find(
+        (v) => v.lang === voice.lang && v.name === voice.name,
+      );
+      if (real) utter.voice = real;
+    }
+    synth.speak(utter);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ------------------------- Recomendación del chef -------------------------
+//
+// Al entrar a "Quiero comer…", el chef recomienda UN platillo para la
+// comida que toca, según la meta, la hora, los filtros médicos y lo
+// que la persona ya vio. Solo vive dentro de esa sección: ni el
+// inicio ni "Hoy" ni otras vistas hablan ni recomiendan.
+//
+// - Los candidatos ya vienen filtrados por alergias, gustos y
+//   condiciones (searchDishes + scaleDish): la recomendación nunca
+//   ofrece un platillo con algo que la persona no puede comer.
+// - Con dieta del doctor activa, solo se recomiendan platillos cuya
+//   proteína principal aparece en lo que el doctor dejó para esa
+//   comida: lo que el doctor no dejó, no se recomienda. Si ningún
+//   platillo coincide con lo del doctor, se avisa (doctorRespected
+//   false) y se recomienda uno que sí pasa los filtros médicos.
+// - La recomendación cambia con el día (la fecha entra en el desempate),
+//   con la hora (la comida que toca), con la meta y con lo ya visto:
+//   un platillo ya visto pierde puntos y otro toma su lugar.
+// - El texto son dos frases sencillas, como para un niño de 12 años,
+//   sin diagnósticos ni promesas de curas.
+
+export type ChefGoal =
+  | "bajar_grasa"
+  | "subir_peso"
+  | "ganar_musculo"
+  | "mantenerse"
+  | "diabetes"
+  | "gastrointestinal";
+
+// Un platillo ya ajustado a la persona (el desglose de scaleDish): sus
+// calorías y proteína reales para esa comida, lo que se le quitó por
+// sus filtros médicos y si lleva verduras.
+export interface ChefCandidateDish {
+  id: string;
+  name: string;
+  blurb: string;
+  // Etiqueta de la proteína principal ("Pechuga de pollo a la plancha").
+  proteinLabel: string;
+  // Etiquetas de los ingredientes que sí lleva (ya sin los bloqueados).
+  labels: string[];
+  calories: number;
+  proteinG: number;
+  removed: string[];
+  hasVegetables: boolean;
+}
+
+export interface ChefRecommendationContext {
+  goal: ChefGoal;
+  // Comida que se está armando ("Desayuno", "Comida", "Cena"...).
+  mealName: string;
+  // Hora local (0–23): de ahí sale la frase ("para empezar el día").
+  hour: number;
+  // Fecha local YYYY-MM-DD: el desempate cambia cada día.
+  dateISO: string;
+  targetCalories: number;
+  targetProteinG: number;
+  // Claves de condición normalizadas (conditionKeys de diet.ts):
+  // "diabetes", "gastritis", "colesterol"...
+  conditionKeys: string[];
+  // Platillos que la persona ya vio en esta sección.
+  seenIds: string[];
+  // Texto de lo que el doctor dejó para esta comida (sus opciones
+  // juntas). null o vacío = no hay dieta del doctor activa.
+  doctorMealText?: string | null;
+}
+
+export interface ChefRecommendation {
+  dish: ChefCandidateDish;
+  // Dos frases sencillas: qué platillo y por qué le conviene.
+  text: string;
+  // False cuando ningún platillo coincidió con lo del doctor y se
+  // recomendó uno que solo pasa los filtros médicos.
+  doctorRespected: boolean;
+}
+
+// La comida que toca según la hora: así al entrar en la mañana sale
+// el desayuno, al mediodía la comida y en la noche la cena.
+export function mealForHour(hour: number): string {
+  if (hour >= 5 && hour < 10) return "Desayuno";
+  if (hour >= 10 && hour < 12) return "Colación de media mañana";
+  if (hour >= 12 && hour < 16) return "Comida";
+  if (hour >= 16 && hour < 19) return "Colación de la tarde";
+  return "Cena";
+}
+
+// Palabras que delatan cada proteína en el texto del doctor.
+function proteinKeywords(proteinLabel: string): string[] {
+  const t = norm(proteinLabel);
+  if (t.includes("pollo") || t.includes("pechuga") || t.includes("pavo"))
+    return ["pollo", "pechuga", "pavo"];
+  if (t.includes("res") || t.includes("carne"))
+    return ["res", "carne"];
+  if (t.includes("tilapia")) return ["tilapia", "pescado"];
+  if (t.includes("atun")) return ["atun"];
+  if (t.includes("salmon")) return ["salmon", "pescado"];
+  if (t.includes("camaron") || t.includes("marisco"))
+    return ["camaron", "marisco"];
+  if (t.includes("pescado")) return ["pescado"];
+  if (t.includes("huevo") || t.includes("clara"))
+    return ["huevo", "clara"];
+  if (t.includes("jamon")) return ["jamon"];
+  if (t.includes("cerdo") || t.includes("tocino") || t.includes("puerco"))
+    return ["cerdo", "tocino", "puerco"];
+  if (t.includes("cordero")) return ["cordero"];
+  if (t.includes("pato")) return ["pato"];
+  if (t.includes("conejo")) return ["conejo"];
+  if (t.includes("chorizo") || t.includes("longaniza"))
+    return ["chorizo", "longaniza"];
+  if (t.includes("salchicha") || t.includes("salami") || t.includes("pepperoni"))
+    return ["salchicha", "salami", "pepperoni"];
+  if (t.includes("surimi")) return ["surimi", "pescado"];
+  if (t.includes("frijol")) return ["frijol"];
+  if (t.includes("lenteja")) return ["lenteja"];
+  if (t.includes("garbanzo")) return ["garbanzo"];
+  if (t.includes("queso")) return ["queso"];
+  if (t.includes("yogur") || t.includes("yogurt")) return ["yogur", "yogurt"];
+  if (t.includes("leche")) return ["leche"];
+  if (t.includes("tofu") || t.includes("soya") || t.includes("soja"))
+    return ["tofu", "soya", "soja"];
+  return [];
+}
+
+const DOCTOR_PROTEIN_WORDS = [
+  "pollo", "pechuga", "pavo", "res", "carne", "tilapia", "pescado",
+  "atun", "salmon", "camaron", "marisco", "huevo", "clara", "jamon",
+  "cerdo", "tocino", "puerco", "cordero", "pato", "conejo", "chorizo",
+  "longaniza", "salchicha", "salami", "pepperoni", "surimi", "frijol",
+  "lenteja", "garbanzo", "queso", "yogur", "yogurt", "leche", "tofu",
+  "soya", "soja",
+];
+
+// ¿El doctor dejó esta proteína para esta comida? Si el texto del
+// doctor no menciona ninguna proteína conocida, no se puede saber qué
+// quitó y no se excluye nada (los filtros médicos ya pasaron). Si sí
+// menciona proteínas y la del platillo no es una de ellas (o no se
+// reconoce), el platillo queda fuera.
+export function doctorDishAllowed(
+  dish: ChefCandidateDish,
+  doctorMealText: string | null | undefined,
+): boolean {
+  if (!doctorMealText || !doctorMealText.trim()) return true;
+  const text = norm(doctorMealText);
+  if (!DOCTOR_PROTEIN_WORDS.some((w) => text.includes(w))) return true;
+  const keywords = proteinKeywords(dish.proteinLabel);
+  if (keywords.length === 0) return false;
+  return keywords.some((k) => text.includes(k));
+}
+
+// Puntos del platillo para esta persona y este momento: qué tan cerca
+// queda de la meta de la comida, qué tan bien va con su objetivo, si
+// ya lo vio y un desempate que cambia cada día.
+export function chefCandidateScore(
+  dish: ChefCandidateDish,
+  ctx: ChefRecommendationContext,
+): number {
+  const kcalRatio =
+    ctx.targetCalories > 0 ? dish.calories / ctx.targetCalories : 1;
+  const proteinRatio =
+    ctx.targetProteinG > 0 ? dish.proteinG / ctx.targetProteinG : 1;
+  // Cerca de la meta de la comida: hasta 30 por calorías y 25 por proteína.
+  let score =
+    Math.max(0, 30 - Math.abs(kcalRatio - 1) * 60) +
+    25 * Math.min(1, Math.max(0, proteinRatio));
+  const method = detectCookMethod(dish.name, dish.labels);
+  const keys = ctx.conditionKeys;
+  if (ctx.goal === "bajar_grasa") {
+    if (kcalRatio > 1.15) score -= 10;
+    if (dish.hasVegetables) score += 5;
+  }
+  if (ctx.goal === "ganar_musculo" || ctx.goal === "subir_peso") {
+    if (proteinRatio >= 1) score += 8;
+    if (ctx.goal === "subir_peso" && kcalRatio >= 1) score += 5;
+  }
+  if (method === "frito") score -= 5;
+  // Comida pesada o procesada (tocino, crema, mayonesa, hamburguesa,
+  // frito...): no es lo primero que el chef recomienda, aunque cuadre
+  // en calorías. "Crema de cacahuate" no cuenta: es grasa buena.
+  const hay = norm(`${dish.name} ${dish.labels.join(" ")}`).replace(
+    /crema de cacahuate/g,
+    "cacahuate",
+  );
+  const HEAVY_WORDS = [
+    "tocino", "salchicha", "chorizo", "longaniza", "crema", "mayonesa",
+    "mantequilla", "hamburguesa", "pizza", "frito", "frita",
+    "empanizado", "empanizada", "capeado", "capeada", "miel", "azucar",
+    "refresco",
+  ];
+  if (HEAVY_WORDS.some((w) => hay.includes(w))) score -= 12;
+  // La comida que toca: en el desayuno van huevos, avena, yogur,
+  // fruta y pan; en la cena, lo ligero (caldo, ensalada, pescado).
+  const meal = ctx.mealName;
+  if (meal === "Desayuno") {
+    const BREAKFAST_WORDS = [
+      "huevo", "omelette", "avena", "yogur", "yogurt", "fruta", "pan",
+      "leche", "queso", "tortilla", "frijol", "jamon", "clara",
+      "chilaquiles", "hotcake", "platano", "manzana", "fresa", "nopal",
+      "aguacate",
+    ];
+    if (BREAKFAST_WORDS.some((w) => hay.includes(w))) score += 5;
+    else score -= 10;
+  } else if (meal === "Cena") {
+    const LIGHT_WORDS = [
+      "ensalada", "caldo", "sopa", "pescado", "atun", "tilapia",
+      "verduras", "clara", "yogur", "salmon",
+    ];
+    if (LIGHT_WORDS.some((w) => hay.includes(w))) score += 5;
+  } else if (meal.startsWith("Colación")) {
+    const SNACK_WORDS = [
+      "yogur", "yogurt", "fruta", "atun", "huevo", "nuez", "almendra",
+      "manzana", "fresa",
+    ];
+    if (SNACK_WORDS.some((w) => hay.includes(w))) score += 5;
+  }
+  if (
+    keys.includes("gastritis") ||
+    keys.includes("gastrointestinal")
+  ) {
+    if (method === "frito") score -= 15;
+    else if (method === "hervido" || method === "crudo") score += 5;
+  }
+  // Ya visto: pierde puntos para que otro platillo tome su lugar.
+  if (ctx.seenIds.includes(dish.id)) score -= 15;
+  // Desempate que cambia cada día: entre platillos casi iguales, hoy
+  // gana uno y mañana otro.
+  const jitter =
+    parseInt(hashKey(`${dish.id}|${ctx.dateISO}|${ctx.mealName}`), 36) % 6;
+  return score + jitter;
+}
+
+// ¿El platillo lleva azúcar, miel, refresco o jugo? Con diabetes solo
+// se dice que no lleva azúcar cuando de verdad no lleva nada de eso.
+function dishHasSugar(dish: ChefCandidateDish): boolean {
+  const hay = norm(dish.labels.join(" "));
+  return (
+    hay.includes("azucar") ||
+    hay.includes("miel") ||
+    hay.includes("refresco") ||
+    hay.includes("jugo")
+  );
+}
+
+function capFirst(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+// Dos frases sencillas: qué platillo y por qué le conviene a esta
+// persona, en este momento. La razón sale de su meta o de su
+// condición (solo lo que se puede comprobar del platillo), y si el
+// doctor le dejó el platillo, se dice.
+export function chefRecommendationText(
+  dish: ChefCandidateDish,
+  ctx: ChefRecommendationContext,
+  doctorRespected: boolean,
+): string {
+  const meal = ctx.mealName.toLowerCase();
+  const timePhrase =
+    ctx.hour < 11
+      ? "para empezar el día"
+      : ctx.hour >= 18
+        ? "para cerrar el día"
+        : "de hoy";
+  const first = `Para tu ${meal} ${timePhrase}, te recomiendo ${dish.name}.`;
+  const method = detectCookMethod(dish.name, dish.labels);
+  const keys = ctx.conditionKeys;
+  let reason: string;
+  if (
+    (keys.includes("diabetes") || ctx.goal === "diabetes") &&
+    !dishHasSugar(dish)
+  ) {
+    reason = "no lleva azúcar y te ayuda a cuidar tu azúcar en la sangre";
+  } else if (
+    (keys.includes("gastritis") || keys.includes("gastrointestinal")) &&
+    method !== "frito"
+  ) {
+    reason = "es suave para tu estómago y fácil de digerir";
+  } else if (ctx.goal === "bajar_grasa") {
+    reason =
+      "te llena y tiene mucha proteína para bajar de peso poco a poco";
+  } else if (ctx.goal === "ganar_musculo") {
+    reason =
+      "tiene mucha proteína y te ayuda a que tus músculos crezcan fuertes";
+  } else if (ctx.goal === "subir_peso") {
+    reason =
+      "tiene buenas calorías y proteína para subir de peso poco a poco";
+  } else if (ctx.goal === "mantenerse") {
+    reason =
+      "tiene las calorías y la proteína justas para mantenerte como estás";
+  } else {
+    reason = "tiene las calorías y la proteína justas para esta comida";
+  }
+  if (doctorRespected && ctx.doctorMealText && ctx.doctorMealText.trim()) {
+    reason = `tu nutriólogo te lo dejó en tu dieta y ${reason}`;
+  }
+  if (dish.removed.length > 0) {
+    reason += `, y ya viene sin ${dish.removed[0]}, que no puedes comer`;
+  }
+  return `${first} ${capFirst(reason)}.`;
+}
+
+// Elige el mejor platillo para recomendar. Sin candidatos no hay
+// recomendación. Con dieta del doctor, primero solo los que el doctor
+// dejó; si ninguno coincide, se avisa con doctorRespected false.
+export function recommendChefDish(
+  candidates: ChefCandidateDish[],
+  ctx: ChefRecommendationContext,
+): ChefRecommendation | null {
+  const usable = candidates.filter(
+    (d) => d.calories > 0 && d.proteinG >= 0 && d.labels.length > 0,
+  );
+  if (usable.length === 0) return null;
+  const hasDoctor = !!ctx.doctorMealText && !!ctx.doctorMealText.trim();
+  const allowed = hasDoctor
+    ? usable.filter((d) => doctorDishAllowed(d, ctx.doctorMealText))
+    : usable;
+  const pool = allowed.length > 0 ? allowed : usable;
+  let best = pool[0];
+  let bestScore = chefCandidateScore(best, ctx);
+  for (const d of pool.slice(1)) {
+    const s = chefCandidateScore(d, ctx);
+    if (s > bestScore) {
+      best = d;
+      bestScore = s;
+    }
+  }
+  const doctorRespected = !hasDoctor || allowed.length > 0;
+  return {
+    dish: best,
+    text: chefRecommendationText(best, ctx, doctorRespected),
+    doctorRespected,
+  };
+}
+
+// Lee la recomendación del chef en voz alta con la voz del teléfono.
+// Devuelve false si no hay voz o la persona la apagó.
+export function speakChefRecommendation(text: string): boolean {
+  return speakChefText(text);
+}
+
+// ------------------------- Platillos ya vistos -------------------------
+
+// Los platillos que la persona ya vio en "Quiero comer…": la
+// recomendación les baja puntos para variar. Se guarda en el teléfono,
+// solo los últimos 30.
+const CHEF_SEEN_KEY = "eyn:chef:vistos";
+const CHEF_SEEN_MAX = 30;
+let memSeen: string[] = [];
+
+export function loadChefSeenIds(): string[] {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = window.localStorage.getItem(CHEF_SEEN_KEY);
+      if (!raw) return [...memSeen];
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [...memSeen];
+      return parsed.filter((x): x is string => typeof x === "string");
+    }
+  } catch {
+    // Sin localStorage: se sigue con lo de memoria.
+  }
+  return [...memSeen];
+}
+
+// Marca un platillo como visto y devuelve la lista actualizada.
+export function markChefDishSeen(dishId: string): string[] {
+  const next = [
+    dishId,
+    ...loadChefSeenIds().filter((id) => id !== dishId),
+  ].slice(0, CHEF_SEEN_MAX);
+  memSeen = next;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(CHEF_SEEN_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Sin localStorage: queda solo en memoria.
+  }
+  return [...next];
+}
+
+
