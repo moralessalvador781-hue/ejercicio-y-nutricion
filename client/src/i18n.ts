@@ -165,7 +165,7 @@ export function persistUiPrefs(countryCode: string, lang: Lang): void {
 const UI = {
   es: {
     hoy: "Hoy", rutina: "Mi rutina", metas: "Metas", dieta: "Mi dieta",
-    evaluacion: "Evaluación", ejercicios: "Ejercicios", progreso: "Progreso",
+    recetas: "Recetas", evaluacion: "Evaluación", ejercicios: "Ejercicios", progreso: "Progreso",
     casa: "En casa", mujeres: "Mujeres", musica: "Música", comida: "Comida", personalizar: "Personaliza tu app",
     cuenta: "Cuenta", cerrarSesion: "Cerrar sesión", verVideo: "Ver video",
     cerrarVideo: "Cerrar video", escucharGuia: "Escuchar a tu guía",
@@ -174,7 +174,7 @@ const UI = {
   },
   en: {
     hoy: "Today", rutina: "My routine", metas: "Goals", dieta: "My diet",
-    evaluacion: "Assessment", ejercicios: "Exercises", progreso: "Progress",
+    recetas: "Recipes", evaluacion: "Assessment", ejercicios: "Exercises", progreso: "Progress",
     casa: "At home", mujeres: "Women", musica: "Music", comida: "Food", personalizar: "Customize your app",
     cuenta: "Account", cerrarSesion: "Log out", verVideo: "Watch video",
     cerrarVideo: "Close video", escucharGuia: "Listen to your guide",
@@ -183,7 +183,7 @@ const UI = {
   },
   pt: {
     hoy: "Hoje", rutina: "Minha rotina", metas: "Metas", dieta: "Minha dieta",
-    evaluacion: "Avaliação", ejercicios: "Exercícios", progreso: "Progresso",
+    recetas: "Receitas", evaluacion: "Avaliação", ejercicios: "Exercícios", progreso: "Progresso",
     casa: "Em casa", mujeres: "Mulheres", musica: "Música", comida: "Comida", personalizar: "Personalize seu app",
     cuenta: "Conta", cerrarSesion: "Sair", verVideo: "Ver vídeo",
     cerrarVideo: "Fechar vídeo", escucharGuia: "Ouvir sua guia",
@@ -192,7 +192,7 @@ const UI = {
   },
   fr: {
     hoy: "Aujourd'hui", rutina: "Ma routine", metas: "Objectifs", dieta: "Mon régime",
-    evaluacion: "Évaluation", ejercicios: "Exercices", progreso: "Progrès",
+    recetas: "Recettes", evaluacion: "Évaluation", ejercicios: "Exercices", progreso: "Progrès",
     casa: "À la maison", mujeres: "Femmes", musica: "Musique", comida: "Repas", personalizar: "Personnalise ton app",
     cuenta: "Compte", cerrarSesion: "Se déconnecter", verVideo: "Voir la vidéo",
     cerrarVideo: "Fermer la vidéo", escucharGuia: "Écouter ton guide",
@@ -201,7 +201,7 @@ const UI = {
   },
   de: {
     hoy: "Heute", rutina: "Mein Plan", metas: "Ziele", dieta: "Meine Ernährung",
-    evaluacion: "Bewertung", ejercicios: "Übungen", progreso: "Fortschritt",
+    recetas: "Rezepte", evaluacion: "Bewertung", ejercicios: "Übungen", progreso: "Fortschritt",
     casa: "Zu Hause", mujeres: "Frauen", musica: "Musik", comida: "Essen", personalizar: "Passe deine App an",
     cuenta: "Konto", cerrarSesion: "Abmelden", verVideo: "Video ansehen",
     cerrarVideo: "Video schließen", escucharGuia: "Höre deinen Guide",

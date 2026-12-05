@@ -62,6 +62,12 @@ type RoutineDay,
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
 import { PLAYLISTS } from "./music";
 import {
+  RECETAS,
+  type ComidaDelDia,
+  type ObjetivoReceta,
+  type Receta,
+} from "./recipes";
+import {
 ALL_THEMES,
 COLOR_THEMES,
 COUNTRIES,
@@ -80,6 +86,14 @@ type Lang,
 } from "./i18n";
 import { GOAL_GUIDES, GOAL_ORDER } from "./goals";
 import { buildDiet } from "./diet";
+import {
+  DietCover,
+  KeysStrip,
+  MealCard,
+  MotivationalFooter,
+  PlateGroupCard,
+  PlateRuleSteps,
+} from "./DietaVisual";
 import { downloadDietPdf } from "./dietPdf";
 import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
@@ -106,7 +120,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -423,6 +437,25 @@ function VideoEmbed({ exercise }: { exercise: Exercise }) {
       )}
       {exercise.videoCredit && (
         <p className="mt-0.5 text-xs text-[var(--dim)]">{exercise.videoCredit}</p>
+      )}
+      {/* GIF corto en bucle con la ejecución, generado del video local:
+          se ve de un vistazo cómo se hace, sin darle play al video.
+          Solo existe cuando el ejercicio tiene video guardado en la
+          app; los de YouTube no llevan GIF. */}
+      {exercise.gif && (
+        <figure className="mt-3">
+          <img
+            src={exercise.gif}
+            alt={`Ejecución de ${exercise.name} en bucle`}
+            className="w-full max-w-sm rounded-lg"
+            loading="lazy"
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+          />
+          <figcaption className="mt-1 text-xs text-[var(--dim)]">
+            Así se hace, en bucle: míralo rápido sin darle play al video.
+          </figcaption>
+        </figure>
       )}
     </div>
   );
@@ -3785,6 +3818,158 @@ function MusicaView() {
   );
 }
 
+/* -------------------------------- Recetas -------------------------------- */
+
+// Recetas fitness con foto real de comida: desayuno, comida, cena y
+// snacks, con ingredientes en medidas caseras, preparación en pasos
+// cortos, calorías y macros. Filtros por comida del día y por objetivo.
+// Las fotos son de Unsplash (licencia libre) y necesitan internet; la
+// receta en texto siempre está disponible, también sin internet.
+const COMIDA_LABELS: Record<ComidaDelDia, string> = {
+  desayuno: "Desayuno",
+  comida: "Comida",
+  cena: "Cena",
+  snack: "Snacks",
+};
+const OBJETIVO_LABELS: Record<ObjetivoReceta, string> = {
+  bajar: "Bajar de peso",
+  ganar: "Ganar músculo",
+  mantenerse: "Mantenerse",
+};
+
+function RecetaCard({ receta }: { receta: Receta }) {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <article className="overflow-hidden rounded-xl bg-[var(--surface)]">
+      <img
+        src={receta.foto}
+        alt={receta.nombre}
+        className="h-44 w-full object-cover"
+        loading="lazy"
+        draggable={false}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+      <div className="p-4">
+        <h3 className="font-display text-xl leading-tight font-bold tracking-wide uppercase">
+          {receta.nombre}
+        </h3>
+        <p className="mt-1 text-sm font-semibold">
+          {receta.kcal} kcal · P {receta.proteina} g · C{" "}
+          {receta.carbohidratos} g · G {receta.grasas} g
+        </p>
+        <p className="mt-0.5 text-sm text-[var(--dim)]">
+          {COMIDA_LABELS[receta.comida]} · {receta.tiempo}
+          {receta.porciones > 1 ? ` · ${receta.porciones} porciones` : ""}
+        </p>
+        <button
+          type="button"
+          onClick={() => setAbierta((v) => !v)}
+          aria-expanded={abierta}
+          className="font-display mt-3 rounded-full bg-[var(--surface-alt)] px-4 py-1.5 text-base font-bold tracking-wide uppercase"
+        >
+          {abierta ? "Cerrar receta" : "Ver receta"}
+        </button>
+        {abierta && (
+          <div className="mt-3 space-y-3">
+            <div>
+              <p className="font-semibold">Ingredientes</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+                {receta.ingredientes.map((ing) => (
+                  <li key={ing}>{ing}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="font-semibold">Preparación</p>
+              <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm">
+                {receta.preparacion.map((paso, i) => (
+                  <li key={i}>{paso}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function RecetasView() {
+  const online = useOnlineStatus();
+  const [comida, setComida] = useState<"todas" | ComidaDelDia>("todas");
+  const [objetivo, setObjetivo] = useState<"todos" | ObjetivoReceta>("todos");
+  const filtradas = useMemo(
+    () =>
+      RECETAS.filter(
+        (r) =>
+          (comida === "todas" || r.comida === comida) &&
+          (objetivo === "todos" || r.objetivos.includes(objetivo)),
+      ),
+    [comida, objetivo],
+  );
+  const pill = (active: boolean) =>
+    `font-display shrink-0 rounded-full px-4 py-1.5 text-base font-semibold tracking-wide uppercase ${
+      active
+        ? "bg-[var(--text)] text-[var(--bg)]"
+        : "bg-[var(--surface-alt)] text-[var(--text)]"
+    }`;
+  return (
+    <div className="space-y-6 pt-2">
+      <div>
+        <SectionTitle>Recetas fitness</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          300 recetas con foto real de comida: desayuno, comida, cena y
+          snacks, con ingredientes en medidas caseras, preparación en
+          pasos cortos, calorías y macros. Filtra por comida del día y
+          por tu objetivo.
+        </p>
+        {!online && (
+          <p role="status" className="mt-2 text-sm font-semibold">
+            Estás sin internet: las fotos no se ven, pero las recetas en
+            texto sí están disponibles.
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Comida del día">
+          <button type="button" onClick={() => setComida("todas")} aria-pressed={comida === "todas"} className={pill(comida === "todas")}>
+            Todas
+          </button>
+          {(Object.keys(COMIDA_LABELS) as ComidaDelDia[]).map((c) => (
+            <button key={c} type="button" onClick={() => setComida(c)} aria-pressed={comida === c} className={pill(comida === c)}>
+              {COMIDA_LABELS[c]}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Objetivo">
+          <button type="button" onClick={() => setObjetivo("todos")} aria-pressed={objetivo === "todos"} className={pill(objetivo === "todos")}>
+            Todos
+          </button>
+          {(Object.keys(OBJETIVO_LABELS) as ObjetivoReceta[]).map((o) => (
+            <button key={o} type="button" onClick={() => setObjetivo(o)} aria-pressed={objetivo === o} className={pill(objetivo === o)}>
+              {OBJETIVO_LABELS[o]}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm font-semibold" role="status">
+          {filtradas.length} {filtradas.length === 1 ? "receta" : "recetas"}
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {filtradas.map((r) => (
+          <RecetaCard key={r.id} receta={r} />
+        ))}
+      </div>
+      <p className="text-sm text-[var(--dim)]">
+        Fotos: Unsplash (licencia libre). Las fotos necesitan internet;
+        la receta en texto siempre está disponible.
+      </p>
+    </div>
+  );
+}
+
 /* -------------------------------- Mujeres -------------------------------- */
 
 const WOMEN_GROUP_ORDER: MuscleGroup[] = [
@@ -5075,6 +5260,7 @@ function AccountApp({
     { id: "rutina", label: uiText(lang, "rutina") },
     { id: "metas", label: uiText(lang, "metas") },
     { id: "dieta", label: uiText(lang, "dieta") },
+    { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
     { id: "evaluacion", label: uiText(lang, "evaluacion") },
     { id: "ejercicios", label: uiText(lang, "ejercicios") },
@@ -5281,6 +5467,7 @@ function AccountApp({
           goEval={() => setTab("evaluacion")}
         />
       )}
+      {tab === "recetas" && <RecetasView />}
       {tab === "evaluacion" && (
         <EvaluacionView
           profile={profile}
@@ -5875,46 +6062,49 @@ function DietaView({
   const diet = buildDiet(profile, metrics);
   return (
     <div className="space-y-8 pt-2">
+      <DietCover
+        goalLabel={GOAL_LABELS[profile.goal]}
+        intro={`IMC ${metrics.bmi} (${BMI_LABELS[metrics.bmiCategory].toLowerCase()}), ${metrics.targetCalories} kcal al día. Si actualizas tu peso o tu meta en la evaluación, la dieta se recalcula sola.`}
+      />
       <div>
-        <SectionTitle>Mi dieta</SectionTitle>
-        <p className="mt-1 max-w-prose text-[var(--dim)]">
-          Generada con tu evaluación: IMC {metrics.bmi} (
-          {BMI_LABELS[metrics.bmiCategory].toLowerCase()}), meta de{" "}
-          {GOAL_LABELS[profile.goal].toLowerCase()} y {metrics.targetCalories}{" "}
-          kcal al día. Si actualizas tu peso o tu meta en la evaluación, la
-          dieta se recalcula sola.
-        </p>
         <button
           type="button"
           onClick={() => downloadDietPdf(profile, metrics)}
-          className="font-display mt-4 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+          className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
         >
           Descargar mi dieta en PDF
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label="Calorías al día"
-          value={`${diet.calories} kcal`}
-          hint={GOAL_LABELS[profile.goal]}
-        />
-        <Stat
-          label="Proteína"
-          value={`${diet.proteinG} g`}
-          hint={`Repartida en las ${diet.meals.length} comidas`}
-        />
-        <Stat
-          label="Carbohidratos"
-          value={`${diet.carbsG} g`}
-          hint="El resto de tu energía del día"
-        />
-        <Stat
-          label="Grasas"
-          value={`${diet.fatG} g`}
-          hint="Prefiere aguacate, nueces y aceites vegetales"
-        />
-      </div>
+      <section aria-label="Resumen de tu día">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Resumen de tu día
+        </h3>
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat
+            label="Calorías al día"
+            value={`${diet.calories} kcal`}
+            hint={GOAL_LABELS[profile.goal]}
+          />
+          <Stat
+            label="Proteína"
+            value={`${diet.proteinG} g`}
+            hint={`Repartida en las ${diet.meals.length} comidas`}
+          />
+          <Stat
+            label="Carbohidratos"
+            value={`${diet.carbsG} g`}
+            hint="El resto de tu energía del día"
+          />
+          <Stat
+            label="Grasas"
+            value={`${diet.fatG} g`}
+            hint="Prefiere aguacate, nueces y aceites vegetales"
+          />
+        </div>
+      </section>
+
+      <KeysStrip waterLiters={diet.waterLiters} />
 
       <p className="max-w-prose rounded-lg bg-[var(--surface)] p-4">
         <strong>Según tu IMC: </strong>
@@ -5930,23 +6120,9 @@ function DietaView({
           trae opciones para variar; las porciones ya están ajustadas a tus
           calorías.
         </p>
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {diet.meals.map((meal) => (
-            <article key={meal.name} className="rounded-lg bg-[var(--surface)] p-4">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <h4 className="font-display text-2xl font-semibold tracking-wide">
-                  {meal.name}
-                </h4>
-                <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-sm">
-                  ≈ {meal.calories} kcal · {meal.proteinG} g de proteína
-                </span>
-              </div>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5">
-                {meal.options.map((o) => (
-                  <li key={o}>{o}</li>
-                ))}
-              </ul>
-            </article>
+            <MealCard key={meal.name} meal={meal} />
           ))}
         </div>
       </section>
@@ -5960,32 +6136,13 @@ function DietaView({
           elige una opción de cada grupo. Todas las opciones de un grupo
           valen parecido, así que cualquier combinación te sirve.
         </p>
-        <ol className="mt-3 list-decimal space-y-1 pl-5">
-          {diet.plateRule.map((step) => (
-            <li key={step} className="max-w-prose">
-              {step}
-            </li>
-          ))}
-        </ol>
-        <p className="mt-2 max-w-prose text-[var(--dim)]">
+        <PlateRuleSteps steps={diet.plateRule} />
+        <p className="mt-3 max-w-prose text-[var(--dim)]">
           {diet.plateExtra}
         </p>
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {diet.foodGroups.map((group) => (
-            <article
-              key={group.name}
-              className="rounded-lg bg-[var(--surface)] p-4"
-            >
-              <h4 className="font-display text-2xl font-semibold tracking-wide">
-                {group.name}
-              </h4>
-              <p className="mt-1 text-[var(--dim)]">{group.blurb}</p>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5">
-                {group.options.map((o) => (
-                  <li key={o}>{o}</li>
-                ))}
-              </ul>
-            </article>
+            <PlateGroupCard key={group.name} group={group} />
           ))}
         </div>
       </section>
@@ -6002,6 +6159,10 @@ function DietaView({
           ))}
         </ul>
       </section>
+
+      <MotivationalFooter
+        onDownloadPdf={() => downloadDietPdf(profile, metrics)}
+      />
     </div>
   );
 }

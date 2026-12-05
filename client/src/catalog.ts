@@ -17,33 +17,61 @@
 //   necesitan internet, como pidió Salvador el 2026-11-26.
 // Ningún video de la app es una animación.
 import vSentadillaBarra from "./assets/videos/sentadilla-barra.mp4";
+import gSentadillaBarra from "./gifs/sentadilla-barra.gif";
 import vFlexiones from "./assets/videos/flexiones.mp4";
+import gFlexiones from "./gifs/flexiones.gif";
 import vRemoMancuerna from "./assets/videos/remo-mancuerna.mp4";
+import gRemoMancuerna from "./gifs/remo-mancuerna.gif";
 import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
+import gPesoMuerto from "./gifs/peso-muerto.gif";
 import vPressHombros from "./assets/videos/press-hombros.mp4";
+import gPressHombros from "./gifs/press-hombros.gif";
 import vPlancha from "./assets/videos/plancha.mp4";
+import gPlancha from "./gifs/plancha.gif";
 import vPuenteGluteo from "./assets/videos/puente-gluteo.mp4";
+import gPuenteGluteo from "./gifs/puente-gluteo.gif";
 import vLagartijasDiamante from "./assets/videos/lagartijas-diamante.mp4";
+import gLagartijasDiamante from "./gifs/lagartijas-diamante.gif";
 import vSubidasPlancha from "./assets/videos/subidas-plancha.mp4";
+import gSubidasPlancha from "./gifs/subidas-plancha.gif";
 import vLagartijasAbiertas from "./assets/videos/lagartijas-abiertas.mp4";
+import gLagartijasAbiertas from "./gifs/lagartijas-abiertas.gif";
 import vDominadas from "./assets/videos/dominadas.mp4";
+import gDominadas from "./gifs/dominadas.gif";
 import vMujeresPesoMuerto from "./assets/videos/mujeres-peso-muerto.mp4";
+import gMujeresPesoMuerto from "./gifs/mujeres-peso-muerto.gif";
 import vMujeresPressHombros from "./assets/videos/mujeres-press-hombros.mp4";
+import gMujeresPressHombros from "./gifs/mujeres-press-hombros.gif";
 import vMujeresRemoBarra from "./assets/videos/mujeres-remo-barra.mp4";
+import gMujeresRemoBarra from "./gifs/mujeres-remo-barra.gif";
 import vMujeresPressMancuernas from "./assets/videos/mujeres-press-mancuernas.mp4";
+import gMujeresPressMancuernas from "./gifs/mujeres-press-mancuernas.gif";
 import vMujeresSentadilla from "./assets/videos/mujeres-sentadilla-corporal.mp4";
+import gMujeresSentadilla from "./gifs/mujeres-sentadilla-corporal.gif";
 import vMujeresZancadas from "./assets/videos/mujeres-zancadas.mp4";
+import gMujeresZancadas from "./gifs/mujeres-zancadas.gif";
 import vMujeresCurl from "./assets/videos/mujeres-curl-biceps.mp4";
+import gMujeresCurl from "./gifs/mujeres-curl-biceps.gif";
 import vMujeresSuperman from "./assets/videos/mujeres-superman.mp4";
+import gMujeresSuperman from "./gifs/mujeres-superman.gif";
 import vMujeresAbdominales from "./assets/videos/mujeres-abdominales.mp4";
+import gMujeresAbdominales from "./gifs/mujeres-abdominales.gif";
 import vMujeresPuenteGluteo from "./assets/videos/mujeres-puente-gluteo.mp4";
+import gMujeresPuenteGluteo from "./gifs/mujeres-puente-gluteo.gif";
 import vElevacionesLaterales from "./assets/videos/elevaciones-laterales.mp4";
+import gElevacionesLaterales from "./gifs/elevaciones-laterales.gif";
 import vHombresCurl from "./assets/videos/hombres-curl-biceps.mp4";
+import gHombresCurl from "./gifs/hombres-curl-biceps.gif";
 import vHombresRemoBarra from "./assets/videos/hombres-remo-barra.mp4";
+import gHombresRemoBarra from "./gifs/hombres-remo-barra.gif";
 import vPilatesCien from "./assets/videos/pilates-cien.mp4";
+import gPilatesCien from "./gifs/pilates-cien.gif";
 import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
+import gPilatesRollup from "./gifs/pilates-rollup.gif";
 import vSpinningSentado from "./assets/videos/spinning-sentado.mp4";
+import gSpinningSentado from "./gifs/spinning-sentado.gif";
 import vHombresElevacionesLaterales from "./assets/videos/hombres-elevaciones-laterales.mp4";
+import gHombresElevacionesLaterales from "./gifs/hombres-elevaciones-laterales.gif";
 
 export type Place = "gym" | "casa" | "ambos";
 export type Equipment =
@@ -85,6 +113,9 @@ export interface Exercise {
   // Archivo de video propio guardado en la app (sin internet). null si no
   // existe un video con licencia libre de ese ejercicio.
   video: string | null;
+  // GIF corto en bucle con la ejecución, generado del video local
+  // (client/src/gifs). Sin GIF cuando el ejercicio no tiene video local.
+  gif?: string | null;
   videoCredit: string;
   // Aclaración cuando el video muestra una variante cercana del ejercicio.
   videoNote?: string;
@@ -110,6 +141,7 @@ export const EXERCISES: Exercise[] = [
     place: "gym",
     equipment: ["barra"],
     video: vSentadillaBarra,
+    gif: gSentadillaBarra,
     videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Cuádriceps, glúteos e isquiotibiales",
     steps: [
@@ -149,6 +181,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vFlexiones,
+    gif: gFlexiones,
     videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
     muscles: "Pectorales, deltoides anterior, tríceps y core",
     steps: [
@@ -188,6 +221,7 @@ export const EXERCISES: Exercise[] = [
     place: "gym",
     equipment: ["barra"],
     video: vHombresRemoBarra,
+    gif: gHombresRemoBarra,
     videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
     videoNote: "El video muestra el remo en barra T, con la barra apoyada en un eje: es la misma tracción del remo inclinado, llevando la barra hacia el abdomen con la espalda plana.",
     muscles: "Dorsales, trapecio y romboides",
@@ -206,6 +240,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["mancuernas"],
     video: vRemoMancuerna,
+    gif: gRemoMancuerna,
     videoCredit: "Video: remo con pesa rusa a un brazo · CC BY-SA 4.0 (Wikimedia Commons)",
     videoNote: "El video usa una pesa rusa; el movimiento con mancuerna es el mismo: tira hacia la cadera con la espalda plana.",
     muscles: "Dorsal ancho, trapecio y bíceps",
@@ -224,6 +259,7 @@ export const EXERCISES: Exercise[] = [
     place: "gym",
     equipment: ["barra"],
     video: vPesoMuerto,
+    gif: gPesoMuerto,
     videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Glúteos, isquiotibiales, espalda baja y core",
     steps: [
@@ -241,6 +277,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["mancuernas"],
     video: vPesoMuerto,
+    gif: gPesoMuerto,
     videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
     videoNote: "El video muestra el peso muerto con barra: el rumano usa el mismo patrón de bisagra de cadera, con las rodillas casi fijas y el peso pegado a las piernas.",
     muscles: "Isquiotibiales, glúteos y espalda baja",
@@ -259,6 +296,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["mancuernas"],
     video: vPressHombros,
+    gif: gPressHombros,
     videoCredit: "Video: CC BY 3.0 (Wikimedia Commons)",
     muscles: "Deltoides y tríceps",
     steps: [
@@ -276,6 +314,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["mancuernas"],
     video: vHombresCurl,
+    gif: gHombresCurl,
     videoCredit: "Video: Jay Palav · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Bíceps braquial",
     steps: [
@@ -293,6 +332,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vPlancha,
+    gif: gPlancha,
     videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
     muscles: "Core completo: abdomen, lumbares y glúteos",
     steps: [
@@ -377,6 +417,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vLagartijasDiamante,
+    gif: gLagartijasDiamante,
     videoCredit: "Video: CC BY-SA 4.0 (Wikimedia Commons)",
     videoNote: "El video muestra la lagartija cerrada apoyando las manos sobre una pesa rusa; en el tapete, junta las manos en forma de diamante bajo el pecho.",
     muscles: "Tríceps, antebrazos y pecho",
@@ -399,6 +440,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vFlexiones,
+    gif: gFlexiones,
     videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
     videoNote: "El video muestra las flexiones con las manos justo a la altura de los hombros, que es la posición de este ejercicio.",
     muscles: "Pecho interno/central, tríceps y hombros",
@@ -421,6 +463,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vSubidasPlancha,
+    gif: gSubidasPlancha,
     videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
     videoNote: "Video de referencia del reto de plancha de la Marina de EE. UU.: observa cómo se entra y se sale de la posición de plancha, que es justo el movimiento de este ejercicio.",
     muscles: "Tríceps, core y hombros",
@@ -443,6 +486,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vLagartijasAbiertas,
+    gif: gLagartijasAbiertas,
     videoCredit: "Video: U.S. Army · dominio público (Wikimedia Commons)",
     videoNote: "El video muestra la lagartija con liberación de manos del Ejército de EE. UU., con las manos en la misma posición abierta; en tu rutina baja igual, sin soltar las manos al final.",
     muscles: "Pecho completo, hombros y tríceps",
@@ -465,6 +509,7 @@ export const EXERCISES: Exercise[] = [
     place: "gym",
     equipment: ["barra_dominadas"],
     video: vDominadas,
+    gif: gDominadas,
     videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Dorsales, bíceps y core",
     steps: [
@@ -549,6 +594,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["mancuernas"],
     video: vHombresElevacionesLaterales,
+    gif: gHombresElevacionesLaterales,
     videoCredit: "Video: Jay Palav · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Deltoides medio (el ancho del hombro)",
     steps: [
@@ -735,6 +781,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vPilatesCien,
+    gif: gPilatesCien,
     videoCredit: "Video: Shim Euddeum (Minus Life) · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Abdomen profundo, respiración y circulación",
     steps: [
@@ -753,6 +800,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vPilatesRollup,
+    gif: gPilatesRollup,
     videoCredit: "Video: Shim Euddeum (Minus Life) · CC BY 3.0 (Wikimedia Commons)",
     muscles: "Abdomen completo y movilidad de la columna",
     steps: [
@@ -795,6 +843,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vPlancha,
+    gif: gPlancha,
     videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
     videoNote: "El video muestra la plancha clásica: en Pilates se mantiene igual, respirando con el patrón lateral (abriendo las costillas al inhalar) y alargando el cuerpo en dos direcciones.",
     muscles: "Core completo, hombros y glúteos",
@@ -814,6 +863,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["bici_estatica"],
     video: vSpinningSentado,
+    gif: gSpinningSentado,
     videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
     muscles: "Cuádriceps, glúteos y corazón (cardio)",
     steps: [
@@ -855,6 +905,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["bici_estatica"],
     video: vSpinningSentado,
+    gif: gSpinningSentado,
     videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
     videoNote: "El video muestra la postura sentada base: para el sprint, baja un poco la resistencia y acelera la cadencia al máximo controlado durante 20–30 segundos, sin rebotar en el asiento.",
     muscles: "Piernas completas y corazón (cardio intenso)",
@@ -874,6 +925,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["bici_estatica"],
     video: vSpinningSentado,
+    gif: gSpinningSentado,
     videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
     videoNote: "El video muestra la postura sentada base: en la recuperación la resistencia va al mínimo y la cadencia suave, para bajar las pulsaciones sin detener las piernas.",
     muscles: "Piernas (descarga) y vuelta a la calma",
@@ -942,6 +994,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: vPuenteGluteo,
+    gif: gPuenteGluteo,
     videoCredit: "Video: Shim Euddeum (Minus Life) · CC BY 3.0 (Wikimedia Commons)",
     videoNote: "El video muestra el puente de glúteo: en Pilates se hace igual pero subiendo y bajando vértebra a vértebra, despegando la espalda del suelo como si quitaras una calcomanía.",
     muscles: "Glúteos, abdomen profundo y movilidad de la columna",
@@ -1009,6 +1062,7 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["bici_estatica"],
     video: vSpinningSentado,
+    gif: gSpinningSentado,
     videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
     videoNote: "El video muestra la postura sentada base: en la cadencia progresiva subes el ritmo poco a poco cada 2 minutos sin cambiar la resistencia, hasta tu tope controlado.",
     muscles: "Piernas y corazón (resistencia)",
@@ -1503,6 +1557,7 @@ export function timerSpecFor(ex: Exercise, prescriptionText?: string): TimerSpec
 // con su crédito): se reproducen desde YouTube, no están descargados.
 export interface WomenVideo {
   video?: string;
+  gif?: string;
   youtube?: YoutubeVideo;
   credit: string;
   note?: string;
@@ -1511,53 +1566,65 @@ export interface WomenVideo {
 export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
   "press-banca-mancuernas": {
     video: vMujeresPressMancuernas,
+    gif: gMujeresPressMancuernas,
     credit: "Video: una mujer hace press de banca con mancuernas · CC BY-SA 4.0 (Wikimedia Commons)",
   },
   "remo-barra": {
     video: vMujeresRemoBarra,
+    gif: gMujeresRemoBarra,
     credit: "Video: una mujer hace remo con barra · FitnessScape, CC BY 3.0 (Wikimedia Commons)",
   },
   superman: {
     video: vMujeresSuperman,
+    gif: gMujeresSuperman,
     credit: "Video: una mujer demuestra el superman · Go4Life / NIA, dominio público (Wikimedia Commons)",
   },
   "sentadilla-corporal": {
     video: vMujeresSentadilla,
+    gif: gMujeresSentadilla,
     credit: "Video: una mujer hace la sentadilla con peso corporal · Go4Life / NIA, dominio público (Wikimedia Commons)",
   },
   zancadas: {
     video: vMujeresZancadas,
+    gif: gMujeresZancadas,
     credit: "Video: una mujer hace zancadas · U.S. Army, dominio público (Wikimedia Commons)",
     note: "El video usa pesas rusas en las manos; la zancada se hace igual sin peso o con mancuernas.",
   },
   "curl-biceps": {
     video: vMujeresCurl,
+    gif: gMujeresCurl,
     credit: "Video: una mujer hace curl de bíceps · Go4Life / NIA, dominio público (Wikimedia Commons)",
   },
   abdominales: {
     video: vMujeresAbdominales,
+    gif: gMujeresAbdominales,
     credit: "Video: una mujer hace abdominales · Go4Life / NIA, dominio público (Wikimedia Commons)",
   },
   "press-hombros": {
     video: vMujeresPressHombros,
+    gif: gMujeresPressHombros,
     credit: "Video: una mujer hace press de hombros con mancuernas · Go4Life / NIA, dominio público (Wikimedia Commons)",
   },
   "peso-muerto": {
     video: vMujeresPesoMuerto,
+    gif: gMujeresPesoMuerto,
     credit: "Video: una mujer hace peso muerto · U.S. Army (ACFT), dominio público (Wikimedia Commons)",
     note: "La demostración usa la barra hexagonal del ACFT; el patrón de bisagra de cadera es el mismo del peso muerto.",
   },
   "peso-muerto-rumano": {
     video: vMujeresPesoMuerto,
+    gif: gMujeresPesoMuerto,
     credit: "Video: una mujer hace peso muerto · U.S. Army (ACFT), dominio público (Wikimedia Commons)",
     note: "La demostración usa la barra hexagonal del ACFT: el rumano usa el mismo patrón de bisagra de cadera, con las rodillas casi fijas y el peso pegado a las piernas.",
   },
   "puente-gluteo": {
     video: vMujeresPuenteGluteo,
+    gif: gMujeresPuenteGluteo,
     credit: "Video: una mujer hace el puente de glúteo · Shim Euddeum (Minus Life), CC BY 3.0 (Wikimedia Commons)",
   },
   "elevaciones-laterales": {
     video: vElevacionesLaterales,
+    gif: gElevacionesLaterales,
     credit: "Video: una mujer hace elevaciones laterales con mancuernas · Shim Euddeum (Minus Life), CC BY 3.0 (Wikimedia Commons)",
   },
   flexiones: {
@@ -1613,6 +1680,7 @@ export function womenExercise(ex: Exercise): Exercise {
       ...ex,
       video: null,
       youtube: w.youtube,
+      gif: undefined,
       videoCredit: w.credit,
       videoNote: w.note,
     };
@@ -1621,6 +1689,7 @@ export function womenExercise(ex: Exercise): Exercise {
     ...ex,
     video: w.video ?? ex.video,
     youtube: undefined,
+    gif: w.gif ?? ex.gif,
     videoCredit: w.credit,
     videoNote: w.note,
   };
