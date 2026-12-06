@@ -71,6 +71,16 @@ import gMujeresZancadasCasa from "./gifs/mujeres-zancadas-casa.gif";
 // videos viejos de ts-spaces): recortados de esos mismos videos.
 import gPressHombros from "./gifs/press-hombros.gif";
 import gHombresElevacionesLaterales from "./gifs/hombres-elevaciones-laterales.gif";
+// GIFs rutina biomusclelap2.0 (2026-12-06): hechos de videos con licencia
+// libre (Pexels, o el video local que ya tenía la app) del ejercicio
+// exacto. Se muestran aunque el video sea de YouTube — el GIF es archivo
+// local de la app y se ve sin internet (ver precacheGifs.ts).
+import gPressBancaBarra from "./gifs/press-banca-barra.gif";
+import gPrensaPiernasMaquina from "./gifs/prensa-piernas-maquina.gif";
+import gJalonTricepsPoleaCuerda from "./gifs/jalon-triceps-polea-cuerda.gif";
+import gExtensionTricepsMancuerna from "./gifs/extension-triceps-mancuerna.gif";
+import gCurlMartilloMancuernas from "./gifs/curl-martillo-mancuernas.gif";
+import gExtensionPiernasMaquina from "./gifs/extension-piernas-maquina.gif";
 
 export type Place = "gym" | "casa" | "ambos";
 export type Equipment =
@@ -1164,6 +1174,9 @@ export const EXERCISES: Exercise[] = [
     place: "gym",
     equipment: ["barra", "banco"],
     video: "/videos/press-banca-barra.mp4",
+    // GIF recortado de ese mismo video local (Mixkit Free License):
+    // el descenso de la barra al pecho.
+    gif: gPressBancaBarra,
     videoCredit: "Video: Mixkit — «Man doing bench press at the gym» (Mixkit Free License)",
     muscles: "Pecho, hombros y tríceps",
     steps: [
@@ -1467,6 +1480,9 @@ export const EXERCISES: Exercise[] = [
       title: "Curl de bíceps martillo",
       credit: "Video de YouTube · Ejercicios en Casa — un hombre hace curl martillo con mancuernas en casa. Se ve desde YouTube, no está descargado.",
     },
+    // GIF hecho de video con licencia libre (Pexels 5319094) del ejercicio
+    // exacto: curl alternado con agarre neutro, palma hacia el cuerpo.
+    gif: gCurlMartilloMancuernas,
     videoCredit: "",
     muscles: "Bíceps, braquial y antebrazos",
     steps: [
@@ -1489,6 +1505,9 @@ export const EXERCISES: Exercise[] = [
       title: "Cómo Hacer Extensión de Tríceps con Mancuernas (Tutorial Paso a Paso)",
       credit: "Video de YouTube · Your House Fitness — una mujer hace extensión de tríceps con mancuerna por encima de la cabeza en casa. Se ve desde YouTube, no está descargado.",
     },
+    // GIF hecho de video con licencia libre (Pexels 6286166) del ejercicio
+    // exacto: mancuerna con las dos manos por encima de la cabeza.
+    gif: gExtensionTricepsMancuerna,
     videoCredit: "",
     muscles: "Tríceps y hombros",
     steps: [
@@ -1511,6 +1530,9 @@ export const EXERCISES: Exercise[] = [
       title: "Jalón de cuerda para tríceps en polea alta",
       credit: "Video de YouTube · Fitness Consciente — un hombre hace jalón de tríceps con cuerda en polea alta. Se ve desde YouTube, no está descargado.",
     },
+    // GIF hecho de video con licencia libre (Pexels 11300036) del ejercicio
+    // exacto: brazo y codo con la cuerda en polea alta (primeros planos).
+    gif: gJalonTricepsPoleaCuerda,
     videoCredit: "",
     muscles: "Tríceps y antebrazos",
     steps: [
@@ -1815,6 +1837,9 @@ export const EXERCISES: Exercise[] = [
     place: "gym",
     equipment: ["maquina"],
     video: "/videos/prensa-piernas-maquina.mp4",
+    // GIF recortado de ese mismo video local (FitnessScape, Wikimedia
+    // Commons): una repetición completa, empuje y bajada.
+    gif: gPrensaPiernasMaquina,
     videoCredit: "Video: FitnessScape · CC (Wikimedia Commons) — se ve sin internet",
     muscles: "Cuádriceps, Glúteos, Isquiotibiales",
     steps: [
@@ -1837,6 +1862,9 @@ export const EXERCISES: Exercise[] = [
       title: "The Perfect Leg Extension",
       credit: "Video de YouTube · Andrew Kwong (DeltaBolic) — se reproduce desde YouTube, no está descargado en la app.",
     },
+    // GIF hecho de video con licencia libre (Pexels 6540196) del ejercicio
+    // exacto: sentada en la máquina, estira las piernas hasta rectas.
+    gif: gExtensionPiernasMaquina,
     videoCredit: "",
     muscles: "Cuádriceps",
     steps: [
