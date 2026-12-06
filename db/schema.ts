@@ -11,6 +11,7 @@
 // El SQL equivalente está en db/migrations/0001_init.sql.
 
 import {
+  date,
   doublePrecision,
   index,
   integer,
@@ -522,6 +523,34 @@ export const chefReadyNotices = pgTable(
   (t) => [
     index("idx_chef_ready_notices_due").on(t.readyAt),
     index("idx_chef_ready_notices_account").on(t.accountId),
+  ],
+);
+
+// Insignias por cada meta diaria cumplida (migración 0016): una
+// fila por cuenta, meta y día (entrenamiento, dieta o agua). La clave
+// única (cuenta, meta, día) impide ganar dos veces la misma insignia
+// el mismo día. La app la gana solo cuando la meta se completó de
+// verdad; el teléfono guarda su copia y la manda aquí con el espejo
+// (syncOfflineState). Los vasos de agua del día solo viven en el
+// teléfono: aquí solo llega la insignia.
+export const badges = pgTable(
+  "badges",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    kind: text("kind").notNull(),
+    date: date("date").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("badges_account_kind_date_unique").on(
+      t.accountId,
+      t.kind,
+      t.date,
+    ),
+    index("idx_badges_account").on(t.accountId),
   ],
 );
 

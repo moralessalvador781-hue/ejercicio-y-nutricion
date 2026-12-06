@@ -14,6 +14,7 @@ export interface ActionResults {
     metrics: AnyResult | null;
     evaluations: AnyResult[];
     workoutLogs: AnyResult[];
+    badges: AnyResult[];
   };
   getSession: {
     username: string | null;

@@ -450,6 +450,8 @@ function localState(p: LocalProfile | null): LocalState {
     evaluations: [],
     workoutLogs: [],
     dietAdjustments: [],
+    badges: [],
+    waterLogs: [],
     seq: 2,
   };
 }

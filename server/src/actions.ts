@@ -4141,7 +4141,7 @@ export const actions: Record<string, Handler> = {
       .limit(1);
     const profile = rows[0];
     if (!profile) {
-      return { profile: null, metrics: null, evaluations: [], workoutLogs: [] };
+      return { profile: null, metrics: null, evaluations: [], workoutLogs: [], badges: [] };
     }
     const evals = await db
       .select()
@@ -4154,6 +4154,14 @@ export const actions: Record<string, Handler> = {
       .where(eq(schema.workoutLogs.profileId, profile.id))
       .orderBy(desc(schema.workoutLogs.date))
       .limit(90);
+    // Insignias ganadas por la cuenta (una por meta y por día).
+    const badgeRows = await db
+      .select()
+      .from(schema.badges)
+      .where(eq(schema.badges.accountId, account.id))
+      .orderBy(desc(schema.badges.date))
+      .limit(365);
+    const badges = badgeRows.map((b) => ({ kind: b.kind, date: b.date }));
     return {
       profile: {
         id: profile.id,
@@ -4213,6 +4221,7 @@ export const actions: Record<string, Handler> = {
         dayLabel: l.dayLabel,
         focus: l.focus,
       })),
+      badges,
     };
   },
 
@@ -4472,6 +4481,19 @@ export const actions: Record<string, Handler> = {
             focus: z.string().max(60),
           }),
         ),
+        // Insignias ganadas en el teléfono (una por meta y por día).
+        // Opcional: los clientes viejos no las mandan. Solo se
+        // agregan: la clave única impide duplicados y nunca se borra
+        // una insignia ya ganada.
+        badges: z
+          .array(
+            z.object({
+              kind: z.enum(["entrenamiento", "dieta", "agua"]),
+              date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            }),
+          )
+          .max(2000)
+          .optional(),
       })
       .safeParse(parsed);
     if (!checked.success) return ok;
@@ -4543,6 +4565,16 @@ export const actions: Record<string, Handler> = {
           });
         }
       }
+    }
+    // Insignias del teléfono: solo se agregan (nunca se borran ni se
+    // duplican: la clave única de la tabla frena el duplicado). Van
+    // por cuenta, no por perfil, para que no se pierdan si el perfil
+    // se vuelve a guardar.
+    for (const b of s.badges ?? []) {
+      await db
+        .insert(schema.badges)
+        .values({ accountId: account.id, kind: b.kind, date: b.date })
+        .onConflictDoNothing();
     }
     return ok;
   },

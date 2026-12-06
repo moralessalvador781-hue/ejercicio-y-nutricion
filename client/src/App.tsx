@@ -21,14 +21,19 @@ import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import {
+  applyAddWaterGlass,
+  applyAwardBadge,
   applyDeleteEvaluation,
   applyDeleteProfile,
+  applyMarkDietDone,
   applyMonthlyDietAdjustment,
   applyQuickAdjust,
+  applyRemoveWaterGlass,
   applySaveProfile,
   applySetDietCycle,
   applyToggleWorkout,
   computeMetrics,
+  glassesForDate,
   guestStateKey,
   loadCachedGuest,
   loadGuestSession,
@@ -40,6 +45,7 @@ import {
   persistLocalState,
   persistSession,
   useOnlineStatus,
+  waterGoalForProfile,
   type DietAdjustment,
   type GuestSession,
   type GuestState,
@@ -51,6 +57,13 @@ import {
   type QuickAdjustPatch,
   type SaveProfileArgs,
 } from "./offline";
+import {
+  BADGE_INFO,
+  hasBadge,
+  sortBadgesDesc,
+  type Badge,
+  type BadgeKind,
+} from "./badges";
 import {
 EQUIPMENT_LABELS,
 EXERCISES,
@@ -149,6 +162,17 @@ function remoteToLocal(remote: RemoteState): LocalState {
   if (remote.profile) maxId = Math.max(maxId, remote.profile.id);
   for (const e of remote.evaluations) maxId = Math.max(maxId, e.id);
   for (const l of remote.workoutLogs) maxId = Math.max(maxId, l.id);
+  // Las insignias del servidor se traen con su fecha y su meta; los
+  // vasos de agua del día no viajan (solo viven en el teléfono).
+  const badges: Badge[] = (remote.badges ?? [])
+    .filter(
+      (b): b is { kind: BadgeKind; date: string } =>
+        !!b &&
+        typeof b === "object" &&
+        (b.kind === "entrenamiento" || b.kind === "dieta" || b.kind === "agua") &&
+        typeof b.date === "string",
+    )
+    .map((b) => ({ id: ++maxId, kind: b.kind, date: b.date }));
   return {
     profile: remote.profile,
     evaluations: remote.evaluations,
@@ -157,6 +181,8 @@ function remoteToLocal(remote: RemoteState): LocalState {
     // mensuales: en otro dispositivo empieza vacío y la base se toma
     // de la evaluación actual.
     dietAdjustments: [],
+    badges,
+    waterLogs: [],
     seq: maxId + 1,
   };
 }
@@ -8522,7 +8548,9 @@ function AccountApp({
   const handleQuickAdjust = (patch: QuickAdjustPatch) =>
     update((prev) => applyQuickAdjust(prev, patch));
   // Felicitación al terminar de entrenar: solo al marcar el día como
-  // hecho (no al desmarcar). Queda visible en la rutina de hoy.
+  // hecho (no al desmarcar). Queda visible en la rutina de hoy. Al
+  // marcarlo se gana también la insignia de entrenamiento de ese día
+  // (una sola vez por día).
   const [cheer, setCheer] = useState<string | null>(null);
   const handleToggleWorkout = (args: {
     date: string;
@@ -8530,8 +8558,45 @@ function AccountApp({
     focus: string;
   }) => {
     const wasDone = local.workoutLogs.some((l) => l.date === args.date);
-    update((prev) => applyToggleWorkout(prev, args));
-    setCheer(wasDone ? null : "¡Bien hecho! Entrenaste hoy.");
+    const hadBadge = hasBadge(local.badges ?? [], "entrenamiento", args.date);
+    update((prev) => {
+      const toggled = applyToggleWorkout(prev, args);
+      if (wasDone) return toggled;
+      return applyAwardBadge(toggled, "entrenamiento", args.date);
+    });
+    setCheer(
+      wasDone
+        ? null
+        : hadBadge
+          ? "¡Bien hecho! Entrenaste hoy."
+          : "¡Felicidades! Ganaste una insignia: terminaste tu rutina de hoy.",
+    );
+  };
+  // Agua de hoy: cada vaso suma uno; al llegar a la meta del día se
+  // gana la insignia de agua (una sola vez por día). Quitar un vaso
+  // nunca quita una insignia ya ganada.
+  const [waterCheer, setWaterCheer] = useState<string | null>(null);
+  const handleAddWaterGlass = () => {
+    const today = todayISO();
+    const goal = waterGoalForProfile(profile);
+    const before = glassesForDate(local, today);
+    update((prev) =>
+      applyAddWaterGlass(prev, { date: today, goalGlasses: goal }),
+    );
+    if (before + 1 >= goal) {
+      setWaterCheer(
+        "¡Felicidades! Ganaste una insignia: tomaste toda tu agua de hoy.",
+      );
+    }
+  };
+  const handleRemoveWaterGlass = () => {
+    update((prev) => applyRemoveWaterGlass(prev, todayISO()));
+    setWaterCheer(null);
+  };
+  // "Seguí mi dieta hoy": gana la insignia de dieta de ese día (una
+  // sola vez por día). La felicitación se ve en la pestaña de dieta.
+  const handleMarkDietDone = () => {
+    update((prev) => applyMarkDietDone(prev, todayISO()));
   };
   const handleDeleteEvaluation = (id: number) =>
     update((prev) => applyDeleteEvaluation(prev, id));
@@ -8745,6 +8810,12 @@ function AccountApp({
           logs={local.workoutLogs}
           onToggle={handleToggleWorkout}
           cheer={cheer}
+          badges={local.badges ?? []}
+          waterGlasses={glassesForDate(local, todayISO())}
+          waterGoalGlasses={waterGoalForProfile(profile)}
+          waterCheer={waterCheer}
+          onAddWaterGlass={handleAddWaterGlass}
+          onRemoveWaterGlass={handleRemoveWaterGlass}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
           doctorActive={doctorDietState?.dietSource === "doctor"}
@@ -8773,6 +8844,8 @@ function AccountApp({
           onSetDietCycle={handleSetDietCycle}
           onMonthlyDietUpdate={handleMonthlyDietUpdate}
           onQuickAdjust={handleQuickAdjust}
+          dietDoneToday={hasBadge(local.badges ?? [], "dieta", todayISO())}
+          onMarkDietDone={handleMarkDietDone}
           goEval={() => setTab("evaluacion")}
           doctorDiet={doctorDietState?.diet ?? null}
           dietSource={doctorDietState?.dietSource ?? "automatica"}
@@ -8853,6 +8926,7 @@ function AccountApp({
         <ProgresoView
           evaluations={local.evaluations}
           logs={local.workoutLogs}
+          badges={local.badges ?? []}
           hasProfile={profile != null}
           onDeleteEvaluation={handleDeleteEvaluation}
           goEval={() => setTab("evaluacion")}
@@ -9380,6 +9454,12 @@ function HoyView({
   logs,
   onToggle,
   cheer,
+  badges,
+  waterGlasses,
+  waterGoalGlasses,
+  waterCheer,
+  onAddWaterGlass,
+  onRemoveWaterGlass,
   goEval,
   goRutina,
   doctorActive,
@@ -9391,6 +9471,12 @@ function HoyView({
   logs: LocalWorkoutLog[];
   onToggle: (args: { date: string; dayLabel: string; focus: string }) => void;
   cheer: string | null;
+  badges: Badge[];
+  waterGlasses: number;
+  waterGoalGlasses: number;
+  waterCheer: string | null;
+  onAddWaterGlass: () => void;
+  onRemoveWaterGlass: () => void;
   goEval: () => void;
   goRutina: () => void;
   doctorActive: boolean;
@@ -9496,6 +9582,20 @@ function HoyView({
             {profile.daysPerWeek === 1 ? "día" : "días"} por semana
           </span>
         </div>
+        {/* Tus insignias de hoy: una por cada meta del día. */}
+        <p className="mt-3 text-sm">
+          <span className="font-semibold">Tus insignias de hoy: </span>
+          {(["entrenamiento", "dieta", "agua"] as BadgeKind[]).map((kind) => (
+            <span
+              key={kind}
+              className="mr-2 inline-block rounded-full bg-[var(--surface-alt)] px-3 py-1"
+            >
+              {hasBadge(badges, kind, todayKey)
+                ? `★ ${BADGE_INFO[kind].title}`
+                : `○ ${BADGE_INFO[kind].title}`}
+            </span>
+          ))}
+        </p>
       </header>
 
       {todayDay ? (
@@ -9567,6 +9667,44 @@ function HoyView({
           </button>
         </section>
       )}
+
+      {/* Agua de hoy: cada vaso suma uno. Al llegar a la meta del día
+      se gana la insignia de agua. */}
+      <section aria-label="Agua de hoy">
+        <SectionTitle>Agua de hoy</SectionTitle>
+        <p className="mt-1 text-[var(--dim)]">
+          Tu meta de hoy: unos {waterGoalGlasses} vasos de 250 ml. Cada vez
+          que tomes un vaso, súmalo aquí.
+        </p>
+        <p className="mt-3 text-xl font-bold">
+          {waterGlasses} de {waterGoalGlasses} vasos
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={onAddWaterGlass}
+            className="font-display rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            + 1 vaso de agua
+          </button>
+          <button
+            type="button"
+            onClick={onRemoveWaterGlass}
+            disabled={waterGlasses <= 0}
+            className="rounded-lg bg-[var(--surface-alt)] px-5 py-2.5 font-semibold disabled:opacity-50"
+          >
+            Quitar un vaso
+          </button>
+        </div>
+        {waterCheer && (
+          <p
+            role="status"
+            className="mt-3 rounded-lg bg-[var(--accent)] px-4 py-3 text-center text-xl font-bold text-[#16181d]"
+          >
+            {waterCheer}
+          </p>
+        )}
+      </section>
     </div>
   );
 }
@@ -9682,6 +9820,8 @@ function DietaView({
   onSetDietCycle = () => {},
   onMonthlyDietUpdate = () => {},
   onQuickAdjust = () => {},
+  dietDoneToday = false,
+  onMarkDietDone = () => {},
   goEval,
   doctorDiet = null,
   dietSource = "automatica",
@@ -9700,6 +9840,10 @@ function DietaView({
   onSetDietCycle?: (cycle: DietCycle) => void;
   onMonthlyDietUpdate?: () => void;
   onQuickAdjust?: (patch: QuickAdjustPatch) => void;
+  // ¿Ya marcó que siguió su dieta hoy? Al marcarlo gana la
+  // insignia de dieta de ese día (una sola vez por día).
+  dietDoneToday?: boolean;
+  onMarkDietDone?: () => void;
   goEval: () => void;
   doctorDiet?: DietPlan | null;
   dietSource?: "automatica" | "doctor";
@@ -10101,6 +10245,28 @@ function DietaView({
           trae opciones para variar; las porciones ya están ajustadas a tus
           calorías.
         </p>
+        <button
+          type="button"
+          onClick={onMarkDietDone}
+          disabled={dietDoneToday}
+          className={`font-display mt-3 rounded-lg px-5 py-2.5 text-xl font-bold tracking-wide uppercase ${
+            dietDoneToday
+              ? "bg-[var(--surface-alt)] text-[var(--text)]"
+              : "bg-[var(--accent)] text-[#16181d]"
+          }`}
+        >
+          {dietDoneToday
+            ? "✓ Seguí mi dieta hoy"
+            : "Seguí mi dieta hoy"}
+        </button>
+        {dietDoneToday && (
+          <p
+            role="status"
+            className="mt-3 max-w-prose rounded-lg bg-[var(--accent)] px-4 py-3 text-center text-xl font-bold text-[#16181d]"
+          >
+            ¡Felicidades! Ganaste una insignia: seguiste tu dieta hoy.
+          </p>
+        )}
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {diet.meals.map((meal) => {
             const saved = customPlates.find(
@@ -10981,12 +11147,14 @@ function EjerciciosView() {
 function ProgresoView({
   evaluations,
   logs,
+  badges,
   hasProfile,
   onDeleteEvaluation,
   goEval,
 }: {
   evaluations: LocalState["evaluations"];
   logs: LocalWorkoutLog[];
+  badges: Badge[];
   hasProfile: boolean;
   onDeleteEvaluation: (id: number) => void;
   goEval: () => void;
@@ -11043,6 +11211,9 @@ function ProgresoView({
           <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
             Evaluaciones guardadas: <strong>{evaluations.length}</strong>
           </span>
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+            Insignias ganadas: <strong>{badges.length}</strong>
+          </span>
         </div>
         {chartData.length >= 2 ? (
           <div className="mt-4 h-64 w-full rounded-lg bg-[var(--surface)] p-3">
@@ -11092,6 +11263,36 @@ function ProgresoView({
             La gráfica aparece con dos evaluaciones. Vuelve a pesarte y actualiza tu evaluación en unos días para ver tu avance.
           </p>
         )}
+      </section>
+
+      {/* Mis insignias: una por cada meta diaria cumplida, con su
+      fecha. Se guardan en tu cuenta, así no se pierden. */}
+      <section aria-label="Mis insignias">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Mis insignias
+        </h3>
+        <p className="mt-1 text-[var(--dim)]">
+          Ganas una insignia cada día que cumples una meta: entrenar, seguir
+          tu dieta o tomar toda tu agua.
+        </p>
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {sortBadgesDesc(badges).map((b) => (
+            <p key={b.id} className="py-2.5">
+              <span className="font-semibold">
+                {BADGE_INFO[b.kind].symbol} {BADGE_INFO[b.kind].title}
+              </span>{" "}
+              <span className="text-[var(--dim)]">
+                · {fmtDate(b.date)} — {BADGE_INFO[b.kind].text}
+              </span>
+            </p>
+          ))}
+          {badges.length === 0 && (
+            <p className="py-4 text-[var(--dim)]">
+              Aún no tienes insignias. Termina tu rutina, sigue tu dieta o
+              toma toda tu agua de un día y ganas una.
+            </p>
+          )}
+        </div>
       </section>
 
       <section aria-label="Historial de evaluaciones">

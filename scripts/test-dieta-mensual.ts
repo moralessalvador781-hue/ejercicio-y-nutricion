@@ -74,6 +74,8 @@ function state(p: LocalProfile, evaluations: LocalEvaluation[] = []): LocalState
     evaluations,
     workoutLogs: [],
     dietAdjustments: [],
+    badges: [],
+    waterLogs: [],
     seq: 10,
   };
 }

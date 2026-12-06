@@ -16,6 +16,12 @@
 // `syncOfflineState`, pero el dispositivo siempre manda.
 
 import { useEffect, useState } from "react";
+import {
+  awardBadge,
+  waterGoalGlasses,
+  type Badge,
+  type BadgeKind,
+} from "./badges";
 
 export interface LocalProfile {
   id: number;
@@ -86,6 +92,15 @@ export interface LocalWorkoutLog {
   focus: string;
 }
 
+// Vasos de agua tomados en un día (un vaso son 250 ml). Solo viven
+// en el teléfono: lo que viaja al servidor es la insignia de agua,
+// que se gana al llegar a la meta del día.
+export interface LocalWaterLog {
+  id: number;
+  date: string;
+  glasses: number;
+}
+
 export interface LocalState {
   profile: LocalProfile | null;
   evaluations: LocalEvaluation[];
@@ -93,6 +108,12 @@ export interface LocalState {
   // Historial de ajustes mensuales de dieta (solo modo mensual; los
   // últimos 12). Los perfiles viejos no lo tienen: se trata como [].
   dietAdjustments: DietAdjustment[];
+  // Insignias ganadas por cada meta diaria cumplida (una por meta y
+  // por día). Los estados viejos no las tienen: se tratan como [].
+  badges: Badge[];
+  // Vasos de agua por día (los últimos 90 días). Los estados viejos
+  // no los tienen: se tratan como [].
+  waterLogs: LocalWaterLog[];
   seq: number;
 }
 
@@ -225,8 +246,52 @@ const EMPTY_STATE: LocalState = {
   evaluations: [],
   workoutLogs: [],
   dietAdjustments: [],
+  badges: [],
+  waterLogs: [],
   seq: 1,
 };
+
+function isBadgeKind(value: unknown): value is BadgeKind {
+  return value === "entrenamiento" || value === "dieta" || value === "agua";
+}
+
+function parseBadges(raw: unknown): Badge[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Badge[] = [];
+  for (const b of raw) {
+    if (
+      !!b &&
+      typeof b === "object" &&
+      typeof (b as Badge).id === "number" &&
+      isBadgeKind((b as Badge).kind) &&
+      typeof (b as Badge).date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test((b as Badge).date)
+    ) {
+      // Una insignia por meta y por día: si el guardado trae un
+      // duplicado, se queda solo la primera.
+      const key = `${(b as Badge).kind}|${(b as Badge).date}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(b as Badge);
+    }
+  }
+  return out;
+}
+
+function parseWaterLogs(raw: unknown): LocalWaterLog[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (w): w is LocalWaterLog =>
+      !!w &&
+      typeof w === "object" &&
+      typeof (w as LocalWaterLog).id === "number" &&
+      typeof (w as LocalWaterLog).date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test((w as LocalWaterLog).date) &&
+      typeof (w as LocalWaterLog).glasses === "number" &&
+      (w as LocalWaterLog).glasses >= 0,
+  );
+}
 
 function parseState(raw: string): LocalState | null {
   try {
@@ -245,6 +310,8 @@ function parseState(raw: string): LocalState | null {
       evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
       workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
       dietAdjustments,
+      badges: parseBadges(parsed.badges),
+      waterLogs: parseWaterLogs(parsed.waterLogs),
       seq: typeof parsed.seq === "number" && parsed.seq > 0 ? parsed.seq : 1,
     };
   } catch {
@@ -539,6 +606,8 @@ export function applySaveProfile(prev: LocalState, args: SaveProfileArgs): Local
     evaluations,
     workoutLogs: prev.workoutLogs,
     dietAdjustments: prev.dietAdjustments ?? [],
+    badges: prev.badges ?? [],
+    waterLogs: prev.waterLogs ?? [],
     seq,
   };
 }
@@ -578,7 +647,80 @@ export function applyDeleteProfile(prev: LocalState): LocalState {
     evaluations: [],
     workoutLogs: [],
     dietAdjustments: [],
+    badges: [],
+    waterLogs: [],
   };
+}
+
+// Gana la insignia de una meta en un día (una por meta y por día:
+// si ya la tenía, no pasa nada). La llama la app solo cuando la
+// meta se completó de verdad.
+export function applyAwardBadge(
+  prev: LocalState,
+  kind: BadgeKind,
+  date: string,
+): LocalState {
+  const { badges, awarded } = awardBadge(prev.badges ?? [], kind, date, prev.seq);
+  if (!awarded) return prev;
+  return { ...prev, badges, seq: prev.seq + 1 };
+}
+
+// "Seguí mi dieta hoy": gana la insignia de dieta de ese día.
+export function applyMarkDietDone(prev: LocalState, date: string): LocalState {
+  return applyAwardBadge(prev, "dieta", date);
+}
+
+// Vasos de agua de un día.
+export function glassesForDate(state: LocalState, date: string): number {
+  return (state.waterLogs ?? []).find((w) => w.date === date)?.glasses ?? 0;
+}
+
+// Suma un vaso de agua en un día. Al llegar a la meta del día (los
+// vasos según el peso de la persona), gana la insignia de agua.
+// Quitar un vaso nunca quita una insignia ya ganada.
+export function applyAddWaterGlass(
+  prev: LocalState,
+  args: { date: string; goalGlasses: number },
+): LocalState {
+  if (!prev.profile) return prev;
+  const logs = prev.waterLogs ?? [];
+  const found = logs.find((w) => w.date === args.date);
+  const glasses = (found?.glasses ?? 0) + 1;
+  let seq = prev.seq;
+  const nextLogs: LocalWaterLog[] = found
+    ? logs.map((w) => (w.date === args.date ? { ...w, glasses } : w))
+    : [
+        { id: seq++, date: args.date, glasses },
+        ...logs,
+      ]
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+        .slice(0, 90);
+  let next: LocalState = { ...prev, waterLogs: nextLogs, seq };
+  if (glasses >= args.goalGlasses) {
+    next = applyAwardBadge(next, "agua", args.date);
+  }
+  return next;
+}
+
+export function applyRemoveWaterGlass(
+  prev: LocalState,
+  date: string,
+): LocalState {
+  const logs = prev.waterLogs ?? [];
+  const found = logs.find((w) => w.date === date);
+  if (!found || found.glasses <= 0) return prev;
+  return {
+    ...prev,
+    waterLogs: logs.map((w) =>
+      w.date === date ? { ...w, glasses: w.glasses - 1 } : w,
+    ),
+  };
+}
+
+// Meta de vasos de agua del día según el peso de la persona (la
+// misma meta de agua de su dieta).
+export function waterGoalForProfile(profile: LocalProfile | null): number {
+  return profile ? waterGoalGlasses(profile.weightKg) : 8;
 }
 
 // Cambia la frecuencia de ajuste de la dieta (semanal o mensual). Al
