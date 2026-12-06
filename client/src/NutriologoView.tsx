@@ -10,10 +10,12 @@ import { buildDiet } from "./diet";
 import {
   nutriologoAvatar,
   nutriologoGreeting,
+  nutriologoGreetingClip,
   nutriologoVoiceEnabled,
   nutriologoVoiceSupported,
   setNutriologoVoiceEnabled,
   speakNutriologoGreeting,
+  speakNutriologoGreetingClip,
   speakNutriologoText,
   stopNutriologoVoice,
   unlockGeminiAudio,
@@ -112,6 +114,28 @@ export function NutriologoView({
   const guia: InstructorGuia =
     profile?.sex === "femenino" ? "valeria" : "marco";
 
+  // La presentación: con el clip pregrabado si ya existe (suena
+  // también sin internet y sin sesión), o con Gemini en línea si
+  // no. Mismo aviso de "hablando" y mismo error en ambos casos.
+  function greet() {
+    const onEnd = () =>
+      setSpeakingIdx((cur) => (cur === -1 ? null : cur));
+    const opts = {
+      onStart: () => {
+        setVoiceError("");
+        setSpeakingIdx(-1);
+      },
+      onError: (reason: GeminiVoiceFailure) => {
+        setSpeakingIdx(null);
+        setVoiceError(voiceErrorText(reason));
+      },
+    };
+    if (nutriologoGreetingClip(guia)) {
+      return speakNutriologoGreetingClip(guia, onEnd, opts);
+    }
+    return speakNutriologoGreeting(guia, onEnd, token, opts);
+  }
+
   // Al abrir la pestaña el nutriólogo se presenta con voz natural de
   // Gemini: quién es y qué puede hacer. Solo una vez por apertura.
   // La presentación se pide al servidor y tarda segundos: si el
@@ -124,21 +148,7 @@ export function NutriologoView({
     if (configured !== true || greetedRef.current) return;
     greetedRef.current = true;
     if (!voiceOn || !nutriologoVoiceSupported()) return;
-    void speakNutriologoGreeting(
-      guia,
-      () => setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
-      token,
-      {
-        onStart: () => {
-          setVoiceError("");
-          setSpeakingIdx(-1);
-        },
-        onError: (reason) => {
-          setSpeakingIdx(null);
-          setVoiceError(voiceErrorText(reason));
-        },
-      },
-    );
+    void greet();
     // La guía no cambia mientras la pestaña está abierta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configured]);
@@ -202,21 +212,7 @@ export function NutriologoView({
     }
     if (!voiceOn) return;
     unlockGeminiAudio();
-    void speakNutriologoGreeting(
-      guia,
-      () => setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
-      token,
-      {
-        onStart: () => {
-          setVoiceError("");
-          setSpeakingIdx(-1);
-        },
-        onError: (reason) => {
-          setSpeakingIdx(null);
-          setVoiceError(voiceErrorText(reason));
-        },
-      },
-    );
+    void greet();
   }
 
   useEffect(() => {

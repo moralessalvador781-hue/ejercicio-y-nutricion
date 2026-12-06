@@ -12,6 +12,7 @@
 // bocina.
 import {
   geminiVoiceSupported,
+  playLocalVoiceClip,
   speakGeminiText,
   stopGeminiVoice,
   unlockGeminiAudio,
@@ -19,6 +20,7 @@ import {
   type GeminiVoiceGuia,
   type GeminiVoiceOptions,
 } from "./geminiVoice";
+import { nutriologoGreetingClipPath } from "./exerciseTtsClips";
 
 const NUTRIOLOGO_VOICE_KEY = "eyn:nutriologo:voz";
 
@@ -167,6 +169,13 @@ export function speakNutriologoText(
   return speakGeminiText(clean, guia as GeminiVoiceGuia, token ?? "", onEnd, opts);
 }
 
+// Ruta del saludo pregrabado del nutriólogo con la voz Gemini del
+// guía (Valeria: Kore, Marco: Fenrir), o null si aún no se generó:
+// entonces la app usa la voz Gemini en línea.
+export function nutriologoGreetingClip(guia: InstructorGuia): string | null {
+  return nutriologoGreetingClipPath(guia);
+}
+
 // Lee la presentación del nutriólogo en voz alta.
 export function speakNutriologoGreeting(
   guia: InstructorGuia,
@@ -175,4 +184,20 @@ export function speakNutriologoGreeting(
   opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
   return speakNutriologoText(nutriologoGreeting(), guia, onEnd, token, opts);
+}
+
+// Lee la presentación con el clip pregrabado (sin internet, sin
+// sesión): mismo contrato que speakNutriologoGreeting (onEnd al
+// terminar, opts.onStart al empezar, opts.onError si no suena).
+// Devuelve false si no hay clip o la voz está apagada. El clip lo
+// corta stopNutriologoVoice igual que una lectura de Gemini.
+export function speakNutriologoGreetingClip(
+  guia: InstructorGuia,
+  onEnd?: () => void,
+  opts?: GeminiVoiceOptions,
+): Promise<boolean> {
+  if (!nutriologoVoiceEnabled()) return Promise.resolve(false);
+  const src = nutriologoGreetingClip(guia);
+  if (!src) return Promise.resolve(false);
+  return playLocalVoiceClip(src, onEnd, opts);
 }

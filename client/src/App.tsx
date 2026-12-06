@@ -90,6 +90,7 @@ import { ExerciseTimer } from "./ExerciseTimer";
 import { WarmupView } from "./WarmupView";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
 import { exerciseSpeechText } from "./exerciseSpeech";
+import { exerciseTtsClip } from "./exerciseTtsClips";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
 import {
   PLAYLISTS,
@@ -782,6 +783,11 @@ function ExerciseDetail({
     lang,
   );
   const guideClip = guide.ejercicios[exercise.id];
+  // Clip pregrabado con la voz Gemini del guía (Kore/Fenrir): solo
+  // en español, que es el idioma en el que se grabó. En otro idioma
+  // la técnica se sigue leyendo en línea con el texto traducido.
+  const fixedTtsClip =
+    !guideClip && lang === "es" ? exerciseTtsClip(exercise.id, guia) : null;
   const purposeLabels = purposesOf(exercise).map((p) => PURPOSE_LABELS[p]);
   const texts = useTranslated([
     exercise.name,
@@ -815,6 +821,11 @@ function ExerciseDetail({
         {guideClip ? (
           <GuideAudioButton
             src={guideClip}
+            label={`${uiText(lang, "escucharGuia")}: ${guide.nombre}`}
+          />
+        ) : fixedTtsClip ? (
+          <GuideAudioButton
+            src={fixedTtsClip}
             label={`${uiText(lang, "escucharGuia")}: ${guide.nombre}`}
           />
         ) : (

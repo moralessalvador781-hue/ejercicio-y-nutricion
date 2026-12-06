@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "note": "Textos fijos en español para pre-generar con la voz Gemini del guía (Marco: Fenrir, Valeria: Kore) vía POST /api/tts. Generado desde el código con scripts/gen-fixed-tts-manifest.mjs: ejercicios de EXERCISES + WOMEN_VIDEOS sin clip grabado en guia.ts, más el saludo del nutriólogo. Los textos en otros idiomas NO se pre-generan: en otro idioma la app sigue usando Gemini en línea.",
+  "exercises": [
+    {
+      "id": "elevaciones-laterales",
+      "guia": "marco",
+      "file": "elevaciones-laterales-marco.mp3",
+      "text": "Elevaciones laterales con mancuernas. De pie, una mancuerna ligera en cada mano a los lados del cuerpo, palmas mirando hacia adentro y codos apenas flexionados. Eleva ambos brazos hacia los lados, como si formaras una T, hasta que las manos queden a la altura de los hombros. Guía el movimiento con los codos, no con las manos: las manos no deben pasar por encima de los codos. Baja despacio hasta la posición inicial y repite; el torso se queda quieto, sin balanceo. Error común: Subir las manos por encima de los hombros o impulsarte con el tronco; con peso ligero y control trabaja el hombro, no el impulso."
+    },
+    {
+      "id": "elevaciones-laterales",
+      "guia": "valeria",
+      "file": "elevaciones-laterales-valeria.mp3",
+      "text": "Elevaciones laterales con mancuernas. De pie, una mancuerna ligera en cada mano a los lados del cuerpo, palmas mirando hacia adentro y codos apenas flexionados. Eleva ambos brazos hacia los lados, como si formaras una T, hasta que las manos queden a la altura de los hombros. Guía el movimiento con los codos, no con las manos: las manos no deben pasar por encima de los codos. Baja despacio hasta la posición inicial y repite; el torso se queda quieto, sin balanceo. Error común: Subir las manos por encima de los hombros o impulsarte con el tronco; con peso ligero y control trabaja el hombro, no el impulso."
+    },
+    {
+      "id": "fondos-sillas",
+      "guia": "marco",
+      "file": "fondos-sillas-marco.mp3",
+      "text": "Fondos entre sillas. Coloca dos sillas firmes, una a cada lado de tu cuerpo, y apoya una mano en el asiento de cada silla, con los dedos hacia adelante y los brazos estirados. Estira las piernas al frente con los pies apoyados en el suelo; el cuerpo queda suspendido entre las dos sillas, sostenido solo por las manos y los pies. Baja el cuerpo flexionando los codos, llevándolos hacia atrás, hasta que los brazos queden cerca de los 90°. Empuja con las manos hasta estirar los brazos de nuevo, concentrando el esfuerzo en los tríceps, y repite sin apoyarte en ningún asiento. Error común: Dejar que los codos se abran hacia los lados o encoger los hombros hacia las orejas; los codos bajan hacia atrás, pegados al cuerpo, y los hombros van abajo y atrás."
+    },
+    {
+      "id": "hip-thrust",
+      "guia": "valeria",
+      "file": "hip-thrust-valeria.mp3",
+      "text": "Hip thrust. Apoya la parte alta de la espalda en un banco y la barra sobre la pelvis (con almohadilla). Pies al ancho de las caderas, rodillas flexionadas a unos 90°. Eleva la cadera hasta que muslos y torso formen una línea, apretando los glúteos 2 segundos arriba. Baja con control sin dejar caer la cadera de golpe. Error común: Hiperextender la espalda arriba en lugar de terminar con la pelvis metida y el glúteo apretado."
+    },
+    {
+      "id": "jump-jacks",
+      "guia": "marco",
+      "file": "jump-jacks-marco.mp3",
+      "text": "Jumping jacks en trampolín. Empieza con el rebote básico unos segundos para entrar en ritmo, pies juntos al centro de la lona. Al rebotar, abre las piernas un poco más que el ancho de los hombros y sube los brazos por los lados hasta arriba. En el siguiente rebote cierra piernas y baja los brazos; mantén el ritmo constante, sin detenerte entre saltos. Aterriza siempre suave, con las rodillas flexionadas y el peso repartido en todo el pie. Error común: Abrir las piernas más que el diámetro del trampolín o perder el centro de la lona; los saltos son cortos y controlados."
+    },
+    {
+      "id": "jump-rebote",
+      "guia": "marco",
+      "file": "jump-rebote-marco.mp3",
+      "text": "Rebote básico en mini trampolín. Sube al centro del mini trampolín con los pies al ancho de las caderas y las rodillas apenas flexionadas. Empieza con rebotes pequeños: los pies casi no se despegan de la lona y el impulso sale de los tobillos y las pantorrillas. Mantén el torso erguido, el abdomen apretado y la mirada al frente; los brazos se mueven sueltos a los lados. Sube la altura del rebote poco a poco, sin saltar con las piernas rígidas: aterriza suave, con las rodillas flexionadas. Error común: Saltar alto desde el primer día o aterrizar con las rodillas estiradas; el rebote es bajo y elástico, y la lona absorbe el impacto."
+    },
+    {
+      "id": "jump-rodillas",
+      "guia": "marco",
+      "file": "jump-rodillas-marco.mp3",
+      "text": "Rebote con rodillas arriba. Calienta 1 minuto con el rebote básico. En cada rebote, sube una rodilla hacia el pecho mientras la otra pierna se queda en la lona; alterna sin detener el ritmo. Usa el abdomen para subir la rodilla, no solo la pierna: el torso se queda erguido. Empieza con rodillas a media altura y sube la intensidad solo si aterrizas suave y al centro. Error común: Inclinar el torso hacia adelante para «alcanzar» la rodilla; la rodilla sube al pecho, el pecho no baja a la rodilla."
+    },
+    {
+      "id": "jump-sentadilla",
+      "guia": "marco",
+      "file": "jump-sentadilla-marco.mp3",
+      "text": "Sentadilla con rebote. Pies al ancho de los hombros al centro de la lona, que cede un poco bajo tu peso: busca el equilibrio antes de empezar. Baja como si te sentaras, con la cadera atrás y las rodillas siguiendo la línea de los pies. Sube empujando con todo el pie y termina con un rebote suave, sin despegarte de la lona. Mantén el abdomen apretado todo el movimiento: la lona inestable hace trabajar el equilibrio. Error común: Bajar con las rodillas hacia adentro por la inestabilidad de la lona; baja menos hasta dominar la posición."
+    },
+    {
+      "id": "jump-sprint",
+      "guia": "marco",
+      "file": "jump-sprint-marco.mp3",
+      "text": "Sprint en el trampolín. Calienta 1 minuto con el rebote básico antes de empezar el sprint. Corre en el sitio sobre la lona: alterna las piernas rápido, apoyando la parte delantera del pie. Sube las rodillas a media altura y mueve los brazos como al correr; el torso va apenas inclinado al frente. Haz intervalos: 20–30 segundos de sprint y 30 segundos de rebote suave para recuperar. Error común: Apoyar el talón con fuerza o correr hacia el borde; el sprint se hace al centro de la lona, con pasos cortos y rápidos."
+    },
+    {
+      "id": "jump-tijeras",
+      "guia": "marco",
+      "file": "jump-tijeras-marco.mp3",
+      "text": "Tijeras en el trampolín. Empieza con el rebote básico al centro de la lona. En un rebote, lleva una pierna adelante y la otra atrás (posición de tijera), sin girar la cadera. En el siguiente rebote cambia las piernas en el aire; los brazos se mueven al contrario de las piernas, como al correr. Mantén los saltos bajos y el torso erguido; el cambio es rápido pero controlado. Error común: Girar la cadera al cambiar de pierna o saltar demasiado alto; las tijeras son cortas, al centro y con la cadera siempre de frente."
+    },
+    {
+      "id": "lagartijas-abiertas",
+      "guia": "marco",
+      "file": "lagartijas-abiertas-marco.mp3",
+      "text": "Lagartijas abiertas. Sobre un tapete, apoya las manos bien separadas: como a un palmo por fuera de cada hombro, a su misma altura. Piernas estiradas y cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado. Baja el pecho entre las manos en unos 2 segundos, con los codos hacia los lados, hasta casi tocar el suelo. Empuja el suelo hasta estirar los brazos, sintiendo el trabajo en todo el pecho. Error común: Abrir las manos de más: si abajo los antebrazos se inclinan hacia afuera, acércalas hasta que queden casi verticales; así cuidas el hombro."
+    },
+    {
+      "id": "lagartijas-diamante",
+      "guia": "marco",
+      "file": "lagartijas-diamante-marco.mp3",
+      "text": "Lagartijas diamante. Sobre un tapete, coloca las manos juntas bajo el centro del pecho, uniendo pulgares e índices para formar un diamante. Estira las piernas hacia atrás y deja el cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado. Baja el pecho hacia las manos manteniendo los codos pegados a las costillas, apuntando hacia atrás y no hacia los lados. Empuja el suelo hasta estirar los brazos, concentrando el esfuerzo en los tríceps. Si cuesta, apoya las rodillas. Error común: Abrir los codos hacia los lados: así el trabajo se va del tríceps al hombro. Los codos van pegados al cuerpo."
+    },
+    {
+      "id": "peso-muerto-una-pierna",
+      "guia": "marco",
+      "file": "peso-muerto-una-pierna-marco.mp3",
+      "text": "Peso muerto a una pierna. De pie sobre una pierna, con la rodilla apenas flexionada y el abdomen apretado; puedes apoyar una mano en una pared o silla al principio. Inclina el torso hacia adelante desde la cadera mientras la pierna libre se extiende hacia atrás, como una balanza. Baja hasta sentir la tensión detrás del muslo de apoyo, con la espalda recta y la cadera nivelada. Vuelve a la posición inicial empujando la cadera hacia adelante y apretando el glúteo; repite y cambia de pierna. Error común: Girar la cadera hacia el lado de la pierna libre o redondear la espalda; la cadera se queda mirando al suelo y el movimiento nace de la bisagra de cadera."
+    },
+    {
+      "id": "peso-muerto-una-pierna",
+      "guia": "valeria",
+      "file": "peso-muerto-una-pierna-valeria.mp3",
+      "text": "Peso muerto a una pierna. De pie sobre una pierna, con la rodilla apenas flexionada y el abdomen apretado; puedes apoyar una mano en una pared o silla al principio. Inclina el torso hacia adelante desde la cadera mientras la pierna libre se extiende hacia atrás, como una balanza. Baja hasta sentir la tensión detrás del muslo de apoyo, con la espalda recta y la cadera nivelada. Vuelve a la posición inicial empujando la cadera hacia adelante y apretando el glúteo; repite y cambia de pierna. Error común: Girar la cadera hacia el lado de la pierna libre o redondear la espalda; la cadera se queda mirando al suelo y el movimiento nace de la bisagra de cadera."
+    },
+    {
+      "id": "pilates-cien",
+      "guia": "marco",
+      "file": "pilates-cien-marco.mp3",
+      "text": "El cien (The Hundred). Boca arriba, eleva las piernas en posición de mesa (rodillas a 90°) o estiradas en diagonal si ya tienes fuerza. Despega la cabeza y los hombros del suelo mirando hacia el ombligo, con los brazos estirados a los lados, flotando junto a las caderas. Bombea los brazos arriba y abajo con movimientos cortos: inhala en 5 bombeos y exhala en 5 bombeos. Repite el ciclo hasta llegar a 100 bombeos, con el abdomen apretado y la espalda baja pegada al suelo. Error común: Que la espalda baja se despegue del suelo o aguantar la respiración; si la espalda se arquea, dobla más las rodillas."
+    },
+    {
+      "id": "pilates-crisscross",
+      "guia": "marco",
+      "file": "pilates-crisscross-marco.mp3",
+      "text": "Criss cross (oblicuos). Boca arriba, manos detrás de la cabeza sin jalarla, y piernas en posición de mesa (rodillas a 90°). Despega la cabeza y los hombros y gira el torso llevando un codo hacia la rodilla contraria, estirando la otra pierna en diagonal. Cambia de lado con control, como pedaleando en el aire, exhalando en cada giro. El codo no busca la rodilla: es el torso el que gira, con el abdomen apretado y la espalda baja en el suelo. Error común: Mover solo los codos de lado a lado sin girar el torso; la rotación sale de la cintura."
+    },
+    {
+      "id": "pilates-plancha",
+      "guia": "marco",
+      "file": "pilates-plancha-marco.mp3",
+      "text": "Plancha de Pilates. Apoya los antebrazos (o las manos) bajo los hombros y estira las piernas, con el cuerpo en una línea recta. Imagina que alargas el cuerpo en dos direcciones: la coronilla hacia adelante y los talones hacia atrás. Respira abriendo las costillas hacia los lados, sin dejar caer la cadera ni subirla. Mantén 20–45 segundos según tu nivel y baja con control; la respiración es parte del ejercicio. Error común: Aguantar la respiración o hundir la cadera; en Pilates la respiración marca el ritmo y sostiene la posición."
+    },
+    {
+      "id": "pilates-plancha-lateral",
+      "guia": "marco",
+      "file": "pilates-plancha-lateral-marco.mp3",
+      "text": "Plancha lateral de Pilates. De lado, apoya el antebrazo con el codo bajo el hombro y estira las piernas, un pie sobre el otro. Eleva la cadera hasta formar una línea recta y alarga el brazo libre hacia el techo. Respira abriendo las costillas hacia el lado de arriba, sin dejar caer la cadera. Mantén 15–30 segundos por lado según tu nivel y cambia con control. Error común: Girar el torso hacia el suelo o dejar caer la cadera; el cuerpo se queda como una tabla de lado, mirando de frente."
+    },
+    {
+      "id": "pilates-puente",
+      "guia": "marco",
+      "file": "pilates-puente-marco.mp3",
+      "text": "Puente de Pilates. Boca arriba, rodillas flexionadas, pies apoyados y brazos a los lados. Exhala y despega la pelvis y la espalda del suelo vértebra a vértebra, hasta formar una línea de rodillas a hombros. Inhala arriba, con los glúteos apretados y las costillas cerradas. Exhala y baja igual de despacio, apoyando una vértebra a la vez hasta la pelvis. Error común: Subir y bajar en bloque, como tabla; en Pilates el movimiento se articula vértebra a vértebra en los dos sentidos."
+    },
+    {
+      "id": "pilates-rollup",
+      "guia": "marco",
+      "file": "pilates-rollup-marco.mp3",
+      "text": "Roll up (rodar hacia arriba). Boca arriba, piernas estiradas y juntas, brazos extendidos por encima de la cabeza apoyados en el suelo. Inhala y sube los brazos hacia el techo; exhala y despega la cabeza, los hombros y la espalda vértebra a vértebra. Sigue enrollándote hacia adelante hasta llegar con las manos hacia los pies, con la espalda redondeada como una C. Vuelve bajando igual de despacio, vértebra a vértebra, hasta apoyar toda la espalda en el suelo. Error común: Subir de un tirón con impulso o con las piernas despegándose; el movimiento es lento y nace del abdomen."
+    },
+    {
+      "id": "plancha-lateral",
+      "guia": "marco",
+      "file": "plancha-lateral-marco.mp3",
+      "text": "Plancha lateral. Acuéstate de lado y apóyate en el antebrazo, con el codo justo debajo del hombro y las piernas estiradas, un pie sobre el otro. Eleva la cadera hasta que el cuerpo forme una línea recta de la cabeza a los pies. Aprieta el abdomen y los oblicuos y respira con normalidad, sin dejar caer la cadera. Mantén la posición el tiempo indicado y cambia de lado. Si cuesta, apoya la rodilla de abajo en el suelo. Error común: Dejar caer la cadera o girar el torso hacia el suelo; la cadera va alta y el cuerpo mirando de frente, como una tabla de lado."
+    },
+    {
+      "id": "plancha-lateral",
+      "guia": "valeria",
+      "file": "plancha-lateral-valeria.mp3",
+      "text": "Plancha lateral. Acuéstate de lado y apóyate en el antebrazo, con el codo justo debajo del hombro y las piernas estiradas, un pie sobre el otro. Eleva la cadera hasta que el cuerpo forme una línea recta de la cabeza a los pies. Aprieta el abdomen y los oblicuos y respira con normalidad, sin dejar caer la cadera. Mantén la posición el tiempo indicado y cambia de lado. Si cuesta, apoya la rodilla de abajo en el suelo. Error común: Dejar caer la cadera o girar el torso hacia el suelo; la cadera va alta y el cuerpo mirando de frente, como una tabla de lado."
+    },
+    {
+      "id": "puente-gluteo",
+      "guia": "valeria",
+      "file": "puente-gluteo-valeria.mp3",
+      "text": "Puente de glúteo. Boca arriba, rodillas flexionadas y pies apoyados cerca de los glúteos. Empuja con los talones y eleva la cadera apretando fuerte los glúteos. Arriba, el cuerpo forma una línea de las rodillas a los hombros; aguanta 1–2 segundos. Baja despacio sin apoyar del todo y repite. Con banda sobre las rodillas, empuja las rodillas hacia afuera. Error común: Arquear la espalda baja arriba; la fuerza sale del glúteo, con la pelvis ligeramente metida."
+    },
+    {
+      "id": "sentadilla-bulgara",
+      "guia": "marco",
+      "file": "sentadilla-bulgara-marco.mp3",
+      "text": "Sentadilla búlgara. De pie, de espaldas a una silla o banco bajo, apoya el empeine de un pie sobre el asiento y da un paso adelante con la otra pierna. Con el torso recto, baja flexionando la rodilla delantera hasta que el muslo quede cerca de paralelo al suelo. La rodilla delantera sigue la línea del pie y el peso va en el talón y el centro del pie delantero. Empuja con la pierna delantera para subir y repite; al terminar la serie, cambia de pierna. Error común: Apoyarte demasiado en la pierna de atrás o dejar que la rodilla delantera se meta hacia adentro; casi todo el trabajo lo hace la pierna delantera."
+    },
+    {
+      "id": "sentadilla-bulgara",
+      "guia": "valeria",
+      "file": "sentadilla-bulgara-valeria.mp3",
+      "text": "Sentadilla búlgara. De pie, de espaldas a una silla o banco bajo, apoya el empeine de un pie sobre el asiento y da un paso adelante con la otra pierna. Con el torso recto, baja flexionando la rodilla delantera hasta que el muslo quede cerca de paralelo al suelo. La rodilla delantera sigue la línea del pie y el peso va en el talón y el centro del pie delantero. Empuja con la pierna delantera para subir y repite; al terminar la serie, cambia de pierna. Error común: Apoyarte demasiado en la pierna de atrás o dejar que la rodilla delantera se meta hacia adentro; casi todo el trabajo lo hace la pierna delantera."
+    },
+    {
+      "id": "sentadilla-frontal-pesa-rusa",
+      "guia": "marco",
+      "file": "sentadilla-frontal-pesa-rusa-marco.mp3",
+      "text": "Sentadilla frontal con pesa rusa. Sujeta la pesa rusa con las dos manos, pegada al pecho, con los codos apuntando hacia abajo y cerca del cuerpo. Pies al ancho de los hombros, puntas ligeramente hacia afuera, y aprieta el abdomen como si te fueras a reír y alguien te fuera a empujar. Baja llevando la cadera hacia atrás y abajo, con el pecho erguido y la pesa rusa siempre pegada al pecho. Baja hasta que los muslos queden paralelos al suelo (o hasta donde puedas sin despegar los talones) y sube empujando con todo el pie. Error común: Dejar que la pesa rusa se aleje del pecho o que el pecho se caiga hacia adelante al bajar; si pasa, baja menos y mantén los codos pegados al cuerpo."
+    },
+    {
+      "id": "sentadilla-frontal-pesa-rusa",
+      "guia": "valeria",
+      "file": "sentadilla-frontal-pesa-rusa-valeria.mp3",
+      "text": "Sentadilla frontal con pesa rusa. Sujeta la pesa rusa con las dos manos, pegada al pecho, con los codos apuntando hacia abajo y cerca del cuerpo. Pies al ancho de los hombros, puntas ligeramente hacia afuera, y aprieta el abdomen como si te fueras a reír y alguien te fuera a empujar. Baja llevando la cadera hacia atrás y abajo, con el pecho erguido y la pesa rusa siempre pegada al pecho. Baja hasta que los muslos queden paralelos al suelo (o hasta donde puedas sin despegar los talones) y sube empujando con todo el pie. Error común: Dejar que la pesa rusa se aleje del pecho o que el pecho se caiga hacia adelante al bajar; si pasa, baja menos y mantén los codos pegados al cuerpo."
+    },
+    {
+      "id": "spinning-cadencia",
+      "guia": "marco",
+      "file": "spinning-cadencia-marco.mp3",
+      "text": "Cadencia progresiva. Empieza sentado a 80 revoluciones por minuto con resistencia media durante 2 minutos. Cada 2 minutos sube la cadencia unas 5 revoluciones, sin tocar la resistencia ni rebotar en el asiento. Llega hasta 105–110 revoluciones o hasta donde mantengas el torso quieto. Baja la cadencia poco a poco en orden inverso y termina con la recuperación activa. Error común: Rebotar en el asiento al subir la cadencia: es la señal de bajar un escalón y recuperar el control."
+    },
+    {
+      "id": "spinning-depie",
+      "guia": "marco",
+      "file": "spinning-depie-marco.mp3",
+      "text": "Escalada de pie. Sube la resistencia hasta notar una subida real: de pie con poca resistencia la pedaleada se descontrola. Levántate del asiento llevando la cadera apenas por encima y detrás de él, con el torso inclinado y las manos ligeras en el manillar. Pedalea con el peso en las piernas: la bicicleta se balancea apenas de lado a lado con cada pedaleada. Mantén la cadencia en 60–80 revoluciones por minuto y vuelve a sentarte para recuperar entre bloques. Error común: Apoyar el peso en los brazos o pedalear de pie con la resistencia baja; sin carga suficiente las rodillas sufren y el cuerpo rebota."
+    },
+    {
+      "id": "spinning-intervalos",
+      "guia": "marco",
+      "file": "spinning-intervalos-marco.mp3",
+      "text": "Intervalos de escalada. Calienta 5 minutos con el pedaleo base sentado. Sube la resistencia y pedalea de pie 1 minuto, con la cadera sobre el asiento y el peso en las piernas. Baja la resistencia y recupera 1 minuto sentado, pedaleando suave sin detenerte. Repite el bloque 4–6 veces y termina con la recuperación activa. Error común: Recuperar deteniendo las piernas o sin bajar la resistencia; la recuperación también se pedalea, suave y con poca carga."
+    },
+    {
+      "id": "spinning-recuperacion",
+      "guia": "marco",
+      "file": "spinning-recuperacion-marco.mp3",
+      "text": "Recuperación activa. Al terminar los bloques fuertes, baja la resistencia al mínimo sin dejar de pedalear. Pedalea suave a 70–80 revoluciones por minuto, soltando los hombros y respirando profundo. Mantén 3–5 minutos hasta que la respiración vuelva casi a la normalidad. Termina estirando cuádriceps, isquiotibiales y pantorrillas fuera de la bicicleta. Error común: Detener las piernas de golpe al terminar el esfuerzo; la recuperación activa evita mareos y ayuda a las piernas a descargar."
+    },
+    {
+      "id": "spinning-sentado",
+      "guia": "marco",
+      "file": "spinning-sentado-marco.mp3",
+      "text": "Pedaleo base sentado. Ajusta el asiento a la altura de tu cadera: al pedalear, la rodilla debe quedar apenas flexionada con el pedal abajo. Pedalea sentado con el torso inclinado unos 45°, la espalda recta y los hombros relajados; el peso va en el asiento, no en las manos. Mantén una cadencia constante de 80–100 revoluciones por minuto con resistencia media: debes poder respirar con esfuerzo. El pedaleo es redondo: empuja hacia abajo y jala hacia arriba, sin rebotar en el asiento. Error común: Ir rebotando en el asiento (resistencia demasiado baja) o apoyar todo el peso en el manillar con los hombros encogidos."
+    },
+    {
+      "id": "spinning-sprint",
+      "guia": "marco",
+      "file": "spinning-sprint-marco.mp3",
+      "text": "Sprint sentado. Calienta al menos 5 minutos con el pedaleo base antes del primer sprint. Baja la resistencia a media-baja y acelera la cadencia todo lo que puedas sin rebotar en el asiento (tope ~120 rpm). Mantén el sprint 20–30 segundos con el torso quieto y las manos firmes pero sin apretar el manillar. Recupera 1–2 minutos pedaleando suave y repite; termina con 5 minutos de pedaleo ligero. Error común: Rebotar en el asiento al acelerar: significa que la resistencia es muy baja o la cadencia demasiado alta para tu control."
+    }
+  ],
+  "greeting": [
+    {
+      "guia": "marco",
+      "file": "nutriologo-saludo-marco.mp3",
+      "text": "Hola, soy tu nutriólogo. Te ayudo con tu comida: qué comer, cuánto y cuándo, según tu dieta y tu meta. Pregúntame lo que quieras de comida y te respondo con tu dieta en la mano."
+    },
+    {
+      "guia": "valeria",
+      "file": "nutriologo-saludo-valeria.mp3",
+      "text": "Hola, soy tu nutriólogo. Te ayudo con tu comida: qué comer, cuánto y cuándo, según tu dieta y tu meta. Pregúntame lo que quieras de comida y te respondo con tu dieta en la mano."
+    }
+  ]
+}

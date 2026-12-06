@@ -236,6 +236,67 @@ function playAudioBlob(
   });
 }
 
+// Reproduce un clip de audio local ya generado (mp3 en la app, p.
+// ej. el saludo pregrabado del nutriólogo o la técnica pregrabada
+// de un ejercicio): misma maquinaria que la voz de Gemini (un solo
+// audio a la vez; stopGeminiVoice lo corta) y mismo aviso de
+// onStart/onError. No llama al servidor: suena también sin
+// internet y sin sesión. Devuelve true cuando el audio terminó de
+// sonar y false si no sonó.
+export function playLocalVoiceClip(
+  src: string,
+  onEnd?: () => void,
+  opts?: GeminiVoiceOptions,
+): Promise<boolean> {
+  if (!geminiVoiceSupported()) return Promise.resolve(false);
+  stopGeminiVoice();
+  const myId = ++activePlayId;
+  return new Promise((resolve) => {
+    let done = false;
+    let started = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      if (activeAudio) {
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
+        activeAudio.onpause = null;
+      }
+      resolve(ok);
+    };
+    try {
+      const audio = new Audio(src);
+      activeAudio = audio;
+      audio.onended = () => {
+        if (myId === activePlayId) {
+          activeAudio = null;
+          onEnd?.();
+        }
+        finish(true);
+      };
+      audio.onerror = () => finish(false);
+      audio.onpause = () => {
+        // Si la pausa la ordenó otra lectura, no es el final natural.
+        if (myId !== activePlayId) finish(false);
+      };
+      const played = audio.play();
+      if (played) {
+        played
+          .then(() => {
+            started = true;
+            opts?.onStart?.();
+          })
+          .catch(() => {
+            if (!started) opts?.onError?.("reproduccion");
+            finish(false);
+          });
+      }
+    } catch {
+      finish(false);
+    }
+  });
+}
+
 // Lee un texto con la voz natural de Gemini. Devuelve true cuando el
 // audio terminó de sonar (onEnd se llama al terminar todos los
 // trozos) y false si no hay voz (sin sesión, sin internet, el
