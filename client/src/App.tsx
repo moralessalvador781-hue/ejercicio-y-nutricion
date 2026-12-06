@@ -593,6 +593,9 @@ function GuideAudioButton({
 }) {
   const ref = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Si el clip no carga (archivo roto, sin internet en la primera
+  // carga), se avisa en vez de fallar en silencio.
+  const [failed, setFailed] = useState(false);
   const toggle = () => {
     const audio = ref.current;
     if (!audio) return;
@@ -600,11 +603,12 @@ function GuideAudioButton({
       audio.pause();
       setPlaying(false);
     } else {
+      setFailed(false);
       playExclusive(audio);
     }
   };
   return (
-    <span className="inline-flex">
+    <span className="inline-flex flex-col items-start gap-1">
       <audio
         ref={ref}
         src={src}
@@ -612,6 +616,7 @@ function GuideAudioButton({
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
+        onError={() => setFailed(true)}
       />
       <button
         type="button"
@@ -621,6 +626,11 @@ function GuideAudioButton({
       >
         {playing ? "❚❚ Pausar" : `▶ ${label}`}
       </button>
+      {failed && (
+        <span className="text-sm text-[var(--dim)]">
+          No sonó el audio: revisa tu internet
+        </span>
+      )}
     </span>
   );
 }
@@ -1228,7 +1238,7 @@ function LandingView({
         </div>
         <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[13px] leading-snug font-semibold">
           <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" width="18" height="18" className="mt-0.5 h-[18px] w-[18px] shrink-0"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
-          Videos reales, también sin internet
+          Videos reales de cada ejercicio
         </div>
         <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[13px] leading-snug font-semibold">
           <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" width="18" height="18" className="mt-0.5 h-[18px] w-[18px] shrink-0"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="var(--accent-ink)"/></svg>
@@ -1242,7 +1252,7 @@ function LandingView({
         </p>
         <div className="mt-1 divide-y divide-white/15 text-sm leading-snug text-white">
           <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin tiempo?</strong> Entrena en casa, a tu hora.</p>
-          <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin internet?</strong> Videos descargados dentro de la app.</p>
+          <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin internet?</strong> Los videos guardados en la app sí se ven; los de YouTube necesitan conexión.</p>
           <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin saber qué comer?</strong> Dieta lista según tus metas.</p>
           <p className="py-1.5"><strong className="text-[var(--accent)]">¿Sin saber por dónde empezar?</strong> Te evaluamos y te guiamos paso a paso.</p>
         </div>
@@ -2545,6 +2555,11 @@ function RemindersPanel({ username, token }: { username: string; token: string }
           {pushNote && (
             <p role="status" className="mt-2 text-sm font-semibold">
               {pushNote}
+            </p>
+          )}
+          {!pushSupported && !pushNote && (
+            <p role="status" className="mt-2 text-sm font-semibold">
+              Este navegador no admite avisos con la app cerrada.
             </p>
           )}
         </div>
@@ -5078,6 +5093,9 @@ function OwnerGymPanels({ token }: { token: string }) {
                         : ""}
                     </p>
                   </div>
+                  <p className="mt-2 text-sm text-[var(--dim)]">
+                    Mensualidad del gimnasio: $1,990 al mes.
+                  </p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <div className="w-28">
                       <Field label="Monto pagado ($)">
@@ -6838,7 +6856,7 @@ function RecetasView() {
       <div>
         <SectionTitle>Recetas fitness</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          300 recetas con foto real: desayuno, comida, cena y snacks, con ingredientes en medidas caseras, pasos cortos, calorías y macros. Filtra por comida del día y por tu objetivo.
+          {RECETAS.filter((r) => r.foto).length} recetas con foto real: desayuno, comida, cena y snacks, con ingredientes en medidas caseras, pasos cortos, calorías y macros. Filtra por comida del día y por tu objetivo.
         </p>
         {!online && (
           <p role="status" className="mt-2 text-sm font-semibold">
@@ -6879,7 +6897,7 @@ function RecetasView() {
         ))}
       </div>
       <p className="text-sm text-[var(--dim)]">
-        Fotos: Unsplash, Wikimedia Commons, Pexels, Flickr y WordPress Photo Directory (licencias libres). Las fotos necesitan internet; la receta en texto siempre está.
+        Fotos: Unsplash, Wikimedia Commons, Pexels, Flickr y WordPress Photo Directory (licencias libres); 7 imágenes generadas con IA. Las fotos de internet necesitan internet; la receta en texto siempre está.
       </p>
     </div>
   );
@@ -8287,18 +8305,25 @@ function AccountApp({
   const [myNutriLinks, setMyNutriLinks] = useState<
     Awaited<ReturnType<typeof api.getMyNutritionist>>["links"]
   >([]);
+  // Aviso cuando cambiar entre la dieta automática y la del doctor
+  // no se guardó (sin vínculo o sin conexión): sin esto el botón
+  // no hacía nada en silencio.
+  const [dietSourceNote, setDietSourceNote] = useState<string | null>(null);
   const refreshNutritionistData = useCallback(async () => {
+    setPanelCheckFailed(false);
     try {
       const s = await api.getMyNutritionistStatus({ token: session.token });
       setNutStatus(s);
     } catch {
       // Sin conexión: se queda como estaba.
+      setPanelCheckFailed(true);
     }
     try {
       const l = await api.getMyNutritionist({ token: session.token });
       setMyNutriLinks(l.links);
     } catch {
       // Sin conexión: se queda como estaba.
+      setPanelCheckFailed(true);
     }
     try {
       const d = await api.getDoctorDiet({ token: session.token });
@@ -8312,6 +8337,7 @@ function AccountApp({
       });
     } catch {
       // Sin conexión: se queda como estaba.
+      setPanelCheckFailed(true);
     }
   }, [session.token]);
   // Dueño de gimnasio: si la cuenta que entró es dueña de un gym, ve
@@ -8321,12 +8347,18 @@ function AccountApp({
     isGymOwner: boolean;
     gym: { id: number; name: string } | null;
   } | null>(null);
+  // Si no se pudo comprobar el estado de los paneles (nutriólogo o
+  // gym), se avisa: sin esto las pestañas simplemente no aparecían
+  // y nada explicaba que era un problema de conexión.
+  const [panelCheckFailed, setPanelCheckFailed] = useState(false);
   const refreshGymOwnerStatus = useCallback(async () => {
+    setPanelCheckFailed(false);
     try {
       const s = await api.getMyGymOwnerStatus({ token: session.token });
       setGymOwnerStatus(s);
     } catch {
       // Sin conexión: se queda como estaba.
+      setPanelCheckFailed(true);
     }
   }, [session.token]);
   useEffect(() => {
@@ -8871,6 +8903,14 @@ function AccountApp({
         </div>
       </nav>
 
+      {panelCheckFailed && (
+        <p
+          role="status"
+          className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold"
+        >
+          No se pudo cargar parte de tu información: revisa tu internet y recarga la app.
+        </p>
+      )}
       {!online && (
         <p
           role="status"
@@ -8940,21 +8980,30 @@ function AccountApp({
           token={session.token}
           username={session.username}
           hasDoctorDiet={doctorDietState?.hasDoctorDiet ?? false}
+          dietSourceNote={dietSourceNote}
           onSetDietSource={async (source) => {
             const link =
               myNutriLinks.find(
                 (l) => l.name === doctorDietState?.nutritionistName,
               ) ?? myNutriLinks[0];
-            if (!link) return;
+            if (!link) {
+              setDietSourceNote(
+                "No se pudo cambiar la dieta: revisa tu internet e inténtalo de nuevo.",
+              );
+              return;
+            }
             try {
               await api.setDietSource({
                 token: session.token,
                 nutritionistId: link.nutritionistId,
                 source,
               });
+              setDietSourceNote(null);
               await refreshNutritionistData();
             } catch {
-              // Sin conexión: el cambio no se guardó.
+              setDietSourceNote(
+                "No se pudo cambiar la dieta: revisa tu internet e inténtalo de nuevo.",
+              );
             }
           }}
         />
@@ -10183,6 +10232,7 @@ function DietaView({
   letterhead = null,
   doctorQr = null,
   onSetDietSource = () => {},
+  dietSourceNote = null,
   token = "",
   username = "",
   hasDoctorDiet = false,
@@ -10205,6 +10255,7 @@ function DietaView({
   letterhead?: string | null;
   doctorQr?: { username: string; code: string } | null;
   onSetDietSource?: (source: "automatica" | "doctor") => void;
+  dietSourceNote?: string | null;
   token?: string;
   username?: string;
   hasDoctorDiet?: boolean;
@@ -10395,6 +10446,11 @@ function DietaView({
           <p className="text-sm text-[var(--dim)]">
             La dieta de tu doctor manda sobre la automática mientras esté activa. Cambia cuando quieras.
           </p>
+          {dietSourceNote && (
+            <p role="status" className="text-sm font-semibold">
+              {dietSourceNote}
+            </p>
+          )}
         </div>
         <div>
           <button
@@ -10543,6 +10599,11 @@ function DietaView({
           <p className="text-sm text-[var(--dim)]">
             Estás viendo la dieta automática. Si quieres, cambia a la dieta de tu doctor: esa manda sobre la automática mientras esté activa.
           </p>
+          {dietSourceNote && (
+            <p role="status" className="text-sm font-semibold">
+              {dietSourceNote}
+            </p>
+          )}
         </div>
       )}
       <div>
