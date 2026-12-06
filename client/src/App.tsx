@@ -80,6 +80,8 @@ type Purpose,
 type RoutineDay,
 } from "./catalog";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
+import { exerciseSpeechText } from "./exerciseSpeech";
+import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
 import { PLAYLISTS, SPOTIFY_PLAYLISTS, SPOTIFY_VERIFICADO_EL } from "./music";
 import {
   RECETAS,
@@ -554,7 +556,16 @@ let activeAudio: HTMLAudioElement | null = null;
 function playExclusive(audio: HTMLAudioElement): void {
   if (activeAudio && activeAudio !== audio) activeAudio.pause();
   activeAudio = audio;
+  // Un clip grabado corta cualquier lectura de Gemini que esté sonando.
+  stopGeminiVoice();
   void audio.play().catch(() => {});
+}
+
+// Corta el clip grabado que esté sonando (si hay uno): lo usa la
+// lectura de Gemini para que un solo audio suene a la vez.
+function stopExclusiveAudio(): void {
+  if (activeAudio) activeAudio.pause();
+  activeAudio = null;
 }
 
 function GuideAudioButton({
@@ -594,6 +605,81 @@ function GuideAudioButton({
       >
         {playing ? "❚❚ Pausar" : `▶ ${label}`}
       </button>
+    </span>
+  );
+}
+
+// El mismo botón, pero para los ejercicios SIN clip grabado (25 de
+// Marco y 6 de Valeria): lee la técnica escrita con la voz natural
+// de Gemini del guía que corresponda (Fenrir, voz de hombre, estilo
+// Marco; Kore, voz de mujer, estilo Valeria). Se ve y se comporta
+// igual que el de los clips grabados (▶ Escuchar / ❚❚ Pausar,
+// segundo toque para parar) y respeta "un solo audio a la vez": al
+// empezar corta cualquier clip grabado, y al dar play a un clip
+// grabado la lectura se corta (playExclusive llama a
+// stopGeminiVoice). La voz generada necesita internet y sesión: sin
+// internet no suena nada, solo queda el texto, y se avisa con "Sin
+// internet no hay voz" en vez de fallar en silencio. Jamás suena la
+// voz del teléfono.
+function GeminiGuideAudioButton({
+  text,
+  token,
+  label,
+  guia,
+}: {
+  text: string;
+  token?: string;
+  label: string;
+  guia: "marco" | "valeria";
+}) {
+  const [speaking, setSpeaking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const requestRef = useRef(0);
+  const toggle = () => {
+    if (speaking) {
+      // Segundo toque: parar la lectura (no es un fallo, no se avisa).
+      requestRef.current++;
+      stopGeminiVoice();
+      setSpeaking(false);
+      return;
+    }
+    if (!token || !text.trim()) {
+      setFailed(true);
+      return;
+    }
+    const myRequest = ++requestRef.current;
+    setFailed(false);
+    setSpeaking(true);
+    stopExclusiveAudio();
+    void speakGeminiText(text, guia, token, () => {
+      if (requestRef.current === myRequest) setSpeaking(false);
+    }).then((ok) => {
+      if (requestRef.current !== myRequest) return;
+      if (!ok) {
+        // Sin internet, sin sesión o el servidor falló: se avisa.
+        setSpeaking(false);
+        setFailed(true);
+      }
+    });
+  };
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-pressed={speaking}
+          className="font-display rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-base font-bold tracking-wide uppercase"
+        >
+          {speaking ? "❚❚ Pausar" : `▶ ${label}`}
+        </button>
+        <span className="text-xs text-[var(--dim)]">Necesita internet</span>
+      </span>
+      {failed && (
+        <span className="text-sm text-[var(--dim)]">
+          Sin internet no hay voz
+        </span>
+      )}
     </span>
   );
 }
@@ -786,10 +872,12 @@ function ExerciseDetail({
   exercise,
   prescription,
   guia = "marco",
+  token,
 }: {
   exercise: Exercise;
   prescription?: string;
   guia?: "marco" | "valeria";
+  token?: string;
 }) {
   const { lang } = useUi();
   const guide = guiaEnIdioma(
@@ -813,15 +901,32 @@ function ExerciseDetail({
   const tPurposes = purposeLabels.map(
     (_, i) => texts[3 + exercise.steps.length + i] ?? "",
   );
+  // El texto que se escucha es el mismo que se lee en pantalla (pasos
+  // y error común, en el idioma elegido): solo se usa cuando el guía
+  // no tiene clip grabado para este ejercicio.
+  const geminiText = !guideClip
+    ? exerciseSpeechText({
+        name: tName,
+        steps: tSteps,
+        commonError: tError,
+      })
+    : "";
   const shown: Exercise = { ...exercise, name: tName };
   return (
     <div className="space-y-3 pt-1">
       <VideoEmbed exercise={shown} />
       <div className="flex flex-wrap items-center gap-2">
-        {guideClip && (
+        {guideClip ? (
           <GuideAudioButton
             src={guideClip}
             label={`${uiText(lang, "escucharGuia")}: ${guide.nombre}`}
+          />
+        ) : (
+          <GeminiGuideAudioButton
+            text={geminiText}
+            token={token}
+            label={`${uiText(lang, "escucharGuia")}: ${guide.nombre}`}
+            guia={guia}
           />
         )}
         <span className="text-sm text-[var(--dim)]">
@@ -869,10 +974,12 @@ function ExerciseRow({
   exercise,
   prescription,
   guia,
+  token,
 }: {
   exercise: Exercise;
   prescription?: string;
   guia?: "marco" | "valeria";
+  token?: string;
 }) {
   const { lang } = useUi();
   const [open, setOpen] = useState(false);
@@ -900,6 +1007,7 @@ function ExerciseRow({
             exercise={exercise}
             prescription={prescription}
             guia={guia}
+            token={token}
           />
         </div>
       )}
@@ -5664,7 +5772,7 @@ const HOME_GROUP_ORDER: MuscleGroup[] = [
 // cada grupo muscular, con su técnica escrita, su video dentro de la
 // app sin internet y su propósito (todo eso vive en el detalle de cada
 // ejercicio, igual que en la biblioteca).
-function CasaView() {
+function CasaView({ token }: { token?: string }) {
   const home = EXERCISES.filter((e) => e.place !== "gym" && !e.discipline);
   return (
     <div className="space-y-6 pt-2">
@@ -5695,7 +5803,7 @@ function CasaView() {
             <SectionTitle>{g}</SectionTitle>
             <div className="mt-2 rounded-xl bg-[var(--surface)] px-4">
               {list.map((e) => (
-                <ExerciseRow key={e.id} exercise={e} />
+                <ExerciseRow key={e.id} exercise={e} token={token} />
               ))}
             </div>
           </section>
@@ -5741,7 +5849,13 @@ const DISCIPLINE_INTRO: Record<
   },
 };
 
-function DisciplineView({ discipline }: { discipline: Discipline }) {
+function DisciplineView({
+  discipline,
+  token,
+}: {
+  discipline: Discipline;
+  token?: string;
+}) {
   const intro = DISCIPLINE_INTRO[discipline];
   const list = disciplineExercises(discipline);
   return (
@@ -5763,7 +5877,7 @@ function DisciplineView({ discipline }: { discipline: Discipline }) {
       <section aria-label={`Ejercicios de ${intro.titulo}`}>
         <div className="rounded-xl bg-[var(--surface)] px-4">
           {list.map((e) => (
-            <ExerciseRow key={e.id} exercise={e} />
+            <ExerciseRow key={e.id} exercise={e} token={token} />
           ))}
         </div>
         <p className="mt-2 text-sm text-[var(--dim)]">
@@ -6885,7 +6999,7 @@ function RecetasView() {
         ))}
       </div>
       <p className="text-sm text-[var(--dim)]">
-        Fotos: Unsplash, Wikimedia Commons, Pexels y Flickr (licencias libres). Las fotos necesitan internet; la receta en texto siempre está.
+        Fotos: Unsplash, Wikimedia Commons, Pexels, Flickr y WordPress Photo Directory (licencias libres). Las fotos necesitan internet; la receta en texto siempre está.
       </p>
     </div>
   );
@@ -6967,7 +7081,7 @@ function MujeresView({
               <SectionTitle>{g}</SectionTitle>
               <div className="mt-2 rounded-xl bg-[var(--surface)] px-4">
                 {list.map((e) => (
-                  <ExerciseRow key={e.id} exercise={e} guia="valeria" />
+                  <ExerciseRow key={e.id} exercise={e} guia="valeria" token={token} />
                 ))}
               </div>
             </div>
@@ -8891,10 +9005,15 @@ function AccountApp({
           doctorActive={doctorDietState?.dietSource === "doctor"}
           goDieta={() => setTab("dieta")}
           onQuickAdjust={handleQuickAdjust}
+          token={session.token}
         />
       )}
       {tab === "rutina" && (
-        <RutinaView profile={profile} goEval={() => setTab("evaluacion")} />
+        <RutinaView
+          profile={profile}
+          goEval={() => setTab("evaluacion")}
+          token={session.token}
+        />
       )}
       {tab === "metas" && (
         <MetasView
@@ -8903,6 +9022,7 @@ function AccountApp({
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
           goDieta={() => setTab("dieta")}
+          token={session.token}
         />
       )}
       {tab === "dieta" && (
@@ -8985,8 +9105,8 @@ function AccountApp({
           onAdjust={handleQuickAdjust}
         />
       )}
-      {tab === "ejercicios" && <EjerciciosView />}
-      {tab === "casa" && <CasaView />}
+      {tab === "ejercicios" && <EjerciciosView token={session.token} />}
+      {tab === "casa" && <CasaView token={session.token} />}
       {tab === "mujeres" && (
         <MujeresView
           profile={profile}
@@ -8999,9 +9119,9 @@ function AccountApp({
         />
       )}
       {tab === "comida" && <ComidaView token={session.token} />}
-      {tab === "jump" && <DisciplineView discipline="jump" />}
-      {tab === "pilates" && <DisciplineView discipline="pilates" />}
-      {tab === "spinning" && <DisciplineView discipline="spinning" />}
+      {tab === "jump" && <DisciplineView discipline="jump" token={session.token} />}
+      {tab === "pilates" && <DisciplineView discipline="pilates" token={session.token} />}
+      {tab === "spinning" && <DisciplineView discipline="spinning" token={session.token} />}
       {tab === "musica" && <MusicaView />}
       {tab === "personalizar" && <PersonalizarView username={session.username} token={session.token} />}
       {tab === "sugerencias" && (
@@ -9035,12 +9155,14 @@ function MetasView({
   goEval,
   goRutina,
   goDieta,
+  token,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
   goEval: () => void;
   goRutina: () => void;
   goDieta: () => void;
+  token?: string;
 }) {
   const [openGoal, setOpenGoal] = useState<Profile["goal"] | null>(
     profile?.goal ?? null,
@@ -9228,6 +9350,7 @@ function MetasView({
                         key={re.exercise.id}
                         exercise={re.exercise}
                         prescription={re.prescription}
+                        token={token}
                       />
                     ))}
                     {exercises.length === 0 && (
@@ -9550,6 +9673,7 @@ function HoyView({
   doctorActive,
   goDieta,
   onQuickAdjust,
+  token,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
@@ -9567,6 +9691,7 @@ function HoyView({
   doctorActive: boolean;
   goDieta: () => void;
   onQuickAdjust: (patch: QuickAdjustPatch) => void;
+  token?: string;
 }) {
 
   if (!profile || !metrics) {
@@ -9696,6 +9821,7 @@ function HoyView({
                 key={re.exercise.id}
                 exercise={re.exercise}
                 prescription={re.prescription}
+                token={token}
               />
             ))}
           </div>
@@ -9799,9 +9925,11 @@ function HoyView({
 function RutinaView({
   profile,
   goEval,
+  token,
 }: {
   profile: Profile | null;
   goEval: () => void;
+  token?: string;
 }) {
   if (!profile) {
     return (
@@ -9839,13 +9967,22 @@ function RutinaView({
           key={day.weekday}
           day={day}
           isToday={day.weekday === todayIdx}
+          token={token}
         />
       ))}
     </div>
   );
 }
 
-function RoutineDayBlock({ day, isToday }: { day: RoutineDay; isToday: boolean }) {
+function RoutineDayBlock({
+  day,
+  isToday,
+  token,
+}: {
+  day: RoutineDay;
+  isToday: boolean;
+  token?: string;
+}) {
   const [open, setOpen] = useState(isToday);
   return (
     <section
@@ -9882,6 +10019,7 @@ function RoutineDayBlock({ day, isToday }: { day: RoutineDay; isToday: boolean }
               key={re.exercise.id}
               exercise={re.exercise}
               prescription={re.prescription}
+              token={token}
             />
           ))}
         </div>
@@ -11283,7 +11421,7 @@ const GROUPS: ("Todos" | MuscleGroup)[] = [
   "Abdomen",
 ];
 
-function EjerciciosView() {
+function EjerciciosView({ token }: { token?: string }) {
   const [placeFilter, setPlaceFilter] = useState<"todos" | "gym" | "casa">("todos");
   const [group, setGroup] = useState<(typeof GROUPS)[number]>("Todos");
   const [purpose, setPurpose] = useState<Purpose | "todos">("todos");
@@ -11382,7 +11520,7 @@ function EjerciciosView() {
       <div>
         {filtered.map((e) => (
           <div key={e.id} className="border-b border-[var(--border)]">
-            <ExerciseRow exercise={e} />
+            <ExerciseRow exercise={e} token={token} />
             <p className="-mt-2 pb-1 text-xs text-[var(--dim)]">
               {e.group} ·{" "}
               {e.place === "gym" ? "Gym" : e.place === "casa" ? "Casa" : "Gym y casa"} ·{" "}
