@@ -108,19 +108,44 @@ check(
 
 const videoCounts = dishVideoCounts();
 check(
-  "35 platillos llevan video sin internet (10 base + 25 mexicanos)",
-  videoCounts.offline === 35,
+  "16 platillos llevan video sin internet (5 base + 11 mexicanos, auditoría 2026-12-06)",
+  videoCounts.offline === 16,
   `${videoCounts.offline} sin internet`,
 );
 check(
-  "1116 platillos llevan video de YouTube (23 previos + 1093 nuevos: 978 exactos y 115 con el video más cercano)",
-  videoCounts.youtube === 1116,
+  "1122 platillos llevan video de YouTube (1103 de la auditoría + 19 locales que pasaron a YouTube)",
+  videoCounts.youtube === 1122,
   `${videoCounts.youtube} de YouTube`,
 );
+// Regla nueva (auditoría 2026-12-06): todo video presente debe ser de
+// preparación real; los platillos sin video de preparación real quedan
+// sin video y la app lo maneja. La lista de los 13 es cerrada: si un
+// platillo nuevo queda sin video, hay que agregarlo aquí a conciencia,
+// no por descuido.
+const PLATILLOS_SIN_VIDEO = [
+  "bangers-mash-pollo",
+  "banh-mi-atun",
+  "calabacitas-queso",
+  "desayuno-de-huevo",
+  "enchiladas-verdes",
+  "estofado-cerdo-cn",
+  "full-english-salmon",
+  "kaisen-salad",
+  "korokke-pollo",
+  "linguine-alfredo",
+  "pabellon-pollo",
+  "pasta-fettuccine-a-la-puttanesca",
+  "pasta-penne-ai-funghi",
+];
+const sinVideo = all
+  .filter((d) => !d.video && !d.youtube)
+  .map((d) => d.id)
+  .sort();
 check(
-  "ningún platillo queda sin video (35 sin internet + 1116 de YouTube = 1151)",
-  videoCounts.none === 0,
-  `${videoCounts.none} sin video`,
+  "solo los 13 platillos auditados quedan sin video (16 sin internet + 1122 de YouTube + 13 sin video = 1151)",
+  videoCounts.none === 13 &&
+    JSON.stringify(sinVideo) === JSON.stringify([...PLATILLOS_SIN_VIDEO].sort()),
+  `${videoCounts.none} sin video: ${sinVideo.join(", ")}`,
 );
 check(
   "la carne asada está en el catálogo base y lleva video sin internet",

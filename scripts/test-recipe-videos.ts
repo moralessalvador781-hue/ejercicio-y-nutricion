@@ -27,9 +27,32 @@ const MATCHES = new Set(["exacto-es", "exacto", "cercano"]);
 check("hay 300 recetas", RECETAS.length === 300, `${RECETAS.length}`);
 
 const sinVideo = RECETAS.filter((r) => !RECIPE_YOUTUBE[r.id]);
+// Regla nueva (auditoría 2026-12-06): todo video presente debe ser de
+// preparación real; las recetas sin video de preparación real quedan
+// sin video y la app no muestra la sección. La lista de las 14 es
+// cerrada: si una receta nueva queda sin video, hay que agregarla aquí
+// a conciencia, no por descuido.
+const RECETAS_SIN_VIDEO = [
+  "cacahuates-con-pasas",
+  "calabacita-con-dip-de-yogur",
+  "durazno-con-queso-cottage",
+  "kiwi-con-yogur-griego",
+  "nuez-con-arandanos",
+  "pan-con-queso-cottage-y-fresa",
+  "pasta-con-res-y-pimiento",
+  "puno-de-almendras",
+  "puno-de-cacahuates",
+  "puno-de-nueces",
+  "queso-cottage-con-durazno",
+  "tortitas-de-huevo-de-champinones",
+  "tortitas-de-huevo-de-jamon-de-pavo",
+  "uvas-con-queso-panela",
+];
 check(
-  "ninguna receta queda sin video",
-  sinVideo.length === 0,
+  "solo las 14 recetas auditadas quedan sin video",
+  sinVideo.length === RECETAS_SIN_VIDEO.length &&
+    JSON.stringify(sinVideo.map((r) => r.id).sort()) ===
+      JSON.stringify([...RECETAS_SIN_VIDEO].sort()),
   sinVideo.map((r) => r.id).join(", "),
 );
 

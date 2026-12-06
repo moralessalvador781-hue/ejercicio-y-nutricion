@@ -2111,8 +2111,6 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Huevos a la mexicana",
     keywords: ["huevos", "huevos a la mexicana", "huevo"],
     blurb: "Huevos revueltos con jitomate, cebolla y chile, con frijoles.",
-    video: "/cocina/huevos-mexicana.mp4",
-    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Huevos", amount: 2, unit: "pza", kcal: 140, proteinG: 12, group: "Proteínas", role: "proteina", dish: "Huevos", short: "huevo", maxAmount: 4 },
       { label: "Jitomate, cebolla y chile", amount: 0.5, unit: "taza", kcal: 20, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
@@ -2189,8 +2187,6 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Atún con verduras",
     keywords: ["atún", "atun", "atún con verduras", "ensalada de atún"],
     blurb: "Atún en agua con arroz, ensalada y aguacate.",
-    video: "/cocina/atun.mp4",
-    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Atún enlatado en agua", amount: 1, unit: "lata", kcal: 150, proteinG: 26, group: "Proteínas", role: "proteina", dish: "Atún", short: "atún", maxAmount: 1 },
       { label: "Arroz cocido", amount: 0.5, unit: "taza", kcal: 100, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Arroz cocido", short: "arroz" },
@@ -2203,8 +2199,6 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Quesadillas de champiñones",
     keywords: ["quesadillas", "quesadillas de champiñones", "champiñones"],
     blurb: "Tortillas con champiñones y queso Oaxaca, con rajas.",
-    video: "/cocina/quesadillas.mp4",
-    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
       { label: "Champiñones", amount: 0.5, unit: "taza", kcal: 10, proteinG: 1, group: "Verduras", role: "verdura", dish: "Champiñones", short: "champiñones" },
@@ -2253,8 +2247,6 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Tacos de pescado",
     keywords: ["tacos de pescado", "pescado", "tacos"],
     blurb: "Pescado a la plancha en tortillas, con repollo y salsa.",
-    video: "/cocina/tacos-pescado.mp4",
-    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Pescado a la plancha", amount: 100, unit: "g", kcal: 130, proteinG: 26, group: "Proteínas", role: "proteina", dish: "Pescado a la plancha", short: "pescado", maxAmount: 200 },
       { label: "Tortillas de maíz", amount: 2, unit: "pza", kcal: 120, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Tortillas de maíz", short: "tortillas" },
@@ -2306,8 +2298,6 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     name: "Sopa de tortilla",
     keywords: ["sopa de tortilla", "sopa", "tortilla"],
     blurb: "Caldo de jitomate con totopos, queso panela y crema.",
-    video: "/cocina/sopa-tortilla.mp4",
-    videoCredit: "Pexels (licencia libre)",
     ingredients: [
       { label: "Totopos horneados", amount: 1, unit: "taza", kcal: 150, proteinG: 3, group: "Carbohidratos", role: "carbohidrato", dish: "Totopos horneados", short: "totopos" },
       { label: "Caldo de jitomate", amount: 1, unit: "taza", kcal: 40, proteinG: 2, group: "Verduras", role: "verdura", dish: "Caldo de jitomate", short: "caldo" },

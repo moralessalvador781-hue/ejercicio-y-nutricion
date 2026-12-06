@@ -2,12 +2,14 @@
 // descargado en la app): se reproducen DESDE YouTube, con internet,
 // sin descargar nada — igual que los videos de YouTube de los
 // ejercicios. Solo videos reales que preparan ese platillo exacto,
-// verificados por título: nada de enlaces inventados ni de búsquedas.
-// Los 35 con video sin internet (10 del catálogo base y 25
+// verificados por título, descripción, canal y tags (auditoría
+// 2026-12-06): si el video no muestra la preparación, no va —
+// mejor sin video que con uno que no es. Los platillos sin video de
+// preparación real quedan sin video y la app lo maneja ("El video de
+// este platillo viene en camino").
+// Los 16 con video sin internet (5 del catálogo base y 11
 // mexicanos) llevan el campo `video` en diet.ts / diet-dishes-mx.ts
 // y no van aquí; el video descargado manda sobre YouTube.
-// Todos los demás platillos llevan aquí su video de YouTube:
-// ningún platillo queda sin video.
 //
 // Clave: id del platillo en diet.ts. `credit` nombra al creador del
 // video, como en los ejercicios. `title` es el título del video en
@@ -23,11 +25,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Tacos de pollo al horno con queso",
     credit: "Platos Fáciles con Tamara",
   },
-  "enchiladas-verdes": {
-    id: "AMJkzG-3kvU",
-    title: "Enchiladas verdes rellenas de pollo",
-    credit: "TV Azteca · Qué hay de comer",
-  },
   "chilaquiles-pollo": {
     id: "imGTWbV7SGg",
     title: "Chilaquiles verdes auténticos en 20 minutos",
@@ -39,9 +36,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La Cocina De Sol",
   },
   "pescado-arroz": {
-    id: "hhvIjAotQNo",
-    title: "ARROZ DE PESCADO | ARROZ DEL SENYORET",
-    credit: "Arroz del Senyoret",
+    id: "GGXfkSyiOXE",
+    title: "Arroz con Pescado a la Plancha y Calamares: Receta Saludable y Fácil de Preparar 🍚🐟🦑",
+    credit: "Cocina de bea",
   },
   "omelette-champinones": {
     id: "SSccb7Rwaq0",
@@ -67,11 +64,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     id: "HR1MNLtxX4U",
     title: "Pollo en salsa verde con papas",
     credit: "Vicky Receta Fácil",
-  },
-  "calabacitas-queso": {
-    id: "FbA3VQCYeKY",
-    title: "Calabacitas rellenas",
-    credit: "TV Azteca · Qué hay de comer",
   },
   "milanesa-pollo": {
     id: "GsvstKtHACY",
@@ -100,9 +92,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocineros Mexicanos",
   },
   "sopa-fideo-pollo": {
-    id: "iEUA9FNQLbk",
-    title: "Receta de sopa de fideo con pollo",
-    credit: "Cocina Fácil",
+    id: "A3BCRq_jexw",
+    title: "Sopa de Fideo con Pollo Casera, Economica, Rápida y Deliciosa",
+    credit: "Cocina Con Gabby",
   },
   // Los más comunes de las demás cocinas (6).
   "pasta-spaghetti-a-la-carbonara": {
@@ -121,9 +113,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "NiniChef",
   },
   "ramen-shoyu": {
-    id: "88HlHH-nCfM",
-    title: "Receta de ramen FÁCIL, de andar por casa",
-    credit: "ComiViajeros",
+    id: "eckwyxh3f90",
+    title: "CÓMO HACER SHOYU RAMEN 🍲 RECETA de Iwao Komiyama",
+    credit: "El Gourmet",
   },
   "hamburguesa-clasica": {
     id: "5l7S2D1R2BM",
@@ -131,9 +123,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Anna Recetas Fáciles",
   },
   "in-curry-butter-pollo": {
-    id: "Scw53Lbw4qQ",
-    title: "Pollo al curry",
-    credit: "Recetube",
+    id: "96gtOLpHwEg",
+    title: "*Pollo a la Mantequilla*| Easy *Butter Chicken*  *Receta India* Estilo hecho en casa",
+    credit: "Una Latina y Un Hindú",
   },
   // Nuevos (1093: 978 exactos y 115 con el video más cercano): se ven EN LA PÁGINA del platillo, incrustados con youtube-nocookie, con internet; nada se descarga de YouTube.
   // Catálogo base (1: 1 exactos, 0 más cercanos).
@@ -144,9 +136,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
   },
   // Mexicanos (88: 88 exactos, 0 más cercanos).
   "albondigas": {
-    id: "PbW53KLy1R4",
-    title: "Albóndigas en Caldillo",
-    credit: "Jauja Cocina Mexicana",
+    id: "uTtrdi4aDw4",
+    title: "ALBONDIGAS EN CALDILLO | RECETA FACIL",
+    credit: "VICKY RECETA FACIL",
   },
   "arroz-pollo-mx": {
     id: "rgXc3RIxGf0",
@@ -154,9 +146,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "¡Que Viva La Cocina!",
   },
   "barbacoa-res": {
-    id: "N3TU35PnnI8",
-    title: "Barbacoa de Res y Consomé al Estilo del Norte",
-    credit: "Jauja Cocina Mexicana",
+    id: "vJXwgFruWMs",
+    title: "The Best Juicy Beef Barbacoa in Just 3 Easy Steps! Mexican Barbacoa de Res en Adobo",
+    credit: "Cooking Con Claudia",
   },
   "birria-caldo": {
     id: "g2F5RO6vNSs",
@@ -184,14 +176,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina Hogar y Vida",
   },
   "caldo-tlalpeno": {
-    id: "p2MUKTsI93c",
-    title: "Caldo Tlalpeño",
-    credit: "Jauja Cocina Mexicana",
+    id: "NuKbVYJwD4Y",
+    title: "CALDO TLALPEÑO",
+    credit: "VICKY RECETA FACIL",
   },
   "cemitas": {
-    id: "GOea56DGNU8",
-    title: "Cómo hacer pan para cemitas poblanas",
-    credit: "Panes Para Disfrutar",
+    id: "h776-IwqsO8",
+    title: "Como hacer cemitas poblanas receta",
+    credit: "La receta de la abuelita",
   },
   "cerdo-calabaza": {
     id: "fU0rtVBaFTw",
@@ -199,9 +191,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Simply Mamá Cooks",
   },
   "cerdo-salsa-verde": {
-    id: "Vlky-hcn1Ik",
-    title: "Puerco en Salsa Verde de Tlaxcala",
-    credit: "Jauja Cocina Mexicana",
+    id: "92JKg5HXGAc",
+    title: "Carne de PUERCO en SALSA VERDE",
+    credit: "Rubí RECETAS y más",
   },
   "chalupas": {
     id: "jK84zzcwDPQ",
@@ -224,14 +216,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cooking Con Claudia",
   },
   "chiles-nogada": {
-    id: "g5QcDLIOfBY",
-    title: "Chiles en Nogada",
-    credit: "",
+    id: "8YQU4-MWLCo",
+    title: "🔴Asi se Preparan los CHILES EN NOGADA!💥Receta Original🇲🇽💥",
+    credit: "El sabor latino",
   },
   "chiles-rellenos": {
-    id: "HjBF23VxW0g",
-    title: "Los Auténticos Chiles Rellenos de Queso Capeados a la Perfección",
-    credit: "Jauja Cocina Mexicana",
+    id: "akrEsNyyIHQ",
+    title: "Chiles Rellenos de Queso en Caldillo de Tomate | Cómo hacer CHILES CAPEADOS",
+    credit: "kiwilimón",
   },
   "cochinita-pibil": {
     id: "WUMZBkoNRiE",
@@ -239,9 +231,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "VICKY RECETA FACIL",
   },
   "coctel-camaron": {
-    id: "VsRVW0qUj0A",
-    title: "Mi Nueva Receta de Coctel de Camarón. ¡Mejor que Nunca!",
-    credit: "Jauja Cocina Mexicana",
+    id: "WsITN48XBbQ",
+    title: "COMO HACER COCTEL DE CAMARON",
+    credit: "VICKY RECETA FACIL",
   },
   "elote": {
     id: "GMvQoh26MTw",
@@ -254,9 +246,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "COMPARTIENDO MI COCINA",
   },
   "enchiladas-potosinas": {
-    id: "XcHbH4IJR7k",
-    title: "Enchiladas Potosinas",
-    credit: "Jauja Cocina Mexicana",
+    id: "TNg0KiiT7gE",
+    title: "Enchiladas Potosinas: El secreto de la masa enchilada y su relleno de queso",
+    credit: "Brisa Colibrí",
   },
   "enchiladas-res": {
     id: "cxl5X2Y1fu4",
@@ -264,9 +256,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Yessi",
   },
   "ensalada-nopales": {
-    id: "x1XbfK_Y3ds",
-    title: "Ensalada de Nopales a la Mexicana",
-    credit: "Jauja Cocina Mexicana",
+    id: "n9kKUIi0pYI",
+    title: "🔴Así se Prepara la Mejor Ensalada de Nopales Para Fiestas y Eventos Especiales!- Elsabor latino",
+    credit: "El sabor latino",
   },
   "esquites": {
     id: "f2KnURjzqao",
@@ -284,14 +276,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Adriz casillas",
   },
   "gorditas-chicharron": {
-    id: "UckEGXhPPt0",
-    title: "Gorditas de Chicharrón Prensado",
-    credit: "Jauja Cocina Mexicana",
+    id: "qnjP3BIH2uA",
+    title: "The GORDITAS de CHICHARRÓN that everyone loves!",
+    credit: "Cooking Con Claudia",
   },
   "gorditas-frijoles": {
-    id: "8OypCIMCFxY",
-    title: "Gorditas de Frijol",
-    credit: "Jauja Cocina Mexicana",
+    id: "3MT1f_Cc5i4",
+    title: "El SECRETO esta en la MASA | GORDITAS de FRIJOLES NEGROS",
+    credit: "Cocina Con Gabby",
   },
   "gorditas-picadillo": {
     id: "010zkZvjTOk",
@@ -309,9 +301,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Variedades Ofelia",
   },
   "huevos-chorizo": {
-    id: "r9gDnoejKwU",
-    title: "¡CON HUEVOS! Las 3 recetas de tacos de desayuno más populares: Tocino, chorizo ​​y papa con huevo.",
-    credit: "ArnieTex",
+    id: "z-NeBIl1Wek",
+    title: "CHORIZO CON HUEVO A LA MEXICANA",
+    credit: "Cocina Guerrerense",
   },
   "huevos-divorciados": {
     id: "DMdUF4ktlJ4",
@@ -324,9 +316,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "huevos-motulenos": {
-    id: "8lrPyMY34cU",
-    title: "¿Cuál es la receta de los Huevos Motuleños?",
-    credit: "Nación Pelaná",
+    id: "lXnkrZv6H8g",
+    title: "Huevos Motuleños  Desayuno Mexicano",
+    credit: "VICKY RECETA FACIL",
   },
   "huevos-veracruzana": {
     id: "alnQs23ruY4",
@@ -354,19 +346,19 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocinando Con Raquel Hernandez",
   },
   "mixiote-pollo": {
-    id: "AViHqhRVomo",
-    title: "Mixiotes de Pollo",
-    credit: "Jauja Cocina Mexicana",
+    id: "pZtjWnN2UMc",
+    title: "Mixiote de Pollo Casero",
+    credit: "kiwilimón",
   },
   "mole-olla": {
-    id: "j2lAXbQYxMc",
-    title: "El Mejor Mole de Olla",
-    credit: "Jauja Cocina Mexicana",
+    id: "RgCXdY_qqY4",
+    title: "MOLE DE OLLA | #VickyRecetaFacil",
+    credit: "VICKY RECETA FACIL",
   },
   "molletes": {
-    id: "Tcy4qiPDjtk",
-    title: "Molletes Para Empezar el Año Nuevo",
-    credit: "Jauja Cocina Mexicana",
+    id: "9Q31c1tlIuo",
+    title: "Desayuno Rápido y Económico | Molletes de Frijoles para Toda la Familia",
+    credit: "Cocina Con Gabby",
   },
   "mx-tacos-rajas": {
     id: "I4w5XVB9jAg",
@@ -379,14 +371,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "VICKY RECETA FACIL",
   },
   "pambazos": {
-    id: "8x1xct3JeV0",
-    title: "Pambazos. Con Mi Receta, el Pan NO Se Aguada",
-    credit: "Jauja Cocina Mexicana",
+    id: "4ynNLW1aziQ",
+    title: "COMO HACER PAMBAZOS",
+    credit: "VICKY RECETA FACIL",
   },
   "pepino-limon": {
-    id: "CyLOqxV67ek",
-    title: "Paletas de Hielo de Pepino con limón y chile",
-    credit: "Cocina con Laura y Pao",
+    id: "uTSAC7VqLgE",
+    title: "Mexican Cucumber Snack | Pepinos Con Chile y Limon",
+    credit: "Mexican Made Meatless",
   },
   "pescado-empanizado": {
     id: "YP4zBR2ethQ",
@@ -409,9 +401,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Jauja Cocina Mexicana",
   },
   "pollo-rajas": {
-    id: "LUKVclmx8Ho",
-    title: "Rajas Poblanas con Pollo",
-    credit: "Jauja Cocina Mexicana",
+    id: "HfI6rLjAFSg",
+    title: "Receta de POLLO CON RAJAS POBLANAS Y CREMA, super deliciosas!!!",
+    credit: "Cook with Hilda Alejandra",
   },
   "pulpo-plancha": {
     id: "1avvyjxcTzI",
@@ -439,9 +431,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Recetas HD",
   },
   "sopa-fideo": {
-    id: "pTamtrKjKPg",
-    title: "Sopa de Fideo",
-    credit: "Jauja Cocina Mexicana",
+    id: "8nIpd1-SCWw",
+    title: "How to make a Classic SOPITA DE FIDEO Mexican Soup",
+    credit: "Cooking Con Claudia",
   },
   "sopa-lima": {
     id: "WuBgrfLz7fY",
@@ -474,9 +466,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Riquísimo Cocina Mexicana",
   },
   "tacos-birria": {
-    id: "YwbcH3R1uMs",
-    title: "Birria de Res Tradicional, Caldillo y Tacos de Birria",
-    credit: "Jauja Cocina Mexicana",
+    id: "kT9AohNr63M",
+    title: "Tacos de Birria Perfectos: Aprende a hacerlos en Casa",
+    credit: "El Sazón De Mi Cocina",
   },
   "tacos-canasta": {
     id: "mnQdJaYbXtY",
@@ -534,9 +526,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "VICKY RECETA FACIL",
   },
   "tlacoyos": {
-    id: "CmTOKVfopwI",
-    title: "Tlacoyos de Frijol con Nopales",
-    credit: "Jauja Cocina Mexicana",
+    id: "WnT3GGhzNuk",
+    title: "(RECETA) Como preparar Tlacoyos de Frijol desde cero con sabor único 😋🇲🇽🔥",
+    credit: "Variedades Ofelia",
   },
   "torta-cubana": {
     id: "OhtUId_6O8U",
@@ -670,9 +662,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Fuego en La Cocina",
   },
   "camaron-ajo": {
-    id: "QqH69i9Gm4E",
-    title: "Camarones a la Mantequilla, Ajo y Limón Que Sí Salen Super Jugosos y Suavecitos",
-    credit: "Jauja Cocina Mexicana",
+    id: "8EnAbL8Xy9Y",
+    title: "CAMARONES AL MOJO DE AJO | #VickyRecetaFacil",
+    credit: "VICKY RECETA FACIL",
   },
   "camaron-sal-pimienta": {
     id: "4u51OebnZP8",
@@ -745,10 +737,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "costillas-bbq-cn": {
-    id: "eC_FatL_kcs",
-    title: "Tienes Que Hacer Está Receta Con Costillas de Cerdo Para Chuparte los Dedos",
-    credit: "Recetas y Más TV",
-  }, // más cercano: costillas con cerdo receta
+    id: "gXr9fm9IfVc",
+    title: "Como Hacer Costillas De Cerdo Chinas Cerdo Rojo",
+    credit: "Aguacate Cocina",
+  },
   "dan-dan": {
     id: "rkOw0Oz-SNY",
     title: "Dan Dan Noodles, the Chinese Bolognese",
@@ -799,11 +791,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Spinach with Garlic",
     credit: "CookingWithRody",
   },
-  "estofado-cerdo-cn": {
-    id: "T9hNJKmVc04",
-    title: "Uso compartido de recetas chinas: Cerdo estofado",
-    credit: "Vlog China-ES",
-  }, // más cercano: Estofado de cerdo chino receta
   "estofado-res-cn": {
     id: "-qa6AIvW278",
     title: "Receta Estofado De Costillas De Res Al Estilo Chino",
@@ -845,9 +832,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Evelyn Dominguez",
   },
   "lo-mein-verduras": {
-    id: "UE-0zxNZ9CY",
-    title: "CHICKEN AND VEGETABLE CHOW MEIN-CHINESE FOOD!! YOU WON'T WANT TO MAKE IT ANY OTHER WAY.",
-    credit: "La Cherada en la USA",
+    id: "YG_jkWmbORk",
+    title: "How To Make Vegetable Lo Mein-Chinese Food Recipes-Restaurant Style",
+    credit: "My Basil Leaf",
   },
   "mapo-tofu": {
     id: "EZn579gKsUA",
@@ -880,9 +867,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   },
   "pollo-almendras": {
-    id: "nw2j5r0XZzg",
-    title: "Pollo Almendrado de Fiesta",
-    credit: "Jauja Cocina Mexicana",
+    id: "DXaQIZChcvc",
+    title: "Pollo almendrado receta muy casera y riquísima! #pollo #recetas",
+    credit: "COCINA DE IGNACIO",
   },
   "pollo-bambu": {
     id: "-pvfuOqZlqg",
@@ -890,9 +877,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Morgane Recipes",
   },
   "pollo-frijol-negro": {
-    id: "Mw4WsddxO5o",
-    title: "Frijoles negros - Pollo Tropical style black beans recipe",
-    credit: "Cocina Cubana con Luz",
+    id: "Q00OjIyiRTI",
+    title: "Receta de pollo con frijoles en pocos minutos!!",
+    credit: "CocinArte",
   },
   "pollo-general": {
     id: "aBRSi-3B8WQ",
@@ -910,9 +897,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Fuego en La Cocina",
   },
   "pollo-naranja": {
-    id: "EY-zLIeF_-o",
-    title: "Cómo Hacer un Pollo a la Naranja Fácil y Rico",
-    credit: "Jauja Cocina Mexicana",
+    id: "pS73hquOCcg",
+    title: "Pollo a la Naranja, una Receta bien Rica y Fácil",
+    credit: "Recetas y Más TV",
   },
   "pollo-nuez": {
     id: "h2ZWxG1kEDU",
@@ -965,15 +952,15 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Easy Cooking with Sandy",
   },
   "roujiamo": {
-    id: "lMz4usDyXz0",
-    title: "Roujiamo Preparation Live Stream 2026-12-05 21:18:22",
-    credit: "neiw",
+    id: "JssJI9LeuDQ",
+    title: "Hamburguesas caseras al estilo chino | Burger chinese style | Karina Gao",
+    credit: "karinagao",
   },
   "sopa-agria-cn": {
-    id: "Vx3xxQamiEY",
-    title: "Sopa china de tofu tres delicias 🍲🥢 ligera, saludable y perfecta para la noche 🌙✨",
-    credit: "Hammy",
-  }, // más cercano: Sopa agria de tofu receta
+    id: "Xrhf01UVQ9Y",
+    title: "Hot and Sour Soup [Chinese Style with Chicken and TOFU]",
+    credit: "Recipes are Simple",
+  },
   "sopa-agripicante": {
     id: "rGt-v5MmO_0",
     title: "Sopa Agripicante China - Receta Auténtica y sencilla",
@@ -1075,15 +1062,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "SALCHICHAS currywurst al estilo ALEMAN la RECETA original",
     credit: "cocina con patrick",
   },
-  "desayuno-de-huevo": {
-    id: "eXHpNcHStYk",
-    title: "¡Un desayuno alemán en 5 minutos! Solo toma algunos ingredientes - ¡genial!",
-    credit: "Alle Rezepte",
-  }, // más cercano: Desayuno alemán con huevo receta
   "desayuno-de-salchicha": {
-    id: "5LxGApU1A6M",
-    title: "Entre pretzel, salchichas y cerveza: así es un desayuno típico en Alemania",
-    credit: "eltrece",
+    id: "mU30k5mAw8Y",
+    title: "Disfruta la Mejor Receta de Salchichas Alemanas en Casa",
+    credit: "Cocina Munay",
   },
   "eintopf-lentejas": {
     id: "YQX3D8W80ak",
@@ -1091,15 +1073,15 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocinando con MC",
   },
   "eintopf-pollo": {
-    id: "zrw0QLg2vXM",
-    title: "Namibianisches Hähnchen Eintopf / Stufato di pollo namibiano",
-    credit: "Cooking with Mimmo 與米莫烹飪",
+    id: "GJvGlV4oQ_Y",
+    title: "Gesunder Hähnchen Eintopf - einfach und lecker - Mittagessen Rezept",
+    credit: "Annas Food Stories",
   },
   "eintopf-res": {
-    id: "r1B3KN7ejtA",
-    title: "11 German Stews & One-Pot Dishes / German Soups / German Eintopf",
-    credit: "Cooking the World",
-  }, // más cercano: eintopf receta
+    id: "zhTJzZ_gWKc",
+    title: "Rindfleisch Eintopf – herzhaft, deftig & einfach gemacht",
+    credit: "einfachgeschmack",
+  },
   "ensalada-chucrut": {
     id: "eTIFmmZn1NQ",
     title: "Ensalada de chucrut, cebolla, zanahoria y manzana",
@@ -1116,9 +1098,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La Cocina de Loli Dominguez",
   }, // más cercano: Ensalada alemana de pollo receta
   "kartoffel-huevo": {
-    id: "BjjP0HQsblg",
-    title: "Solo ralla 3 papas, agrega 3 huevos.Deliciosa receta de papas.Fácil y barato",
-    credit: "Hausgemachte Rezepte",
+    id: "TrLhTWk2G3E",
+    title: "⭐ Cómo hacer TORTITAS DE PATATA alemanas o KARTOFFELPUFFER⭐",
+    credit: "MeHueleAQuemao",
   },
   "kartoffel-pollo": {
     id: "2xoyqN7VT7k",
@@ -1126,9 +1108,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina con Carmen",
   },
   "kartoffel-salchicha": {
-    id: "Sm9FisFHzkw",
-    title: "Salchichas con Papas al Chipotle - Comida Barata y Rápida",
-    credit: "Jauja Cocina Mexicana",
+    id: "7QrsfPYyqss",
+    title: "SALCHICHAS CON PATATAS AL HORNO",
+    credit: "recetas de casa LM",
   },
   "pescado-de": {
     id: "5PX8AFVE8Vo",
@@ -1151,9 +1133,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "SABIDURÍA EN LA COCINA",
   },
   "salmon-de": {
-    id: "rIn9sd_NstY",
-    title: "¡Encontré esta receta de salmón en una vieja revista alemana! ¡Es la mejor cena que he preparado jam",
-    credit: "Food for Good",
+    id: "Guxe0i-VoEg",
+    title: "Un almuerzo especial en ALEMANIA 🇩🇪 | Preparé 2 recetas de salmón para mi familia",
+    credit: "Shirley Tocic Peruana en Alemania",
   },
   "sandwich-pollo-de": {
     id: "_nYh6bAKKRw",
@@ -1161,9 +1143,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Sol Cocina y más",
   }, // más cercano: Sándwich alemán de pollo receta
   "sandwich-salchicha-de": {
-    id: "4ifP6T0d_40",
-    title: "Sándwich de pescado alemán con salchicha",
-    credit: "Ordinary Sausage",
+    id: "zA4RzeIVDe0",
+    title: "Sándwich Alemán",
+    credit: "Ein schönes lied",
   },
   "sauerbraten": {
     id: "Xtfi7f0OkQQ",
@@ -1322,9 +1304,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Receta Cubana",
   },
   "empanada-carne": {
-    id: "uxb7qSNFkg8",
-    title: "Empanadas de Carne",
-    credit: "Jauja Cocina Mexicana",
+    id: "-hJ6zQ3O91k",
+    title: "EMPANADA DE CARNE FÁCIL Y RÁPIDA",
+    credit: "El Ingeniero Cocinero",
   },
   "empanada-gallega": {
     id: "ftRtUXnaENU",
@@ -1357,15 +1339,15 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Canal cómo se hace",
   },
   "ensalada-rusa": {
-    id: "kK2A6qyf404",
-    title: "Ensalada Rusa",
-    credit: "Jauja Cocina Mexicana",
+    id: "VYZ7tpkNo84",
+    title: "Ensaladilla rusa. ¡La reina de las tapas!",
+    credit: "Anna recetasfaciles",
   },
   "es-arroz-pollo": {
-    id: "sTzupSqXarU",
-    title: "Cómo preparar ARROZ CON POLLO | La receta de pollo y arroz Tex-Mex de mi abuela",
-    credit: "ArnieTex",
-  }, // más cercano: Arroz con pollo español receta
+    id: "L5C4Hrb6R3Y",
+    title: "¡Arroz con pollo fácil y jugoso que te sorprenderá!",
+    credit: "Cook with Carmen",
+  },
   "es-ensalada-garbanzos": {
     id: "UxXfulaEvEE",
     title: "¡ENSALADA de GARBANZOS muy Fácil y Nutritivo!",
@@ -1447,9 +1429,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La Cocina Me Fascina",
   },
   "migas-es": {
-    id: "idl_yDwxMVw",
-    title: "Migas, the original recipe, just like they make them in Tepito",
-    credit: "Una chilanga en la cocina",
+    id: "y15rztaMfE4",
+    title: "Migas Manchegas muy Fáciles y Deliciosas",
+    credit: "Cook with Carmen",
   },
   "paella-mariscos": {
     id: "rxnd8QHbX70",
@@ -1502,9 +1484,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "pollo-ajillo": {
-    id: "L0ksIfCEU0w",
-    title: "Cómo Hacer un Pollo al Ajillo Bien Sabroso",
-    credit: "Jauja Cocina Mexicana",
+    id: "TUFhktJvjS4",
+    title: "Pollo al Ajillo | Recetas de Cocina Española",
+    credit: "Platos Fáciles con Tamara",
   },
   "pollo-asado-es": {
     id: "nYxFaaSP0TA",
@@ -1557,10 +1539,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La Cocina de Pura - Recetas de cocina",
   },
   "sopa-lentejas-es": {
-    id: "OsAJfOllHpg",
-    title: "Receta de sopa de lentejas dominicana | Sopa de lentejas | Chef Zee Cooks",
-    credit: "Chef Zee Cooks",
-  }, // más cercano: Sopa de lentejas española receta
+    id: "V0Ft8bBM-LQ",
+    title: "Cómo hacer la mejor sopa de lentejas con chorizo español  | SAVOIR FAIRE by enrilemoine",
+    credit: "Enriqueta Lemoine (by enrilemoine)",
+  },
   "tapas-patatas-es": {
     id: "gBL7rRxHq4s",
     title: "Potatoes with Alioli - easy and economical recipes - quick meals to make at home",
@@ -1653,10 +1635,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Food and Glory | Recetas fáciles",
   },
   "crepe-jamon-queso": {
-    id: "tCx96Z988tk",
-    title: "Jamón al horno | #VickyRecetaFacil",
-    credit: "VICKY RECETA FACIL",
-  }, // más cercano: jamón receta
+    id: "HQw1ei3ajZE",
+    title: "CREPES DE JAMÓN Y QUESO. MUY FÁCIL Y RÁPIDO",
+    credit: "Recetas de Esbieta",
+  },
   "crepe-pollo": {
     id: "ETQmEuHj5VA",
     title: "Savory Crepes? Cheesy Chicken Crepe! | Chef Jean-Pierre",
@@ -1793,9 +1775,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Petitchef.es",
   },
   "ratatouille-huevo": {
-    id: "OXrmc4jhGs8",
-    title: "Platos Inspirados en Disney: Ratatouille con huevo poché",
-    credit: "Disney News Latino",
+    id: "mEVQUv3DK88",
+    title: "Huevos en Colchón de Ratatouille - Marianela COOKING",
+    credit: "Marianela Cooking",
   },
   "ratatouille-pollo": {
     id: "HOUjtFVe0tk",
@@ -1838,9 +1820,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "recetas de casa LM light",
   },
   "sopa-guisantes": {
-    id: "uxidhF1fsEo",
-    title: "Una sopa de guisantes deliciosa. Tres consejos ¡más la receta! | Gustoso.TV",
-    credit: "Gustoso.TV",
+    id: "7se8vManSoo",
+    title: "Crema de GUISANTES, económica, saludable y deliciosa 😋",
+    credit: "El Vecino Cocinero",
   },
   "sopa-puerros": {
     id: "gLs-jIa8IJk",
@@ -1878,10 +1860,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Hoy Toca Recetas",
   },
   "trucha-almendras": {
-    id: "4tfugdRIifo",
-    title: "Trucha con almendras: la clásica Trucha Amandine, cocinada \"al aire libre\" en los Pirineos.",
-    credit: "Pete's Pans",
-  }, // más cercano: Trucha aux amandes receta
+    id: "yiaNW7UAJ6M",
+    title: "Filetes de Trucha con Almendras y Mantequilla Avellanada.",
+    credit: "La Cafetiere de Anita",
+  },
   "vichyssoise": {
     id: "kNsUA9PMH1o",
     title: "Vichyssoise Recipes - Karlos Arguiñano",
@@ -1892,11 +1874,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     id: "EYTEw5XJcek",
     title: "Bangers and Mash - A Classic British Recipe in 30 Minutes",
     credit: "TheCooknShare",
-  },
-  "bangers-mash-pollo": {
-    id: "UwXs3H8Ra1Q",
-    title: "Premiumization with Chef Dietrich - Mash & bangers and Buttermilk chicken & chips - UFS Academy",
-    credit: "Unilever Food Solutions Arabia",
   },
   "cottage-pie": {
     id: "OCvnZSVdUNg",
@@ -1909,20 +1886,20 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Recetas y Más TV",
   }, // más cercano: Ensalada de atún británica receta
   "ensalada-pollo-gb": {
-    id: "-M8Oo5tHjvE",
-    title: "Ensalada César (de Pollo) | Salsa 100% Casera y Auténtica",
-    credit: "Food and Glory | Recetas fáciles",
-  }, // más cercano: Ensalada británica de pollo
+    id: "mLR4rht755k",
+    title: "ENSALADA DE POLLO | Prepara un almuerzo rápido, saludable y delicioso",
+    credit: "Achiote",
+  },
   "fish-chips": {
     id: "CSBvpy16wvg",
     title: "Fish and Chips, with its two classic accompaniments",
     credit: "Las Recetas de MJ",
   },
   "fish-chips-salmon": {
-    id: "Jr0G45O-K64",
-    title: "Fish and chips: a recipe by Jorge Rausch | MasterChef Celebrity",
-    credit: "Canal RCN",
-  }, // más cercano: Fish and chips con salmón receta
+    id: "wm2Pas-fiY4",
+    title: "Salmon and Chips | Battered Salmon with Triple-Cooked Chips",
+    credit: "KeefCooks",
+  },
   "fish-pie": {
     id: "HKUaoixXxC8",
     title: "Special Fish Pie Recipe/ Deliciously Rich & Flaky",
@@ -1938,11 +1915,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Full English Breakfast, But Like a Chef",
     credit: "Fallow",
   },
-  "full-english-salmon": {
-    id: "Hln2M4FUqTU",
-    title: "Cómo preparar el auténtico desayuno inglés I English Breakfast 🏴󠁧󠁢󠁥󠁮󠁧󠁿",
-    credit: "Riquísimo",
-  }, // más cercano: desayuno con inglés receta
   "gammon-huevo": {
     id: "5fCy4Sqpl24",
     title: "Christmas Gammon & Eggs | Jamie Oliver & Nanny Betty",
@@ -1959,10 +1931,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Shimi's kitchen",
   }, // más cercano: Pollo británico al horno receta
   "sandwich-atun-gb": {
-    id: "pXrecmPTA8s",
-    title: "Sandwich de ensalada de pollo.-Sandwich de atun.-Nachos de carne.-Sandwich de huevo.-Macarrones",
-    credit: "Acocinar1",
-  }, // más cercano: Sándwich de atún británico receta
+    id: "xSHWw1nS36M",
+    title: "Sandwich de Atún bien sabroso, fácil y económico de hacer",
+    credit: "Recetas y Más TV",
+  },
   "sandwich-huevo-gb": {
     id: "5VKqXUi3cb4",
     title: "The Most British Sandwich: Egg + Mayo | Easy and Elegant Recipe 🥚🍞",
@@ -2080,9 +2052,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Food Fusion",
   },
   "biryani-verduras": {
-    id: "azNWvcg5GMA",
-    title: "Biryani de Verduras: Sabor y Tradición",
-    credit: "sanar con sabor",
+    id: "Do7ZdUodDdw",
+    title: "HOW TO MAKE VEGETABLE BIRYANI (STEP BY STEP GUIDE FOR BEGINNERS)",
+    credit: "Curries With Bumbi",
   },
   "chana-masala": {
     id: "W9jQkOyjmAs",
@@ -2150,24 +2122,24 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Lucy Parissi",
   },
   "in-curry-butter-cordero": {
-    id: "5t8mmAQkXWc",
-    title: "Curry de cordero fácil | Curry casero al estilo indio | Ideal para principiantes",
-    credit: "SharMissCooking",
-  }, // más cercano: Curry butter de cordero receta
+    id: "wQxnj8YT1NY",
+    title: "Butter Lamb Curry",
+    credit: "Yum",
+  },
   "in-curry-butter-garbanzos": {
     id: "PNkHCM1SD3M",
     title: "MASALA DE GARBANZOS AL ESTILO \"BUTTER CHICKEN\" | Curry de garbanzos vegano en 30 minutos",
     credit: "SharMissCooking",
   },
   "in-curry-butter-res": {
-    id: "fmyi88r_U3g",
-    title: "Filete de ternera con mantequilla de curry verde",
-    credit: "everydaygourmettv",
+    id: "wTEpIaGOGN4",
+    title: "Restaurant Style Butter Beef Curry Recipe - unbelievable taste- Unglaublich lecker !",
+    credit: "Big iFood",
   },
   "in-curry-butter-tofu": {
-    id: "MhzQGkiRMaI",
-    title: "Peanut Butter Tofu Curry (Quick, Easy, Vegan)",
-    credit: "BOSH!",
+    id: "HMwf1dILiZc",
+    title: "Tofu Butter Masala Recipe | Tofu Butter Masala",
+    credit: "Bhusanur.cooking",
   },
   "in-curry-huevo": {
     id: "36K3psBIoW4",
@@ -2190,15 +2162,15 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Huma Ka Kitchen",
   }, // más cercano: curry korma garbanzo indio receta
   "in-curry-korma-pollo": {
-    id: "qaoKiH_2Fzo",
-    title: "Como hacer pechuga de pollo al curry ❗️ Una COMIDA rápida en tan solo 30 minutos!",
-    credit: "¡Que Viva La Cocina!",
-  }, // más cercano: curry receta
+    id: "9jOH3TEB-NI",
+    title: "Chicken Korma Recipe by Food Fusion",
+    credit: "Food Fusion",
+  },
   "in-curry-korma-res": {
-    id: "ZNoTXcWoo1w",
-    title: "CURRY DE CARNE DELICIOSO. GUISO PARA COMER CON ARROZ BLANCO",
-    credit: "Recetas de Esbieta",
-  }, // más cercano: curry receta
+    id: "5JuIggZNFx8",
+    title: "Beef Korma - Easy Step by Step Korma Recipe | Beef Recipe",
+    credit: "Tasty Food by Mitu",
+  },
   "in-curry-korma-tofu": {
     id: "Tm0luM-eFDk",
     title: "Tofu al Curry Korma y a CociNat!",
@@ -2240,25 +2212,25 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Eat East Indian",
   },
   "in-curry-tikka-masala-cordero": {
-    id: "XrmXrWxWepk",
-    title: "Las CLAVES de Karlos ARGUIÑANO para triunfar con el CORDERO",
-    credit: "Hogarmania",
-  }, // más cercano: cordero receta
+    id: "MFlAqz0xoV8",
+    title: "Lamb Tikka Masala Recipe",
+    credit: "MosToosifar",
+  },
   "in-curry-tikka-masala-garbanzos": {
-    id: "E93Pl_2G8d4",
-    title: "💚 GARBANZOS (CHANA) GARAM MASALA - CURRY de GARBANZOS con LECHE DE COCO - COMIDA INDIA VEGANA",
-    credit: "Belén Ru y sus Tiramisús",
-  }, // más cercano: Curry tikka masala de garbanzos
+    id: "yaX4M0Q7QeI",
+    title: "Easy Chickpea Tikka Masala (VEGAN)",
+    credit: "Vegan Cocotte",
+  },
   "in-curry-tikka-masala-pollo": {
     id: "zHNN65co1gw",
     title: "🇮🇳Chicken Tikka Masala Curry with Coconut Milk - Original Recipe | Garam Masala | Garlic Paste",
     credit: "Ñam Ñam Cooking",
   },
   "in-curry-tikka-masala-res": {
-    id: "ntTMElALAXA",
-    title: "Easy beef masala- best Indian curry recipe",
-    credit: "Taste of Asian Food",
-  }, // más cercano: Curry tikka masala de res
+    id: "mD2hMI9KXYU",
+    title: "Beef Tikka Masala",
+    credit: "We Eat At Last",
+  },
   "in-curry-tikka-masala-tofu": {
     id: "9swend7F__U",
     title: "TOFU TIKKA MASALA | VEGAN INDIAN RESTAURANT STYLE CURRY - Vegan Richa Recipes",
@@ -2270,10 +2242,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "CLICK ON GOA",
   }, // más cercano: Curry vindaloo de camarón receta
   "in-curry-vindaloo-cordero": {
-    id: "yY4ToqDokWI",
-    title: "\"Receta de Cordero al Curry Indio\" \"Recetas de Cordero\" \"Recetas de Carne Procedentes de la India\"",
-    credit: "MaharajaXpress Menu",
-  }, // más cercano: Curry vindaloo de cordero receta
+    id: "06kiyyiUhuU",
+    title: "Lamb Vindaloo Recipe | Mutton Vindaloo | Spicy Lamb Curry | Restaurant Style Mutton Curry | Cookd",
+    credit: "Cookd",
+  },
   "in-curry-vindaloo-garbanzos": {
     id: "0jYzMShZ1C0",
     title: "Vindaloo Chick Pea Curry ~ Episode 1",
@@ -2295,9 +2267,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Vegan Richa",
   },
   "in-pollo-mantequilla": {
-    id: "2xF5LDk3iGk",
-    title: "Pollo a la mantequilla",
-    credit: "De mi cocina a tú mesa",
+    id: "a03U45jFxOI",
+    title: "How To Make Butter Chicken At Home | Restaurant Style Recipe | The Bombay Chef – Varun Inamdar",
+    credit: "Get Curried",
   },
   "in-samosa-verduras": {
     id: "W_cjryspaOM",
@@ -2310,9 +2282,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "kebab-indio": {
-    id: "HsSZmZZNcjQ",
-    title: "Pruebo el Kebab INDIO por PRIMERA VEZ",
-    credit: "SoyMonxu",
+    id: "Ja5nAlzq0EM",
+    title: "Perfect Seekh Kebab Recipe - Soft and Juicy Lamb Keema Kebab",
+    credit: "Latifs Inspired",
   },
   "keema": {
     id: "3rs98tobVEM",
@@ -2415,10 +2387,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "With Wendy and Shannon",
   },
   "sopa-lentejas-in": {
-    id: "3tmJnySrnxI",
-    title: "Sopa Árabe de Lentejas Verdes (Shorbat Adas) | Muy Fácil",
-    credit: "Maher Nowfal",
-  }, // más cercano: Sopa de lentejas india receta
+    id: "9ZhaSwHrL_A",
+    title: "Lentejas de la India / Punjabi Dhal / COMIDA VEGETARIANA",
+    credit: "Maya Belleza de la India",
+  },
   "tandoori-camaron": {
     id: "JFEtjbqmqJE",
     title: "Receta rápida: Camarones Tandoori",
@@ -2440,9 +2412,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Spice and Colour",
   },
   "tikka-pollo-in": {
-    id: "h47Ae7d7imM",
-    title: "How to Make Chicken Tikka Masala / The Best Chicken Recipe / CHICKEN TIKKA MASALA RECIPE",
-    credit: "Monica Ruiz",
+    id: "vUjXS0seYeo",
+    title: "Chicken Tikka Recipe | Restaurant Style Tandoori Chicken Tikka at Home",
+    credit: "Get Curried",
   },
   "upma": {
     id: "7QKOPdBg5co",
@@ -2555,11 +2527,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Lasaña de Verduras · Receta Fácil y Rápida",
     credit: "Angechefs",
   },
-  "linguine-alfredo": {
-    id: "SGWx9hN-bYM",
-    title: "TALLARINES A LO ALFREDO FÁCIL Y RÁPIDO | GIACOMO BOCCHIO",
-    credit: "Giacomo Bocchio",
-  }, // más cercano: pasta con alfredo receta
   "melanzane": {
     id: "QNxUqC0f1Tk",
     title: "Eggplant Parmigiana (Parmigiana di Melanzane)",
@@ -2616,14 +2583,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La vida de Eva",
   },
   "pasta-fettuccine-a-la-carbonara": {
-    id: "OIs9tgALGNU",
-    title: "Espaguetis a la carbonara: Receta de pasta fácil y cremosa en 15 minutos",
-    credit: "¡Que Viva La Cocina!",
-  }, // más cercano: Fettuccine a la carbonara receta
-  "pasta-fettuccine-a-la-puttanesca": {
-    id: "QzSEhOfX0Xg",
-    title: "FETTUCCINE a la PUTTANESCA - Batido de manzana, kiwi y plátano // con Arguiñano",
-    credit: "Cocina Abierta",
+    id: "_4QSt7pqpsE",
+    title: "How To Make Fettuccine Carbonara - Video Recipe",
+    credit: "Cook With Aussie",
   },
   "pasta-fettuccine-aglio-e-olio": {
     id: "8ZDzLVeTiUI",
@@ -2661,10 +2623,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "DAP",
   },
   "pasta-fettuccine-quattro-formaggi": {
-    id: "_WuCzs8xMU8",
-    title: "Paccheri ai 4 formaggi con burro e cipolla",
-    credit: "Gambero Rosso",
-  }, // más cercano: pasta con quattro formaggi receta
+    id: "03NtGZx5oss",
+    title: "Four Cheese White Pasta Sauce with Fettuccine Pasta Cooking Italian with Joe",
+    credit: "Cooking Italian with Joe",
+  },
   "pasta-pasta-al-pesto-con-camaron": {
     id: "5Fo2fez1PC4",
     title: "Creamy Pesto Pasta with Shrimp | Pesto Pasta Recipe",
@@ -2701,10 +2663,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Food Network",
   },
   "pasta-penne-a-la-bolonesa": {
-    id: "EHZ5XMl8bM4",
-    title: "Espaguetis a la boloñesa, la receta original, muy facil y rica.",
-    credit: "La cocina de Masito",
-  }, // más cercano: Penne a la boloñesa receta
+    id: "ZGt4fHT9UUc",
+    title: "PERFECT PENNE BOLOGNESE, WOW! | SAM THE COOKING GUY 4K",
+    credit: "SAM THE COOKING GUY",
+  },
   "pasta-penne-a-la-carbonara": {
     id: "NY_ujat2zQU",
     title: "Creamy Penne Carbonara Recipe",
@@ -2720,11 +2682,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Penne pasta recipe - Aglio e olio pasta",
     credit: "Yum Curry",
   },
-  "pasta-penne-ai-funghi": {
-    id: "HJoAhTlCFnE",
-    title: "Funghi Chiodini ricetta-Come cucinarli 😋 #funghi#ricette",
-    credit: "Anna Dee Yummyfood",
-  }, // más cercano: funghi receta
   "pasta-penne-al-pesto": {
     id: "8aue0X0viNA",
     title: "Penne in Basil Pesto Sauce (Penne al Pesto Genovese)",
@@ -2741,9 +2698,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "MOMables - Laura Fuentes",
   },
   "pasta-penne-marinara": {
-    id: "zu2wM4EFvfE",
-    title: "Penne Marinara | This will be your family favourite pasta dish!",
-    credit: "Kitchen Dayz",
+    id: "JgJWquhtVpM",
+    title: "Classic Italian Marinara Sauce Recipe | With Penne Pasta",
+    credit: "What's For Tea?",
   },
   "pasta-penne-primavera": {
     id: "K-8WJgBxF6E",
@@ -2796,9 +2753,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Buzz Cooks",
   },
   "pasta-rigatoni-alfredo": {
-    id: "86BXvy1UGQ8",
-    title: "THE BEST RIGATONI EVER! | EASY CHICKEN RIGATONI ALFREDO RECIPE",
-    credit: "Coop Can Cook",
+    id: "6p7_AEsNdQ8",
+    title: "Rigatoni Alfredo - Very simple recipe",
+    credit: "Sophia Kamau's TV Show - Edmonton",
   },
   "pasta-rigatoni-marinara": {
     id: "DwdTiFah3z8",
@@ -2806,9 +2763,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Lee",
   },
   "pasta-rigatoni-primavera": {
-    id: "ZBd_R7qZsGQ",
-    title: "Rigatoni Primavera con panceta | Food Wishes",
-    credit: "Food Wishes",
+    id: "C1GX8j_S_IA",
+    title: "Chef Bob's Rigatoni alla Primavera",
+    credit: "Robert DeSabatino",
   },
   "pasta-rigatoni-quattro-formaggi": {
     id: "QYOoNLFG_hg",
@@ -2866,9 +2823,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "PastaPlusbyLandi",
   },
   "pasta-spaghetti-quattro-formaggi": {
-    id: "1O_Tnf7xLlA",
-    title: "Spaghetti Quattro Formaggi (Four Cheese) | Easy Recipe",
-    credit: "RecipeGenius",
+    id: "9hLY6lKFCZQ",
+    title: "How to Make FOUR CHEESE PASTA Like an Italian",
+    credit: "Vincenzo's Plate",
   },
   "peperonata": {
     id: "1PSpu-Ltpnk",
@@ -2886,9 +2843,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Recetas de LuzMa",
   },
   "pizza-champinones": {
-    id: "GfaCiKN1gRo",
-    title: "Mushroom and pancetta pizza - Serradura tart // Eva and Karlos Arguiñano",
-    credit: "Cocina Abierta",
+    id: "NsO-lu2PG0U",
+    title: "Pizza de champiñones receta sencilla",
+    credit: "La sazón de Tere",
   },
   "pizza-cuatro-quesos": {
     id: "QbgrF59Z15Y",
@@ -2921,9 +2878,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La Cocina de Mirote y Blancana",
   },
   "pizza-vegetariana": {
-    id: "_n-UC3awiRQ",
-    title: "Pizza con base de coliflor: ¡Una receta extraordinaria de pizza vegetariana! | Gustoso. TV",
-    credit: "Gustoso.TV",
+    id: "9f-eOMaObVQ",
+    title: "RECETA: COMO HACER PIZZA VEGETARIANA CASERA #ofecomparte",
+    credit: "Ofe Comparte",
   },
   "pollo-limone": {
     id: "yNit0-kHdsc",
@@ -3032,14 +2989,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "SAORI Cocina Japonesa",
   },
   "don-camaron": {
-    id: "QM9qc-Z6iv0",
-    title: "Las Comis - Camarones Don Pepe",
-    credit: "Las Comis oficiales",
+    id: "xx_hloRvp0c",
+    title: "ebiten toji don (camarones rebozados) tazon de arroz sobre unos camarones rebozados",
+    credit: "Japonisando",
   },
   "don-tofu": {
-    id: "gYlumLLdiyo",
-    title: "Don’t like tofu? This will change your mind | Vegan and Vegetarian Meal Ideas",
-    credit: "Andrew Bernard | The Nard Dog Cooks",
+    id: "8pDNMhwDFcQ",
+    title: "Teriyaki Tofu Donburi (20-Minute Vegan Rice Bowl Recipe)",
+    credit: "Sudachi | Japanese Recipes | Yuto Omura",
   },
   "ebi-fry": {
     id: "syMFqGBP6ww",
@@ -3091,11 +3048,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Curried Kabocha and Chicken Stew",
     credit: "Hawai'i 'Ulu Cooperative",
   },
-  "kaisen-salad": {
-    id: "gdOdeJCy1dM",
-    title: "Osusume kaisen tairyo salad",
-    credit: "Himeji Gourmet team",
-  },
   "kaisendon": {
     id: "9tHSV4EBPL0",
     title: "【kaisendon】How to make to seafood rice bowl",
@@ -3107,9 +3059,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina con Coqui",
   },
   "katsu-cerdo": {
-    id: "xo5LlARMQDU",
-    title: "The Most Giant Pork Cutlet Bowl in Japan - Katsu Don | Japanese Amazing Food",
-    credit: "SugoUma Japan - スゴウマジャパン / Japanese Food",
+    id: "sGCghbDSL2c",
+    title: "Cómo preparar TONKATSU I  COCINA JAPONESA",
+    credit: "Cocina Japonesa con Yuta",
   },
   "katsu-pollo": {
     id: "WvFvpVipMSs",
@@ -3131,21 +3083,16 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Korokke, Japanese Croquettes 【Potato & Meat】",
     credit: "Comida Japonesa de Nao",
   },
-  "korokke-pollo": {
-    id: "1k3QxONXP9Q",
-    title: "Korokke, Japanese Croquettes 【Potato & Meat】",
-    credit: "Comida Japonesa de Nao",
-  }, // más cercano: Korokke de pollo receta
   "miso-nasu": {
     id: "AO-azxNECzI",
     title: "Miso Glazed Eggplant - Japanese Nasu Dengaku Recipe",
     credit: "Michel Cellier",
   },
   "miso-ramen-res": {
-    id: "pEcPPo-RooA",
-    title: "This is how I prepare a quick miso and chicken ramen",
-    credit: "SoYui",
-  }, // más cercano: Miso ramen de res receta
+    id: "5hjfrSVU_C0",
+    title: "Beef Miso Ramen (How to Make)",
+    credit: "CookingKidz",
+  },
   "nigiri-anguila": {
     id: "J-bOMC2n0CM",
     title: "Cómo hacer sushi - Nigiri de anguila | recetas Sushifresh",
@@ -3217,9 +3164,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina Japonesa con Yuta",
   },
   "ramen-cerdo": {
-    id: "ln4HCVQ07Kk",
-    title: "Make Perfect CHASHU Pork for Ramen | Japanese Braised Pork Belly",
-    credit: "Champ's Japanese Kitchen",
+    id: "PapI5RBDstc",
+    title: "Como hacer (BIEN) RAMEN, desde cero | Tonkotsu Ramen",
+    credit: "¡Que el papeo te acompañe!",
   },
   "ramen-mariscos": {
     id: "ZtPPJomA4BU",
@@ -3242,9 +3189,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   },
   "ramen-res": {
-    id: "xNjxIDZa0jI",
-    title: "Maru Receta 4: Ramen Carne de Res",
-    credit: "Maruchan Chile",
+    id: "Ptjgzet7xSI",
+    title: "Receta facil y Rapida, Ramen de Res, super facil",
+    credit: "Easy Cooking with Sandy",
   },
   "ramen-tofu": {
     id: "DrTGqVXsUIM",
@@ -3262,9 +3209,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina Japonesa con Yuta",
   },
   "roll-atun": {
-    id: "ukDRMGER01Y",
-    title: "A Tuna Roll FULL OF FLAVOR | KWA",
-    credit: "KWA",
+    id: "fT-rmJDKw04",
+    title: "How to Make a Tuna Roll | Sushi With Me",
+    credit: "Takeout Made Easy",
   },
   "roll-california": {
     id: "0AsKth2pkmc",
@@ -3272,9 +3219,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Chef Rogelio Lara",
   },
   "roll-camaron": {
-    id: "kJbgis83AuY",
-    title: "SPRING ROLLS/ROLLITOS DE PRIMAVERA/DE CAMARON/3SALSAS",
-    credit: "La Cocina De Jannett",
+    id: "XWWqKAv0IMo",
+    title: "Rollos de Camarón (sushi)",
+    credit: "Archivo Grupo Dutriz",
   },
   "roll-dragon": {
     id: "gQ8rw4E6uWY",
@@ -3282,9 +3229,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "The Sushi Man",
   },
   "roll-hawaiano": {
-    id: "aBS9FTnS9Ok",
-    title: "ROLLO DE CERDO HAWAIANO",
-    credit: "Nina A La Carta",
+    id: "PQdH2QxpIsg",
+    title: "HOW TO MAKE SUSHI HAWAIIAN ROLL",
+    credit: "Chef Triple Z",
   },
   "roll-philadelphia": {
     id: "kRtogDemnZs",
@@ -3292,9 +3239,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "West Coast Sushi",
   },
   "roll-salmon": {
-    id: "bREhdEQJjDo",
-    title: "Smoked salmon rolls: a quick and easy appetizer",
-    credit: "Las Recetas de MJ",
+    id: "vTpdPc4Xmy0",
+    title: "Easy Salmon Avocado Sushi Roll Recipe | Japanese Homemade Sushi for Beginners",
+    credit: "Noko's Kitchen",
   },
   "roll-spicy-tuna": {
     id: "WeizJSIHSnQ",
@@ -3317,9 +3264,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocinando con Alfredo.",
   },
   "roll-vegetariano": {
-    id: "Hch4nosy1b4",
-    title: "Rollos de primavera vegetarianos.",
-    credit: "Cocinemosjuntos.com",
+    id: "pYawXFHqxos",
+    title: "¡Cómo preparar un Sushi Vegetariano Paso a Paso de manera FÁCIL! | Veggie Roll Por Elvis Barrera",
+    credit: "Peruvian Nikkei",
   },
   "sashimi-atun": {
     id: "snn8r_AnnI8",
@@ -3332,9 +3279,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "En las Mañanas con Uno",
   },
   "shabu-shabu": {
-    id: "0YlPtJY4jIA",
-    title: "🇯🇵| RECETAS JAPONESAS. COMO PREPARAR SHABU SHABU | TAKA SASAKI 🇯🇵|",
-    credit: "Cocina Japonesa",
+    id: "tw8EXKWwudQ",
+    title: "How to Make Shabu Shabu しゃぶしゃぶの作り方 (レシピ)",
+    credit: "Just One Cookbook",
   },
   "soba-caliente": {
     id: "J3uNzJ2apwM",
@@ -3402,9 +3349,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Orielo’s Kitchen. Recetas sin lactosa",
   },
   "tendon": {
-    id: "Ugl-oZ3ePNw",
-    title: "EASY Beef Tendon Stew - Napakasarap na Lited ng Baka",
-    credit: "Mommy Edna’s Cooking",
+    id: "3yKVL_-11jE",
+    title: "Tempura con Mariscos y Arroz, cómo preparar TENDON | Cocina japonesa",
+    credit: "Cocina Japonesa con Yuta",
   },
   "teppanyaki-pollo": {
     id: "pv6VaJq_p7o",
@@ -3478,10 +3425,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocinando Corea",
   }, // más cercano: Arroz frito coreano receta
   "arroz-frito-pollo-kr": {
-    id: "OZo3MbrTf8U",
-    title: "How to make Chinese fried rice with chicken / Rich, easy and delicious",
-    credit: "A cocinar",
-  }, // más cercano: Arroz frito coreano con pollo receta
+    id: "3QvVFmYct1M",
+    title: "Korean style curry fried rice with chicken (Kare-bokkeumbap: 카레볶음밥)",
+    credit: "Maangchi",
+  },
   "bibimbap": {
     id: "9kEm2B9_HBI",
     title: "Korean Bibimbap Recipe | Cooking with Coqui",
@@ -3563,10 +3510,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "SoYui",
   },
   "fideos-frios-pollo": {
-    id: "B0GdVUW3IS0",
-    title: "Creamy Chicken and Pasta Salad - Perfect for Parties 🎉 😋",
-    credit: "Rashel Román Recetas",
-  }, // más cercano: Fideos fríos con pollo receta
+    id: "y9NJhp7sNfk",
+    title: "Chogye Guksu (Noodles in Chilled Chicken Soup) / YTN KOREAN",
+    credit: "YTN korean",
+  },
   "galbi": {
     id: "gQyVwzSiXBs",
     title: "La mejor receta de costillas de res coreanas Galbi",
@@ -3658,10 +3605,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   },
   "pollo-frito-miel-kr": {
-    id: "X2pjzGqA91E",
-    title: "Pollo Frito Con Miel",
-    credit: "Evelyn Dominguez",
-  }, // más cercano: pollo frito miel receta
+    id: "KXajiO-30Ow",
+    title: "Korean honey butter fried chicken (허니버터치킨)",
+    credit: "Maangchi",
+  },
   "pollo-frito-picante": {
     id: "eg1ADhUYsr8",
     title: "¡El Mejor Pollo Frito Coreano en Casa Paso a Paso! : Súper Crujiente Con una Deliciosa Salsa Picante",
@@ -3673,14 +3620,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Aaron and Claire",
   },
   "pollo-plancha-kr": {
-    id: "XrcBVZpAFQU",
-    title: "Pollo a la Plancha comida china/ chinese style Pan Fried Chicken",
-    credit: "Kitchen No. 760",
-  }, // más cercano: Pollo a la plancha coreano receta
+    id: "VX6C36uCVx8",
+    title: "Easy Spicy Korean Grilled Chicken BBQ",
+    credit: "Chef Chris Cho",
+  },
   "ramyeon": {
-    id: "Z1QY7b4N-hk",
-    title: "The Best Restaurant-Style Ramen At Home",
-    credit: "Ian Fujimoto",
+    id: "iIbAErJ9hk8",
+    title: "Coreana te enseña a hacer RAMEN COREANO🔥Receta en Español",
+    credit: "Hanna Coreana",
   },
   "ramyeon-huevo": {
     id: "iD8BiSrbCH4",
@@ -3693,9 +3640,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Aaron and Claire",
   },
   "salmon-kr": {
-    id: "tMuCO-pe9Xw",
-    title: "Sashimi de salmón enorme │ Mariscos en Corea",
-    credit: "궁금한미식가 QriousGourmet",
+    id: "QNGmczDDTUA",
+    title: "Bulgogi flavored Salmon - quick, easy and delicious!!",
+    credit: "Korean Bapsang",
   },
   "samgyeopsal": {
     id: "2D6HZ9Bdjvs",
@@ -3794,9 +3741,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Giacomo Bocchio",
   },
   "asado-argentino": {
-    id: "vxscY-dy9IU",
-    title: "El verdadero Asado Argentino | La Capital",
-    credit: "La Capital",
+    id: "o5Gm1ZmSfvE",
+    title: "Asado Tradicional Argentino - Todos los Secretos | Locos X el Asado",
+    credit: "Locos X el Asado",
   },
   "bandeja-paisa": {
     id: "BCZ0-nvQGnY",
@@ -3809,9 +3756,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "ceviche-camaron-lat": {
-    id: "rNXWxiCsTH8",
-    title: "Cómo Hacer El Mejor Ceviche de Camarón",
-    credit: "Jauja Cocina Mexicana",
+    id: "cVeH-2LCN1o",
+    title: "Cómo Hacer CEVICHE de Camarón Mexicano Fresco como el Mar !!!",
+    credit: "Riquísimo Cocina Mexicana",
   },
   "ceviche-mixto": {
     id: "DvWlBqhjMEU",
@@ -3839,14 +3786,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "desayuno-ar": {
-    id: "raM_rZgP4bs",
-    title: "DESAYUNO DE CAMPO ARGENTINO",
-    credit: "Comemos Diferente",
+    id: "FVoILRtHBfA",
+    title: "Desayuno de Campo | Pasión Por Los Asados",
+    credit: "Pasión Por Los Asados",
   },
   "desayuno-cl": {
-    id: "3xX1XegdzvA",
-    title: "6 DESAYUNOS que no te puedes PERDER en Santiago de Chile",
-    credit: "Eliseo Mella",
+    id: "vqtMkUgx-Zo",
+    title: "El Desayuno Chileno que Sorprende a los Extranjeros 🇨🇱🥑",
+    credit: "Alexandrova Cocina",
   },
   "desayuno-co": {
     id: "7nWsl0jaCUg",
@@ -3874,9 +3821,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Tasty Latam",
   },
   "empanada-chilena": {
-    id: "2CpN6A4GueI",
-    title: "Empanadas de Pino Chilenas Receta - Meat Pastry Recipe",
-    credit: "Cuisine Quest",
+    id: "94yldbF4AAg",
+    title: "LA MEJOR EMPANADA CHILENA",
+    credit: "Las Recetas de Mi Madre",
   },
   "empanada-pollo-lat": {
     id: "OwxCamJYJWE",
@@ -3914,10 +3861,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Sazón y Corazón",
   },
   "lomo-saltado-pollo": {
-    id: "lM4pZpUGdFw",
-    title: "TE ENSEÑO A PREPARAR LOMO SALTADO COMO LO HAGO EN UN RESTAURANTE",
-    credit: "Giacomo Bocchio",
-  }, // más cercano: Lomo saltado de pollo receta
+    id: "p9ZkSiVGtYw",
+    title: "🇵🇪POLLO SALTADO | RECETA PERUANA DELICIOSA",
+    credit: "Cecilia Tupac",
+  },
   "moqueca": {
     id: "CKwSowI3Qpg",
     title: "🐟 Cómo Hacer Moqueca de Pescado Brasileña 🇧🇷 | Guiso Afrobrasileño con Coco y Dendê 🌴🔥 #foodielatino",
@@ -3933,15 +3880,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "Pabellón Criollo - Easy and delicious Venezuelan recipe",
     credit: "Cocinando con Chefturista",
   },
-  "pabellon-pollo": {
-    id: "IwhoRkXBe44",
-    title: "Pabellón Criollo ​🇻🇪​ - Recetas Mamá Lycha",
-    credit: "Mama Lycha",
-  }, // más cercano: Pabellón con pollo receta
   "parrilla-mixta-lat": {
-    id: "zW7QsqQLEz8",
-    title: "¡Parrilla Mixta Venezolana  Un Festín de 2025 05 08",
-    credit: "Cocina Facil Casera",
+    id: "BjQhLNuG3G8",
+    title: "PARRILLADA PARA 2 ! | RECETA",
+    credit: "Cocina Con Gabby",
   },
   "pescado-frito-lat": {
     id: "jXgGR_H0FNA",
@@ -3974,10 +3916,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina Con Gabby",
   },
   "sopa-lentejas-lat": {
-    id: "sq7YZRK9B4I",
-    title: "Sopa de Lentejas",
-    credit: "Jauja Cocina Mexicana",
-  }, // más cercano: Sopa de lentejas latina receta
+    id: "79r1PM8EiNU",
+    title: "SOPA DE LENTEJAS CON VERDURAS (muy deliciosa & saludable)  - Recetas fáciles Pizca de Sabor",
+    credit: "Pizca de Sabor Recetas",
+  },
   "sopa-platano-lat": {
     id: "FdRbK1xOkKU",
     title: "Sopa de Platano ¿Quieres Probar Una Sopa de Plátano Verde Increíble? receta facil",
@@ -3989,14 +3931,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Encolombia",
   },
   "tamal-ar": {
-    id: "7-HvmkLtUJQ",
-    title: "Argentina and the Best Tamales in the World 🌎",
-    credit: "🅱️🅰️ Baisers COOKING",
-  }, // más cercano: Tamal argentino receta
+    id: "XfXtE9qVg-I",
+    title: "Receta de Tamales Carne Vacuna",
+    credit: "Marisa Sanchez Perez",
+  },
   "tamal-cl": {
-    id: "0YnY0CHeyxE",
-    title: "Tamales De Carne Con Chile Rojo!",
-    credit: "Cocinando Con Raquel Hernandez",
+    id: "xwfcd7KJMaw",
+    title: "HUMINTAS AL HORNO DELICIOSO 😋👌 (✅ Receta Fácil de preparar ) 🎁",
+    credit: "La Capital Gastronómica",
   },
   "tamal-co": {
     id: "LshM0mXlG-A",
@@ -4055,15 +3997,15 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Chef gulam kitchen",
   },
   "ensalada-pepino-me": {
-    id: "uhuK5AM95Yc",
-    title: "FATTOUSH | Ensalada árabe fresca, crujiente y con historia",
-    credit: "Maher Nowfal",
-  }, // más cercano: Ensalada de pepino árabe receta
+    id: "UKPgsMtb1nY",
+    title: "Después de esta receta No comerás Pepino de otra Manera, receta Árabe fácil y rica",
+    credit: "Jugos y Más TV",
+  },
   "ensalada-pollo-me": {
-    id: "uhuK5AM95Yc",
-    title: "FATTOUSH | Ensalada árabe fresca, crujiente y con historia",
-    credit: "Maher Nowfal",
-  }, // más cercano: Ensalada árabe de pollo receta
+    id: "Xb87zKAb_XY",
+    title: "Grilled Chicken Fattoush Salad",
+    credit: "Cooking Room",
+  },
   "ensalada-tomate-me": {
     id: "rn_KTYfU-X0",
     title: "Ensalada árabe de pepino y tomate saludable, deliciosa y muy facil",
@@ -4085,10 +4027,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Super Pollo",
   },
   "fattoush-garbanzos-me": {
-    id: "uhuK5AM95Yc",
-    title: "FATTOUSH | Ensalada árabe fresca, crujiente y con historia",
-    credit: "Maher Nowfal",
-  }, // más cercano: Fattoush con garbanzos receta
+    id: "zPtyi8iMpJk",
+    title: "Lebanese Fattoush Chickpeas Salad | Easy Fattoush Salad Recipe with Chickpeas |",
+    credit: "My Culinary Expressions",
+  },
   "fattoush-pollo-me": {
     id: "Xb87zKAb_XY",
     title: "Grilled Chicken Fattoush Salad",
@@ -4110,14 +4052,14 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Doctora Mildred",
   },
   "hummus-pollo-me": {
-    id: "oTuznfzXbsc",
-    title: "Hummus la crema arabe perfecta para Untar",
-    credit: "Maher Nowfal",
-  }, // más cercano: Hummus con pollo árabe receta
+    id: "4YnRp6bz1ic",
+    title: "POLLO AL HUMMUS (salsa de garbanzo)",
+    credit: "Mexa Taste",
+  },
   "hummus-res-me": {
-    id: "mCYlOFJPXck",
-    title: "MUHAMMARA: El DIP ROJO que Supera al Hummus | Receta Paso a Paso + Topping de Carne",
-    credit: "Maher Nowfal",
+    id: "oYjD5Aks2oU",
+    title: "Crema de Garbanzos con Carne | Hummus with Steak - ByOtoya - Carlos Otoya",
+    credit: "ByOtoya",
   },
   "kabsa": {
     id: "kZCBZAL0RJE",
@@ -4130,9 +4072,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "مطبخنا اليمني Our Yemeni Kitchen",
   },
   "kebab-camaron-me": {
-    id: "stivRmv7vkI",
-    title: "Cómo hacer unos Camarones Tempura con salsa de Kebab. 🍤",
-    credit: "Lila Productions",
+    id: "j-hEK069dSw",
+    title: "How to Make Juicy Shrimp Kabobs",
+    credit: "The Mediterranean Dish",
   },
   "kebab-cordero-me": {
     id: "Ym9s2OllQLw",
@@ -4210,9 +4152,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Buenazo",
   },
   "shawarma-mixto-me": {
-    id: "oS_Em1Wuh6g",
-    title: "Shawarma Mixto",
-    credit: "",
+    id: "gQfCO1-ogYc",
+    title: "Shawarma Mixto (Carne y Pollo) 🌯 Receta Árabe Fácil Paso a Paso",
+    credit: "Cocina y Deleite",
   },
   "shawarma-pollo-me": {
     id: "YeEXfgI3ny4",
@@ -4240,10 +4182,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Simple Veganizer - Español",
   },
   "tabule-pollo-me": {
-    id: "03UfMPj3eks",
-    title: "TABULÉ un TESORO del Líbano/  ensalada  super fácil y deliciosa (tabbouleh)",
-    credit: "Maher Nowfal",
-  }, // más cercano: Tabulé con pollo receta
+    id: "otvgAYxSDag",
+    title: "Receta de tabule de pollo / Receta de tabbouleh de pollo / Recipe chicken tabbouleh",
+    credit: "Imagen Entretenimiento",
+  },
   // Mediterráneos (80: 72 exactos, 8 más cercanos).
   "arroz-med": {
     id: "fVyBl64bEIg",
@@ -4276,9 +4218,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Diegodoal",
   },
   "baba-ganoush": {
-    id: "zAaohk-U8Mg",
-    title: "Como hacer menú fácil y económico. BABA GANOUSH, POLLO PICANTE THAI, TARTA DE QUESO.",
-    credit: "La Cocina Rebelde",
+    id: "osGMEyPrhW8",
+    title: "Rich & Creamy | Chicken Baba Ganoush (Lebanese eggplant dip with chicken)",
+    credit: "SALMAN VIRANEE",
   },
   "berenjena-med": {
     id: "hnR54Kyb8Us",
@@ -4321,9 +4263,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "El Mundo En Recetas",
   },
   "cuscus-verduras": {
-    id: "n_jFQTjJDqo",
-    title: "CUSCÚS con Pollo y Verduras I Receta Fácil 😋😋",
-    credit: "El Mundo En Recetas",
+    id: "SMZ0z4drD9I",
+    title: "Cous cous con verduras",
+    credit: "Cocina Para Todos",
   },
   "dolmas": {
     id: "x2e8z4o4fp0",
@@ -4386,9 +4328,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cecilia Tupac",
   },
   "garbanzos-tomate-med": {
-    id: "2jdtKzi1G5A",
-    title: "Garbanzos con tomate, el guiso de legumbre que nunca falla",
-    credit: "Cocinatis",
+    id: "5786tJQljGk",
+    title: "GARBANZOS CON TOMATE, RECETA SALUDABLE, NUTRITIVA Y FÁCIL. Loli Domínguez - Recetas. Paso a paso.",
+    credit: "La Cocina de Loli Dominguez",
   },
   "gazpacho-med": {
     id: "zlaBp5wVCHA",
@@ -4456,9 +4398,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "LO MEJOR DEL RINCON DE MI COCINA",
   },
   "med-sopa-garbanzos": {
-    id: "Abxz7c_oYAA",
-    title: "¡Coma sopa de garbanzos cada 3 días para la cena y perderá peso rápidamente!",
-    credit: "Essen Kochen",
+    id: "k5C1_c3zzgE",
+    title: "Sopa de garbanzos y fideos: la receta rápida de un clásico | EL COMIDISTA",
+    credit: "El Comidista en EL PAÍS",
   },
   "med-yogur-pepino": {
     id: "SKpgrRE3OmA",
@@ -4551,10 +4493,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Anna recetasfaciles",
   },
   "pulpo-med": {
-    id: "ah_VjTFPc8Y",
-    title: "DELICIOSO PULPO FRITO AL LIMON l COCINA FACIL 101",
-    credit: "Cocina Facil 101",
-  }, // más cercano: Pulpo a la plancha con limón
+    id: "hnBhw1iNuQk",
+    title: "PULPO A LA PLANCHA PASO A PASO /  Chef Darianny",
+    credit: "By Darianny",
+  },
   "res-griega": {
     id: "UtUPx8feORI",
     title: "Mejor Souvlaki de Carne Frita Griega - Receta Fácil y Delicious",
@@ -4601,10 +4543,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocina creativa vegetariana",
   }, // más cercano: Sopa de tomate mediterránea receta
   "sopa-verduras-med": {
-    id: "q7zDYxlNRSs",
-    title: "Esta antigua sopa mediterránea es más saludable que muchas recetas modernas.",
-    credit: "Einfach leckere Rezepte",
-  }, // más cercano: Sopa de verduras mediterránea receta
+    id: "-_KFWv8nsbY",
+    title: "EASY Homemade Vegetable Soup: My favorite way to detox!",
+    credit: "The Mediterranean Dish",
+  },
   "souvlaki-cerdo": {
     id: "SxR0afWbgZk",
     title: "Souvlaki de cerdo griego | Akis Petretzikis",
@@ -4662,10 +4604,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cocinatis",
   },
   "gaeng-keow": {
-    id: "yXgSnvr_2ns",
-    title: "How To Make Thai Green Curry Paste | Gaeng Keow Wan | Authentic Family Recipe #10",
-    credit: "World of Thai Food",
-  }, // más cercano: Gaeng keow wan de tofu
+    id: "70eu3WFmUPY",
+    title: "Tofu Thai Green Curry | Recipe",
+    credit: "Tortellini",
+  },
   "gaeng-som": {
     id: "LU3dRxuFG1o",
     title: "Thai Sour Curry Recipe (Gaeng Som) - Hot Thai Kitchen",
@@ -4692,10 +4634,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Nongs",
   },
   "khao-niao": {
-    id: "M1djupdK4AM",
-    title: "La Cocina del chef: Pad thai, khao niao mamuang",
-    credit: "Teleamazonas Ecuador",
-  }, // más cercano: Khao niao con pollo receta
+    id: "4aS48ssYIqA",
+    title: "Thai Street-food Chicken (Gai Yang)",
+    credit: "RecipeTin Eats",
+  },
   "khao-pad-sap": {
     id: "D4QrszAbaGk",
     title: "🔴 Cómo hacer arroz frito con 🍍piña🍍 Tailandés 🇹🇭 KHAO PAD SAPAROD (ข้าวผัดสับปะรด)",
@@ -4792,10 +4734,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Pizca de Sabor Recetas",
   },
   "rollos-th": {
-    id: "AZuStdJZzAk",
-    title: "Rollitos de langostinos estilo Thai - Thai Crispy Shrimp Spring Rolls Recipe l Kwan Homsai",
+    id: "yRVsE0E4VNI",
+    title: "Rollitos de verano con salsa de chili dulce",
     credit: "Kwan Homsai",
-  }, // más cercano: rollos con tailandeses receta
+  },
   "sai-oua": {
     id: "htuKAFYx460",
     title: "SAI OUA - The Making of SAI OUA – a seriously tasty herb filled SAUSAGE Northern Thailand",
@@ -4807,9 +4749,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   },
   "satay-res": {
-    id: "x9m480YEPUA",
-    title: "Salteado de ternera con salsa satay | Jugoso y tierno salteado de ternera y verduras",
-    credit: "Cook! Stacey Cook",
+    id: "UzSxMjq2IW8",
+    title: "Beef Satay Recipe - Thai-Style Grilled Beef Skewers",
+    credit: "Food Wishes",
   },
   "som-tam": {
     id: "lW2FwotxY2k",
@@ -4827,10 +4769,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   }, // más cercano: Sopa tailandesa de fideos receta
   "th-arroz-jazmin": {
-    id: "5D8bCi59x-Y",
-    title: "Como hacer Arroz Jazmine rapido Y Fazil!!",
-    credit: "Cocinando con Maribella",
-  }, // más cercano: Arroz jazmín con res receta
+    id: "bAJEzjXPEH0",
+    title: "Wok - Curry de carne amarillo con arroz de jazmín",
+    credit: "elGourmet",
+  },
   "th-camaron-coco": {
     id: "UlL6v4qTXCA",
     title: "CAMARONES AL COCO | ALE DE NAVA",
@@ -4847,10 +4789,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   },
   "th-curry-amarillo-res": {
-    id: "Db0xL5DaBD4",
-    title: "[RECETA] Curry amarillo de pollo con leche de coco y pasas",
-    credit: "Soy Vital",
-  }, // más cercano: Curry amarillo de res receta
+    id: "EhFMJsQsPjM",
+    title: "Thai Beef Yellow Curry|How to Beef yellow curry|Thai Food",
+    credit: "Balghari kitchen",
+  },
   "th-curry-massaman-camaron": {
     id: "ufPspReaowY",
     title: "🔴 ¡Aprende a preparar el delicioso Curry Massaman Thai ¡Es una Experiencia!",
@@ -4867,9 +4809,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Kwan Homsai",
   },
   "th-curry-panang-camaron": {
-    id: "hCdm8U0JDVU",
-    title: "Panang Curry Shrimp",
-    credit: "Zadinh",
+    id: "DDDpZEC4Fl8",
+    title: "How to Make Panang Curry with Shrimp • Thai Panang Curry Recipe |ThaiChef Food",
+    credit: "ThaiChef Food",
   },
   "th-curry-panang-pollo": {
     id: "K49caLnpgrQ",
@@ -4978,9 +4920,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Zona Apetito",
   }, // más cercano: Alitas barbecue receta
   "alitas-buffalo": {
-    id: "TpaJ0RJsqts",
-    title: "Alitas de Pollo Picantes Buffalo. Buffalo Wings",
-    credit: "Jauja Cocina Mexicana",
+    id: "sv-l31zrnYs",
+    title: "receta ALITAS DE POLLO BUFFALO WINGS PICANTES | recetas de cocina faciles rapidas y economicas",
+    credit: "Easy food",
   },
   "alitas-limon": {
     id: "2sunG2SgBwY",
@@ -5063,9 +5005,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "La Capital",
   }, // más cercano: Costillas barbecue receta
   "ensalada-atun-us": {
-    id: "mtyfxC_wSI0",
-    title: "Mi Ensalada de Atún Favorita del Camarógrafo",
-    credit: "Jauja Cocina Mexicana",
+    id: "RjUEFjcweX4",
+    title: "🥗La mejor ensalada de atún. ¡Exquisita y deliciosa! 😋🤤",
+    credit: "Q'Rico recetas",
   },
   "ensalada-cesar-us": {
     id: "e44P399uw7Q",
@@ -5078,9 +5020,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "recetatube",
   },
   "ensalada-fruta-us": {
-    id: "4lXBION9ngg",
-    title: "Ensalada De Fruta Fresca",
-    credit: "Los Wiggles - The Wiggles en Español",
+    id: "qNBX5ef3xls",
+    title: "🍇La más rica ensalada de frutas, fácil de preparar. 🍌😋",
+    credit: "Q'Rico recetas",
   },
   "ensalada-lentejas-us": {
     id: "jr2rtUDZcws",
@@ -5108,9 +5050,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "A comer",
   },
   "filete-res-us": {
-    id: "cnqb3p2yZ5c",
-    title: "¿Cómo limpiar y cortar un filete de res? Técnicas y secretos de chef 🔪 🥩 | Aprende Institute",
-    credit: "Aprende Institute",
+    id: "Pv5MTMWT5p0",
+    title: "Cómo preparar Filete Mignon en casa | Bien Tasty",
+    credit: "Tasty Latam",
   },
   "grilled-cheese": {
     id: "FRkTSEd54-M",
@@ -5153,9 +5095,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Cecilia Tupac",
   },
   "hamburguesa-queso": {
-    id: "amvC9Xs9sko",
-    title: "¡¡LA FAMOSA HAMBURGUESA CON QUESO DERRETIDO!!",
-    credit: "Coreano Vlogs",
+    id: "xJiZVp48eXk",
+    title: "Hamburguesa con Queso Fácil | Receta Casera  | Tenedor Libre #En1Minuto",
+    credit: "Tenedor Libre",
   },
   "hamburguesa-tocino": {
     id: "sCialN0WrN8",
@@ -5163,9 +5105,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "CHEF TOÑO MENDEZ",
   },
   "hamburguesa-vegetariana": {
-    id: "XHKJfH7f468",
-    title: "¿Hamburguesas Vegetarianas Sin Carne? Hoy es el Día Para Probarlas",
-    credit: "Jauja Cocina Mexicana",
+    id: "aQwhK2Ymk1c",
+    title: "LA MEJOR HAMBURGUESA VEGETAL - Juan Llorca",
+    credit: "NARANJA AMARGA EL Podcast By Juan Llorca-Nutrikids",
   },
   "hash-browns": {
     id: "QiAMav0JVpE",
@@ -5223,9 +5165,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Mi Cocina Rápida - Karen",
   }, // más cercano: Pancakes con fruta receta
   "pavo-asado-us": {
-    id: "M-5Honnbutw",
-    title: "Pavo Asado",
-    credit: "",
+    id: "5fwSxpZCPB0",
+    title: "😋 Cómo Hacer PAVO al HORNO Jugoso ► Receta de PAVO ASADO",
+    credit: "Receta Cubana",
   },
   "philly-cheesesteak": {
     id: "u57qO2NUZuc",
@@ -5333,10 +5275,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "marcy inspired",
   },
   "us-arroz-pollo-sur": {
-    id: "vCEUx2T00dQ",
-    title: "katsu don (pollo frito en arroz/fried chicken on the rice)🤤🤤🤤",
-    credit: "Wakocina Wakomida",
-  }, // más cercano: Arroz con pollo estilo sureño receta
+    id: "oxy0a4N_cvA",
+    title: "Best Southern Chicken and Rice Recipe - Easy One Pot Dinner!",
+    credit: "Well Fed Baker",
+  },
   "us-ensalada-espinaca": {
     id: "0COoy9QkNSM",
     title: "Spinach and Apple Salad with Vinaigrette - RecetasdeLuzMa",
@@ -5363,9 +5305,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Recetas y Más TV",
   },
   "us-sopa-elote": {
-    id: "PQ-d7Fc-QTo",
-    title: "Sopa de Rajas y Elote",
-    credit: "Jauja Cocina Mexicana",
+    id: "CXVzO4c1Hl4",
+    title: "¿CÓMO SE HACE LA SOPA DE ELOTE? LA MEJOR Y MÁS FÁCIL RECETA",
+    credit: "Comida Mexicana Con Ali",
   },
   "us-tacos-pollo": {
     id: "w1mZFruhz1E",
@@ -5403,11 +5345,6 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     title: "ARROZ VIETNAMITA - Receita de arroz frito vietnamita (Episódio #85)",
     credit: "Tô Bem na Cozinha",
   },
-  "banh-mi-atun": {
-    id: "TnJk_YR1TEg",
-    title: "Best Tuna Baguette Recipe || How to make Tuna baguette",
-    credit: "The Delta pikin",
-  },
   "banh-mi-cerdo": {
     id: "22nifDGollQ",
     title: "Cómo hacer: Banh Mi Thit Nuong / Sándwich de cerdo a la parrilla",
@@ -5429,10 +5366,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "Morgane Recipes",
   },
   "banh-mi-veg": {
-    id: "1ToOYSjnus4",
-    title: "💚 Menú Semanal Vegetariano - Vegano ¡FÁCIL y DELICIOSO! 🥒🍅  Meal prep en 2 horas para La Semana 🤩",
-    credit: "Maria Chefdemicasa",
-  }, // más cercano: vegetariano receta
+    id: "i0_C3eRTbgg",
+    title: "Vegan Banh Mi - the BEST Sandwich in the World?",
+    credit: "Thee Burger Dude",
+  },
   "bun-bo-hue": {
     id: "A_o2qfaTgKs",
     title: "Cách nấu BÚN BÒ HUẾ ngon tuyệt đỉnh chuẩn vị Huế nhìn thôi đã thèm | Perfect VN Spicy Beef Noodle",
@@ -5494,10 +5431,10 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "",
   },
   "com-tam-pollo": {
-    id: "jfqyXmPxBhA",
-    title: "Cách làm Cơm gà thơm ngon đơn giản bằng Nồi áp suất điện (How to make chicken rice pressure cooker)",
-    credit: "Huy Cook and Chill",
-  }, // más cercano: Cơm tấm con pollo receta
+    id: "Bmu8G1pZ5No",
+    title: "Nấu Cơm Tấm Gà Nướng kiểu này ngon ăn hao cơm phải biết",
+    credit: "Nước Mặn Quê Nhà",
+  },
   "ensalada-mango-vn": {
     id: "y-rtedfC8ks",
     title: "Cómo preparar ensalada vietnamita de mango verde - Recetas de comida asiática",
@@ -5584,9 +5521,9 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     credit: "MyHealthyDish",
   },
   "pollo-limoncillo": {
-    id: "YF9IiOjdrJA",
-    title: "El POLLO ÁRABE al Limón más Jugoso con Salsa Cremosa de Yogur y Tahine",
-    credit: "Maher Nowfal",
+    id: "KYwiVPwAnLw",
+    title: "15 Minutes Lemongrass Chicken",
+    credit: "Mingle Recipes",
   },
   "rollos-primavera-fritos": {
     id: "vaf7ZflrLME",
@@ -5617,5 +5554,103 @@ export const DISH_YOUTUBE: Record<string, DishYoutube> = {
     id: "As-p6ike2lg",
     title: "Tofu estofado con chile y limoncillo en olla de barro - Dau hu kho to vietnamita - Chef Tan - Wor...",
     credit: "World Food Studio",
+  },
+  // Reemplazos de la auditoría de videos 2026-12-06: los videos
+  // locales de estos platillos no mostraban la preparación, así
+  // que pasan a video de YouTube (con internet).
+  "atun-verduras": {
+    id: "5G5bm8ytTeY",
+    title: "Paso a paso para preparar un perfecto Salteado de vegetales con atún",
+    credit: "Atún Van Camps Ecuador",
+  },
+  "caldo-res": {
+    id: "-Qg2swneWaw",
+    title: "The Best AUTHENTIC CALDO DE RES | Hearty Beef and Vegetables Mexican Soup",
+    credit: "Cooking Con Claudia",
+  },
+  "carnitas": {
+    id: "omKcWm3nXM4",
+    title: "¡Las Mejores Carnitas Caseras! 🤤 | Receta Paso a Paso",
+    credit: "Yu Guevara",
+  },
+  "enchiladas-queso": {
+    id: "PsgmInjPocg",
+    title: "CHEESE ENCHILADAS | Andy's Home Cafe Cheese Enchiladas",
+    credit: "Simply Mamá Cooks",
+  },
+  "enchiladas-rojas": {
+    id: "sB79h5Msups",
+    title: "Enchiladas rojas estilo Zacatecas",
+    credit: "Recetas HD",
+  },
+  "frijoles-puerco": {
+    id: "MSJprB7jbBg",
+    title: "✅Receta Yucateca🐷 Frijol con Puerco ECONÓMICA y Fácil 😱",
+    credit: "Recetas que Inspiran",
+  },
+  "huevos-mexicana": {
+    id: "wsvBofrxowo",
+    title: "Huevos Esponjosos a la MEXICANA | mi Desayuno Favorito 🤩",
+    credit: "Cocina Con Gabby",
+  },
+  "huevos-rancheros": {
+    id: "IQqCUOUCSNI",
+    title: "Huevos rancheros. La receta más fácil del mundo… y sabe INCREÍBLE 🤯",
+    credit: "Easy food",
+  },
+  "mx-tacos-pescado": {
+    id: "vOjwjOi5NGM",
+    title: "Tacos estilo Ensenada | La Capital",
+    credit: "La Capital",
+  },
+  "quesadillas-champinones": {
+    id: "xH_N_yJFRwU",
+    title: "Quesadillas Mexicanas Con Champiñones | Recetas Faciles",
+    credit: "Cocinando Con Amor",
+  },
+  "quesadillas-huitlacoche": {
+    id: "_ZqB6LmRmqI",
+    title: "Cómo Hacer Quesadillas con Huitlacoche",
+    credit: "kiwilimón",
+  },
+  "quesadillas-pollo": {
+    id: "eHX2anrtC74",
+    title: "Quesadillas de Pollo Mejor que el Restaurante | Quien Prueba Pide DOBLE..",
+    credit: "Cocina Con Gabby",
+  },
+  "quesadillas-queso": {
+    id: "DnxcTcoCHno",
+    title: "Quesadillas",
+    credit: "Cocinando Paty",
+  },
+  "res-salsa-roja": {
+    id: "QLVrsHEgjo4",
+    title: "Cómo hacer Carne de Res en Chile Colorado",
+    credit: "Kari Receta",
+  },
+  "sopa-tortilla": {
+    id: "d4FTdfxg3ik",
+    title: "Como HACER SOPA de TORTILLA *muy deliciosa*",
+    credit: "Cocinemos con Cristina",
+  },
+  "tacos-camaron": {
+    id: "_fwiA8y16jo",
+    title: "Tacos De Camaron Tradicional | Recetas Mexicanas Faciles",
+    credit: "Cocinando Con Amor",
+  },
+  "tacos-pescado": {
+    id: "RkMCV2zjRpc",
+    title: "Tacos de pescado - 🌮🌮  SUPER crujientes y faciles de preparar!",
+    credit: "Cocina Con Adela",
+  },
+  "tacos-suadero": {
+    id: "pQFZNyi_wns",
+    title: "Como hacer tacos de suadero en casa",
+    credit: "Chef Rogelio Lara",
+  },
+  "tostadas-pollo": {
+    id: "BMFsIDAr_zY",
+    title: "Tostadas de Pollo Receta Super Economica y Fácil",
+    credit: "Recetas y Más TV",
   },
 };
