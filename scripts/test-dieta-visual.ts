@@ -4,18 +4,26 @@
 // con y sin filtros) se divide en alimentos con cantidad exacta, y
 // cada alimento tiene foto real; cada grupo de "Arma tu plato" igual;
 // las fotos tienen licencia y URL https; hay foto principal para
-// cada comida y portada. No toca la lógica de buildDiet: solo lee
-// lo que genera y lo que el parser visual entiende.
+// cada comida y portada. Y que NINGUNA foto se repita en la vista de
+// dieta de un usuario: un solo repartidor (UniquePhotoPicker) para la
+// portada, las comidas, la regla del plato y "Arma tu plato", con
+// variantes cuando un alimento sale varias veces. No toca la lógica
+// de buildDiet: solo lee lo que genera y lo que el parser visual
+// entiende.
 import { computeMetrics as clientMetrics } from "../client/src/offline.ts";
-import { buildDiet } from "../client/src/diet.ts";
+import { buildDiet, plateBuilderGroups } from "../client/src/diet.ts";
 import {
   FOOD_PHOTOS,
   DIET_COVER,
+  UniquePhotoPicker,
   findFoodPhoto,
+  foodVariants,
   groupPhoto,
+  groupPhotoKey,
   mealHeroPhoto,
   parseOptionItems,
 } from "../client/src/foodPhotos.ts";
+import { RECETAS } from "../client/src/recipes.ts";
 import type { LocalProfile } from "../client/src/offline.ts";
 
 let pass = 0;
@@ -146,6 +154,143 @@ for (const name of [
 }
 for (const g of ["Proteínas", "Carbohidratos", "Verduras", "Frutas", "Grasas buenas", "Lácteos"]) {
   check(`foto de grupo ${g}`, !!groupPhoto(g));
+}
+
+// -------------------- Fotos sin repetir en la vista --------------------
+// Simula la vista de dieta tal como la renderiza la app: portada,
+// fotos principales de las comidas, chips de cada opción, regla del
+// plato y "Arma tu plato" (encabezados y opciones), todo con UN solo
+// repartidor. Ninguna URL puede salir dos veces; lo que ya no tiene
+// foto propia se cuenta como sin foto (mejor sin foto que repetida).
+function simulateDietView(tag: string, p: LocalProfile) {
+  const metrics = clientMetrics(p);
+  const diet = buildDiet(p, metrics);
+  const picker = new UniquePhotoPicker();
+  picker.reset();
+  const seen = new Map<string, string>();
+  let slots = 0;
+  let withPhoto = 0;
+  const use = (where: string, photo: { photo: string } | null) => {
+    slots++;
+    if (!photo) return;
+    withPhoto++;
+    const prev = seen.get(photo.photo);
+    check(`${tag}: foto sin repetir (${where})`, !prev, prev ? `repetida en ${prev} y ${where}` : "");
+    seen.set(photo.photo, where);
+  };
+  use("portada", picker.claim(DIET_COVER));
+  for (const meal of diet.meals) {
+    use(`foto principal de ${meal.name}`, picker.claim(mealHeroPhoto(meal.name)));
+    for (const o of meal.options) {
+      for (const it of parseOptionItems(o, picker)) {
+        use(`${meal.name} · ${it.label}`, it.photo);
+      }
+    }
+  }
+  for (const g of ["Verduras", "Proteínas", "Carbohidratos"]) {
+    const key = groupPhotoKey(g);
+    use(`regla del plato · ${g}`, key ? picker.pickKey(key) : null);
+  }
+  const groups = plateBuilderGroups(
+    p,
+    diet.meals.find((m) => m.name === "Comida")?.proteinG ?? 30,
+  );
+  for (const g of groups) {
+    const key = groupPhotoKey(g.name);
+    use(`arma tu plato · encabezado ${g.name}`, key ? picker.pickKey(key) : null);
+    for (const o of g.options) {
+      use(`arma tu plato · ${g.name} · ${o.label}`, picker.pick(`${o.label} ${o.qty}`));
+    }
+  }
+  // La misma simulación con los grupos de diet.foodGroups (los datos
+  // de PlateGroupCard): también sin repetir.
+  const picker2 = new UniquePhotoPicker();
+  picker2.reset();
+  const seen2 = new Set<string>();
+  let dup2 = 0;
+  for (const g of diet.foodGroups) {
+    const key = groupPhotoKey(g.name);
+    const head = key ? picker2.pickKey(key) : null;
+    if (head) {
+      if (seen2.has(head.photo)) dup2++;
+      seen2.add(head.photo);
+    }
+    for (const o of g.options) {
+      for (const it of parseOptionItems(o, picker2)) {
+        if (it.photo) {
+          if (seen2.has(it.photo.photo)) dup2++;
+          seen2.add(it.photo.photo);
+        }
+      }
+    }
+  }
+  check(`${tag}: grupos de la dieta sin repetir`, dup2 === 0, `${dup2} repetidas`);
+  console.log(`  ${tag}: vista con ${withPhoto}/${slots} huecos con foto, ${slots - withPhoto} sin foto`);
+}
+
+for (const [tag, p] of cases) {
+  simulateDietView(tag, p);
+}
+
+// Las dos colaciones llevan foto principal distinta.
+check(
+  "colaciones con foto principal distinta",
+  mealHeroPhoto("Colación de media mañana").photo !==
+    mealHeroPhoto("Colación de la tarde").photo,
+);
+// Portada distinta de las fotos principales.
+{
+  const heroes = [
+    "Desayuno",
+    "Colación de media mañana",
+    "Comida",
+    "Colación de la tarde",
+    "Cena",
+  ].map((n) => mealHeroPhoto(n).photo);
+  check(
+    "portada distinta de las fotos principales",
+    !heroes.includes(DIET_COVER.photo),
+  );
+  check(
+    "fotos principales distintas entre sí",
+    new Set(heroes).size === heroes.length,
+  );
+}
+
+// Variantes: URL https, con licencia, distintas entre sí y de las
+// principales; ninguna variante repite la foto principal de su alimento.
+{
+  const allUrls = new Set(FOOD_PHOTOS.map((f) => f.photo));
+  let variantCount = 0;
+  for (const f of FOOD_PHOTOS) {
+    for (const v of foodVariants(f.key)) {
+      variantCount++;
+      check(`variante ${f.key}: URL https`, v.photo.startsWith("https://"));
+      check(`variante ${f.key}: con licencia`, v.credit.length > 0);
+      check(`variante ${f.key}: URL distinta`, !allUrls.has(v.photo), v.photo);
+      allUrls.add(v.photo);
+    }
+  }
+  console.log(`  variantes en total: ${variantCount}`);
+}
+
+// -------------------- Recetas: una foto por receta --------------------
+{
+  const urls = new Set<string>();
+  let dupes = 0;
+  let noPhoto = 0;
+  for (const r of RECETAS) {
+    check(`receta ${r.id}: con foto`, !!r.foto, r.nombre);
+    check(`receta ${r.id}: foto https`, r.foto.startsWith("https://"));
+    check(`receta ${r.id}: con crédito`, r.fotoCredito.length > 0, r.nombre);
+    if (!r.foto) noPhoto++;
+    if (urls.has(r.foto)) dupes++;
+    urls.add(r.foto);
+  }
+  check("recetas: 300 en total", RECETAS.length === 300, `${RECETAS.length}`);
+  check("recetas: fotos distintas", dupes === 0, `${dupes} repetidas`);
+  check("recetas: ninguna sin foto", noPhoto === 0, `${noPhoto} sin foto`);
+  console.log(`  recetas con foto propia: ${urls.size}/${RECETAS.length}`);
 }
 
 // Casos que el parser no debe confundir.

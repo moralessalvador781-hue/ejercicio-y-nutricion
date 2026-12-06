@@ -3,6 +3,7 @@
 // URL: no van dentro del paquete, no cuestan nada y ninguna se generó
 // con IA. Si una foto no carga, el componente muestra el texto sin
 // foto. Cada foto trae su licencia en `credit`.
+import { FOOD_PHOTO_VARIANTS } from "./foodPhotoVariants";
 
 export interface FoodPhoto {
   key: string;
@@ -12,7 +13,11 @@ export interface FoodPhoto {
 }
 
 // key, label, palabras que delatan el alimento en el texto del menú
-// (sin tildes, en minúsculas), foto y licencia.
+// (sin tildes, en minúsculas), foto y licencia. `variants` son más
+// fotos reales del mismo alimento (también con licencia libre, en
+// foodPhotoVariants.ts): cuando el mismo alimento sale varias veces
+// en una vista, cada aparición usa una foto distinta en vez de
+// repetir la primera.
 const FOOD: {
   key: string;
   label: string;
@@ -45,6 +50,9 @@ const FOOD: {
   { key: "gelatina", label: "Gelatina", words: ["gelatina"], photo: "https://live.staticflickr.com/4738/27564445039_ca90134440_b.jpg", credit: "CC BY-SA · Openverse / Flickr" },
   { key: "hero-cena", label: "Cena", words: [], photo: "https://live.staticflickr.com/3266/2910954294_b6b4b54eb1.jpg", credit: "CC BY · Openverse / Flickr" },
   { key: "hero-colacion", label: "Colación", words: [], photo: "https://live.staticflickr.com/2579/3705717858_40e6d33ed2_b.jpg", credit: "CC BY · Openverse / Flickr" },
+  // La colación de la tarde tenía la misma foto que la de la mañana:
+  // ahora lleva una propia (fruta picada con yogur, foto real).
+  { key: "hero-colacion-tarde", label: "Colación de la tarde", words: [], photo: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Mid-day_snack.JPG/960px-Mid-day_snack.JPG", credit: "CC BY-SA 4.0 · Wikimedia Commons" },
   { key: "hero-comida", label: "Comida", words: [], photo: "https://live.staticflickr.com/7545/26860723501_a6f990a999_b.jpg", credit: "CC BY · Openverse / Flickr" },
   { key: "hero-desayuno", label: "Desayuno", words: [], photo: "https://live.staticflickr.com/8727/16555285093_a84e3599b0_b.jpg", credit: "CC BY · Openverse / Flickr" },
   { key: "huevo", label: "Huevo", words: ["huevo","huevos","clara","claras","omelette"], photo: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Boiled_Egg_-_Crossection.jpg/960px-Boiled_Egg_-_Crossection.jpg", credit: "CC BY-SA 2.0 · Wikimedia Commons" },
@@ -89,6 +97,62 @@ export const FOOD_PHOTOS: FoodPhoto[] = FOOD.map((f) => ({
   credit: f.credit,
 }));
 
+// Variantes por alimento: más fotos reales del mismo alimento, cada
+// una con su licencia. Las trae foodPhotoVariants.ts (generado con
+// fotos verificadas de Openverse/Flickr); si un alimento no tiene
+// variantes, su lista es vacía.
+export function foodVariants(key: string): FoodPhoto[] {
+  const list = FOOD_PHOTO_VARIANTS[key] ?? [];
+  const base = FOOD_PHOTOS.find((f) => f.key === key);
+  return list
+    .filter((v) => v.photo !== base?.photo)
+    .map((v) => ({ key, label: base?.label ?? key, photo: v.photo, credit: v.credit }));
+}
+
+// -------------------- Fotos sin repetir en una vista --------------------
+// Un repartidor por vista de dieta: cada foto (por su URL) sale una
+// sola vez en esa vista. La primera vez que aparece un alimento usa
+// su foto principal; si vuelve a aparecer, usa una variante distinta;
+// si ya no quedan variantes, devuelve null y ese alimento se muestra
+// sin foto (mejor sin foto que repetida). La vista llama a reset()
+// al inicio de cada render, así un re-render reparte las fotos de
+// nuevo en el mismo orden y ninguna tarjeta pierde su foto.
+export class UniquePhotoPicker {
+  private used = new Set<string>();
+
+  reset(): void {
+    this.used.clear();
+  }
+
+  // Aparta una foto para un hueco grande (portada o foto principal de
+  // una comida): si esa URL ya salió en la vista, devuelve null.
+  claim(photo: FoodPhoto): FoodPhoto | null {
+    if (this.used.has(photo.photo)) return null;
+    this.used.add(photo.photo);
+    return photo;
+  }
+
+  // Foto de un alimento por su clave (p. ej. el encabezado de un grupo).
+  pickKey(key: string): FoodPhoto | null {
+    const base = byKey(key);
+    if (!base) return null;
+    for (const c of [base, ...foodVariants(key)]) {
+      if (!this.used.has(c.photo)) {
+        this.used.add(c.photo);
+        return c;
+      }
+    }
+    return null;
+  }
+
+  // Foto de un alimento por el texto que lo menciona.
+  pick(text: string): FoodPhoto | null {
+    const base = findFoodPhoto(text);
+    if (!base) return null;
+    return this.pickKey(base.key);
+  }
+}
+
 function norm(s: string): string {
   return s
     .toLowerCase()
@@ -108,7 +172,7 @@ const MEAL_HERO: Record<string, string> = {
   Desayuno: "hero-desayuno",
   "Colación de media mañana": "hero-colacion",
   Comida: "hero-comida",
-  "Colación de la tarde": "hero-colacion",
+  "Colación de la tarde": "hero-colacion-tarde",
   Cena: "hero-cena",
 };
 
@@ -129,6 +193,13 @@ const GROUP_PHOTO: Record<string, string> = {
 export function groupPhoto(groupName: string): FoodPhoto | null {
   const key = GROUP_PHOTO[groupName];
   return key ? byKey(key) : null;
+}
+
+// Clave de la foto de encabezado de un grupo, para pedirla al
+// repartidor de fotos sin repetir (UniquePhotoPicker) en vez de
+// tomarla directa y repetirla en los chips del mismo grupo.
+export function groupPhotoKey(groupName: string): string | null {
+  return GROUP_PHOTO[groupName] ?? null;
 }
 
 // Busca la foto de un alimento por el texto que lo menciona. Gana la
@@ -177,7 +248,7 @@ function cleanLabel(raw: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
-function parseSegment(seg: string): FoodItem | null {
+function parseSegment(seg: string, picker?: UniquePhotoPicker | null): FoodItem | null {
   const s = seg.trim().replace(/\.$/, "").trim();
   if (!s) return null;
   let label = s;
@@ -208,14 +279,16 @@ function parseSegment(seg: string): FoodItem | null {
   }
   label = cleanLabel(label);
   if (!label) return null;
-  return { label, qty, photo: findFoodPhoto(s) };
+  // Con repartidor, la foto sale sin repetir en la vista; sin él, la
+  // foto principal del alimento (como antes).
+  return { label, qty, photo: picker ? picker.pick(s) : findFoodPhoto(s) };
 }
 
 // Divide una opción del menú en alimentos con su cantidad exacta.
 // "Filete de pollo sin piel (115 g), ... con arroz (1/4 de taza)"
 // → [Pollo 115 g, Arroz 1/4 de taza, ...]. Las cantidades ya vienen
 // en el texto del menú y los chips las muestran tal cual.
-export function parseOptionItems(option: string): FoodItem[] {
+export function parseOptionItems(option: string, picker?: UniquePhotoPicker | null): FoodItem[] {
   const parts = option
     .replace(/\s+con\s+/g, " | ")
     .split(/,|\||\s+y\s+/)
@@ -223,7 +296,7 @@ export function parseOptionItems(option: string): FoodItem[] {
     .filter(Boolean);
   const items: FoodItem[] = [];
   for (const p of parts) {
-    const item = parseSegment(p);
+    const item = parseSegment(p, picker);
     if (item) items.push(item);
   }
   return items;

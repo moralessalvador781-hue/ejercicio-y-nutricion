@@ -57,12 +57,22 @@ import {
 } from "./chef";
 import {
   DIET_COVER,
-  findFoodPhoto,
-  groupPhoto,
+  UniquePhotoPicker,
+  groupPhotoKey,
   mealHeroPhoto,
   parseOptionItems,
   type FoodItem,
 } from "./foodPhotos";
+
+// Repartidor de fotos de una tarjeta suelta (sin vista que la
+// comparta): sin foto repetida dentro de la tarjeta. Cuando la
+// tarjeta recibe `photos` de su vista, manda el de la vista.
+function useCardPhotos(photos?: UniquePhotoPicker | null): UniquePhotoPicker {
+  const own = useMemo(() => new UniquePhotoPicker(), []);
+  const picker = photos ?? own;
+  if (!photos) picker.reset();
+  return picker;
+}
 
 // Foto con respaldo: si no carga (sin internet o enlace caído), se
 // muestra el bloque de color sin romper la tarjeta.
@@ -110,17 +120,30 @@ function FoodChip({ item }: { item: FoodItem }) {
 }
 
 // Una comida del día: foto del platillo, kcal y proteína, y sus
-// opciones como chips con foto y cantidad exacta.
-export function MealCard({ meal }: { meal: DietMeal }) {
-  const hero = mealHeroPhoto(meal.name);
+// opciones como chips con foto y cantidad exacta. `photos` es el
+// repartidor de la vista: cada foto sale una sola vez en toda la
+// vista de dieta; sin él, la tarjeta reparte solo dentro de sí misma.
+export function MealCard({
+  meal,
+  photos,
+}: {
+  meal: DietMeal;
+  photos?: UniquePhotoPicker | null;
+}) {
+  const picker = useCardPhotos(photos);
+  const hero = picker.claim(mealHeroPhoto(meal.name));
   return (
     <article className="overflow-hidden rounded-xl bg-[var(--surface)] shadow-sm">
       <div className="relative">
-        <FoodPhotoImg
-          photo={hero.photo}
-          alt={"Foto de " + meal.name.toLowerCase()}
-          className="h-44 w-full object-cover"
-        />
+        {hero ? (
+          <FoodPhotoImg
+            photo={hero.photo}
+            alt={"Foto de " + meal.name.toLowerCase()}
+            className="h-44 w-full object-cover"
+          />
+        ) : (
+          <div aria-hidden className="h-44 w-full bg-[var(--surface-alt)]" />
+        )}
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-black/20 to-transparent p-4">
           <h4 className="font-display text-3xl leading-none font-bold text-white uppercase">
             {meal.name}
@@ -137,7 +160,7 @@ export function MealCard({ meal }: { meal: DietMeal }) {
               Opción {i + 1}
             </p>
             <div className="flex flex-wrap gap-2">
-              {parseOptionItems(o).map((item, j) => (
+              {parseOptionItems(o, picker).map((item, j) => (
                 <FoodChip key={j} item={item} />
               ))}
             </div>
@@ -177,9 +200,21 @@ export function KeysStrip({ waterLiters }: { waterLiters: number }) {
   );
 }
 
-// La regla del plato en 3 pasos, con foto por paso.
-export function PlateRuleSteps({ steps }: { steps: string[] }) {
-  const photos = [groupPhoto("Verduras"), groupPhoto("Proteínas"), groupPhoto("Carbohidratos")];
+// La regla del plato en 3 pasos, con foto por paso. Las fotos salen
+// del repartidor de la vista, sin repetir las de las comidas ni las
+// de los grupos.
+export function PlateRuleSteps({
+  steps,
+  photos,
+}: {
+  steps: string[];
+  photos?: UniquePhotoPicker | null;
+}) {
+  const picker = useCardPhotos(photos);
+  const stepPhotos = ["Verduras", "Proteínas", "Carbohidratos"].map((g) => {
+    const key = groupPhotoKey(g);
+    return key ? picker.pickKey(key) : null;
+  });
   return (
     <ol className="mt-3 grid gap-3 sm:grid-cols-3">
       {steps.map((step, i) => (
@@ -187,9 +222,9 @@ export function PlateRuleSteps({ steps }: { steps: string[] }) {
           key={step}
           className="overflow-hidden rounded-xl bg-[var(--surface)] shadow-sm"
         >
-          {photos[i] ? (
+          {stepPhotos[i] ? (
             <FoodPhotoImg
-              photo={photos[i]!.photo}
+              photo={stepPhotos[i]!.photo}
               alt={step}
               className="h-24 w-full object-cover"
             />
@@ -205,9 +240,18 @@ export function PlateRuleSteps({ steps }: { steps: string[] }) {
 }
 
 // Un grupo de "Arma tu plato": foto, descripción y sus opciones como
-// chips con foto y cantidad exacta.
-export function PlateGroupCard({ group }: { group: FoodGroup }) {
-  const photo = groupPhoto(group.name);
+// chips con foto y cantidad exacta. La foto del encabezado y las de
+// los chips salen del repartidor de la vista, sin repetir.
+export function PlateGroupCard({
+  group,
+  photos,
+}: {
+  group: FoodGroup;
+  photos?: UniquePhotoPicker | null;
+}) {
+  const picker = useCardPhotos(photos);
+  const key = groupPhotoKey(group.name);
+  const photo = key ? picker.pickKey(key) : null;
   return (
     <article className="overflow-hidden rounded-xl bg-[var(--surface)] shadow-sm">
       {photo ? (
@@ -223,7 +267,7 @@ export function PlateGroupCard({ group }: { group: FoodGroup }) {
         </h4>
         <p className="mt-1 text-[var(--dim)]">{group.blurb}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {group.options.flatMap((o) => parseOptionItems(o)).map((item, i) => (
+          {group.options.flatMap((o) => parseOptionItems(o, picker)).map((item, i) => (
             <FoodChip key={i} item={item} />
           ))}
         </div>
@@ -297,13 +341,16 @@ function PlateOptionChip({
   portions,
   onAdd,
   onRemove,
+  photos,
 }: {
   option: PlateBuilderOption;
   portions: number;
   onAdd: () => void;
   onRemove: () => void;
+  photos?: UniquePhotoPicker | null;
 }) {
-  const photo = findFoodPhoto(`${option.label} ${option.qty}`);
+  const picker = useCardPhotos(photos);
+  const photo = picker.pick(`${option.label} ${option.qty}`);
   const disabled = option.maxPortions <= 0;
   return (
     <span
@@ -364,6 +411,7 @@ export function PlateBuilder({
   doctorActive,
   onSave,
   onRemove,
+  photos,
 }: {
   groups: PlateGroup[];
   meals: { name: string; calories: number; proteinG: number }[];
@@ -371,7 +419,11 @@ export function PlateBuilder({
   doctorActive: boolean;
   onSave: (mealName: string, plate: SavedPlate) => Promise<void>;
   onRemove: (mealName: string) => Promise<void>;
+  photos?: UniquePhotoPicker | null;
 }) {
+  // Las fotos de los encabezados de grupo y de cada opción salen del
+  // repartidor de la vista, sin repetir las de las comidas ni entre sí.
+  const picker = useCardPhotos(photos);
   const [mealName, setMealName] = useState(() =>
     meals.some((m) => m.name === "Comida")
       ? "Comida"
@@ -630,7 +682,8 @@ export function PlateBuilder({
             className="overflow-hidden rounded-xl bg-[var(--surface)] shadow-sm"
           >
             {(() => {
-              const photo = groupPhoto(group.name);
+              const key = groupPhotoKey(group.name);
+              const photo = key ? picker.pickKey(key) : null;
               return photo ? (
                 <FoodPhotoImg
                   photo={photo.photo}
@@ -655,6 +708,7 @@ export function PlateBuilder({
                       portions={portions}
                       onAdd={() => addPortion(o)}
                       onRemove={() => removePortion(o.id)}
+                      photos={picker}
                     />
                   );
                 })}
@@ -1556,17 +1610,25 @@ export function DishBreakdown({
 export function DietCover({
   goalLabel,
   intro,
+  photos,
 }: {
   goalLabel: string;
   intro: string;
+  photos?: UniquePhotoPicker | null;
 }) {
+  const picker = useCardPhotos(photos);
+  const cover = picker.claim(DIET_COVER);
   return (
     <div className="relative overflow-hidden rounded-xl">
-      <FoodPhotoImg
-        photo={DIET_COVER.photo}
-        alt="Plato saludable con verduras, proteína y carbohidratos"
-        className="h-56 w-full object-cover sm:h-72"
-      />
+      {cover ? (
+        <FoodPhotoImg
+          photo={cover.photo}
+          alt="Plato saludable con verduras, proteína y carbohidratos"
+          className="h-56 w-full object-cover sm:h-72"
+        />
+      ) : (
+        <div aria-hidden className="h-56 w-full bg-[var(--surface-alt)] sm:h-72" />
+      )}
       <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5">
         <p className="text-sm font-bold tracking-widest text-white/85 uppercase">
           Tu plan de alimentación

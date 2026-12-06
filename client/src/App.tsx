@@ -122,6 +122,7 @@ import {
   PlateBuilder,
   PlateRuleSteps,
 } from "./DietaVisual";
+import { UniquePhotoPicker } from "./foodPhotos";
 import { downloadDietPdf, downloadDoctorDietPdf } from "./dietPdf";
 import { CafeQuetzalSection } from "./CafeQuetzalSection";
 import {
@@ -3408,6 +3409,11 @@ function NutritionistPanel({ token }: { token: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Fotos sin repetir en la dieta que se muestra del paciente: un
+  // solo repartidor para todas sus comidas.
+  const dietPhotos = useMemo(() => new UniquePhotoPicker(), []);
+  dietPhotos.reset();
+
   const load = useCallback(async () => {
     try {
       const r = await api.listMyPatients({ token });
@@ -3980,7 +3986,7 @@ function NutritionistPanel({ token }: { token: string }) {
                   </h4>
                   <div className="mt-3 grid gap-4 lg:grid-cols-2">
                     {doctorDiet.meals.map((meal) => (
-                      <MealCard key={meal.name} meal={meal} />
+                      <MealCard key={meal.name} meal={meal} photos={dietPhotos} />
                     ))}
                   </div>
                   <p className="mt-3 text-sm text-[var(--dim)]">
@@ -6791,14 +6797,16 @@ function RecetaCard({ receta }: { receta: Receta }) {
   const [abierta, setAbierta] = useState(false);
   return (
     <article className="overflow-hidden rounded-xl bg-[var(--surface)]">
-      <img
-        src={receta.foto}
-        alt={receta.nombre}
-        className="h-44 w-full object-cover"
-        loading="lazy"
-        draggable={false}
-        onContextMenu={(e) => e.preventDefault()}
-      />
+      {receta.foto ? (
+        <img
+          src={receta.foto}
+          alt={receta.nombre}
+          className="h-44 w-full object-cover"
+          loading="lazy"
+          draggable={false}
+          onContextMenu={(e) => e.preventDefault()}
+        />
+      ) : null}
       <div className="p-4">
         <h3 className="font-display text-xl leading-tight font-bold tracking-wide uppercase">
           {receta.nombre}
@@ -9978,6 +9986,12 @@ function DietaView({
   const effectiveMetrics =
     cycle === "mensual" ? computeMetrics(effectiveProfile) : metrics;
   const diet = buildDiet(effectiveProfile, effectiveMetrics);
+  // Fotos sin repetir en toda la vista de dieta: un solo repartidor
+  // para la portada, las comidas, la regla del plato y "Arma tu
+  // plato". Cada foto sale una sola vez; lo que ya no tiene foto
+  // propia se muestra sin foto, nunca repetida.
+  const dietPhotos = useMemo(() => new UniquePhotoPicker(), []);
+  dietPhotos.reset();
   const latestEval =
     evaluations.length > 0
       ? [...evaluations].sort((a, b) =>
@@ -10004,6 +10018,7 @@ function DietaView({
         <DietCover
           goalLabel={`Dieta de ${nutritionistName ?? "tu nutriólogo"}`}
           intro={`Hecha por ${nutritionistName ?? "tu nutriólogo"} solo para ti. ${doctorDiet.bmiNote}`}
+          photos={dietPhotos}
         />
         <div className="space-y-2">
           <p className="font-semibold">¿Cuál dieta quieres ver?</p>
@@ -10104,7 +10119,7 @@ function DietaView({
           </p>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {doctorDiet.meals.map((meal) => (
-              <MealCard key={meal.name} meal={meal} />
+              <MealCard key={meal.name} meal={meal} photos={dietPhotos} />
             ))}
           </div>
         </section>
@@ -10140,6 +10155,7 @@ function DietaView({
             ? `IMC ${effectiveMetrics.bmi} (${BMI_LABELS[effectiveMetrics.bmiCategory].toLowerCase()}), ${effectiveMetrics.targetCalories} kcal al día. Tu dieta se ajusta una vez al mes con tu progreso.`
             : `IMC ${metrics.bmi} (${BMI_LABELS[metrics.bmiCategory].toLowerCase()}), ${metrics.targetCalories} kcal al día. Si actualizas tu peso o tu meta en la evaluación, la dieta se recalcula sola.`
         }
+        photos={dietPhotos}
       />
       <DietCyclePanel
         cycle={cycle}
@@ -10247,7 +10263,7 @@ function DietaView({
                 onRemove={() => void handleRemovePlate(meal.name)}
               />
             ) : (
-              <MealCard key={meal.name} meal={meal} />
+              <MealCard key={meal.name} meal={meal} photos={dietPhotos} />
             );
           })}
         </div>
@@ -10263,12 +10279,13 @@ function DietaView({
           calorías y su proteína. Todas las opciones de un grupo valen
           parecido, así que cualquier combinación te sirve.
         </p>
-        <PlateRuleSteps steps={diet.plateRule} />
+        <PlateRuleSteps steps={diet.plateRule} photos={dietPhotos} />
         <p className="mt-3 max-w-prose text-[var(--dim)]">
           {diet.plateExtra}
         </p>
         <div className="mt-4">
           <PlateBuilder
+            photos={dietPhotos}
             groups={plateBuilderGroups(
               effectiveProfile,
               (diet.meals.find((m) => m.name === "Comida") ?? diet.meals[0])
