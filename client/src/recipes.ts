@@ -64,8 +64,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/5539849/pexels-photo-5539849.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -185,8 +185,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://live.staticflickr.com/3211/2937309004_820195af3c_b.jpg",
+    "fotoCredito": "Foto: ryanlachica · Flickr · CC BY-SA 2.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -215,8 +215,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://live.staticflickr.com/4132/5026654212_64b1eb500d_b.jpg",
+    "fotoCredito": "Foto: Vegan Feast Catering · Flickr · CC BY 2.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -245,8 +245,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://pd.w.org/2026/06/8986a2835b4718207.21031253.jpeg",
+    "fotoCredito": "Foto: Manjil Aryal · WordPress Photo Directory · CC0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -305,8 +305,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/36896162/pexels-photo-36896162.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -815,8 +815,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/12042271/pexels-photo-12042271.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 taza de papaya en cubitos",
@@ -845,8 +845,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/1590137/pexels-photo-1590137.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 pera en cubitos",
@@ -1225,8 +1225,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/33528382/pexels-photo-33528382.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "1 rebanada de pan integral",
       "1/2 taza de queso cottage",
@@ -1366,8 +1366,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/16144004/pexels-photo-16144004.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "1 rebanada de pan integral",
       "1/2 taza de requesón",
@@ -1700,8 +1700,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Chilaquiles_caseros.jpg/960px-Chilaquiles_caseros.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tostadas horneadas en trozos",
       "4 cdas de salsa verde o roja",
@@ -1838,8 +1838,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/5645159/pexels-photo-5645159.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "1 pera en cubitos",
       "3/4 de taza de yogur griego",
@@ -1922,8 +1922,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://live.staticflickr.com/7423/12015275683_ec94b47d83_b.jpg",
+    "fotoCredito": "Foto: Andy Hay · Flickr · CC BY 2.0",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -1953,8 +1953,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/23884199/pexels-photo-23884199.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -2044,8 +2044,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/5639284/pexels-photo-5639284.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "2 huevos",
       "1 taza de espinaca",
@@ -2160,8 +2160,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/11071944/pexels-photo-11071944.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "4 claras",
       "1 taza de espinaca",
@@ -2188,8 +2188,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://live.staticflickr.com/2842/10105800015_11ab625afe_b.jpg",
+    "fotoCredito": "Foto: goblinbox · Flickr · CC BY 2.0",
     "ingredientes": [
       "2 huevos revueltos",
       "1 nopal en tiras",
@@ -6378,8 +6378,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://live.staticflickr.com/7868/46859275094_bbf5a0b0fa_b.jpg",
+    "fotoCredito": "Foto: Flickr · CC0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 nopal en tiras",
@@ -6600,8 +6600,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Sechium_edule_Stuffed_Chayotes_Rellenos.jpg/960px-Sechium_edule_Stuffed_Chayotes_Rellenos.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 chayotes cocidos",
       "1 lata de atún en agua",
@@ -7174,8 +7174,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://images.pexels.com/photos/5862147/pexels-photo-5862147.jpeg?auto=compress&cs=tinysrgb&w=960",
+    "fotoCredito": "Foto: Pexels · Licencia libre",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 cda de cacao",
@@ -7388,8 +7388,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "https://live.staticflickr.com/5805/22037399151_f113b95501_b.jpg",
+    "fotoCredito": "Foto: The Marmot · Flickr · CC BY 2.0",
     "ingredientes": [
       "1 taza de melón en cubitos",
       "1/2 taza de queso cottage"

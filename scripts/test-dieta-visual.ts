@@ -277,45 +277,33 @@ check(
 // -------------------- Recetas: una foto por receta --------------------
 // Regla (2026-12-05): la foto debe mostrar EXACTAMENTE el platillo del
 // título. TODA receta debe tener foto única con https y crédito.
-// Excepción (2026-12-06): las 27 de RECETAS_SIN_FOTO_PENDIENTES no tienen
-// foto real exacta con licencia libre en ninguna fuente consultada
-// (Pexels, Pixabay-bloqueado, Unsplash-bloqueado, Flickr CC, Wikimedia
-// Commons, Openverse). Van sin foto — mejor sin foto que una que no es —
-// hasta que aparezca una exacta. 9 de ellas tienen una "reserva" (casi
-// exacta, con un ingrediente extra) pendiente de decisión de Salvador:
-// avena-con-fresa-y-nuez, avena-con-kiwi-y-nuez, yogur-griego-con-pera-y-granola,
-// omelette-de-espinaca-y-queso-panela, omelette-de-claras-y-espinaca,
-// tacos-de-huevo-con-nopales, chayote-relleno-de-atun, tostadas-de-requeson,
-// yogur-griego-con-cacao. Si una receta de esta lista consigue foto, hay
-// que SACARLA de la lista (el test falla si la lista queda obsoleta).
+// Excepción (2026-12-06, ronda 3): quedan 7 sin foto real del platillo
+// con licencia libre tras agotar Pexels, Pixabay (bloqueado por política),
+// Unsplash (bloqueado), Flickr CC, Wikimedia Commons, Openverse y
+// WordPress Photo Directory. Van sin foto — mejor sin foto que una que
+// no es — hasta que aparezcan o el usuario las tome con su teléfono:
+// - tostadas-de-requeson: no existe foto de tostada de maíz con requesón.
+// - pina-con-queso-cottage y pina-en-cubos-con-queso-cottage: el único
+//   ejemplar exacto (Flickr 96212740) ya está usado por
+//   queso-cottage-con-pina y no se puede repetir. Pista sin verificar:
+//   Pixabay 3366480.
+// - durazno-con-queso-cottage: el único ejemplar exacto (Flickr 51341168)
+//   ya está usado por queso-cottage-con-durazno.
+// - queso-cottage-con-manzana y mango-con-queso-cottage: no existe
+//   ninguna foto real del platillo con licencia libre en ninguna fuente.
+// - pera-en-cubos-con-yogur-griego: la única foto de cubos de pera en
+//   yogur (Pexels 1590137) ya está usada por
+//   yogur-griego-con-pera-y-granola.
+// Si una receta de esta lista consigue foto, hay que SACARLA de la lista
+// (el test falla si la lista queda obsoleta).
 const RECETAS_SIN_FOTO_PENDIENTES = new Set([
-  "avena-con-fresa-y-nuez",
-  "avena-con-durazno-y-nuez",
-  "avena-con-pera-y-nuez",
-  "avena-con-papaya-y-nuez",
-  "avena-con-kiwi-y-nuez",
-  "yogur-griego-con-papaya-y-granola",
-  "yogur-griego-con-pera-y-granola",
-  "pan-con-queso-cottage-y-fresa",
-  "pan-con-requeson-y-miel",
-  "chilaquiles-ligeros-con-atun",
-  "pera-con-yogur-griego",
-  "pina-con-queso-cottage",
-  "tortitas-de-huevo-de-champinones",
-  "tortitas-de-huevo-de-jamon-de-pavo",
-  "omelette-de-espinaca-y-queso-panela",
-  "omelette-de-claras-y-espinaca",
-  "tacos-de-huevo-con-nopales",
-  "pollo-con-nopales",
-  "chayote-relleno-de-atun",
   "tostadas-de-requeson",
+  "pina-con-queso-cottage",
   "durazno-con-queso-cottage",
   "pina-en-cubos-con-queso-cottage",
-  "yogur-griego-con-cacao",
   "queso-cottage-con-manzana",
-  "pera-en-cubos-con-yogur-griego",
-  "melon-en-cubos-con-queso-cottage",
   "mango-con-queso-cottage",
+  "pera-en-cubos-con-yogur-griego",
 ]);
 {
   const urls = new Set<string>();
