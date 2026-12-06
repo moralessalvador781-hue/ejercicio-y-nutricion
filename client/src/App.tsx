@@ -403,7 +403,7 @@ function VideoEmbed({ exercise }: { exercise: Exercise }) {
         </span>
         <span className="max-w-sm text-sm text-white/70">
           {exercise.videoNote ??
-            "Este ejercicio se explica con la técnica escrita paso a paso, aquí abajo."}
+            "La técnica escrita paso a paso está aquí abajo."}
         </span>
       </div>
     );
@@ -1055,7 +1055,7 @@ function LandingView({
       return;
     }
     if (nutUsername.trim().length < 3 || nutPassword.length < 6) {
-      setError("Elige un nombre de usuario y una contraseña de al menos 6 caracteres.");
+      setError("Elige un usuario y una contraseña de al menos 6 caracteres.");
       return;
     }
     setError(null);
@@ -1103,8 +1103,8 @@ function LandingView({
       setHasAccount(res.hasAccount);
       setNotice(
         res.hasAccount
-          ? "Este correo ya creó su usuario: entra con tu nombre de usuario y contraseña. Si quieres, también puedes escribir el código para ver el estado de tu acceso."
-          : "Código enviado: revisa tu correo (también el spam) y escribe aquí el código de 6 dígitos en los próximos 30 minutos. Al escribirlo empieza tu prueba gratuita de 24 horas.",
+          ? "Este correo ya creó su usuario: entra con tu nombre de usuario y contraseña. También puedes escribir el código para ver el estado de tu acceso."
+          : "Código enviado: revisa tu correo (también el spam) y escribe aquí el código de 6 dígitos en los próximos 30 minutos. Al escribirlo empieza tu prueba gratis de 24 horas.",
       );
     } catch (err) {
       setError(
@@ -1316,9 +1316,7 @@ function LandingView({
 
       {!online && (
         <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
-          Estás sin internet: para entrar necesitas conexión. Si ya entraste
-          antes en este dispositivo, tu sesión se abre sola cuando vuelva la
-          conexión.
+          Estás sin internet: para entrar necesitas conexión. Si ya entraste antes aquí, tu sesión se abre sola cuando vuelva la conexión.
         </p>
       )}
 
@@ -1369,8 +1367,7 @@ function LandingView({
               {busy && !codeSent ? "Enviando…" : codeSent ? "Enviar otro código de acceso" : "Enviar mi código de acceso"}
             </button>
             <p className="text-center text-[13px] text-[var(--dim)]">
-              Te llega un código de 6 dígitos. Al escribirlo empieza tu prueba
-              gratuita de 24 horas.
+              Te llega un código de 6 dígitos. Al escribirlo empieza tu prueba gratis de 24 horas.
             </p>
           </form>
 
@@ -1378,7 +1375,7 @@ function LandingView({
             <form onSubmit={submitCode} className="mt-5 space-y-4 border-t border-[var(--border)] pt-5">
               <Field
                 label="Código de 6 dígitos de tu correo"
-                hint="Al escribirlo empieza tu prueba gratuita de 24 horas."
+                hint="Al escribirlo empieza tu prueba gratis de 24 horas."
               >
                 <input
                   {...FIELDS.redeemAccessCode.code}
@@ -1404,8 +1401,7 @@ function LandingView({
               </button>
               {hasAccount && (
                 <p className="text-sm text-[var(--dim)]">
-                  Este correo ya tiene su usuario creado: si prefieres, entra
-                  con tu nombre de usuario y contraseña en «Ya tengo usuario».
+                  Este correo ya tiene su usuario: si prefieres, entra con tu nombre de usuario y contraseña en «Ya tengo usuario».
                 </p>
               )}
             </form>
@@ -1455,9 +1451,7 @@ function LandingView({
             {busy ? "Un momento…" : "Entrar"}
           </button>
           <p className="text-sm text-[var(--dim)]">
-            ¿Todavía no tienes usuario? Primero entra con el código de tu
-            correo en «Empezar mi prueba»: ya dentro y con tu pago
-            confirmado, ahí creas tu usuario.
+            ¿Todavía no tienes usuario? Entra con el código de tu correo en «Empezar mi prueba»: ya dentro y con tu pago confirmado, ahí creas tu usuario.
           </p>
         </form>
       )}
@@ -1465,10 +1459,7 @@ function LandingView({
       {mode === "nutriologo" && (
         <form onSubmit={submitNutritionist} className="mt-5 space-y-4">
           <p className="text-sm text-[var(--dim)]">
-            ¿Eres nutriólogo? Regístrate con tu cédula profesional y el
-            creador aprueba tu registro. Con tu panel sigues a tus
-            pacientes, les haces su dieta y descargas tu Excel. El panel
-            es gratis para ti: tus pacientes pagan su membresía.
+            ¿Eres nutriólogo? Regístrate con tu cédula y el creador aprueba tu registro. Con tu panel sigues a tus pacientes, les haces su dieta y descargas tu Excel. El panel es gratis para ti: tus pacientes pagan su membresía.
           </p>
           <Field label="Tu nombre completo">
             <input
@@ -1491,7 +1482,7 @@ function LandingView({
           </Field>
           <Field
             label="Tu cédula profesional"
-            hint="Se verifica contra el Registro Nacional de Profesionistas de la SEP. Sin cédula verificada no se abre tu panel."
+            hint="Se verifica en el Registro Nacional de Profesionistas de la SEP. Sin cédula verificada no se abre tu panel."
           >
             <input
               className={inputCls}
@@ -1530,10 +1521,7 @@ function LandingView({
             {busy ? "Un momento…" : "Registrarme como nutriólogo"}
           </button>
           <p className="text-sm text-[var(--dim)]">
-            Tu cédula se verifica en el Registro Nacional de Profesionistas
-            y el creador aprueba tu registro. Si ya te registraste, entra
-            con tu usuario en «Ya tengo usuario» para ver el estado de tu
-            registro.
+            Tu cédula se verifica en el Registro Nacional de Profesionistas y el creador aprueba tu registro. Si ya te registraste, entra con tu usuario en «Ya tengo usuario» para ver cómo va tu registro.
           </p>
         </form>
       )}
@@ -1629,7 +1617,7 @@ function MembershipView({
 
   const submitCardIntl = (cardEmail: string) => {
     if (cardEmail === "") {
-      setError("Escribe el correo al que quieres que llegue el enlace de pago.");
+      setError("Escribe el correo al que llegue el enlace de pago.");
       return;
     }
     void run("card", async () => {
@@ -1642,7 +1630,7 @@ function MembershipView({
       });
       onMembership(res.membership);
       setNotice(
-        "Enlace de pago en camino: revisa tu correo y paga con tu tarjeta. En cuanto Stripe confirme el pago, tu membresía se activa sola por 30 días.",
+        "Enlace de pago en camino: revisa tu correo y paga con tu tarjeta. Cuando Stripe confirme el pago, tu membresía se activa sola por 30 días.",
       );
     });
   };
@@ -1652,14 +1640,14 @@ function MembershipView({
       const res = await api.recheckPayment({ token: session.token });
       onMembership(res.membership);
       setNotice(
-        "Comprobando tu pago en este momento. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
+        "Comprobando tu pago. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
       );
     });
 
   const submitCodeRequest = (e: FormEvent) => {
     e.preventDefault();
     if (email.trim() === "") {
-      setError("Escribe el correo al que quieres que llegue el código.");
+      setError("Escribe el correo al que llegue el código.");
       return;
     }
     void run("code-request", async () => {
@@ -1669,7 +1657,7 @@ function MembershipView({
       });
       onMembership(res.membership);
       setNotice(
-        "Código en camino: revisa tu correo (también el spam) y escríbelo aquí en los próximos 30 minutos.",
+        "Código en camino: revisa tu correo (también el spam) y escríbelo en los próximos 30 minutos.",
       );
     });
   };
@@ -1748,9 +1736,7 @@ function MembershipView({
 
         {!online && !membership.active && (
           <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
-            Estás sin internet y tu membresía no está activa: el acceso sin
-            conexión solo funciona mientras la membresía esté activa y
-            pagada. Conéctate para pagar o para comprobar tu pago.
+            Estás sin internet y tu membresía no está activa: el acceso sin conexión solo funciona con la membresía activa y pagada. Conéctate para pagar o comprobar tu pago.
           </p>
         )}
 
@@ -1758,9 +1744,7 @@ function MembershipView({
           <div className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
             <p className="font-semibold">Tu pago está en comprobación.</p>
             <p className="mt-1 text-sm">
-              Estamos buscando la confirmación real de tu pago (el aviso del banco o el registro de Stripe, según cómo pagaste). En cuanto
-              aparezca, tu membresía se activa sola por 30 días, sin que
-              tengas que hacer nada más.
+              Estamos buscando la confirmación real de tu pago (el aviso del banco o el registro de Stripe, según cómo pagaste). En cuanto aparezca, tu membresía se activa sola por 30 días, sin que hagas nada más.
             </p>
             <button
               type="button"
@@ -1801,10 +1785,7 @@ function MembershipView({
         {membership.paymentStatus === "" && (
           <div className="mt-3">
             <p className="text-sm text-[var(--dim)]">
-              Haz tu transferencia a la CLABE: no tienes que reportar nada.
-              El servidor detecta tu pago solo, desde la notificación real
-              del banco, y tu acceso se activa solo por 30 días en cuanto se
-              detecte. Tú solo ves tu estado.
+              Haz tu transferencia a la CLABE: no tienes que reportar nada. El servidor detecta tu pago solo, desde la notificación real del banco, y tu acceso se activa por 30 días en cuanto se detecte. Tú solo ves tu estado.
             </p>
             <button
               type="button"
@@ -1857,10 +1838,7 @@ function MembershipView({
               Respaldo: código por correo
             </h2>
             <p className="mt-1 text-sm text-[var(--dim)]">
-              Este código solo se envía cuando tu pago ya está confirmado
-              y reflejado en la cuenta, nunca antes. Si tu pago ya se
-              confirmó y tu acceso no se abrió, pide el código a tu correo
-              y escríbelo aquí.
+              Este código solo se envía cuando tu pago ya está confirmado y reflejado, nunca antes. Si tu pago ya se confirmó y tu acceso no se abrió, pide el código a tu correo y escríbelo aquí.
             </p>
             <form onSubmit={submitCodeRequest} className="mt-3 space-y-3">
               <Field label="Tu correo">
@@ -2006,7 +1984,7 @@ function OwnerFreePanel({ token }: { token: string }) {
     e.preventDefault();
     const email = emailInput.trim().toLowerCase();
     if (email === "") {
-      setError("Escribe el correo que quieres marcar gratis de por vida.");
+      setError("Escribe el correo a marcar gratis de por vida.");
       return;
     }
     setEmailInput("");
@@ -2022,9 +2000,7 @@ function OwnerFreePanel({ token }: { token: string }) {
         Cuentas gratis de por vida
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Marca la cuenta de Chaparrita para que entre gratis de por vida, sin
-        pagar la membresía. Primero tiene que registrarse con su nombre de
-        usuario; en cuanto exista, aparece en esta lista.
+        Marca la cuenta de Chaparrita para que entre gratis de por vida, sin pagar. Primero tiene que registrarse con su usuario; en cuanto exista, aparece en esta lista.
       </p>
       {accounts === null ? (
         <p className="mt-3 text-sm">Cargando las cuentas…</p>
@@ -2066,9 +2042,7 @@ function OwnerFreePanel({ token }: { token: string }) {
           Correos gratis de por vida
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Si Chaparrita todavía no crea su usuario, marca aquí su correo:
-          podrá crearlo desde el acceso por correo sin pagar, y su cuenta
-          nacerá gratis de por vida.
+          Si Chaparrita aún no crea su usuario, marca aquí su correo: podrá crearlo desde el acceso por correo sin pagar, y su cuenta nacerá gratis de por vida.
         </p>
         <form onSubmit={submitEmail} className="mt-3 flex flex-wrap gap-2">
           <input
@@ -2380,12 +2354,12 @@ function RemindersPanel({ username, token }: { username: string; token: string }
     setPushBusy(true);
     try {
       if (!("Notification" in window)) {
-        setPushNote("Este navegador no admite notificaciones del sistema.");
+        setPushNote("Este navegador no admite notificaciones.");
         return;
       }
       if (Notification.permission === "denied") {
         setPushNote(
-          "Las notificaciones están bloqueadas en el navegador: actívalas en los ajustes del navegador para este sitio.",
+          "Las notificaciones están bloqueadas: actívalas en los ajustes del navegador para este sitio.",
         );
         return;
       }
@@ -2393,7 +2367,7 @@ function RemindersPanel({ username, token }: { username: string; token: string }
         const r = await Notification.requestPermission();
         if (r !== "granted") {
           setPushNote(
-            "Sin permiso: los avisos se mostrarán dentro de la app, en una franja arriba.",
+            "Sin permiso: los avisos se verán dentro de la app, en una franja arriba.",
           );
           return;
         }
@@ -2401,7 +2375,7 @@ function RemindersPanel({ username, token }: { username: string; token: string }
       const { publicKey } = await api.getVapidPublicKey({});
       if (!publicKey) {
         setPushNote(
-          "El servidor aún no tiene configurados los avisos con la app cerrada. Inténtalo más tarde.",
+          "El servidor aún no tiene los avisos con la app cerrada. Inténtalo más tarde.",
         );
         return;
       }
@@ -2442,7 +2416,7 @@ function RemindersPanel({ username, token }: { username: string; token: string }
       clearPushEndpoint(username);
       setPushOn(false);
       setPushNote(
-        "Avisos con la app cerrada apagados: los avisos seguirán dentro de la app.",
+        "Avisos con la app cerrada apagados: seguirán dentro de la app.",
       );
     } catch {
       setPushNote("No se pudieron apagar los avisos. Inténtalo de nuevo.");
@@ -2452,14 +2426,14 @@ function RemindersPanel({ username, token }: { username: string; token: string }
   };
   const askPermission = async () => {
     if (!("Notification" in window)) {
-      setNotice("Este navegador no admite notificaciones del sistema; los avisos se mostrarán dentro de la app.");
+      setNotice("Este navegador no admite notificaciones; los avisos se mostrarán dentro de la app.");
       return;
     }
     const r = await Notification.requestPermission();
     setNotice(
       r === "granted"
-        ? "Permiso concedido: los avisos también llegarán como notificación."
-        : "Sin permiso: los avisos se mostrarán dentro de la app, en una franja arriba.",
+        ? "Permiso concedido: los avisos también llegarán por notificación."
+        : "Sin permiso: los avisos se verán dentro de la app, en una franja arriba.",
     );
   };
   return (
@@ -2468,11 +2442,7 @@ function RemindersPanel({ username, token }: { username: string; token: string }
         Recordatorios
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        La app te avisa para tomar agua durante el día y te recuerda tu
-        ejercicio. Ajusta los horarios o apágalos; quedan guardados en
-        este dispositivo. Los avisos llegan mientras la app está
-        abierta; con el botón de abajo también llegan con la app
-        cerrada.
+        La app te avisa para tomar agua y te recuerda tu ejercicio. Ajusta los horarios o apágalos; quedan guardados en este dispositivo. Los avisos llegan con la app abierta; con el botón de abajo también llegan con la app cerrada.
       </p>
       <div className="mt-3 space-y-4">
         <div>
@@ -2532,10 +2502,7 @@ function RemindersPanel({ username, token }: { username: string; token: string }
         <div className="rounded-lg border border-[var(--border)] p-3">
           <p className="font-semibold">Avisos con la app cerrada</p>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            Con este botón, los avisos de agua y ejercicio llegan aunque
-            la app esté cerrada. En iPhone solo llegan si agregas la app
-            a tu pantalla de inicio (desde Safari: Compartir → Añadir a
-            pantalla de inicio) y tienes iOS 16.4 o más nuevo.
+            Con este botón, los avisos de agua y ejercicio llegan aunque la app esté cerrada. En iPhone solo llegan si agregas la app a tu pantalla de inicio (desde Safari: Compartir → Añadir a pantalla de inicio) y tienes iOS 16.4 o más.
           </p>
           {pushOn ? (
             <button
@@ -2574,8 +2541,7 @@ function PersonalizarView({ username, token }: { username: string; token: string
       <div>
         <SectionTitle>{uiText(lang, "personalizar")}</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Tu país, tu idioma y tu color: todo queda guardado en este
-          dispositivo y la app se abre siempre como tú la dejaste.
+          Tu país, tu idioma y tu color: todo queda guardado aquí y la app se abre siempre como la dejaste.
         </p>
       </div>
       <section className="rounded-xl bg-[var(--surface)] p-4">
@@ -2733,24 +2699,15 @@ function IntlPaymentPanel({
           </li>
           <li>Institución: Spin by OXXO (Compropago)</li>
           <li>
-            Código SWIFT/BIC: esta cuenta no tiene un código SWIFT/BIC
-            público. Si tu banco te lo exige para poder enviar, paga con
-            tarjeta aquí mismo.
+            Código SWIFT/BIC: esta cuenta no tiene uno público. Si tu banco te lo exige para enviar, paga con tarjeta aquí mismo.
           </li>
           <li>Moneda en que pagas: {country.currency} (llega en pesos mexicanos).</li>
         </ul>
         <p className="mt-2 text-sm text-[var(--dim)]">
-          Ojo: la transferencia internacional tarda varios días, tu banco
-          puede cobrar su comisión (ya va incluida en el precio que ves)
-          y el monto en pesos varía con el tipo de cambio del día. La
-          comprobación acepta esa variación normal al confirmar tu monto.
+          Ojo: la transferencia internacional tarda varios días, tu banco puede cobrar comisión (ya va incluida en el precio que ves) y el monto en pesos varía con el tipo de cambio del día. La comprobación acepta esa variación normal al confirmar tu monto.
         </p>
         <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
-          No tienes que reportar nada: al hacer la transferencia escribe
-          en el concepto o referencia la palabra ejercicio o nutrición
-          junto con tu correo, y el servidor detecta tu pago solo, desde
-          la notificación real del banco. Tú solo ves tu estado: esperando
-          pago, pago detectado, código enviado e ingreso listo.
+          No tienes que reportar nada: al hacer la transferencia escribe en el concepto la palabra ejercicio o nutrición junto con tu correo, y el servidor detecta tu pago solo, desde la notificación real del banco. Tú solo ves tu estado: esperando pago, pago detectado, código enviado e ingreso listo.
         </p>
       </div>
     </div>
@@ -3014,8 +2971,7 @@ function ConnectedNowPanel({ token }: { token: string }) {
         Conectados ahora
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Solo tú ves quién está conectado, desde tu cuenta de creador. Se
-        actualiza solo cada 30 segundos.
+        Solo tú ves quién está conectado, desde tu cuenta de creador. Se actualiza cada 30 segundos.
       </p>
       {connected.length === 0 ? (
         <p className="mt-3 font-semibold">Nadie conectado ahora.</p>
@@ -3144,7 +3100,7 @@ function MyNutritionistPanel({
     }
     if (!accepted) {
       setError(
-        "Para compartir tu avance con tu nutriólogo, marca la casilla de que estás de acuerdo.",
+        "Para compartir tu avance con tu nutriólogo, marca la casilla de acuerdo.",
       );
       return;
     }
@@ -3213,10 +3169,7 @@ function MyNutritionistPanel({
     <div className="space-y-6 pt-2">
       <SectionTitle>Mi nutriólogo</SectionTitle>
       <p className="max-w-prose text-[var(--dim)]">
-        Si tu nutriólogo usa la app, te da su código y tú decides
-        compartir tu avance con él. Solo él ve tu peso, tus
-        entrenamientos, tu dieta, tu agua y tus medidas. Nadie más ve
-        nada. Puedes quitar el vínculo cuando quieras.
+        Si tu nutriólogo usa la app, te da su código y tú decides compartir tu avance con él. Solo él ve tu peso, entrenamientos, dieta, agua y medidas. Nadie más ve nada. Puedes quitar el vínculo cuando quieras.
       </p>
       {error && <p className="text-red-500">{error}</p>}
       {notice && <p className="text-emerald-600">{notice}</p>}
@@ -3242,9 +3195,7 @@ function MyNutritionistPanel({
             className="mt-1"
           />
           <span>
-            Estoy de acuerdo en compartir mi avance (peso, entrenamientos,
-            dieta, agua y medidas) con mi nutriólogo para que me dé
-            seguimiento.
+            Acepto compartir mi avance (peso, entrenamientos, dieta, agua y medidas) con mi nutriólogo para que me dé seguimiento.
           </span>
         </label>
         <button
@@ -3275,9 +3226,7 @@ function MyNutritionistPanel({
               </p>
               {!link.paymentActive && (
                 <p className="text-sm font-semibold">
-                  La dieta de tu doctor está en pausa: tu nutriólogo no
-                  tiene tu pago activo. Pídele que lo active, o paga tu
-                  membresía para seguir usando la app.
+                  La dieta de tu doctor está en pausa: tu nutriólogo no tiene tu pago activo. Pídele que lo active, o paga tu membresía para seguir usando la app.
                 </p>
               )}
               <p className="font-semibold">¿Cuál dieta quieres ver?</p>
@@ -3318,8 +3267,7 @@ function MyNutritionistPanel({
               </div>
               {!link.hasDoctorDiet && (
                 <p className="text-sm text-[var(--dim)]">
-                  Tu nutriólogo todavía no te ha hecho una dieta: cuando la
-                  tenga, aquí podrás cambiar a la dieta de tu doctor.
+                  Tu nutriólogo todavía no te ha hecho una dieta: cuando la tenga, aquí cambias a la dieta de tu doctor.
                 </p>
               )}
               <button
@@ -3482,7 +3430,7 @@ function NutritionistPanel({ token }: { token: string }) {
       await api.setNutritionistLetterhead({ token, image: dataUrl });
       setLetterhead(dataUrl);
       setNotice(
-        "Membrete guardado: ya sale arriba en el PDF y en la dieta digital de tus pacientes.",
+        "Membrete guardado: ya sale en el PDF y en la dieta digital de tus pacientes.",
       );
     } catch (err) {
       setError(
@@ -3617,7 +3565,7 @@ function NutritionistPanel({ token }: { token: string }) {
     };
     if (diet.calories < 500) {
       setError(
-        "La dieta debe sumar al menos 500 kcal en el día: revisa las calorías de cada alimento.",
+        "La dieta debe sumar al menos 500 kcal al día: revisa las calorías de cada alimento.",
       );
       return;
     }
@@ -3632,7 +3580,7 @@ function NutritionistPanel({ token }: { token: string }) {
       });
       setPatientQr(saved.qr ?? null);
       setNotice(
-        "Dieta guardada. Tu paciente ya la puede ver en digital y bajarla en PDF.",
+        "Dieta guardada. Tu paciente ya la ve en digital y la baja en PDF.",
       );
       const d = await api.getDoctorDietForPatient({
         token,
@@ -3755,9 +3703,7 @@ function NutritionistPanel({ token }: { token: string }) {
           Membrete de tu consultorio
         </h3>
         <p className="text-sm text-[var(--dim)]">
-          Sube la foto o el logo de tu consultorio: sale arriba en el PDF y
-          en la dieta digital de tus pacientes, como membrete. Solo tú ves
-          tu membrete.
+          Sube la foto o el logo de tu consultorio: sale arriba en el PDF y en la dieta digital de tus pacientes, como membrete. Solo tú lo ves.
         </p>
         {letterhead && (
           <img
@@ -4002,9 +3948,7 @@ function NutritionistPanel({ token }: { token: string }) {
                     QR de entrada
                   </h4>
                   <p className="mt-1 text-sm text-[var(--dim)]">
-                    Este QR va en cada dieta que le haces: al escanearlo
-                    entra directo a la app. Solo entra si su pago está
-                    activo.
+                    Este QR va en cada dieta que le haces: al escanearlo entra directo a la app, solo si su pago está activo.
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-4">
                     <QrImage
@@ -4035,9 +3979,7 @@ function NutritionistPanel({ token }: { token: string }) {
                   Hacerle su dieta
                 </h4>
                 <p className="mt-1 text-sm text-[var(--dim)]">
-                  Escribe cada comida con alimento, cantidad y calorías.
-                  Queda guardada en su app: él la ve en digital con todas
-                  las opciones y la puede bajar en PDF para imprimirla.
+                  Escribe cada comida con alimento, cantidad y calorías. Queda guardada en su app: él la ve en digital con todas las opciones y la baja en PDF para imprimirla.
                 </p>
                 <div className="mt-4 space-y-5">
                   {NUT_MEAL_KEYS.map((key) => (
@@ -4178,7 +4120,7 @@ function GymOwnerPanel({ token }: { token: string }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("No se pudo copiar: cópialo a mano de la pantalla.");
+      setError("No se pudo copiar: cópialo a mano.");
     }
   };
 
@@ -4296,10 +4238,7 @@ function GymOwnerPanel({ token }: { token: string }) {
             . Solo tú ves a tus clientes.
           </p>
           <p className="mt-2 text-sm">
-            Agrega a cada cliente con su nombre y apellido: la página le
-            genera su usuario y su contraseña (la contraseña es el código).
-            Cada mes marca quién pagó su mes en el gym: al que pagó se le
-            activa el acceso 30 días; al que no, se le cierra.
+            Agrega a cada cliente con su nombre y apellido: la página le genera su usuario y su contraseña (la contraseña es el código). Cada mes marca quién pagó en el gym: al que pagó se le activa el acceso 30 días; al que no, se le cierra.
           </p>
           {error && (
             <p role="alert" className="mt-3 font-semibold text-[var(--accent-2)]">
@@ -4524,15 +4463,7 @@ function OwnerNutritionistPanel({ token }: { token: string }) {
         Nutriologos
       </h3>
       <p className="text-sm text-[var(--dim)]">
-        Revisa cada solicitud, verifica su cédula contra el Registro
-        Nacional de Profesionistas de la SEP y apruébala o recházala. Sin
-        cédula verificada y sin tu aprobación, el panel del nutriólogo no
-        se abre. El nutriólogo paga $119 al mes por cada paciente: cobra
-        la app dentro de su consulta y te paga a ti $119 por paciente;
-        puede cobrarle al paciente lo que quiera en su consulta por
-        encima de eso. Tú confirmas el pago por paciente y se activa 30
-        días. Nadie queda gratis solo: si quieres darle gratis a alguno,
-        márcalo tú a mano.
+        Revisa cada solicitud, verifica su cédula en el Registro Nacional de Profesionistas de la SEP y apruébala o recházala. Sin cédula verificada y sin tu aprobación, el panel del nutriólogo no se abre. El nutriólogo paga $119 al mes por cada paciente: cobra la app dentro de su consulta y te paga a ti $119 por paciente; puede cobrarle al paciente lo que quiera en su consulta. Tú confirmas el pago por paciente y se activa 30 días. Nadie queda gratis solo: si quieres darle gratis a alguno, márcalo tú a mano.
       </p>
       {error && <p className="text-red-500">{error}</p>}
       {notice && <p className="text-emerald-600">{notice}</p>}
@@ -4880,7 +4811,7 @@ function OwnerGymPanels({ token }: { token: string }) {
       setOfferOn(res.newUserOffer);
       setNotice(
         res.newUserOffer
-          ? "Oferta prendida: los usuarios nuevos pagan $99 los primeros 2 meses y $119 desde el tercer mes."
+          ? "Oferta prendida: nuevos pagan $99 los primeros 2 meses y $119 desde el tercer mes."
           : "Oferta apagada: todos pagan $119 desde el primer mes.",
       );
     } catch (err) {
@@ -4980,11 +4911,11 @@ function OwnerGymPanels({ token }: { token: string }) {
     const username = (ownerUsernames[g.id] ?? "").trim().toLowerCase();
     const password = ownerPasswords[g.id] ?? "";
     if (username.length < 3) {
-      setError("Escribe el usuario del dueño del gimnasio (al menos 3 caracteres).");
+      setError("Escribe el usuario del dueño del gimnasio (mínimo 3 caracteres).");
       return;
     }
     if (password.length < 6) {
-      setError("La contraseña del dueño debe tener al menos 6 caracteres.");
+      setError("La contraseña del dueño: al menos 6 caracteres.");
       return;
     }
     setError(null);
@@ -5015,9 +4946,7 @@ function OwnerGymPanels({ token }: { token: string }) {
         Gimnasios y usuarios
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Solo tú ves estos paneles, desde tu cuenta de creador. El Excel se
-        genera con los datos de ahorita: cada usuario nuevo ya sale en la
-        siguiente descarga, sin anotar nada a mano.
+        Solo tú ves estos paneles, desde tu cuenta de creador. El Excel trae los datos de ahorita: cada usuario nuevo ya sale en la siguiente descarga, sin anotar nada a mano.
       </p>
       <div className="mt-3 rounded-lg bg-[var(--surface-alt)] px-3 py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -5103,8 +5032,7 @@ function OwnerGymPanels({ token }: { token: string }) {
             <p className="mt-4 font-semibold">Cargando gimnasios…</p>
           ) : gyms.length === 0 ? (
             <p className="mt-4 font-semibold">
-              Todavía no hay gimnasios. Crea el primero y pásale su código
-              para que sus socios entren.
+              Aún no hay gimnasios. Crea el primero y pásale su código para que sus socios entren.
             </p>
           ) : (
             <ul className="mt-4 space-y-3">
@@ -5480,10 +5408,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
         Pagos por transferencia · Solo tú
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Quién está esperando pago por transferencia a la CLABE. Revisa tu
-        banco en tu teléfono y confirma con el monto y la referencia que
-        viste: al confirmar se activan 30 días y se manda el código de
-        acceso por correo.
+        Quién espera pago por transferencia a la CLABE. Revisa tu banco en tu teléfono y confirma con el monto y la referencia que viste: al confirmar se activan 30 días y se manda el código de acceso por correo.
       </p>
       {done && (
         <div role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3">
@@ -5619,12 +5544,7 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
           Regalar 50 días por compra de café
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          El cliente compra medio kilo de Café Quetzal (500 g, $290) y le
-          regalas 50 días gratis de la app. No es un pago: no cuenta como
-          suscripción pagada y es distinto de la prueba de 24 h (que es
-          una sola vez). Se activan 50 días desde hoy o desde su
-          vencimiento vigente, y se le manda el código de acceso por
-          correo.
+          El cliente compra medio kilo de Café Quetzal (500 g, $290) y le regalas 50 días gratis de la app. No es un pago: no cuenta como suscripción pagada y es distinto de la prueba de 24 h (que es una sola vez). Se activan 50 días desde hoy o desde su vencimiento, y se le manda el código de acceso por correo.
         </p>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="text-xs font-semibold">
@@ -5733,11 +5653,7 @@ function CasaView() {
         </div>
       </div>
       <p className="text-[var(--dim)]">
-        Todos los ejercicios que puedes hacer en casa, ordenados por grupo
-        muscular: pecho, espalda, piernas, brazos, hombros, abdomen y
-        glúteos. Toca un ejercicio para ver su técnica paso a paso, su
-        propósito, su temporizador y su video real: guardado en la app
-        o reproducido desde YouTube, sin salir de la app.
+        Todos los ejercicios que puedes hacer en casa, ordenados por grupo muscular: pecho, espalda, piernas, brazos, hombros, abdomen y glúteos. Toca un ejercicio para ver su técnica paso a paso, su propósito, su temporizador y su video real: guardado en la app o desde YouTube, sin salir de la app.
       </p>
       {HOME_GROUP_ORDER.map((g) => {
         const list = home.filter((e) => e.group === g);
@@ -5773,23 +5689,23 @@ const DISCIPLINE_INTRO: Record<
     proposito:
       "Cardio de bajo impacto para bajar de peso, mejorar el equilibrio y activar la circulación y el sistema linfático sin castigar las rodillas.",
     descripcion:
-      "Todos los procedimientos del Jump: el rebote básico, los pasos, la técnica y las rutinas sobre el mini trampolín. Empieza siempre con el rebote básico para calentar y sube la intensidad poco a poco.",
+      "Todo el Jump: el rebote básico, los pasos, la técnica y las rutinas sobre el mini trampolín. Empieza siempre con el rebote básico para calentar y sube la intensidad poco a poco.",
   },
   pilates: {
     titulo: "Pilates",
     equipo: "Tapete (sin equipo)",
     proposito:
-      "Fortalecer el abdomen profundo (el «powerhouse»), mejorar la postura, la respiración y la movilidad de la columna, con movimientos lentos y controlados.",
+      "Fortalece el abdomen profundo (el «powerhouse»), mejora la postura, la respiración y la movilidad de la columna, con movimientos lentos y controlados.",
     descripcion:
-      "El método Pilates completo en su propia sección: el cien, el roll up, el criss cross y la plancha, con la respiración como parte de cada ejercicio. La calidad del movimiento manda sobre la cantidad.",
+      "El método Pilates completo en su propia sección: el cien, el roll up, el criss cross y la plancha, con la respiración en cada ejercicio. La calidad del movimiento manda sobre la cantidad.",
   },
   spinning: {
     titulo: "Spinning · Ciclismo indoor",
     equipo: "Bicicleta estática de spinning",
     proposito:
-      "Cardio intenso para bajar de peso y fortalecer piernas y glúteos, con bloques de escalada, sprints y recuperación activa, sin impacto en las articulaciones.",
+      "Cardio intenso para bajar de peso y fortalecer piernas y glúteos: escalada, sprints y recuperación activa, sin impacto en las articulaciones.",
     descripcion:
-      "Todos los procedimientos del ciclismo indoor: el ajuste de la bicicleta, el pedaleo base sentado, la escalada de pie, los sprints y la recuperación activa. Ajusta el asiento a la altura de tu cadera antes de empezar.",
+      "Todo el ciclismo indoor: el ajuste de la bicicleta, el pedaleo base sentado, la escalada de pie, los sprints y la recuperación activa. Ajusta el asiento a la altura de tu cadera antes de empezar.",
   },
 };
 
@@ -5819,9 +5735,7 @@ function DisciplineView({ discipline }: { discipline: Discipline }) {
           ))}
         </div>
         <p className="mt-2 text-sm text-[var(--dim)]">
-          Toca un ejercicio para ver su técnica paso a paso, su propósito,
-          su temporizador y su video real: guardado en la app (sin
-          internet) o reproducido desde YouTube.
+          Toca un ejercicio para ver su técnica paso a paso, su propósito, su temporizador y su video real: guardado en la app (sin internet) o desde YouTube.
         </p>
       </section>
     </div>
@@ -5959,14 +5873,14 @@ function ComidaView({ token }: { token: string }) {
     fileToJpeg(f)
       .then(setImage)
       .catch(() =>
-        setError("No se pudo leer esa foto. Prueba con otra imagen."),
+        setError("No se pudo leer esa foto. Prueba con otra."),
       );
   };
 
   const submit = () => {
     if (!image && detail.trim() === "" && manualCalories.trim() === "") {
       setError(
-        "Toma una foto de tu comida o escribe qué comiste: platillo, ingredientes, porciones y cómo está preparado. O anota las calorías a mano si ya las sabes.",
+        "Tómale foto a tu comida o escribe qué comiste: platillo, ingredientes, porciones y cómo está preparado. O anota las calorías a mano si ya las sabes.",
       );
       return;
     }
@@ -6026,10 +5940,7 @@ function ComidaView({ token }: { token: string }) {
       <div>
         <SectionTitle>Foto de comida y calorías</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Tómale una foto a tu comida y la app calcula sus calorías. Si
-          además escribes qué es — platillo, ingredientes, porciones y
-          cómo está preparado — el cálculo sale más exacto. Cada comida
-          se guarda en tu registro diario de calorías.
+          Tómale una foto a tu comida y la app calcula sus calorías. Si además escribes qué es — platillo, ingredientes, porciones y cómo está preparado — el cálculo sale más exacto. Cada comida se guarda en tu registro diario.
         </p>
       </div>
 
@@ -6083,7 +5994,7 @@ function ComidaView({ token }: { token: string }) {
         <div className="mt-3">
           <Field
             label="¿Qué comiste? (opcional, mejora el cálculo)"
-            hint="Platillo, ingredientes, porciones y cómo está preparado. Ejemplo: «2 tacos de pollo con tortilla de maíz, cebolla y cilantro, con 1 cucharada de crema»."
+            hint="Platillo, ingredientes, porciones y cómo está preparado. Ejemplo: «2 tacos de pollo con tortilla de maíz, cebolla y cilantro, y 1 cucharada de crema»."
           >
             <textarea
               {...FIELDS.analyzeFood.detail}
@@ -6098,7 +6009,7 @@ function ComidaView({ token }: { token: string }) {
         <div className="mt-3">
           <Field
             label="Calorías que calculaste (opcional)"
-            hint="Si ya sabes las calorías — por la etiqueta del producto o una tabla de calorías — anótalas y se guardan sin calcular. Sirve también cuando la estimación automática no está disponible."
+            hint="Si ya sabes las calorías — por la etiqueta del producto o una tabla de calorías — anótalas y se guardan sin calcular. Sirve también si la estimación automática no está disponible."
           >
             <input
               type="number"
@@ -6114,8 +6025,7 @@ function ComidaView({ token }: { token: string }) {
         </div>
         {!online && (
           <p role="status" className="mt-3 text-sm font-semibold">
-            Estás sin internet: el análisis de la foto necesita conexión.
-            Tu registro de hoy sí se ve aquí abajo.
+            Estás sin internet: el análisis de la foto necesita conexión. Tu registro de hoy sí se ve abajo.
           </p>
         )}
         <button
@@ -6155,8 +6065,7 @@ function ComidaView({ token }: { token: string }) {
         )}
         {entries.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--dim)]">
-            Todavía no registras comidas hoy. Calcula la primera con su
-            foto o su descripción.
+            Aún no registras comidas hoy. Calcula la primera con su foto o su descripción.
           </p>
         ) : (
           <ul className="mt-3 space-y-3">
@@ -6194,9 +6103,7 @@ function ComidaView({ token }: { token: string }) {
           </ul>
         )}
         <p className="mt-3 text-sm text-[var(--dim)]">
-          Las calorías son una estimación a partir de tu foto y tu
-          descripción: sirven para llevar tu conteo diario, no sustituyen
-          la valoración de un nutriólogo.
+          Las calorías son una estimación a partir de tu foto y tu descripción: sirven para tu conteo diario, no sustituyen la valoración de un nutriólogo.
         </p>
       </section>
     </div>
@@ -6282,9 +6189,7 @@ function OwnerReviewPanel({ token }: { token: string }) {
         Revisión de sugerencias · Solo tú
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Las sugerencias pendientes de los clientes. Cada una se aplica
-        solo en la cuenta de quien la pidió; aquí anotas el resultado
-        para que la persona lo vea en su sección.
+        Las sugerencias pendientes de los clientes. Cada una se aplica solo en la cuenta de quien la pidió; aquí anotas el resultado para que la persona lo vea.
       </p>
       {doneMsg && (
         <p role="status" className="mt-3 text-sm font-semibold">
@@ -6396,7 +6301,7 @@ function SugerenciasView({
   const submit = () => {
     if (text.trim().length < 3) {
       setTextError(
-        "Escribe tu sugerencia: qué quieres que cambie en tu app, con un poco de detalle.",
+        "Escribe tu sugerencia: qué quieres que cambie en tu app, con algo de detalle.",
       );
       return;
     }
@@ -6410,7 +6315,7 @@ function SugerenciasView({
         setItems((prev) => [res.suggestion, ...prev]);
         setText("");
         setNote(
-          "Tu sugerencia quedó guardada y ya le llegó al equipo de la app. Entra a la revisión periódica y, si se aplica, el cambio se hace solo en tu cuenta.",
+          "Tu sugerencia quedó guardada y ya le llegó al equipo. Entra a la revisión periódica y, si se aplica, el cambio se hace solo en tu cuenta.",
         );
       })
       .catch((err: unknown) =>
@@ -6429,7 +6334,7 @@ function SugerenciasView({
         <SectionTitle>Sugerencias: la app a tu manera</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
           Pide el cambio que quieras para tu app — por ejemplo, «agregar
-          más ejercicios» — y esa orden le llega al equipo de la app. Se
+          más ejercicios» — y esa orden le llega al equipo. Se
           revisa periódicamente y se aplica <strong>solo en tu
           cuenta</strong>: lo que pidas aquí no cambia nada para los
           demás usuarios.
@@ -6442,7 +6347,7 @@ function SugerenciasView({
       >
         <Field
           label="¿Qué quieres que cambie en tu app?"
-          hint="Escríbelo con tus palabras: qué te gustaría agregar, quitar o ajustar. Solo se aplica a tu cuenta."
+          hint="Escríbelo con tus palabras: qué agregar, quitar o ajustar. Solo se aplica a tu cuenta."
         >
           <textarea
             {...FIELDS.submitSuggestion.text}
@@ -6472,8 +6377,7 @@ function SugerenciasView({
         </div>
         {!online && (
           <p role="status" className="mt-3 text-sm font-semibold">
-            Estás sin internet: para enviar tu sugerencia necesitas
-            conexión. Tus sugerencias anteriores se ven aquí abajo.
+            Estás sin internet: para enviar tu sugerencia necesitas conexión. Tus sugerencias anteriores se ven abajo.
           </p>
         )}
         <button
@@ -6505,8 +6409,7 @@ function SugerenciasView({
         </h3>
         {items.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--dim)]">
-            Todavía no envías ninguna sugerencia. La primera que mandes
-            queda guardada aquí, con el resultado de su revisión.
+            Aún no envías ninguna sugerencia. La primera que mandes queda guardada aquí, con el resultado de su revisión.
           </p>
         ) : (
           <ul className="mt-3 space-y-3">
@@ -6588,7 +6491,7 @@ function MusicaView() {
     setNotice(
       value === ""
         ? "Enlace borrado."
-        : "Tu lista de Spotify quedó guardada en este dispositivo.",
+        : "Tu lista de Spotify quedó guardada aquí.",
     );
   };
   const totalGuardadas = PLAYLISTS.reduce((n, pl) => n + pl.tracks.length, 0);
@@ -6708,9 +6611,7 @@ function MusicaView() {
           Tu Spotify
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Pega el enlace de tu lista de reproducción de Spotify y
-          escúchala aquí mismo, con tu cuenta. Esta opción sí necesita
-          internet.
+          Pega el enlace de tu lista de Spotify y escúchala aquí mismo, con tu cuenta. Sí necesita internet.
         </p>
         <div className="mt-3 space-y-3">
           <Field label="Enlace de tu lista de Spotify">
@@ -6765,8 +6666,7 @@ function MusicaView() {
         )}
         {embed && !online && (
           <p role="status" className="mt-3 text-sm font-semibold">
-            Estás sin internet: tu lista de Spotify necesita conexión.
-            Mientras tanto, las listas guardadas en la app sí suenan.
+            Estás sin internet: tu lista de Spotify necesita conexión. Las listas guardadas en la app sí suenan.
           </p>
         )}
       </section>
@@ -6876,15 +6776,11 @@ function RecetasView() {
       <div>
         <SectionTitle>Recetas fitness</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          300 recetas con foto real de comida: desayuno, comida, cena y
-          snacks, con ingredientes en medidas caseras, preparación en
-          pasos cortos, calorías y macros. Filtra por comida del día y
-          por tu objetivo.
+          300 recetas con foto real: desayuno, comida, cena y snacks, con ingredientes en medidas caseras, pasos cortos, calorías y macros. Filtra por comida del día y por tu objetivo.
         </p>
         {!online && (
           <p role="status" className="mt-2 text-sm font-semibold">
-            Estás sin internet: las fotos no se ven, pero las recetas en
-            texto sí están disponibles.
+            Estás sin internet: las fotos no se ven, pero las recetas en texto sí están.
           </p>
         )}
       </div>
@@ -6921,8 +6817,7 @@ function RecetasView() {
         ))}
       </div>
       <p className="text-sm text-[var(--dim)]">
-        Fotos: Unsplash (licencia libre). Las fotos necesitan internet;
-        la receta en texto siempre está disponible.
+        Fotos: Unsplash (licencia libre). Las fotos necesitan internet; la receta en texto siempre está.
       </p>
     </div>
   );
@@ -6942,17 +6837,17 @@ const WOMEN_GROUP_ORDER: MuscleGroup[] = [
 
 const WOMEN_GOAL_NOTES: Record<string, string> = {
   bajar_grasa:
-    "Para ti: tu plan se centra en unas 1600 kcal al día, ajustadas a tu gasto, con la proteína primero, luego los carbohidratos y después las grasas: tilapia, atún en agua, pollo sin piel, claras, jamón de pavo y res, con tortilla, arroz, tostadas y elote, verduras, fruta y grasas buenas. La proteína del menú se ajusta a tu meta diaria. El cuerpo de la mujer defiende más la grasa por las hormonas, así que la constancia manda y los recortes extremos salen caros. Si tu ciclo cambia tu energía, entrena más fuerte en tus semanas buenas y baja el ritmo sin dejar de moverte en los días difíciles.",
+    "Para ti: tu plan se centra en unas 1600 kcal al día, ajustadas a tu gasto: proteína primero, luego carbohidratos y después grasas: tilapia, atún en agua, pollo sin piel, claras, jamón de pavo y res, con tortilla, arroz, tostadas y elote, verduras, fruta y grasas buenas. La proteína del menú va según tu meta diaria. El cuerpo de la mujer defiende más la grasa por las hormonas: la constancia manda y los recortes extremos salen caros. Si tu ciclo cambia tu energía, entrena fuerte en tus semanas buenas y baja el ritmo sin parar en los días difíciles.",
   ganar_musculo:
-    "Para ti: la mujer responde muy bien a la fuerza progresiva, sobre todo en pierna y glúteo. Come suficiente proteína y no le tengas miedo a las pesas: el resultado es firmeza y fuerza, no volumen de más.",
+    "Para ti: la mujer responde muy bien a la fuerza progresiva, sobre todo en pierna y glúteo. Come suficiente proteína y no le tengas miedo a las pesas: el resultado es firmeza y fuerza, no volumen.",
   mantenerse:
-    "Para ti: mantenerte es moverte con regularidad y cuidar tu suelo pélvico. Si notas presión o escapes al saltar o al cargar peso, baja el impacto y fortalece el abdomen profundo con planchas y respiración.",
+    "Para ti: mantenerte es moverte con regularidad y cuidar tu suelo pélvico. Si notas presión o escapes al saltar o cargar peso, baja el impacto y fortalece el abdomen profundo con planchas y respiración.",
   subir_peso:
-    "Para ti: subir de peso sanamente es subir músculo, no solo kilos. Come suficiente en cada comida y entrena fuerza progresiva; si tu ciclo te quita el apetito algunos días, apóyate en las colaciones con proteína.",
+    "Para ti: subir de peso sanamente es subir músculo, no solo kilos. Come suficiente en cada comida y entrena fuerza progresiva; si tu ciclo te quita el apetito, apóyate en las colaciones con proteína.",
   diabetes:
-    "Para ti: con diabetes, comer a tus horas y repartir los carbohidratos en el día ayuda a que el azúcar se mantenga estable. Lleva este plan con tu médico o nutriólogo.",
+    "Para ti: con diabetes, comer a tus horas y repartir los carbohidratos ayuda a que el azúcar se mantenga estable. Lleva este plan con tu médico o nutriólogo.",
   gastrointestinal:
-    "Para ti: come porciones pequeñas y frecuentes y evita lo que te irrita; si notas presión o malestar al cargar peso, baja la carga y fortalece el abdomen profundo con planchas y respiración.",
+    "Para ti: come porciones pequeñas y frecuentes y evita lo que te irrita; si cargar peso te da presión o malestar, baja la carga y fortalece el abdomen profundo con planchas y respiración.",
 };
 
 // La sección dedicada a mujeres, con la misma estructura de la parte
@@ -6985,16 +6880,13 @@ function MujeresView({
       <div>
         <SectionTitle>Para mujeres</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Tu espacio: los mismos ejercicios, videos, dieta, metas y
-          temporizador de la app, adaptados para ti. Cada video de esta
-          sección lo demuestra una mujer, y tu guía Valeria te explica la
-          técnica con su voz.
+          Tu espacio: los mismos ejercicios, videos, dieta, metas y temporizador de la app, adaptados para ti. Cada video lo demuestra una mujer, y tu guía Valeria te explica la técnica con su voz.
         </p>
       </div>
 
       <GuideCard
         guia={GUIA_VALERIA}
-        textoBienvenida="Este es tu espacio. Escucha mi saludo y dale play a cualquier ejercicio: te explico la técnica con mi voz, paso a paso."
+        textoBienvenida="Este es tu espacio. Escucha mi saludo y dale play a cualquier ejercicio: te explico la técnica con mi voz."
         mostrarAnimo
       />
 
@@ -7021,9 +6913,7 @@ function MujeresView({
           <p className="font-semibold">Pensando en ti:</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>
-              Hierro: en edad fértil se pierde hierro cada mes. Acompaña
-              tus comidas con fuentes de hierro (carne, frijoles,
-              lentejas) y algo con vitamina C para absorberlo mejor.
+              Hierro: en edad fértil se pierde hierro cada mes. Acompaña tus comidas con hierro (carne, frijoles, lentejas) y algo con vitamina C para absorberlo mejor.
             </li>
             <li>
               Calcio: lácteos o alternativas fortificadas, para cuidar
@@ -7272,7 +7162,7 @@ function GuestPaymentForms({
       });
       onGuest(res.guest);
       setNotice(
-        "Enlace de pago en camino a tu correo: paga con tu tarjeta y, en cuanto Stripe confirme el pago, se detecta solo y te llega tu código de confirmación para crear tu usuario.",
+        "Enlace de pago en camino a tu correo: paga con tu tarjeta y, en cuanto Stripe confirme el pago, se detecta solo y te llega tu código para crear tu usuario.",
       );
     });
 
@@ -7284,7 +7174,7 @@ function GuestPaymentForms({
       });
       onGuest(res.guest);
       setNotice(
-        "Comprobando tu pago en este momento. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
+        "Comprobando tu pago. Si ya pagaste y todavía no se detecta, espera unos minutos y vuelve a comprobar: no tienes que reportar nada.",
       );
     });
 
@@ -7296,7 +7186,7 @@ function GuestPaymentForms({
       });
       onGuest(res.guest);
       setNotice(
-        "Código en camino a tu correo: escríbelo aquí en los próximos 30 minutos para confirmar tu pago.",
+        "Código en camino a tu correo: escríbelo en los próximos 30 minutos para confirmar tu pago.",
       );
     });
 
@@ -7322,9 +7212,7 @@ function GuestPaymentForms({
         <div className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
           <p className="font-semibold">Tu pago está en comprobación.</p>
           <p className="mt-1 text-sm">
-            Estamos buscando la confirmación real de tu pago (el aviso del banco o el registro de Stripe, según cómo pagaste). En cuanto
-            aparezca, tu pago se confirma solo por 30 días y podrás crear tu
-            usuario, sin hacer nada más.
+            Buscamos la confirmación real de tu pago (el aviso del banco o el registro de Stripe, según cómo pagaste). En cuanto aparezca, tu pago se confirma solo por 30 días y podrás crear tu usuario, sin hacer nada más.
           </p>
           <button
             type="button"
@@ -7363,11 +7251,7 @@ function GuestPaymentForms({
       {guest.paymentStatus === "" && (
         <div className="mt-3">
           <p className="text-sm text-[var(--dim)]">
-            Haz tu transferencia a la CLABE: no tienes que reportar nada.
-            El servidor detecta tu pago solo, desde la notificación real
-            del banco; en cuanto se detecte te llega tu código de
-            confirmación y podrás crear tu usuario, con tu acceso activo
-            por 30 días.
+            Haz tu transferencia a la CLABE: no tienes que reportar nada. El servidor detecta tu pago solo, desde la notificación real del banco; en cuanto se detecte te llega tu código y podrás crear tu usuario, con tu acceso activo por 30 días.
           </p>
           <button
             type="button"
@@ -7536,7 +7420,7 @@ function CreateAccountForm({
     <form onSubmit={submit} className="mt-4 space-y-4">
       <Field
         label="Nombre de usuario"
-        hint="Con este nombre entrarás siempre, sin código. Debe ser diferente al de los demás: si ya está en uso, elige otro."
+        hint="Con este nombre entrarás siempre, sin código. Debe ser único: si ya está en uso, elige otro."
       >
         <input
           {...FIELDS.createAccountAfterPayment.username}
@@ -7635,8 +7519,7 @@ function JoinGymForm({
         ¿Eres socio de un gimnasio?
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Si tu gimnasio ya paga la app, escribe su código y entras sin
-        pagar los $119. El código te lo da tu gimnasio.
+        Si tu gimnasio ya paga la app, escribe su código y entras sin pagar los $119: te lo da tu gimnasio.
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <Field label="Código del gimnasio" hint="Empieza con GYM-, por ejemplo: GYM-AB12CD.">
@@ -7713,9 +7596,7 @@ function JoinNutritionistForm({
         ¿Tu nutriólogo te atiende con la app?
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Si tu nutriólogo usa la app, escribe su código y entras sin pagar
-        los $119: él paga por ti cada mes y lo cobra dentro de su
-        consulta. El código te lo da tu nutriólogo.
+        Si tu nutriólogo usa la app, escribe su código y entras sin pagar los $119: él paga por ti cada mes y lo cobra en su consulta. El código te lo da tu nutriólogo.
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <Field label="Código de tu nutriólogo" hint="Empieza con NUT-, por ejemplo: NUT-AB12CD.">
@@ -7912,8 +7793,7 @@ function GuestRoot({
             </h2>
             {access.freeForever ? (
               <p className="mt-1 text-sm text-[var(--dim)]">
-                Tu correo está marcado gratis de por vida: crea tu usuario
-                y entras siempre sin pagar.
+                Tu correo es gratis de por vida: crea tu usuario y entras siempre sin pagar.
               </p>
             ) : access.paidActive && access.activeUntil ? (
               <p className="mt-1 text-sm text-[var(--dim)]">
@@ -8027,8 +7907,7 @@ function GuestRoot({
             </p>
             {!online && (
               <p role="status" className="mt-4 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold">
-                Estás sin internet y tu prueba ya terminó: conéctate para
-                pagar o para comprobar tu pago.
+                Estás sin internet y tu prueba ya terminó: conéctate para pagar o comprobar tu pago.
               </p>
             )}
             {access ? (
@@ -8041,7 +7920,7 @@ function GuestRoot({
               <p role="status" className="mt-4 text-sm font-semibold">
                 {online
                   ? "Cargando el estado de tu acceso…"
-                  : "Estás sin internet y todavía no hay datos de tu acceso guardados en este dispositivo: conéctate para continuar."}
+                  : "Estás sin internet y no hay datos de tu acceso guardados en este dispositivo: conéctate para continuar."}
               </p>
             )}
             <JoinGymForm guestSession={guestSession} onGuest={handleGuest} />
@@ -8534,7 +8413,7 @@ function AccountApp({
           if (inWindow(t)) {
             void fire(
               `agua-${t}`,
-              "Es hora de tomar agua: un vaso ahora te ayuda a rendir mejor en el día.",
+              "Es hora de tomar agua: un vaso ahora te ayuda a rendir mejor.",
             );
           }
         }
@@ -8550,7 +8429,7 @@ function AccountApp({
         if (inWindow(ex)) {
           void fire(
             "ejercicio",
-            "Es tu hora de ejercitarte: revisa tu rutina de hoy y a moverte.",
+            "Es tu hora de ejercitarte: revisa tu rutina de hoy.",
           );
         }
       }
@@ -8710,10 +8589,7 @@ function AccountApp({
             Contenido protegido
           </p>
           <p className="max-w-sm text-sm text-[var(--dim)]">
-            Las rutinas, dietas, textos y videos de Ejercicio y Nutrición
-            solo se pueden ver dentro de la app: no se pueden copiar,
-            descargar ni capturar. Vuelve a esta ventana para seguir
-            viéndolos.
+            Las rutinas, dietas, textos y videos de Ejercicio y Nutrición solo se ven dentro de la app: no se pueden copiar, descargar ni capturar. Vuelve a esta ventana para seguir viéndolos.
           </p>
         </div>
       ) : null}
@@ -8809,9 +8685,7 @@ function AccountApp({
                   : `en ${daysLeft} días`}
             </p>
             <p className="mt-1 text-sm">
-              Renueva a tiempo para no perder tu acceso: paga por
-              transferencia a la CLABE y tu acceso se activa de inmediato,
-              sumando 30 días a tu periodo actual.
+              Renueva a tiempo para no perder tu acceso: paga por transferencia a la CLABE y se activa de inmediato, sumando 30 días a tu periodo actual.
             </p>
             <button
               type="button"
@@ -8827,7 +8701,7 @@ function AccountApp({
         <div className="mt-3">
           <GuideCard
             guia={GUIA_MARCO}
-            textoBienvenida="Te recibo en tu entrenamiento. Escucha mi saludo, y en cada ejercicio dale play a mi explicación: te digo la técnica con mi voz, sin que tengas que leer."
+            textoBienvenida="Te recibo en tu entrenamiento. Escucha mi saludo y en cada ejercicio dale play a mi explicación: te digo la técnica con mi voz, sin que tengas que leer."
             mostrarAnimo={tab === "progreso"}
           />
         </div>
@@ -8860,11 +8734,7 @@ function AccountApp({
           role="status"
           className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold"
         >
-          Estás sin internet: la app sigue funcionando y tus datos están
-          guardados en este dispositivo; se respaldan en tu cuenta cuando
-          vuelva la conexión. Los videos guardados en la app y la música
-          de la app también funcionan sin internet; los videos de YouTube
-          y Spotify necesitan conexión.
+          Estás sin internet: la app sigue funcionando y tus datos están guardados en este dispositivo; se respaldan en tu cuenta cuando vuelva la conexión. Los videos y la música guardados en la app también funcionan sin internet; los videos de YouTube y Spotify necesitan conexión.
         </p>
       )}
 
@@ -9032,11 +8902,7 @@ function MetasView({
       <div>
         <SectionTitle>Metas y objetivos</SectionTitle>
         <p className="mt-1 max-w-prose text-[var(--dim)]">
-          Cada meta se entrena y se come distinto. Aquí tienes la guía de
-          cada una y sus ejercicios adecuados, con técnica escrita y video
-          real en cada ejercicio.
-          Al poner tus datos y definir tu meta en tu evaluación, tu rutina
-          y tu dieta se generan personalizadas para esa meta.
+          Cada meta se entrena y se come distinto. Aquí tienes la guía de cada una y sus ejercicios, con técnica escrita y video real en cada ejercicio. Al poner tus datos y definir tu meta en tu evaluación, tu rutina y tu dieta se generan para esa meta.
         </p>
       </div>
 
@@ -9094,10 +8960,7 @@ function MetasView({
             Primero define tu meta
           </h3>
           <p className="mt-2 max-w-prose">
-            Haz tu evaluación, elige tu meta y la app te genera tu rutina
-            de ejercicios y tu dieta personalizadas para esa meta, con tus
-            datos. Mientras tanto, revisa aquí la guía de cada meta y sus
-            ejercicios.
+            Haz tu evaluación, elige tu meta y la app te genera tu rutina y tu dieta para esa meta, con tus datos. Mientras tanto, revisa aquí la guía de cada meta y sus ejercicios.
           </p>
           <button
             type="button"
@@ -9197,8 +9060,8 @@ function MetasView({
                   </h4>
                   <p className="mt-1 text-sm text-[var(--dim)]">
                     {profile
-                      ? "Filtrados para tu lugar y tu equipo, con las series y repeticiones de esta meta. Toca uno para ver su técnica escrita y su video real."
-                      : "Toca un ejercicio para ver su técnica escrita y su video real. Al hacer tu evaluación, esta lista se ajusta a tu lugar y tu equipo."}
+                      ? "Filtrados para tu lugar y tu equipo, con las series y repeticiones de esta meta. Toca uno para ver su técnica y su video real."
+                      : "Toca un ejercicio para ver su técnica y su video real. Al hacer tu evaluación, esta lista se ajusta a tu lugar y tu equipo."}
                   </p>
                   <div className="mt-1">
                     {exercises.map((re) => (
@@ -9210,8 +9073,7 @@ function MetasView({
                     ))}
                     {exercises.length === 0 && (
                       <p className="py-4 text-[var(--dim)]">
-                        Con tu lugar y equipo actuales no hay ejercicios de
-                        esta lista: ajusta tu equipo en tu evaluación.
+                        Con tu lugar y equipo no hay ejercicios de esta lista: ajusta tu equipo en tu evaluación.
                       </p>
                     )}
                   </div>
@@ -9383,9 +9245,7 @@ function TuAjusteCard({
           {showControls && (
             <div className="mt-3 space-y-4 rounded-lg bg-[var(--surface-alt)] p-4">
               <p className="text-sm text-[var(--dim)]">
-                Marca o quita una complicación, cambia tu meta o tus
-                preferencias: tu dieta y tu ajuste se actualizan al
-                momento, sin volver a hacer toda la evaluación.
+                Marca o quita una complicación, cambia tu meta o tus preferencias: tu dieta y tu ajuste se actualizan al momento, sin volver a hacer toda la evaluación.
               </p>
               <fieldset>
                 <legend className="font-semibold">
@@ -9552,10 +9412,7 @@ function HoyView({
               Tu rutina, hecha a tu medida
             </h1>
             <p className="mt-2 max-w-md text-white/90">
-              Evaluación como la de un nutriólogo —IMC, grasa corporal y
-              calorías— y una rutina personalizada para el gym o para tu casa,
-              con videos reales de los ejercicios y la técnica escrita
-              completa de cada uno.
+              Evaluación como la de un nutriólogo —IMC, grasa corporal y calorías— y una rutina para el gym o para tu casa, con videos reales y la técnica escrita completa de cada ejercicio.
             </p>
           </div>
         </div>
@@ -9728,8 +9585,7 @@ function RutinaView({
       <div className="space-y-4 pt-6">
         <SectionTitle>Mi rutina</SectionTitle>
         <p className="max-w-prose text-[var(--dim)]">
-          Tu rutina se arma con tus datos: objetivo, nivel, dónde entrenas y
-          cuántos días puedes entrenar. Primero haz tu evaluación.
+          Tu rutina se arma con tus datos: objetivo, nivel, dónde entrenas y días por semana. Primero haz tu evaluación.
         </p>
         <button
           type="button"
@@ -9960,9 +9816,7 @@ function DietaView({
       <div className="space-y-4 pt-6">
         <SectionTitle>Mi dieta</SectionTitle>
         <p className="max-w-prose text-[var(--dim)]">
-          Tu dieta se genera con los datos de tu evaluación: tu IMC, tus
-          calorías según tu meta y tu proteína diaria. Primero haz tu
-          evaluación.
+          Tu dieta se genera con tu evaluación: tu IMC, tus calorías según tu meta y tu proteína diaria. Primero haz tu evaluación.
         </p>
         <button
           type="button"
@@ -10041,8 +9895,7 @@ function DietaView({
             </button>
           </div>
           <p className="text-sm text-[var(--dim)]">
-            La dieta de tu doctor manda sobre la automática mientras esté
-            activa. Puedes cambiar cuando quieras.
+            La dieta de tu doctor manda sobre la automática mientras esté activa. Cambia cuando quieras.
           </p>
         </div>
         <div>
@@ -10068,8 +9921,7 @@ function DietaView({
               Escanea para entrar
             </h3>
             <p className="mt-1 text-[var(--dim)]">
-              Escanea este código con tu teléfono y entras directo a la
-              app. Solo entra si tu pago está activo.
+              Escanea este código con tu teléfono y entras directo a la app, solo si tu pago está activo.
             </p>
             <div className="mt-3">
               <QrImage username={doctorQr.username} code={doctorQr.code} />
@@ -10191,9 +10043,7 @@ function DietaView({
             </button>
           </div>
           <p className="text-sm text-[var(--dim)]">
-            Estás viendo la dieta automática de la app. Si quieres, cambia
-            a la dieta que te hizo tu doctor: esa manda sobre la
-            automática mientras esté activa.
+            Estás viendo la dieta automática. Si quieres, cambia a la dieta de tu doctor: esa manda sobre la automática mientras esté activa.
           </p>
         </div>
       )}
@@ -10274,10 +10124,7 @@ function DietaView({
           Arma tu plato
         </h3>
         <p className="mt-1 max-w-prose text-[var(--dim)]">
-          ¿No te gusta el menú del día? Arma tu plato con lo que tengas:
-          toca cada ingrediente y se va agregando a tu plato, con sus
-          calorías y su proteína. Todas las opciones de un grupo valen
-          parecido, así que cualquier combinación te sirve.
+          ¿No te gusta el menú del día? Arma tu plato con lo que tengas: toca cada ingrediente y se agrega a tu plato, con sus calorías y su proteína. Todas las opciones de un grupo valen parecido, así que cualquier combinación te sirve.
         </p>
         <PlateRuleSteps steps={diet.plateRule} photos={dietPhotos} />
         <p className="mt-3 max-w-prose text-[var(--dim)]">
@@ -10309,9 +10156,7 @@ function DietaView({
           Quiero comer…
         </h3>
         <p className="mt-1 max-w-prose text-[var(--dim)]">
-          ¿Se te antoja algo en especial? Escríbelo y te digo qué lleva,
-          con las cantidades ajustadas a tus datos y sus calorías y
-          proteína. Si te gusta, lo guardas como tu comida.
+          ¿Se te antoja algo en especial? Escríbelo y te digo qué lleva, con las cantidades ajustadas a tus datos y sus calorías y proteína. Si te gusta, guárdalo como tu comida.
         </p>
         <div className="mt-4">
           <DishBreakdown
@@ -10420,14 +10265,14 @@ function EvaluacionView({
   const steps: { title: string; body: string; yours?: string }[] = [
     {
       title: "1. Historia clínica y hábitos",
-      body: "El nutriólogo empieza preguntando: antecedentes de salud, medicamentos, horarios, cómo comes hoy, cuánto te mueves y qué quieres lograr. Sin esta foto completa, cualquier plan es adivinar.",
+      body: "El nutriólogo empieza preguntando: antecedentes de salud, medicamentos, horarios, cómo comes hoy, cuánto te mueves y qué quieres lograr. Sin esta foto, cualquier plan es adivinar.",
       yours: profile
         ? `Tu objetivo declarado: ${GOAL_LABELS[profile.goal].toLowerCase()}, entrenando ${profile.daysPerWeek} ${profile.daysPerWeek === 1 ? "día" : "días"} por semana ${PLACE_LABELS[profile.place].toLowerCase()}.`
         : undefined,
     },
     {
       title: "2. Peso y estatura",
-      body: "Se pesa sin zapatos y con ropa ligera, y se mide la estatura. Son los dos datos base de casi todo lo demás.",
+      body: "Se pesa sin zapatos y con ropa ligera, y se mide la estatura. Son los dos datos base de casi todo.",
       yours: profile
         ? `Tus datos: ${profile.weightKg} kg y ${profile.heightCm} cm.`
         : undefined,
@@ -10445,7 +10290,7 @@ function EvaluacionView({
       yours: metrics
         ? metrics.bodyFatPct != null
           ? `Tu grasa corporal estimada: ${metrics.bodyFatPct}% (unos ${metrics.fatMassKg} kg de grasa y ${metrics.leanMassKg} kg de masa magra).`
-          : "Agrega tus medidas de cuello y cintura (y cadera si eres mujer) en el formulario para calcularla."
+          : "Agrega cuello y cintura (y cadera si eres mujer) en el formulario para calcularla."
         : undefined,
     },
     {
@@ -10457,7 +10302,7 @@ function EvaluacionView({
     },
     {
       title: "6. Plan y seguimiento",
-      body: "Con todo lo anterior se fijan las calorías según tu objetivo (un déficit moderado para bajar grasa — referencia de unas 1600 kcal en mujeres y unas 1900 kcal en hombres, ajustada a cada paciente —, un superávit ligero para ganar músculo) y la proteína diaria, que protege el músculo. Después se revisa cada cierto tiempo: pesarse y medirse de nuevo y ajustar.",
+      body: "Con todo lo anterior se fijan las calorías según tu objetivo (déficit moderado para bajar grasa — referencia de unas 1600 kcal en mujeres y unas 1900 kcal en hombres, ajustada a cada paciente —, superávit ligero para ganar músculo) y la proteína diaria, que protege el músculo. Después se revisa cada cierto tiempo: pesarse y medirse de nuevo y ajustar.",
       yours: metrics
         ? `Tu meta diaria: ${metrics.targetCalories} kcal y ${metrics.proteinG} g de proteína. Tu rutina de la semana ya está armada con estos datos, y tu dieta también: revísala en la pestaña «Mi dieta».`
         : undefined,
@@ -10733,11 +10578,7 @@ function ProfileForm({
     <section aria-label="Formulario de evaluación">
       <SectionTitle>{profile ? "Actualizar mi evaluación" : "Tu evaluación"}</SectionTitle>
       <p className="mt-1 max-w-prose text-[var(--dim)]">
-        Con estos datos se calcula tu IMC, tu grasa corporal y tus calorías, y
-        se arman tu rutina y tu dieta. Las medidas con cinta son opcionales,
-        pero sin ellas no se puede estimar tu % de grasa. Tus datos se guardan
-        en tu cuenta, en el servidor, y también en este dispositivo para que
-        puedas usar la app aunque no tengas internet.
+        Con estos datos se calcula tu IMC, tu grasa corporal y tus calorías, y se arman tu rutina y tu dieta. Las medidas con cinta son opcionales, pero sin ellas no se estima tu % de grasa. Tus datos se guardan en tu cuenta, en el servidor, y también en este dispositivo para usar la app aunque no tengas internet.
       </p>
       <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Nombre">
@@ -10812,7 +10653,7 @@ function ProfileForm({
         </Field>
         <Field
           label="Cadera (cm, opcional)"
-          hint={sex === "femenino" ? "Necesaria para estimar tu % de grasa: mídela en la parte más ancha." : "En hombres no se usa para el % de grasa."}
+          hint={sex === "femenino" ? "Para estimar tu % de grasa: mídela en la parte más ancha." : "En hombres no se usa para el % de grasa."}
         >
           <input
             {...FIELDS.saveProfile.hipCm}
@@ -10893,10 +10734,7 @@ function ProfileForm({
             Para que tu dieta sea completa (opcional)
           </p>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            Con esto la dieta quita lo que no puedes o no quieres comer, te
-            da consejos según tu salud y se ajusta a tu presupuesto y a las
-            comidas que haces al día. Si lo dejas en blanco, la dieta se arma
-            igual que antes.
+            Con esto la dieta quita lo que no puedes o no quieres comer, te da consejos según tu salud y se ajusta a tu presupuesto y a tus comidas al día. Si lo dejas en blanco, la dieta se arma igual que antes.
           </p>
         </div>
         <Field
@@ -11041,12 +10879,7 @@ function EjerciciosView() {
       <div>
         <SectionTitle>Biblioteca de ejercicios</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Cada ejercicio con su propósito, los pasos de la técnica, su
-          temporizador y el error más común; y con video real de cada
-          ejercicio, que se ve aquí mismo, sin salir de la app: guardado
-          en la app (sin internet) cuando hay grabación con licencia libre
-          y reproducido desde YouTube en los demás. Filtra por propósito,
-          por dónde entrenas o por grupo muscular.
+          Cada ejercicio con su propósito, los pasos de la técnica, su temporizador y el error más común; y con video real, que se ve aquí mismo, sin salir de la app: guardado en la app (sin internet) cuando hay grabación con licencia libre y desde YouTube en los demás. Filtra por propósito, por dónde entrenas o por grupo muscular.
         </p>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por propósito">
@@ -11164,8 +10997,7 @@ function ProgresoView({
       <div className="space-y-4 pt-6">
         <SectionTitle>Progreso</SectionTitle>
         <p className="max-w-prose text-[var(--dim)]">
-          Aquí verás cómo cambian tu peso y tu IMC con cada evaluación, y los
-          entrenamientos que vas completando. Primero haz tu evaluación.
+          Aquí ves cómo cambian tu peso y tu IMC con cada evaluación, y los entrenamientos que completas. Primero haz tu evaluación.
         </p>
         <button
           type="button"
@@ -11257,8 +11089,7 @@ function ProgresoView({
           </div>
         ) : (
           <p className="mt-3 max-w-prose text-[var(--dim)]">
-            La gráfica aparece cuando tengas dos evaluaciones. Vuelve a pesarte
-            y actualiza tu evaluación en unos días para ver tu avance.
+            La gráfica aparece con dos evaluaciones. Vuelve a pesarte y actualiza tu evaluación en unos días para ver tu avance.
           </p>
         )}
       </section>
@@ -11309,8 +11140,7 @@ function ProgresoView({
           ))}
           {logs.length === 0 && (
             <p className="py-4 text-[var(--dim)]">
-              Todavía no marcas ningún entrenamiento. En la pestaña “Hoy” puedes
-              marcar el de hoy cuando lo termines.
+              Aún no marcas ningún entrenamiento. En la pestaña “Hoy” puedes marcar el de hoy cuando lo termines.
             </p>
           )}
         </div>

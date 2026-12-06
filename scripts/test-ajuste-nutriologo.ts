@@ -379,7 +379,7 @@ check(
 check(
   "hábitos gastritis: comer despacio y cenar ligero temprano",
   habitTexts(gasP).includes(
-    "Come despacio, sin prisas, y cena ligero 2 o 3 horas antes de dormir.",
+    "Come despacio y cena ligero 2 o 3 horas antes de dormir.",
   ),
   habitTexts(gasP).join(" | "),
 );
@@ -407,7 +407,7 @@ const mayorP = profile({ age: 65 });
 check(
   "hábitos 65 años: todo a su ritmo",
   habitTexts(mayorP).includes(
-    "Haz todo a tu ritmo, sin prisas, y descansa cuando lo necesites.",
+    "Haz todo a tu ritmo y descansa cuando lo necesites.",
   ),
   habitTexts(mayorP).join(" | "),
 );

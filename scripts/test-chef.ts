@@ -407,9 +407,9 @@ const recMusculo = recommendChefDish(
   recCtx(p, "Comida"),
 );
 check(
-  "la recomendación para bajar de peso habla de bajar de peso y nombra su platillo",
+  "la recomendación para bajar de peso habla de bajar poco a poco y nombra su platillo",
   !!recBajar &&
-    /bajar de peso/.test(recBajar.text) &&
+    /bajar poco a poco/.test(recBajar.text) &&
     recBajar.text.includes(recBajar.dish.name),
   recBajar?.text,
 );

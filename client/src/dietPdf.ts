@@ -177,7 +177,7 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
   section(blocks, "Tu día, comida por comida");
   paragraph(
     blocks,
-    "Cada comida trae opciones para variar; las porciones ya están ajustadas a tus calorías.",
+    "Cada comida trae opciones para variar; las porciones ya van según tus calorías.",
     { color: [0.42, 0.45, 0.42] },
   );
   for (const meal of diet.meals) {
@@ -193,7 +193,7 @@ export function downloadDietPdf(profile: LocalProfile, metrics: Metrics): void {
   section(blocks, "Arma tu plato");
   paragraph(
     blocks,
-    "¿No te gusta el menú del día? Arma tu plato con lo que tengas: elige una opción de cada grupo. Todas las opciones de un grupo valen parecido, así que cualquier combinación te sirve.",
+    "¿No te gusta el menú del día? Arma tu plato con lo que tengas: elige una opción de cada grupo. Todas valen parecido, así que cualquier combinación te sirve.",
   );
   diet.plateRule.forEach((step, i) =>
     paragraph(blocks, `${i + 1}. ${step}`),
@@ -314,7 +314,7 @@ export function downloadDoctorDietPdf(
   section(blocks, "Tu día, comida por comida");
   paragraph(
     blocks,
-    "Cada comida trae las opciones que te dejó tu nutriólogo; las porciones ya están ajustadas a ti.",
+    "Cada comida trae las opciones que te dejó tu nutriólogo; las porciones ya van según ti.",
     { color: [0.42, 0.45, 0.42] },
   );
   for (const meal of doctorDiet.meals) {

@@ -140,7 +140,7 @@ export function NutriologoView({
       ]);
     } catch {
       setError(
-        "Tu nutriólogo no pudo responder ahora. Inténtalo de nuevo en un momento.",
+        "Tu nutriólogo no pudo responder ahora. Inténtalo en un momento.",
       );
     } finally {
       setSending(false);
@@ -160,7 +160,7 @@ export function NutriologoView({
       <p className="max-w-prose text-[var(--dim)]">
         Pregúntale de comida: responde con tu dieta, tu objetivo (
         {GOAL_LABELS[profile.goal]}), tus alergias y tus condiciones. Si
-        algo es tema de salud, te dirá que lo veas con tu médico.
+        es tema de salud, te dirá que lo veas con tu médico.
       </p>
 
       {configured === false && (
@@ -168,9 +168,7 @@ export function NutriologoView({
           role="status"
           className="max-w-prose rounded-lg bg-[var(--surface)] p-4"
         >
-          <strong>Tu nutriólogo se activa pronto.</strong> Falta conectar
-          la clave de Groq en el servidor. Mientras tanto, tu dieta, tus
-          recetas y tu foto de comida siguen funcionando igual.
+          <strong>Tu nutriólogo se activa pronto.</strong> Falta conectar la clave de Groq en el servidor. Mientras tanto, tu dieta, tus recetas y tu foto de comida siguen igual.
         </p>
       )}
 

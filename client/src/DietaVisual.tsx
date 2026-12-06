@@ -506,10 +506,10 @@ export function PlateBuilder({
         : totals.calories >= target.calories * 0.85 &&
             totals.calories <= target.calories * 1.15 &&
             totals.proteinG >= target.proteinG * 0.8
-          ? "Vas muy bien: tu plato está cerca de la meta de esta comida."
+          ? "Vas muy bien: tu plato está cerca de la meta."
           : totals.calories < target.calories * 0.85 ||
               totals.proteinG < target.proteinG * 0.8
-            ? "Tu plato está por debajo de la meta: agrega una porción más de proteína o de carbohidratos."
+            ? "Tu plato está por debajo de la meta: agrega una porción más de proteína o carbohidratos."
             : "Tu plato se pasa de la meta: quita una porción.";
 
   const handleSave = async () => {
@@ -920,11 +920,11 @@ export function DishBreakdown({
         : totals.calories >= target.calories * 0.85 &&
             totals.calories <= target.calories * 1.15 &&
             totals.proteinG >= target.proteinG * 0.8
-          ? "Vas muy bien: este platillo está cerca de la meta de esta comida."
+          ? "Vas muy bien: este platillo está cerca de la meta."
           : totals.calories < target.calories * 0.85 ||
               totals.proteinG < target.proteinG * 0.8
-            ? "Este platillo está por debajo de la meta: se puede acompañar con algo más de proteína o de carbohidratos."
-            : "Este platillo se pasa de la meta: come una porción un poco menor.";
+            ? "Este platillo está por debajo de la meta: acompáñalo con algo más de proteína o carbohidratos."
+            : "Este platillo se pasa de la meta: come una porción menor.";
 
   const pick = (dish: DishRecipe) => {
     setSelectedId(dish.id);
@@ -1197,16 +1197,12 @@ export function DishBreakdown({
           </div>
           {chefVoiceOn && !chefVoiceSupported() ? (
             <p className="mt-2 text-xs text-[var(--dim)]">
-              Este navegador no tiene voz en español: la recomendación
-              se sigue leyendo en texto.
+              Este navegador no tiene voz en español: la recomendación se lee en texto.
             </p>
           ) : null}
           {doctorActive && !chefRecommendation.doctorRespected ? (
             <p className="mt-2 text-xs text-[var(--dim)]">
-              Tu nutriólogo te hizo una dieta y ningún platillo
-              coincidió con lo que te dejó para esta comida: te
-              muestro uno que sí puedes comer por tus alergias y tu
-              condición.
+              Tu nutriólogo te hizo una dieta y ningún platillo coincidió con esta comida: te muestro uno que sí puedes comer por tus alergias y tu condición.
             </p>
           ) : null}
         </section>
@@ -1252,8 +1248,7 @@ export function DishBreakdown({
         </div>
         {query.trim() && results.length === 0 ? (
           <p className="mt-2 text-[var(--dim)]">
-            No encontré ese platillo. Prueba con otro nombre, o ármalo
-            en "Arma tu plato" con los ingredientes que quieras.
+            No encontré ese platillo. Prueba otro nombre o ármalo en "Arma tu plato" con los ingredientes que quieras.
           </p>
         ) : null}
         {!query.trim() && results.length > shown.length ? (
@@ -1410,8 +1405,7 @@ export function DishBreakdown({
             </div>
           ) : (
             <p className="mt-4 rounded-lg bg-[var(--surface-alt)] p-3 text-sm">
-              El video de este platillo viene en camino. Mientras, el
-              chef virtual te guía paso a paso.
+              El video de este platillo viene en camino. Mientras, el chef te guía paso a paso.
             </p>
           )}
           {/* Chef virtual: guía paso a paso con los ingredientes y
@@ -1527,9 +1521,7 @@ export function DishBreakdown({
                   ) : null}
                   {chefBasic ? (
                     <p className="mt-2 text-xs text-[var(--dim)]">
-                      Guía básica, sin internet: usa tus ingredientes
-                      tal como están en el desglose. Con internet, el
-                      chef virtual te la prepara con más detalle.
+                      Guía básica, sin internet: usa tus ingredientes tal como están en el desglose. Con internet, el chef te la prepara con más detalle.
                     </p>
                   ) : null}
                 </div>

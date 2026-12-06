@@ -141,13 +141,12 @@ export function InstallAppButton({
       </button>
       {!showGuide && os === "android" && (
         <p className="mt-2 text-sm text-[var(--dim)]">
-          Detectamos que tu teléfono es Android: instala con un toque.
+          Tu teléfono es Android: instala con un toque.
         </p>
       )}
       {!showGuide && os === "ios" && (
         <p className="mt-2 text-sm text-[var(--dim)]">
-          Detectamos que tu teléfono es iPhone: toca el botón y sigue los
-          pasos.
+          Tu teléfono es iPhone: toca el botón y sigue los pasos.
         </p>
       )}
       {showGuide && (

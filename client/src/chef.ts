@@ -105,17 +105,17 @@ const METHOD_TIMES: Record<CookMethod, { prep: number; cook: number }> = {
 
 const METHOD_TIPS: Record<CookMethod, string> = {
   plancha:
-    "Calienta bien la plancha antes de poner la proteína: así se sella por fuera y queda jugosa por dentro.",
+    "Calienta bien la plancha antes de poner la proteína: así se sella por fuera y queda jugosa.",
   horno:
-    "Precalienta el horno antes de meter el platillo, para que la cocción sea pareja desde el principio.",
+    "Precalienta el horno antes de meter el platillo, para que se cueza parejo desde el principio.",
   hervido:
     "Prueba el caldo antes de servir y ajusta la sal al final, no al principio.",
   frito:
-    "El aceite tiene que estar caliente antes de freír: si está frío, la comida absorbe mucha grasa.",
+    "Calienta bien el aceite antes de freír: si está frío, la comida absorbe mucha grasa.",
   crudo:
     "Arma el platillo justo antes de comerlo, para que las verduras no se aguaden.",
   general:
-    "Ten todos los ingredientes medidos y a la mano antes de empezar: así cocinas sin prisas.",
+    "Ten todo medido y a la mano antes de empezar: así cocinas sin prisas.",
 };
 
 function shortList(items: ChefGuideItem[], group: string): string {
@@ -722,16 +722,16 @@ export function chefRecommendationText(
     reason = "es suave para tu estómago y fácil de digerir";
   } else if (ctx.goal === "bajar_grasa") {
     reason =
-      "te llena y tiene mucha proteína para bajar de peso poco a poco";
+      "te llena y tiene mucha proteína para bajar poco a poco";
   } else if (ctx.goal === "ganar_musculo") {
     reason =
-      "tiene mucha proteína y te ayuda a que tus músculos crezcan fuertes";
+      "tiene mucha proteína y ayuda a que tus músculos crezcan fuertes";
   } else if (ctx.goal === "subir_peso") {
     reason =
-      "tiene buenas calorías y proteína para subir de peso poco a poco";
+      "tiene buenas calorías y proteína para subir poco a poco";
   } else if (ctx.goal === "mantenerse") {
     reason =
-      "tiene las calorías y la proteína justas para mantenerte como estás";
+      "tiene las calorías y la proteína justas para mantenerte";
   } else {
     reason = "tiene las calorías y la proteína justas para esta comida";
   }

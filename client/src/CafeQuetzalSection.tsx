@@ -36,8 +36,7 @@ export function CafeQuetzalSection() {
           {CAFE_QUETZAL_TITLE}
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Café de especialidad, orgánico, de El Soconusco. El mismo café
-          que acompaña cada platillo de tu dieta.
+          Café de especialidad, orgánico, de El Soconusco: el mismo que acompaña cada platillo de tu dieta.
         </p>
 
         <div className="mt-3 grid grid-cols-2 gap-2">
