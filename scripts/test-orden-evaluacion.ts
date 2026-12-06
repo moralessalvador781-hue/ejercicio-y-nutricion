@@ -1,12 +1,14 @@
-// Prueba del orden de la evaluación antes de "Hoy" (orden de Salvador,
-// 2026-12-05: "Quiero la evaluación antes de HOY").
+// Prueba del orden de la evaluación y de "Hoy" (orden de Salvador,
+// 2026-12-06: al entrar se ve "Hoy"; en la evaluación el formulario
+// va primero y los 6 artículos van colapsados).
 // Uso: npx tsx scripts/test-orden-evaluacion.ts
 // Prueba estructural por texto (sin importar App.tsx: los imports de
 // medios solo los resuelve el plugin de vite, no tsx). Verifica que:
 // 1) la pestaña "evaluacion" sea la primera de la barra de pestañas,
-// 2) la pestaña por defecto al entrar sea "evaluacion",
-// 3) la vista de evaluación muestre la tarjeta "Tu ajuste" antes de
-//    los resultados.
+// 2) la pestaña por defecto al entrar sea "hoy",
+// 3) la vista de evaluación muestre el formulario ANTES de los 6
+//    artículos "Así evalúa un nutriólogo" (colapsados), y ya no la
+//    tarjeta "Tu ajuste" (esa queda solo en "Hoy" y en la dieta).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -51,27 +53,42 @@ check(
   (tabsBody.match(/\{\s*id:\s*"evaluacion"/g) ?? []).length === 1,
 );
 
-// 2) Pestaña por defecto al entrar: "evaluacion".
+// 2) Pestaña por defecto al entrar: "hoy".
 check(
-  "la pestaña por defecto al entrar es evaluacion",
-  src.includes('useState<Tab>("evaluacion")'),
+  "la pestaña por defecto al entrar es hoy",
+  src.includes('useState<Tab>("hoy")'),
 );
 check(
-  "la pestaña por defecto ya no es hoy",
-  !src.includes('useState<Tab>("hoy")'),
+  "la pestaña por defecto ya no es evaluacion",
+  !src.includes('useState<Tab>("evaluacion")'),
 );
 
-// 3) EvaluacionView muestra "Tu ajuste" antes de "Tus resultados".
+// 3) EvaluacionView: el formulario va primero, ANTES de los 6
+// artículos "Así evalúa un nutriólogo", que van colapsados con
+// <details> (ninguno se elimina). "Tu ajuste" ya no está aquí.
 const evalView = src.slice(src.indexOf("function EvaluacionView("));
-const ajustePos = evalView.indexOf("<TuAjusteCard");
-const resultadosPos = evalView.indexOf('aria-label="Resultados de tu evaluación"');
 check(
-  "la vista de evaluación incluye la tarjeta Tu ajuste",
-  ajustePos !== -1,
+  "la vista de evaluación ya no incluye la tarjeta Tu ajuste",
+  !evalView.includes("<TuAjusteCard"),
 );
 check(
-  "Tu ajuste va antes que los resultados en la evaluación",
-  ajustePos !== -1 && resultadosPos !== -1 && ajustePos < resultadosPos,
+  "el formulario va antes que los artículos en la evaluación",
+  evalView.indexOf("<ProfileForm") !== -1 &&
+    evalView.indexOf("<ProfileForm") <
+      evalView.indexOf('aria-label="Cómo evalúa un nutriólogo"'),
+);
+check(
+  "los 6 artículos siguen en la evaluación, colapsados con <details>",
+  evalView.includes("<details") &&
+    !evalView.includes("<article") &&
+    [
+      "1. Historia clínica y hábitos",
+      "2. Peso y estatura",
+      "3. Índice de masa corporal (IMC)",
+      "4. Composición corporal",
+      "5. Gasto de energía",
+      "6. Plan y seguimiento",
+    ].every((t) => evalView.includes(t)),
 );
 
 // La tarjeta sigue también primera dentro de la vista Hoy (no se quitó).
@@ -116,6 +133,64 @@ const quieroView = src.slice(src.indexOf("function QuieroComerView("));
 check(
   "QuieroComerView muestra el buscador con su desglose (DishBreakdown)",
   quieroView.includes("<DishBreakdown"),
+);
+
+// 5) Nombres nuevos de las pestañas (2026-12-06): "Mi doctor" para el
+// doctor humano con código y "Pregunta al nutriólogo" para el chat
+// con la IA. Solo textos: las rutas internas no cambian.
+check(
+  "la pestaña mi-nutriologo se llama Mi doctor (clave i18n)",
+  tabsBody.includes('id: "mi-nutriologo"') &&
+    tabsBody.includes('uiText(lang, "miDoctor")'),
+);
+check(
+  "la pestaña nutriologo se llama Pregunta al nutriólogo (clave i18n)",
+  tabsBody.includes('id: "nutriologo"') &&
+    tabsBody.includes('uiText(lang, "preguntaNutriologo")'),
+);
+const i18n = readFileSync(
+  path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../client/src/i18n.ts",
+  ),
+  "utf8",
+);
+check(
+  "las claves miDoctor y preguntaNutriologo existen en los 5 idiomas",
+  (i18n.match(/miDoctor:/g) ?? []).length === 5 &&
+    (i18n.match(/preguntaNutriologo:/g) ?? []).length === 5,
+);
+
+// 6) Calentamiento arriba de la rutina de hoy (2026-12-06): el mismo
+// WarmupView de "Mi rutina", antes de los ejercicios del día.
+check(
+  "Hoy muestra el calentamiento arriba de la rutina de hoy",
+  hoyView.includes("<WarmupView") &&
+    hoyView.indexOf("<WarmupView") < hoyView.indexOf("<ExerciseRow"),
+);
+check(
+  "Hoy sin perfil sigue mostrando el botón Hacer mi evaluación",
+  hoyView.includes("Hacer mi evaluación") &&
+    hoyView.includes("if (!profile || !metrics)"),
+);
+
+// 7) La tarjeta del guía va colapsada (2026-12-06): solo avatar,
+// nombre y el botón "Escuchar a Marco/Valeria" con el saludo; el
+// resto sigue detrás de "Ver más".
+const guideCard = src.slice(
+  src.indexOf("function GuideCard("),
+  src.indexOf("function ExerciseDetail("),
+);
+check(
+  "la tarjeta del guía tiene el botón Escuchar a Marco/Valeria (saludo)",
+  guideCard.includes("Escuchar a ${guia.nombre}") &&
+    guideCard.includes("src={shown.bienvenida}"),
+);
+check(
+  "la tarjeta del guía se expande con Ver más (bienvenida, consejo y ánimo siguen)",
+  guideCard.includes("Ver más") &&
+    guideCard.includes("{textoBienvenida}") &&
+    guideCard.includes('label="Un consejo"'),
 );
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);

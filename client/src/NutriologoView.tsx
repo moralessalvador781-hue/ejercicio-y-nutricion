@@ -1,4 +1,4 @@
-// "Tu nutriólogo" — chat sencillo dentro de la app.
+// "Pregunta al nutriólogo" — chat sencillo dentro de la app.
 // Responde preguntas de comida usando los datos reales de la
 // persona: su dieta (buildDiet con su perfil), su objetivo, sus
 // alergias, sus condiciones, lo que no come y su presupuesto.
@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { buildDiet } from "./diet";
+import { uiText, useUi } from "./i18n";
 import {
   nutriologoAvatar,
   nutriologoGreeting,
@@ -95,6 +96,7 @@ export function NutriologoView({
   metrics: Metrics | null;
   goEval: () => void;
 }) {
+  const { lang } = useUi();
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
@@ -240,7 +242,7 @@ export function NutriologoView({
     return (
       <div className="space-y-4 pt-6">
         <h2 className="font-display text-3xl font-bold tracking-wide uppercase">
-          Tu nutriólogo
+          {uiText(lang, "preguntaNutriologo")}
         </h2>
         <p className="max-w-prose text-[var(--dim)]">
           Tu nutriólogo responde con tu dieta y tus datos. Primero haz tu
@@ -320,7 +322,7 @@ export function NutriologoView({
   return (
     <div className="space-y-4 pt-2">
       <h2 className="font-display text-3xl font-bold tracking-wide uppercase">
-        Tu nutriólogo
+        {uiText(lang, "preguntaNutriologo")}
       </h2>
       <p className="max-w-prose text-[var(--dim)]">
         Pregúntale de comida: responde con tu dieta, tu objetivo (

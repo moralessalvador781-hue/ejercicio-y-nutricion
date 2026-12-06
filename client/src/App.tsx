@@ -718,10 +718,12 @@ function GeminiGuideAudioButton({
   );
 }
 
-// La tarjeta del avatar guía: recibe a la persona, le explica los
-// ejercicios con su voz (botón en cada ejercicio), le da consejos y la
-// anima con su progreso. Marco guía la parte general con voz de hombre;
-// Valeria guía la sección de mujeres con voz de mujer.
+// La tarjeta del avatar guía va COLAPSADA: solo el avatar, el nombre
+// y un botón "Escuchar a Marco/Valeria" que reproduce el saludo, como
+// antes. El resto (bienvenida, consejo y ánimo) sigue ahí, detrás de
+// "Ver más": no se quita nada, solo ocupa menos espacio. Marco guía
+// la parte general con voz de hombre; Valeria guía la sección de
+// mujeres con voz de mujer.
 function GuideCard({
   guia,
   textoBienvenida,
@@ -732,6 +734,7 @@ function GuideCard({
   mostrarAnimo?: boolean;
 }) {
   const { lang } = useUi();
+  const [open, setOpen] = useState(false);
   const shown = guiaEnIdioma(
     guia,
     guia.nombre === "Valeria" ? "valeria" : "marco",
@@ -740,26 +743,45 @@ function GuideCard({
   return (
     <section
       aria-label={`Tu guía: ${guia.nombre}`}
-      className="flex items-center gap-3 rounded-xl bg-[var(--surface)] p-4"
+      className="rounded-xl bg-[var(--surface)] p-3"
     >
-      <img
-        src={guia.avatar}
-        alt={`Avatar de ${guia.nombre}, tu guía de entrenamiento`}
-        className="h-16 w-16 shrink-0 rounded-full object-cover"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-          {guia.nombre}, tu guía
-        </p>
-        <p className="mt-1 text-sm text-[var(--dim)]">{textoBienvenida}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <GuideAudioButton src={shown.bienvenida} label="Escuchar su saludo" />
-          <GuideAudioButton src={shown.consejo} label="Un consejo" />
-          {mostrarAnimo && (
-            <GuideAudioButton src={shown.animo} label="¡Ánimo!" />
-          )}
+      <div className="flex items-center gap-3">
+        <img
+          src={guia.avatar}
+          alt={`Avatar de ${guia.nombre}, tu guía de entrenamiento`}
+          className="h-12 w-12 shrink-0 rounded-full object-cover"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-xl leading-none font-bold tracking-wide uppercase">
+            {guia.nombre}, tu guía
+          </p>
+          <div className="mt-2">
+            <GuideAudioButton
+              src={shown.bienvenida}
+              label={`Escuchar a ${guia.nombre}`}
+            />
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-bold"
+        >
+          {open ? "Ver menos" : "Ver más"}
+        </button>
       </div>
+      {open && (
+        <div className="mt-3">
+          <p className="text-sm text-[var(--dim)]">{textoBienvenida}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <GuideAudioButton src={shown.consejo} label="Un consejo" />
+            {mostrarAnimo && (
+              <GuideAudioButton src={shown.animo} label="¡Ánimo!" />
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -3162,6 +3184,7 @@ function MyNutritionistPanel({
   token: string;
   onChanged: () => void;
 }) {
+  const { lang } = useUi();
   const [links, setLinks] = useState<
     Awaited<ReturnType<typeof api.getMyNutritionist>>["links"]
   >([]);
@@ -3256,7 +3279,7 @@ function MyNutritionistPanel({
 
   return (
     <div className="space-y-6 pt-2">
-      <SectionTitle>Mi nutriólogo</SectionTitle>
+      <SectionTitle>{uiText(lang, "miDoctor")}</SectionTitle>
       <p className="max-w-prose text-[var(--dim)]">
         Si tu nutriólogo usa la app, te da su código y tú decides compartir tu avance con él. Solo él ve tu peso, entrenamientos, dieta, agua y medidas. Nadie más ve nada. Puedes quitar el vínculo cuando quieras.
       </p>
@@ -8402,7 +8425,7 @@ function AccountApp({
   onRenew?: () => void;
 }) {
   const { lang } = useUi();
-  const [tab, setTab] = useState<Tab>("evaluacion");
+  const [tab, setTab] = useState<Tab>("hoy");
   // Nutriología: estado de mi registro como nutriólogo (si lo tengo) y
   // la dieta que me dejó mi doctor, si compartí mi avance con uno.
   // La dieta del doctor solo se activa con su código y con mi sí; sin
@@ -8924,8 +8947,8 @@ function AccountApp({
     update((prev) => applyMonthlyDietAdjustment(prev, { today: todayISO() }));
 
   const tabs: { id: Tab; label: string }[] = [
-    // La evaluación va PRIMERO, antes de "Hoy": al entrar a la app lo
-    // primero que se ve es la evaluación (resultados y "Tu ajuste").
+    // La evaluación sigue primera en la barra, antes de "Hoy"; pero
+    // al entrar a la app lo primero que se ve es "Hoy".
     { id: "evaluacion", label: uiText(lang, "evaluacion") },
     { id: "hoy", label: uiText(lang, "hoy") },
     { id: "rutina", label: uiText(lang, "rutina") },
@@ -8934,14 +8957,14 @@ function AccountApp({
     // "Quiero comer…" es pestaña propia, justo después de MI DIETA:
     // antes vivía escondida abajo dentro de MI DIETA y no se veía.
     { id: "quiero-comer", label: "Quiero comer…" },
-    { id: "mi-nutriologo", label: "Mi nutriólogo" },
+    { id: "mi-nutriologo", label: uiText(lang, "miDoctor") },
     ...(nutStatus?.applied && nutStatus.status === "aprobado"
       ? [{ id: "panel-nutriologo" as Tab, label: "Panel de nutriólogo" }]
       : []),
     ...(gymOwnerStatus?.isGymOwner
       ? [{ id: "panel-gym" as Tab, label: "Panel del gym" }]
       : []),
-    { id: "nutriologo", label: "Tu nutriólogo" },
+    { id: "nutriologo", label: uiText(lang, "preguntaNutriologo") },
     { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
     { id: "casa", label: uiText(lang, "casa") },
@@ -9261,9 +9284,6 @@ function AccountApp({
           onSaveProfile={handleSaveProfile}
           onDeleteProfile={handleDeleteProfile}
           onSaved={() => setTab("hoy")}
-          doctorActive={doctorDietState?.dietSource === "doctor"}
-          goDieta={() => setTab("dieta")}
-          onAdjust={handleQuickAdjust}
           needsLevel={needsLevel}
         />
       )}
@@ -9980,6 +10000,13 @@ function HoyView({
             Toca un ejercicio para ver la técnica paso a paso y su video
             real.
           </p>
+          {/* El calentamiento va arriba de la rutina de hoy, igual que
+          en "Mi rutina": el mismo de 5 minutos. */}
+          <div className="mt-3">
+            <WarmupView
+              groups={todayDay.exercises.map((re) => re.exercise.group)}
+            />
+          </div>
           <div className="mt-2">
             {todayDay.exercises.map((re) => (
               <ExerciseRow
@@ -11026,9 +11053,6 @@ function EvaluacionView({
   onSaveProfile,
   onDeleteProfile,
   onSaved,
-  doctorActive,
-  goDieta,
-  onAdjust,
   needsLevel,
 }: {
   profile: Profile | null;
@@ -11036,9 +11060,6 @@ function EvaluacionView({
   onSaveProfile: (args: SaveProfileArgs) => void;
   onDeleteProfile: () => void;
   onSaved: () => void;
-  doctorActive: boolean;
-  goDieta: () => void;
-  onAdjust: (patch: QuickAdjustPatch) => void;
   needsLevel: boolean;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -11092,18 +11113,15 @@ function EvaluacionView({
 
   return (
     <div className="space-y-10 pt-2">
-      {/* "Tu ajuste" va primero en la evaluación, ANTES de los
-      resultados: al entrar a la app, lo primero que se ve es el
-      reajuste personal del nutriólogo, y después los resultados. */}
-      {profile && metrics && (
-        <TuAjusteCard
-          profile={profile}
-          metrics={metrics}
-          doctorActive={doctorActive}
-          goDieta={goDieta}
-          onAdjust={onAdjust}
-        />
-      )}
+      {/* El formulario va primero, ANTES de los artículos de "Así
+      evalúa un nutriólogo": al entrar a la evaluación se llenan o se
+      revisan los datos, y abajo queda la explicación. */}
+      <ProfileForm
+        key={profile ? `${profile.id}-${profile.updatedAt}` : "nuevo"}
+        profile={profile}
+        onSave={onSaveProfile}
+        onSaved={onSaved}
+      />
       {profile && metrics && (
         <section aria-label="Resultados de tu evaluación">
           <SectionTitle>Tus resultados</SectionTitle>
@@ -11172,14 +11190,16 @@ function EvaluacionView({
           </div>
         </div>
         <div className="mt-4 space-y-4">
+          {/* Los 6 artículos van colapsados: se abren con un toque.
+          Ninguno se elimina, solo ocupan menos espacio. */}
           {steps.map((s) => (
-            <article
+            <details
               key={s.title}
               className="rounded-lg bg-[var(--surface)] p-4"
             >
-              <h3 className="font-display text-2xl font-semibold tracking-wide">
+              <summary className="font-display cursor-pointer text-2xl font-semibold tracking-wide">
                 {s.title}
-              </h3>
+              </summary>
               <p className="mt-1 max-w-prose">{s.body}</p>
               {s.yours && (
                 <p className="mt-2 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm">
@@ -11187,7 +11207,7 @@ function EvaluacionView({
                   {s.yours}
                 </p>
               )}
-            </article>
+            </details>
           ))}
         </div>
         <p className="mt-4 text-sm text-[var(--dim)]">
@@ -11232,13 +11252,6 @@ function EvaluacionView({
           </div>
         </section>
       )}
-
-      <ProfileForm
-        key={profile ? `${profile.id}-${profile.updatedAt}` : "nuevo"}
-        profile={profile}
-        onSave={onSaveProfile}
-        onSaved={onSaved}
-      />
 
       {profile && (
         <section aria-label="Borrar mis datos" className="border-t border-[var(--border)] pt-6">
