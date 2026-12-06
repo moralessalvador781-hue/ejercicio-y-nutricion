@@ -7086,6 +7086,8 @@ function MujeresView({
         mostrarAnimo
       />
 
+      <WarmupView groups={women.map((e) => e.group)} />
+
       <section aria-label="Ejercicios para mujeres" className="space-y-5">
         {WOMEN_GROUP_ORDER.map((g) => {
           const list = women.filter((e) => e.group === g);
@@ -11685,6 +11687,9 @@ function EjerciciosView({ token }: { token?: string }) {
           </button>
         ))}
       </div>
+      <WarmupView
+        groups={EXERCISES.filter((e) => !e.discipline).map((e) => e.group)}
+      />
       <div>
         {filtered.map((e) => (
           <div key={e.id} className="border-b border-[var(--border)]">

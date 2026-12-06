@@ -166,8 +166,9 @@ check(
   warmupView.includes("stretch.serves"),
 );
 
-// El enganche en App.tsx: antes de los ejercicios en MI RUTINA y en
-// EN CASA; el temporizador vive en su propio módulo y App lo importa.
+// El enganche en App.tsx: antes de los ejercicios en MI RUTINA, en
+// EN CASA, en la BIBLIOTECA (Ejercicios) y en MUJERES; el temporizador
+// vive en su propio módulo y App lo importa.
 const app = readFileSync(
   path.resolve(srcDir, "../client/src/App.tsx"),
   "utf8",
@@ -186,6 +187,16 @@ check(
 check(
   "App.tsx: CasaView muestra el calentamiento",
   app.includes("<WarmupView groups={home.map((e) => e.group)} />"),
+);
+check(
+  "App.tsx: EjerciciosView (Biblioteca) muestra el calentamiento",
+  /<WarmupView\s*\n?\s*groups=\{EXERCISES\.filter\(\(e\) => !e\.discipline\)\.map\(\(e\) => e\.group\)\}/.test(
+    app,
+  ),
+);
+check(
+  "App.tsx: MujeresView muestra el calentamiento",
+  app.includes("<WarmupView groups={women.map((e) => e.group)} />"),
 );
 const exerciseTimer = readFileSync(
   path.resolve(srcDir, "../client/src/ExerciseTimer.tsx"),

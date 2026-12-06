@@ -1,5 +1,6 @@
 // Sección "Calentamiento — 5 min": se ve ANTES de los ejercicios en
-// MI RUTINA (cada día) y en EN CASA. Cada estiramiento trae su técnica
+// MI RUTINA (cada día), en EN CASA, en la BIBLIOTECA (Ejercicios, la
+// parte general) y en MUJERES. Cada estiramiento trae su técnica
 // escrita paso a paso y su temporizador (el mismo ExerciseTimer de los
 // ejercicios: cada lado es una "serie" y no hay descanso entre lados,
 // así el reloj marca justo el tiempo del estiramiento).
