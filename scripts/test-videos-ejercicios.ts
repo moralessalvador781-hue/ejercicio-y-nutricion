@@ -110,10 +110,25 @@ for (const viejo of ["mkU7DH0KcdE", "RFKJdGLP5Jo", "eOWoJFHWaw0", "fIp6Xadfy3g"]
 for (const viejo of ["UcXRHuZRrKk", "L8fvypPrzzs", "L9KZfxT654Y", "XtU2VQVuLYs", "L4oFJRDAU4Q", "9EakJJhONb0", "Xyd_fa5zoEU", "PNTB_BeqiMs"]) {
   check(`ID viejo en casa ${viejo} ya no está en el catálogo`, !src.includes(viejo));
 }
-// Los ejercicios EN CASA que pasaron de video local a YouTube ya no
-// llevan GIF: el GIF viejo mostraba el video que no era en casa.
-for (const id of ["flexiones", "press-hombros", "curl-biceps", "plancha", "lagartijas-hombros", "lagartijas-abiertas", "elevaciones-laterales"]) {
+// Los ejercicios EN CASA que pasaron de video local a YouTube y siguen
+// sin GIF: el GIF viejo mostraba el video que no era en casa.
+// (flexiones, lagartijas-abiertas y curl-biceps ya tienen GIF nuevo
+// hecho de video libre en casa — ver el bloque siguiente — y por eso no
+// están aquí.)
+for (const id of ["press-hombros", "plancha", "lagartijas-hombros", "elevaciones-laterales"]) {
   check(`${id}: sin GIF del video viejo`, !/gif:/.test(exerciseBlock(id)!));
+}
+// GIFs EN CASA (2026-12-05): hechos de video con licencia libre del
+// ejercicio exacto en casa; se muestran aunque el video sea de YouTube
+// y se precargan para verse sin internet (precacheGifs.ts).
+for (const [id, gif] of [
+  ["flexiones", "gFlexionesCasa"],
+  ["lagartijas-abiertas", "gLagartijasAbiertasCasa"],
+  ["abdominales", "gAbdominalesCasa"],
+  ["sentadilla-corporal", "gSentadillaCorporalCasa"],
+  ["curl-biceps", "gCurlBicepsCasa"],
+] as Array<[string, string]>) {
+  check(`${id}: tiene GIF en casa ${gif}`, exerciseBlock(id)!.includes(`gif: ${gif}`));
 }
 // Los dos ejercicios EN CASA sin video en casa en YouTube se quedan con
 // el video que tenían y se reportan como pendientes (no se pone un video
@@ -186,8 +201,10 @@ check(
 );
 
 // Los imports de videos locales que se quitaron no quedan huérfanos.
+// (Con límite de palabra: gFlexionesCasa no cuenta como referencia a
+// gFlexiones, que era el GIF viejo que mostraba otro video.)
 for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales", "vFlexiones", "gFlexiones", "vPressHombros", "gPressHombros", "vLagartijasAbiertas", "gLagartijasAbiertas", "vHombresCurl", "gHombresCurl", "vHombresElevacionesLaterales", "gHombresElevacionesLaterales", "vMujeresZancadas", "gMujeresZancadas"]) {
-  check(`sin referencias a ${v}`, !src.includes(v));
+  check(`sin referencias a ${v}`, !new RegExp(`\\b${v}\\b`).test(src));
 }
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);

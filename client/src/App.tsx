@@ -523,10 +523,12 @@ function VideoEmbed({ exercise }: { exercise: Exercise }) {
       {exercise.videoCredit && (
         <p className="mt-0.5 text-xs text-[var(--dim)]">{exercise.videoCredit}</p>
       )}
-      {/* GIF corto en bucle con la ejecución, generado del video local:
-          se ve de un vistazo cómo se hace, sin darle play al video.
-          Solo existe cuando el ejercicio tiene video guardado en la
-          app; los de YouTube no llevan GIF. */}
+      {/* GIF corto en bucle con la ejecución, hecho de video con
+          licencia libre del ejercicio exacto en casa: se ve de un
+          vistazo cómo se hace, sin darle play al video. Es archivo
+          local de la app y se precarga para verse sin internet; existe
+          también cuando el video es de YouTube. Solo falta cuando no
+          existe video libre exacto del ejercicio. */}
       {exercise.gif && (
         <figure className="mt-3">
           <img

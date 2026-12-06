@@ -17,6 +17,12 @@
 //   sigue con su estado local (offline.ts), como siempre.
 const SHELL_CACHE = "eyn-shell-v2";
 const MEDIA_CACHE = "eyn-media-v1";
+// GIFs de ejercicios: los precarga la app en la primera carga con
+// internet (client/src/precacheGifs.ts, caché "eyn-gifs-v1") y este
+// service worker los sirve sin conexión desde cualquier caché
+// (caches.match busca en todos). NO borrar este caché al activar una
+// versión nueva del service worker.
+const GIF_CACHE = "eyn-gifs-v1";
 const MEDIA_HOST_HINTS = ["backblazeb2", "media."];
 
 self.addEventListener("install", (event) => {
@@ -35,7 +41,9 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== SHELL_CACHE && k !== MEDIA_CACHE)
+            .filter(
+              (k) => k !== SHELL_CACHE && k !== MEDIA_CACHE && k !== GIF_CACHE,
+            )
             .map((k) => caches.delete(k)),
         ),
       )

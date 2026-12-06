@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { warmGifCache } from "./precacheGifs";
 import "./theme.css";
 
 const queryClient = new QueryClient();
@@ -17,6 +18,10 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+
+// Precarga los GIFs de ejercicios en Cache Storage para que se vean sin
+// internet después de la primera carga (ver precacheGifs.ts).
+warmGifCache();
 
 const rootEl = document.querySelector<HTMLElement>("[data-generated-space-root]");
 if (!rootEl) {

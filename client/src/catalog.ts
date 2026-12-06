@@ -53,6 +53,15 @@ import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
 import gPilatesRollup from "./gifs/pilates-rollup.gif";
 import vSpinningSentado from "./assets/videos/spinning-sentado.mp4";
 import gSpinningSentado from "./gifs/spinning-sentado.gif";
+// GIFs EN CASA (2026-12-05): hechos de videos con licencia libre
+// (Pexels/Mixkit) del ejercicio exacto hecho en una casa. Se muestran
+// aunque el video sea de YouTube — el GIF es archivo local de la app y
+// se ve sin internet (ver precacheGifs.ts).
+import gFlexionesCasa from "./gifs/flexiones-casa.gif";
+import gLagartijasAbiertasCasa from "./gifs/lagartijas-abiertas-casa.gif";
+import gAbdominalesCasa from "./gifs/abdominales-casa.gif";
+import gSentadillaCorporalCasa from "./gifs/sentadilla-corporal-casa.gif";
+import gCurlBicepsCasa from "./gifs/curl-biceps-casa.gif";
 
 export type Place = "gym" | "casa" | "ambos";
 export type Equipment =
@@ -140,6 +149,8 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: null,
+    // GIF: Pexels 8026939, MART PRODUCTION — hombre haciendo sentadillas con peso corporal en sala (2,5 s, ciclo completo).
+    gif: gSentadillaCorporalCasa,
     youtube: {
       id: "YaXPRqUwItQ",
       title: "How To Do Perfect SQUAT | FITNESS SPECIAL | SQUATS For Beginners | WORKOUT VIDEO",
@@ -162,6 +173,8 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: null,
+    // GIF: Pexels 8171391, Kampus Production — hombre haciendo flexiones en casa (7 s).
+    gif: gFlexionesCasa,
     youtube: {
       id: "Z_hiercQwbg",
       title: "Konkura.com Living Room Fitness: Regular Push-ups",
@@ -312,6 +325,8 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["mancuernas"],
     video: null,
+    // GIF: Pexels 4259088, Michelangelo Buonarroti — hombre sentado haciendo curl de bíceps con mancuerna en sala, un brazo a la vez.
+    gif: gCurlBicepsCasa,
     youtube: {
       id: "XE_pHwbst04",
       title: "Bicep Curls — (DUMBBELL FORM & TECHNIQUE)",
@@ -502,6 +517,8 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: null,
+    // GIF: Mixkit 5048 «Young man doing push-ups on the floor» — hombre con las manos bien abiertas, en casa.
+    gif: gLagartijasAbiertasCasa,
     youtube: {
       id: "aC7IXYtLC64",
       title: "Flexiones abiertas - ejercicios para pecho",
@@ -568,6 +585,8 @@ export const EXERCISES: Exercise[] = [
     place: "ambos",
     equipment: ["ninguno"],
     video: null,
+    // GIF: Pexels 4259000 «Man Doing Sit Ups», Michelangelo Buonarroti — hombre haciendo abdominales en sala (1,9 s: se recortó para no mostrar a la pareja que le sujeta los pies).
+    gif: gAbdominalesCasa,
     youtube: {
       id: "5ER5Of4MOPI",
       title: "HOW TO DO CRUNCHES | Perfect Crunch FOR BEGINNERS | Best ABS Exercises | FITNESS SPECIAL | WORKOUT",
@@ -1724,7 +1743,10 @@ export function womenExercise(ex: Exercise): Exercise {
       ...ex,
       video: null,
       youtube: w.youtube,
-      gif: undefined,
+      // Si la sección de Mujeres tiene GIF propio (hecho de video libre
+      // en casa), se conserva aunque el video sea de YouTube: el GIF es
+      // archivo local y se ve sin internet.
+      gif: w.gif ?? undefined,
       videoCredit: w.credit,
       videoNote: w.note,
     };
