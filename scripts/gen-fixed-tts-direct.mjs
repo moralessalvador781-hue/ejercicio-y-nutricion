@@ -345,7 +345,7 @@ for (const entry of entries) {
     console.log(`ok: ${entry.file} (${Math.round(size / 1024)} KB)`);
   } catch (err) {
     console.error(`FALLO ${entry.file}: ${err instanceof Error ? err.message : err}`);
-    break;
+    continue;
   }
   if (done < entries.length) await sleep(delayMs);
 }
