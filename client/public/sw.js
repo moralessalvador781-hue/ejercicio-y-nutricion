@@ -56,7 +56,14 @@ function isMedia(url) {
     /\.(mp4|mp3|webp|jpg|jpeg|png)(\?|$)/i.test(url.pathname) &&
     (url.hostname.includes("backblazeb2") ||
       MEDIA_HOST_HINTS.some((h) => url.hostname.includes(h)) ||
-      url.pathname.includes("/media/"))
+      url.pathname.includes("/media/") ||
+      // Audios de los guías en client/public/guia/ (y sus avatares):
+      // mismo origen, sin pasar por /media/ (esa ruta fallaba en
+      // vivo); se cachean igual que los demás medios para que
+      // suenen sin internet tras la primera reproducción.
+      url.pathname.startsWith("/guia/") ||
+      url.pathname === "/guia-marco.webp" ||
+      url.pathname === "/guia-valeria.webp")
   );
 }
 

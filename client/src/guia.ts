@@ -8,47 +8,50 @@
 // service worker los cachea, así se ven también sin internet. Antes
 // se importaban de ./assets/ y el plugin de vite los convertía en
 // URLs /media/..., que en vivo fallaban (la foto salía como "?").
-// Los clips mp3 de abajo sí siguen por /assets/ → /media/ (ver
-// server/src/services/media.ts).
+// Los clips mp3 de abajo también viven en client/public/guia/
+// (con sus subcarpetas de idioma en, pt, fr, de) y se referencian
+// con rutas directas, sin pasar por /media/: antes iban por
+// /assets/ → /media/ y en vivo esa ruta fallaba igual que con las
+// fotos (la llave del almacén está muerta).
 const avatarMarco = "/guia-marco.webp";
 const avatarValeria = "/guia-valeria.webp";
-import a_marco_abdominales from "./assets/guia/marco-abdominales.mp3";
-import a_marco_animo from "./assets/guia/marco-animo.mp3";
-import a_marco_bienvenida from "./assets/guia/marco-bienvenida.mp3";
-import a_marco_consejo from "./assets/guia/marco-consejo.mp3";
-import a_marco_curl_biceps from "./assets/guia/marco-curl-biceps.mp3";
-import a_marco_dominadas from "./assets/guia/marco-dominadas.mp3";
-import a_marco_flexiones from "./assets/guia/marco-flexiones.mp3";
-import a_marco_hip_thrust from "./assets/guia/marco-hip-thrust.mp3";
-import a_marco_lagartijas_hombros from "./assets/guia/marco-lagartijas-hombros.mp3";
-import a_marco_peso_muerto_rumano from "./assets/guia/marco-peso-muerto-rumano.mp3";
-import a_marco_peso_muerto from "./assets/guia/marco-peso-muerto.mp3";
-import a_marco_plancha from "./assets/guia/marco-plancha.mp3";
-import a_marco_press_banca_mancuernas from "./assets/guia/marco-press-banca-mancuernas.mp3";
-import a_marco_press_hombros from "./assets/guia/marco-press-hombros.mp3";
-import a_marco_puente_gluteo from "./assets/guia/marco-puente-gluteo.mp3";
-import a_marco_remo_barra from "./assets/guia/marco-remo-barra.mp3";
-import a_marco_remo_mancuerna from "./assets/guia/marco-remo-mancuerna.mp3";
-import a_marco_sentadilla_barra from "./assets/guia/marco-sentadilla-barra.mp3";
-import a_marco_sentadilla_corporal from "./assets/guia/marco-sentadilla-corporal.mp3";
-import a_marco_subidas_plancha from "./assets/guia/marco-subidas-plancha.mp3";
-import a_marco_superman from "./assets/guia/marco-superman.mp3";
-import a_marco_zancadas from "./assets/guia/marco-zancadas.mp3";
-import a_valeria_abdominales from "./assets/guia/valeria-abdominales.mp3";
-import a_valeria_animo from "./assets/guia/valeria-animo.mp3";
-import a_valeria_bienvenida from "./assets/guia/valeria-bienvenida.mp3";
-import a_valeria_consejo from "./assets/guia/valeria-consejo.mp3";
-import a_valeria_curl_biceps from "./assets/guia/valeria-curl-biceps.mp3";
-import a_valeria_flexiones from "./assets/guia/valeria-flexiones.mp3";
-import a_valeria_lagartijas_hombros from "./assets/guia/valeria-lagartijas-hombros.mp3";
-import a_valeria_peso_muerto_rumano from "./assets/guia/valeria-peso-muerto-rumano.mp3";
-import a_valeria_peso_muerto from "./assets/guia/valeria-peso-muerto.mp3";
-import a_valeria_press_banca_mancuernas from "./assets/guia/valeria-press-banca-mancuernas.mp3";
-import a_valeria_press_hombros from "./assets/guia/valeria-press-hombros.mp3";
-import a_valeria_remo_barra from "./assets/guia/valeria-remo-barra.mp3";
-import a_valeria_sentadilla_corporal from "./assets/guia/valeria-sentadilla-corporal.mp3";
-import a_valeria_superman from "./assets/guia/valeria-superman.mp3";
-import a_valeria_zancadas from "./assets/guia/valeria-zancadas.mp3";
+const a_marco_abdominales = "/guia/marco-abdominales.mp3";
+const a_marco_animo = "/guia/marco-animo.mp3";
+const a_marco_bienvenida = "/guia/marco-bienvenida.mp3";
+const a_marco_consejo = "/guia/marco-consejo.mp3";
+const a_marco_curl_biceps = "/guia/marco-curl-biceps.mp3";
+const a_marco_dominadas = "/guia/marco-dominadas.mp3";
+const a_marco_flexiones = "/guia/marco-flexiones.mp3";
+const a_marco_hip_thrust = "/guia/marco-hip-thrust.mp3";
+const a_marco_lagartijas_hombros = "/guia/marco-lagartijas-hombros.mp3";
+const a_marco_peso_muerto_rumano = "/guia/marco-peso-muerto-rumano.mp3";
+const a_marco_peso_muerto = "/guia/marco-peso-muerto.mp3";
+const a_marco_plancha = "/guia/marco-plancha.mp3";
+const a_marco_press_banca_mancuernas = "/guia/marco-press-banca-mancuernas.mp3";
+const a_marco_press_hombros = "/guia/marco-press-hombros.mp3";
+const a_marco_puente_gluteo = "/guia/marco-puente-gluteo.mp3";
+const a_marco_remo_barra = "/guia/marco-remo-barra.mp3";
+const a_marco_remo_mancuerna = "/guia/marco-remo-mancuerna.mp3";
+const a_marco_sentadilla_barra = "/guia/marco-sentadilla-barra.mp3";
+const a_marco_sentadilla_corporal = "/guia/marco-sentadilla-corporal.mp3";
+const a_marco_subidas_plancha = "/guia/marco-subidas-plancha.mp3";
+const a_marco_superman = "/guia/marco-superman.mp3";
+const a_marco_zancadas = "/guia/marco-zancadas.mp3";
+const a_valeria_abdominales = "/guia/valeria-abdominales.mp3";
+const a_valeria_animo = "/guia/valeria-animo.mp3";
+const a_valeria_bienvenida = "/guia/valeria-bienvenida.mp3";
+const a_valeria_consejo = "/guia/valeria-consejo.mp3";
+const a_valeria_curl_biceps = "/guia/valeria-curl-biceps.mp3";
+const a_valeria_flexiones = "/guia/valeria-flexiones.mp3";
+const a_valeria_lagartijas_hombros = "/guia/valeria-lagartijas-hombros.mp3";
+const a_valeria_peso_muerto_rumano = "/guia/valeria-peso-muerto-rumano.mp3";
+const a_valeria_peso_muerto = "/guia/valeria-peso-muerto.mp3";
+const a_valeria_press_banca_mancuernas = "/guia/valeria-press-banca-mancuernas.mp3";
+const a_valeria_press_hombros = "/guia/valeria-press-hombros.mp3";
+const a_valeria_remo_barra = "/guia/valeria-remo-barra.mp3";
+const a_valeria_sentadilla_corporal = "/guia/valeria-sentadilla-corporal.mp3";
+const a_valeria_superman = "/guia/valeria-superman.mp3";
+const a_valeria_zancadas = "/guia/valeria-zancadas.mp3";
 
 import { GUIA_I18N } from "./guia-i18n";
 import type { Lang } from "./i18n";
