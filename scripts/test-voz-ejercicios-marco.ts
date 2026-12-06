@@ -4,9 +4,9 @@
 // texto que se escucha vive en client/src/exerciseSpeech.ts y el
 // catálogo y las guías se leen como texto (sus imports de mp3/mp4/
 // gif solo los resuelve el plugin de medios de vite, no tsx).
-// Verifica que los 44 ejercicios tienen vía de voz para Marco:
-// 19 con clip grabado (suenan sin internet) y 25 leídos con la voz
-// natural de Gemini (Fenrir), y que los 17 ejercicios de Mujeres
+// Verifica que los 45 ejercicios tienen vía de voz para Marco:
+// 19 con clip grabado (suenan sin internet) y 26 leídos con la voz
+// natural de Gemini (Fenrir), y que los 18 ejercicios de Mujeres
 // tienen vía de voz para Valeria: 11 con clip grabado y 6 leídos con
 // Gemini (Kore). En ambos casos, el texto hablado de cada ejercicio
 // sin clip no está vacío y contiene sus pasos y su error común, el
@@ -86,7 +86,7 @@ function guiaExerciseIds(guiaName: "GUIA_MARCO" | "GUIA_VALERIA"): string[] {
 }
 
 const ids = [...catalog.matchAll(/^    id: "([^"]+)",$/gm)].map((m) => m[1]);
-check("44 ejercicios en el catálogo", ids.length === 44, `son ${ids.length}`);
+check("45 ejercicios en el catálogo", ids.length === 45, `son ${ids.length}`);
 check("sin ids duplicados", new Set(ids).size === ids.length);
 
 const marcoClips = guiaExerciseIds("GUIA_MARCO");
@@ -103,7 +103,8 @@ check(
 );
 
 const sinClip = ids.filter((id) => !marcoClips.includes(id));
-const esperados25 = [
+const esperados26 = [
+  "sentadilla-frontal-pesa-rusa",
   "lagartijas-diamante",
   "lagartijas-abiertas",
   "fondos-sillas",
@@ -131,24 +132,24 @@ const esperados25 = [
   "spinning-cadencia",
 ];
 check(
-  "25 ejercicios de Marco sin clip grabado (44 − 19)",
-  sinClip.length === 25,
+  "26 ejercicios de Marco sin clip grabado (45 − 19)",
+  sinClip.length === 26,
   `son ${sinClip.length}`,
 );
 check(
-  "los 25 sin clip son los esperados",
-  esperados25.length === sinClip.length &&
-    esperados25.every((id) => sinClip.includes(id)),
-  `faltan: ${esperados25.filter((id) => !sinClip.includes(id)).join(", ")}; sobran: ${sinClip.filter((id) => !esperados25.includes(id)).join(", ")}`,
+  "los 26 sin clip son los esperados",
+  esperados26.length === sinClip.length &&
+    esperados26.every((id) => sinClip.includes(id)),
+  `faltan: ${esperados26.filter((id) => !sinClip.includes(id)).join(", ")}; sobran: ${sinClip.filter((id) => !esperados26.includes(id)).join(", ")}`,
 );
 check(
-  "19 con clip + 25 con Gemini cubren los 44 ejercicios de Marco",
-  new Set([...marcoClips, ...sinClip]).size === 44,
+  "19 con clip + 26 con Gemini cubren los 45 ejercicios de Marco",
+  new Set([...marcoClips, ...sinClip]).size === 45,
 );
 
 /* ------------------------- Texto que se escucha ------------------------- */
 
-for (const id of esperados25) {
+for (const id of esperados26) {
   const src = exerciseSpeechSource(id);
   const crudo = buildExerciseSpeechText(src);
   const hablado = exerciseSpeechText(src);
@@ -193,22 +194,24 @@ check(
 /* ------------------------- Mujeres / Valeria ------------------------- */
 
 // Los ejercicios de la sección Mujeres son las claves de WOMEN_VIDEOS
-// (17, no 13: el encargo decía 13, pero el catálogo trae 17 —
-// superman, zancadas, abdominales y flexiones también están). Sus
+// (18, no 13: el encargo decía 13, pero el catálogo trae 18 —
+// superman, zancadas, abdominales y flexiones también están, más la
+// sentadilla frontal con pesa rusa de 2026-12-06). Sus
 // pasos y su error común son los del catálogo general: womenExercise
 // solo cambia el video, el GIF y el crédito.
 const womenSection = catalog.slice(catalog.indexOf("export const WOMEN_VIDEOS"));
 const womenIds = [
   ...womenSection.matchAll(/^  "?([a-z0-9-]+)"?: \{/gm),
 ].map((m) => m[1]);
-check("17 ejercicios en Mujeres", womenIds.length === 17, `son ${womenIds.length}`);
+check("18 ejercicios en Mujeres", womenIds.length === 18, `son ${womenIds.length}`);
 check(
   "todos los ejercicios de Mujeres están en el catálogo general",
   womenIds.every((id) => ids.includes(id)),
 );
 
 const mujeresSinClip = womenIds.filter((id) => !valeriaClips.includes(id));
-const esperados6 = [
+const esperados7 = [
+  "sentadilla-frontal-pesa-rusa",
   "puente-gluteo",
   "elevaciones-laterales",
   "hip-thrust",
@@ -217,30 +220,30 @@ const esperados6 = [
   "peso-muerto-una-pierna",
 ];
 check(
-  "11 ejercicios de Mujeres con clip grabado de Valeria (17 − 6)",
+  "11 ejercicios de Mujeres con clip grabado de Valeria (18 − 7)",
   womenIds.length - mujeresSinClip.length === 11,
   `son ${womenIds.length - mujeresSinClip.length}`,
 );
 check(
-  "6 ejercicios de Mujeres sin clip de Valeria",
-  mujeresSinClip.length === 6,
+  "7 ejercicios de Mujeres sin clip de Valeria",
+  mujeresSinClip.length === 7,
   `son ${mujeresSinClip.length}: ${mujeresSinClip.join(", ")}`,
 );
 check(
-  "los 6 sin clip de Valeria son los esperados",
-  esperados6.length === mujeresSinClip.length &&
-    esperados6.every((id) => mujeresSinClip.includes(id)),
-  `faltan: ${esperados6.filter((id) => !mujeresSinClip.includes(id)).join(", ")}; sobran: ${mujeresSinClip.filter((id) => !esperados6.includes(id)).join(", ")}`,
+  "los 7 sin clip de Valeria son los esperados",
+  esperados7.length === mujeresSinClip.length &&
+    esperados7.every((id) => mujeresSinClip.includes(id)),
+  `faltan: ${esperados7.filter((id) => !mujeresSinClip.includes(id)).join(", ")}; sobran: ${mujeresSinClip.filter((id) => !esperados7.includes(id)).join(", ")}`,
 );
 check(
-  "11 con clip + 6 con Gemini cubren los 17 ejercicios de Mujeres",
+  "11 con clip + 7 con Gemini cubren los 18 ejercicios de Mujeres",
   new Set([
     ...womenIds.filter((id) => valeriaClips.includes(id)),
     ...mujeresSinClip,
-  ]).size === 17,
+  ]).size === 18,
 );
 
-for (const id of esperados6) {
+for (const id of esperados7) {
   const src = exerciseSpeechSource(id);
   const hablado = exerciseSpeechText(src);
   check(

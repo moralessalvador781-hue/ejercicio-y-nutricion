@@ -43,7 +43,7 @@ export interface LocalProfile {
     | "gastrointestinal";
   level: "principiante" | "intermedio" | "avanzado";
   place: "gym" | "casa" | "ambos";
-  homeEquipment: "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas" | null;
+  homeEquipment: "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas" | "pesa_rusa" | null;
   daysPerWeek: number;
   // Datos que completan la dieta (opcionales: los perfiles guardados
   // antes de esta versión no los tienen y la dieta usa valores por defecto).

@@ -39,7 +39,7 @@ function exerciseBlock(id: string): string | null {
 }
 
 const ids = [...src.matchAll(/^    id: "([^"]+)",$/gm)].map((m) => m[1]);
-check("44 ejercicios en el catálogo", ids.length === 44, `son ${ids.length}`);
+check("45 ejercicios en el catálogo", ids.length === 45, `son ${ids.length}`);
 check("sin ids duplicados", new Set(ids).size === ids.length);
 
 for (const id of ids) {
@@ -52,12 +52,12 @@ for (const id of ids) {
   }
 }
 
-// Secciones: 20 en casa, 6 solo gym, 6 por disciplina.
+// Secciones: 21 en casa, 6 solo gym, 6 por disciplina.
 const casa = ids.filter((id) => {
   const b = exerciseBlock(id)!;
   return !/place: "gym"/.test(b) && !/discipline:/.test(b);
 });
-check("20 ejercicios en casa", casa.length === 20, `son ${casa.length}`);
+check("21 ejercicios en casa", casa.length === 21, `son ${casa.length}`);
 for (const d of ["jump", "pilates", "spinning"] as const) {
   const n = ids.filter((id) => exerciseBlock(id)!.includes(`discipline: "${d}"`)).length;
   check(`6 ejercicios de ${d}`, n === 6, `son ${n}`);
@@ -152,10 +152,10 @@ check(
   src.includes("Max Euceda") && src.includes("Get Strong with Emily") && !src.includes("Vitónica") && !src.includes("Karen Zárate"),
 );
 
-// Mujeres: 17 ejercicios y los reemplazos EN CASA con video de mujer.
+// Mujeres: 18 ejercicios y los reemplazos EN CASA con video de mujer.
 const womenSection = src.slice(src.indexOf("export const WOMEN_VIDEOS"));
 const womenIds = [...womenSection.matchAll(/^  "?([a-z0-9-]+)"?: \{/gm)].map((m) => m[1]);
-check("17 ejercicios en Mujeres", womenIds.length === 17, `son ${womenIds.length}`);
+check("18 ejercicios en Mujeres", womenIds.length === 18, `son ${womenIds.length}`);
 const womenFixed: Array<[string, string]> = [
   ["flexiones", "P3D2PPMYWjk"],
   ["hip-thrust", "Zp26q4BY5HE"],
@@ -197,14 +197,35 @@ check(
   !womenSection.includes("Tommy Training") && !womenSection.includes("CambiaTuFísico"),
 );
 
-// Ninguna nota vuelve a excusar un video con otro equipo u otro movimiento.
+// Ninguna NOTA DE VIDEO vuelve a excusar un video con otro equipo u
+// otro movimiento. (Se revisan solo las videoNote: la prescripción de
+// la sentadilla frontal con pesa rusa dice "pesa rusa de 20 kg" porque
+// es su carga real, no una excusa.)
+const videoNotes = [...src.matchAll(/videoNote: "((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
 for (const frase of ["pesa rusa", "barra T", "reto de plancha", "misma tracción", "mismo patrón"]) {
-  check(`ninguna nota dice "${frase}"`, !src.includes(frase));
+  check(`ninguna nota dice "${frase}"`, !videoNotes.some((n) => n.includes(frase)));
 }
 check(
   '"barra hexagonal" solo en el peso muerto convencional (no en el rumano)',
   (src.match(/barra hexagonal/g) || []).length === 1 &&
     exerciseBlock("peso-muerto-rumano")!.indexOf("barra hexagonal") < 0,
+);
+
+// Sentadilla frontal con pesa rusa (2026-12-06, video de Salvador):
+// la entrada general usa el video de YouTube de un hombre (John
+// Parker) y la sección de Mujeres usa el video local transcodificado
+// a H.264 en client/public/videos/ (se ve sin internet).
+check(
+  "sentadilla frontal con pesa rusa: video general de YouTube SlPwjU6I9gk",
+  exerciseBlock("sentadilla-frontal-pesa-rusa")!.includes(`id: "SlPwjU6I9gk"`),
+);
+check(
+  "sentadilla frontal con pesa rusa: Mujeres usa el video local /videos/",
+  womenSection.includes('video: "/videos/sentadilla-frontal-pesa-rusa.mp4"'),
+);
+check(
+  "sentadilla frontal con pesa rusa: equipo pesa-rusa",
+  exerciseBlock("sentadilla-frontal-pesa-rusa")!.includes(`equipment: ["pesa-rusa"]`),
 );
 
 // Los imports de videos locales que se quitaron no quedan huérfanos.

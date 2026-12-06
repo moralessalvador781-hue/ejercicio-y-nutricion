@@ -4256,7 +4256,7 @@ export const actions: Record<string, Handler> = {
         level: z.enum(["principiante", "intermedio", "avanzado"]),
         place: z.enum(["gym", "casa", "ambos"]),
         homeEquipment: z
-          .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas"])
+          .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas", "pesa_rusa"])
           .nullable(),
         daysPerWeek: z.number().int().min(1).max(6),
         today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -4448,7 +4448,7 @@ export const actions: Record<string, Handler> = {
       level: z.enum(["principiante", "intermedio", "avanzado"]),
       place: z.enum(["gym", "casa", "ambos"]),
       homeEquipment: z
-        .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas"])
+        .enum(["ninguno", "mancuernas", "bandas", "mancuernas_bandas", "pesa_rusa"])
         .nullable(),
       daysPerWeek: z.number().int().min(1).max(6),
       // Datos que completan la dieta: si el cliente no los manda, Zod los

@@ -11327,6 +11327,7 @@ function ProfileForm({
               <option value="mancuernas">Mancuernas</option>
               <option value="bandas">Bandas elásticas</option>
               <option value="mancuernas_bandas">Mancuernas y bandas</option>
+              <option value="pesa_rusa">Pesa rusa</option>
             </select>
           </Field>
         )}

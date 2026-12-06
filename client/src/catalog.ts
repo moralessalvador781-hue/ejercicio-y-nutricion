@@ -81,7 +81,8 @@ export type Equipment =
   | "banco"
   | "barra_dominadas"
   | "trampolin"
-  | "bici_estatica";
+  | "bici_estatica"
+  | "pesa-rusa";
 
 export type Discipline = "jump" | "pilates" | "spinning";
 export type MuscleGroup =
@@ -174,6 +175,28 @@ export const EXERCISES: Exercise[] = [
       "Sube empujando con todo el pie, apretando los glúteos al final.",
     ],
     commonError: "Despegar los talones del suelo; si pasa, baja menos y trabaja la movilidad del tobillo.",
+  },
+  {
+    id: "sentadilla-frontal-pesa-rusa",
+    name: "Sentadilla frontal con pesa rusa",
+    group: "Piernas",
+    place: "ambos",
+    equipment: ["pesa-rusa"],
+    video: null,
+    youtube: {
+      id: "SlPwjU6I9gk",
+      title: "Single Kettlebell Front Squat",
+      credit: "Video de YouTube · John Parker — un hombre hace la sentadilla frontal con pesa rusa. Se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    muscles: "Cuádriceps, glúteos, abdomen",
+    steps: [
+      "Sujeta la pesa rusa con las dos manos, pegada al pecho, con los codos apuntando hacia abajo y cerca del cuerpo.",
+      "Pies al ancho de los hombros, puntas ligeramente hacia afuera, y aprieta el abdomen como si te fueras a reír y alguien te fuera a empujar.",
+      "Baja llevando la cadera hacia atrás y abajo, con el pecho erguido y la pesa rusa siempre pegada al pecho.",
+      "Baja hasta que los muslos queden paralelos al suelo (o hasta donde puedas sin despegar los talones) y sube empujando con todo el pie.",
+    ],
+    commonError: "Dejar que la pesa rusa se aleje del pecho o que el pecho se caiga hacia adelante al bajar; si pasa, baja menos y mantén los codos pegados al cuerpo.",
   },
   {
     id: "flexiones",
@@ -1219,7 +1242,7 @@ export function purposesOf(ex: Exercise): Purpose[] {
   return EXERCISE_PURPOSES[ex.id] ?? [];
 }
 
-export type HomeEquipment = "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas";
+export type HomeEquipment = "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas" | "pesa_rusa";
 
 export interface RoutineProfile {
   goal: RoutineGoal;
@@ -1309,6 +1332,7 @@ const FOCUS_POOLS: Record<FocusKey, string[]> = {
     "peso-muerto-una-pierna",
     "hip-thrust",
     "puente-gluteo",
+    "sentadilla-frontal-pesa-rusa",
   ],
   torso: [
     "press-banca-mancuernas",
@@ -1348,10 +1372,12 @@ function availableFor(ex: Exercise, p: RoutineProfile): boolean {
   const eq = p.homeEquipment ?? "ninguno";
   const hasDb = eq === "mancuernas" || eq === "mancuernas_bandas";
   const hasBand = eq === "bandas" || eq === "mancuernas_bandas";
+  const hasKb = eq === "pesa_rusa";
   return ex.equipment.every((item) => {
     if (item === "ninguno") return true;
     if (item === "mancuernas") return hasDb;
     if (item === "bandas") return hasBand;
+    if (item === "pesa-rusa") return hasKb;
     return false; // barra / banco / barra de dominadas no se asumen en casa
   });
 }
@@ -1387,6 +1413,12 @@ export function prescription(p: RoutineProfile, ex: Exercise, slot: number): str
     return ex.id === "plancha-lateral"
       ? `${series} series de ${secs} segundos por lado`
       : `${series} series de ${secs} segundos`;
+  }
+  // Sentadilla frontal con pesa rusa (2026-12-06, video de Salvador):
+  // fuerza con carga fija — 3 series de 4 repeticiones con la pesa
+  // rusa de 20 kg, igual en todos los niveles.
+  if (ex.id === "sentadilla-frontal-pesa-rusa") {
+    return "3 series × 4 repeticiones · pesa rusa de 20 kg";
   }
   // Subir de peso entrena como ganar músculo: fuerza progresiva con
   // el primer ejercicio pesado. Diabetes y digestión usan el formato
@@ -1560,6 +1592,7 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   barra_dominadas: "Barra de dominadas",
   trampolin: "Mini trampolín",
   bici_estatica: "Bicicleta estática",
+  "pesa-rusa": "Pesa rusa",
 };
 
 export const DISCIPLINE_LABELS: Record<Discipline, string> = {
@@ -1738,6 +1771,15 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
       credit: "Video de YouTube · Rachel Meyer — se reproduce desde YouTube, no está descargado en la app.",
     },
     credit: "Video de YouTube · Rachel Meyer — peso muerto a una pierna.",
+  },
+  "sentadilla-frontal-pesa-rusa": {
+    // Video de Salvador (2026-12-06): mujer de negro haciendo la
+    // sentadilla frontal con la pesa rusa pegada al pecho, fondo
+    // blanco. Transcodificado de HEVC a H.264 para que se vea en
+    // Android; archivo local en client/public/videos/ (se ve sin
+    // internet, mismo patrón que las fotos de recetas).
+    video: "/videos/sentadilla-frontal-pesa-rusa.mp4",
+    credit: "Video: una mujer hace la sentadilla frontal con pesa rusa · video enviado por Salvador",
   },
 };
 
