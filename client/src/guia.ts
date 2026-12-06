@@ -3,8 +3,15 @@
 // de mujeres). Cada clip dice exactamente la técnica escrita del
 // ejercicio (sus pasos y el error común), para escucharla sin
 // leer. Los archivos viven en la app: suenan también sin internet.
-import avatarMarco from "./assets/guia-marco.webp";
-import avatarValeria from "./assets/guia-valeria.webp";
+// Los avatares de los guías viven en client/public/ (misma ruta que
+// los del nutriólogo): se sirven directo del mismo origen y el
+// service worker los cachea, así se ven también sin internet. Antes
+// se importaban de ./assets/ y el plugin de vite los convertía en
+// URLs /media/..., que en vivo fallaban (la foto salía como "?").
+// Los clips mp3 de abajo sí siguen por /assets/ → /media/ (ver
+// server/src/services/media.ts).
+const avatarMarco = "/guia-marco.webp";
+const avatarValeria = "/guia-valeria.webp";
 import a_marco_abdominales from "./assets/guia/marco-abdominales.mp3";
 import a_marco_animo from "./assets/guia/marco-animo.mp3";
 import a_marco_bienvenida from "./assets/guia/marco-bienvenida.mp3";
