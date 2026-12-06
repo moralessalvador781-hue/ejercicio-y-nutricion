@@ -1,13 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import {
-CartesianGrid,
-Line,
-LineChart,
-ResponsiveContainer,
-Tooltip,
-XAxis,
-YAxis,
-} from "recharts";
 import { actionFields } from "./fields";
 import {
   currentWatermarkIdentity,
@@ -145,6 +136,7 @@ import {
   readQrLoginParams,
 } from "./qr";
 import { NutriologoView } from "./NutriologoView";
+import { ProgressChart } from "./ProgressChart";
 import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
 import nutriImg from "./assets/nutri.jpg";
@@ -11165,7 +11157,7 @@ function ProgresoView({
       <div className="space-y-4 pt-6">
         <SectionTitle>Progreso</SectionTitle>
         <p className="max-w-prose text-[var(--dim)]">
-          Aquí ves cómo cambian tu peso y tu IMC con cada evaluación, y los entrenamientos que completas. Primero haz tu evaluación.
+          Aquí ves cómo cambia tu peso con cada evaluación, y cuántas rutinas terminas por semana. Primero haz tu evaluación.
         </p>
         <button
           type="button"
@@ -11178,11 +11170,6 @@ function ProgresoView({
     );
   }
 
-  const chartData = evaluations.map((e) => ({
-    fecha: fmtDate(e.date),
-    Peso: e.weightKg,
-    IMC: e.bmi,
-  }));
   const first = evaluations[0];
   const last = evaluations[evaluations.length - 1];
   const weightDelta =
@@ -11215,54 +11202,11 @@ function ProgresoView({
             Insignias ganadas: <strong>{badges.length}</strong>
           </span>
         </div>
-        {chartData.length >= 2 ? (
-          <div className="mt-4 h-64 w-full rounded-lg bg-[var(--surface)] p-3">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="fecha" tick={{ fontSize: 12 }} />
-                <YAxis
-                  yAxisId="peso"
-                  domain={["auto", "auto"]}
-                  tick={{ fontSize: 12 }}
-                  label={{ value: "kg", position: "insideTopLeft", fontSize: 12 }}
-                />
-                <YAxis
-                  yAxisId="imc"
-                  orientation="right"
-                  domain={["auto", "auto"]}
-                  tick={{ fontSize: 12 }}
-                />
-                <Tooltip />
-                <Line
-                  yAxisId="peso"
-                  type="monotone"
-                  dataKey="Peso"
-                  stroke="#4c6b00"
-                  strokeWidth={2.5}
-                  dot={{ r: 3 }}
-                  unit=" kg"
-                />
-                <Line
-                  yAxisId="imc"
-                  type="monotone"
-                  dataKey="IMC"
-                  stroke="#e4572e"
-                  strokeWidth={2.5}
-                  dot={{ r: 3 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-            <p className="pt-1 text-xs text-[var(--dim)]">
-              Línea verde: peso en kg (eje izquierdo). Línea naranja: IMC (eje
-              derecho).
-            </p>
-          </div>
-        ) : (
-          <p className="mt-3 max-w-prose text-[var(--dim)]">
-            La gráfica aparece con dos evaluaciones. Vuelve a pesarte y actualiza tu evaluación en unos días para ver tu avance.
-          </p>
-        )}
+        {/* Gráfica de avances: línea del peso en el tiempo y barras
+        de rutinas terminadas por semana, dibujadas con SVG propio.
+        Se actualiza sola con cada evaluación nueva o rutina marcada,
+        porque se alimenta del estado local de la cuenta. */}
+        <ProgressChart evaluations={evaluations} logs={logs} />
       </section>
 
       {/* Mis insignias: una por cada meta diaria cumplida, con su
