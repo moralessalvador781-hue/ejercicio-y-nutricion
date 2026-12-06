@@ -16,8 +16,9 @@
 //     dar bytes distintos para el mismo texto, pero los dos dicen lo
 //     mismo con la misma voz y cualquiera vale.
 //   - Índice en Postgres (tabla tts_cache, migración 0017) y audio
-//     WAV en el almacenamiento de medios (Neon Object Storage
-//     primero, B2 después), bajo assets/tts-cache/<clave>.wav.
+//     WAV en el almacenamiento de medios (B2 primero cuando está
+//     configurado; lo viejo sigue en Neon), bajo
+//     assets/tts-cache/<clave>.wav.
 //   - Solo se guardan generaciones exitosas: un fallo (429, 401,
 //     error del modelo) lanza antes de guardar y no deja nada.
 //   - Tope: 150 MB en total y 200 audios como máximo. El bucket de
