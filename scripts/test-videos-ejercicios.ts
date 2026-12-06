@@ -169,6 +169,13 @@ const womenFixed: Array<[string, string]> = [
 for (const [id, nuevo] of womenFixed) {
   check(`Mujeres ${id}: usa ${nuevo}`, womenSection.includes(`id: "${nuevo}"`));
 }
+// GIF EN CASA de Mujeres (2026-12-05): hecho de video con licencia
+// libre del ejercicio exacto en casa; se precarga para verse sin
+// internet aunque el video sea de YouTube.
+check(
+  "Mujeres zancadas: tiene GIF en casa gMujeresZancadasCasa",
+  womenSection.includes("gif: gMujeresZancadasCasa"),
+);
 check(
   "Mujeres: flexiones e hip thrust con crédito de mujer",
   womenSection.includes("Kayla Itsines — una mujer demuestra las flexiones") &&

@@ -62,6 +62,7 @@ import gLagartijasAbiertasCasa from "./gifs/lagartijas-abiertas-casa.gif";
 import gAbdominalesCasa from "./gifs/abdominales-casa.gif";
 import gSentadillaCorporalCasa from "./gifs/sentadilla-corporal-casa.gif";
 import gCurlBicepsCasa from "./gifs/curl-biceps-casa.gif";
+import gMujeresZancadasCasa from "./gifs/mujeres-zancadas-casa.gif";
 
 export type Place = "gym" | "casa" | "ambos";
 export type Equipment =
@@ -1646,6 +1647,8 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
       title: "Lunges For Beginners - How To Do A Lunge Without Pain!",
       credit: "Video de YouTube · Jessica Valant — una mujer hace zancadas. Se ve desde YouTube, no está descargado.",
     },
+    // GIF: Pexels 4488004, olia danilevich — mujer haciendo zancadas hacia adelante en sala (4 s).
+    gif: gMujeresZancadasCasa,
     credit: "Video de YouTube · Jessica Valant — zancadas.",
   },
   "curl-biceps": {
