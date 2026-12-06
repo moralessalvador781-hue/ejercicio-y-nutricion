@@ -82,5 +82,41 @@ check(
     hoyView.indexOf("<TuAjusteCard") < hoyView.indexOf("<header>"),
 );
 
+// 4) "Quiero comer…" es pestaña propia, justo después de MI DIETA
+// (orden de Salvador, 2026-12-05: no se veía escondida dentro de
+// MI DIETA). Un solo lugar: DietaView ya no la muestra.
+const dietaPos = tabsBody.indexOf('"dieta"');
+const quieroPos = tabsBody.indexOf('"quiero-comer"');
+check(
+  "la pestaña quiero-comer existe en la barra de pestañas",
+  quieroPos !== -1,
+);
+check(
+  "quiero-comer va justo después de dieta en la barra de pestañas",
+  dietaPos !== -1 &&
+    quieroPos !== -1 &&
+    quieroPos > dietaPos &&
+    tabsBody.indexOf('"mi-nutriologo"') > quieroPos,
+);
+check(
+  "quiero-comer aparece una sola vez en la barra de pestañas",
+  (tabsBody.match(/\{\s*id:\s*"quiero-comer"/g) ?? []).length === 1,
+);
+check(
+  "al tocar quiero-comer se abre QuieroComerView",
+  src.includes('tab === "quiero-comer"') &&
+    src.includes("<QuieroComerView"),
+);
+const dietaView = src.slice(src.indexOf("function DietaView("));
+check(
+  "DietaView ya no muestra la sección Quiero comer",
+  !dietaView.includes('aria-label="Quiero comer"'),
+);
+const quieroView = src.slice(src.indexOf("function QuieroComerView("));
+check(
+  "QuieroComerView muestra el buscador con su desglose (DishBreakdown)",
+  quieroView.includes("<DishBreakdown"),
+);
+
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

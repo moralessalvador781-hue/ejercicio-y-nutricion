@@ -190,7 +190,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -8641,6 +8641,9 @@ function AccountApp({
     { id: "rutina", label: uiText(lang, "rutina") },
     { id: "metas", label: uiText(lang, "metas") },
     { id: "dieta", label: uiText(lang, "dieta") },
+    // "Quiero comer…" es pestaña propia, justo después de MI DIETA:
+    // antes vivía escondida abajo dentro de MI DIETA y no se veía.
+    { id: "quiero-comer", label: "Quiero comer…" },
     { id: "mi-nutriologo", label: "Mi nutriólogo" },
     ...(nutStatus?.applied && nutStatus.status === "aprobado"
       ? [{ id: "panel-nutriologo" as Tab, label: "Panel de nutriólogo" }]
@@ -8902,6 +8905,18 @@ function AccountApp({
               // Sin conexión: el cambio no se guardó.
             }
           }}
+        />
+      )}
+      {tab === "quiero-comer" && (
+        <QuieroComerView
+          profile={profile}
+          metrics={metrics}
+          dietAdjustments={local.dietAdjustments ?? []}
+          goEval={() => setTab("evaluacion")}
+          doctorDiet={doctorDietState?.diet ?? null}
+          token={session.token}
+          username={session.username}
+          hasDoctorDiet={doctorDietState?.hasDoctorDiet ?? false}
         />
       )}
       {tab === "mi-nutriologo" && (
@@ -9845,6 +9860,190 @@ function RoutineDayBlock({ day, isToday }: { day: RoutineDay; isToday: boolean }
 // recalcula sola cada vez que la persona actualiza su evaluación; en
 // modo mensual se ajusta una sola vez al mes con su progreso, con el
 // peso del último ajuste mensual.
+/* --------------------------- Quiero comer… ------------------------------ */
+// Pestaña propia de "Quiero comer…": el buscador de platillos con su
+// desglose por ingrediente, su video y la recomendación del chef.
+// Antes vivía escondida abajo dentro de MI DIETA y no se veía al
+// entrar. Es la misma sección que tenía DietaView, con sus mismos
+// datos (perfil efectivo y platos guardados); MI DIETA ya no la
+// muestra, para que haya un solo lugar.
+function QuieroComerView({
+  profile,
+  metrics,
+  dietAdjustments = [],
+  goEval,
+  doctorDiet = null,
+  token,
+  username = "",
+  hasDoctorDiet = false,
+}: {
+  profile: Profile | null;
+  metrics: Metrics | null;
+  dietAdjustments?: DietAdjustment[];
+  goEval: () => void;
+  doctorDiet?: DietPlan | null;
+  token?: string;
+  username?: string;
+  hasDoctorDiet?: boolean;
+}) {
+  // Platos armados del usuario: se cargan del servidor y se guardan
+  // en el teléfono, para que se vean también sin internet. Solo los
+  // ve su dueño: el servidor los filtra por su cuenta.
+  const [customPlates, setCustomPlates] = useState<SavedPlate[]>([]);
+  const platesCacheKey = `ejercicio-y-nutricion:platos:${username}`;
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const raw = window.localStorage.getItem(platesCacheKey);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const cached = parsed.filter(
+            (p): p is SavedPlate =>
+              !!p &&
+              typeof p === "object" &&
+              typeof (p as SavedPlate).mealName === "string" &&
+              Array.isArray((p as SavedPlate).items),
+          );
+          if (cached.length > 0) setCustomPlates(cached);
+        }
+      }
+    } catch {
+      // Sin almacenamiento: se sigue con lo del servidor.
+    }
+    // Sin sesión no hay platos que cargar del servidor: se queda lo
+    // guardado en el teléfono (si lo hay).
+    if (!token) return;
+    api
+      .getCustomPlates({ token })
+      .then((res) => {
+        if (cancelled) return;
+        const plates: SavedPlate[] = (res.plates ?? []).map((p) => ({
+          mealName: String(p.mealName),
+          name: String(p.name),
+          items: Array.isArray(p.items)
+            ? (p.items as unknown as SavedPlate["items"])
+            : [],
+          calories: Number(p.calories) || 0,
+          proteinG: Number(p.proteinG) || 0,
+        }));
+        setCustomPlates(plates);
+        try {
+          window.localStorage.setItem(platesCacheKey, JSON.stringify(plates));
+        } catch {
+          // Sin almacenamiento: se siguen viendo en memoria.
+        }
+      })
+      .catch(() => {
+        // Sin conexión: se queda lo guardado en el teléfono.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, platesCacheKey]);
+
+  const persistPlates = (next: SavedPlate[]) => {
+    setCustomPlates(next);
+    try {
+      window.localStorage.setItem(platesCacheKey, JSON.stringify(next));
+    } catch {
+      // Sin almacenamiento: se siguen viendo en memoria.
+    }
+  };
+
+  const handleSavePlate = async (mealName: string, plate: SavedPlate) => {
+    const res = await api.saveCustomPlate({
+      token,
+      mealName,
+      name: plate.name,
+      items: plate.items,
+    });
+    const returned = res.plate as unknown as Partial<SavedPlate> | null;
+    const saved: SavedPlate = {
+      mealName,
+      name:
+        typeof returned?.name === "string" && returned.name
+          ? returned.name
+          : plate.name,
+      items: plate.items,
+      calories:
+        typeof returned?.calories === "number"
+          ? returned.calories
+          : plate.calories,
+      proteinG:
+        typeof returned?.proteinG === "number"
+          ? returned.proteinG
+          : plate.proteinG,
+    };
+    persistPlates([
+      ...customPlates.filter((p) => p.mealName !== mealName),
+      saved,
+    ]);
+  };
+
+  const handleRemovePlate = async (mealName: string) => {
+    await api.deleteCustomPlate({ token, mealName });
+    persistPlates(customPlates.filter((p) => p.mealName !== mealName));
+  };
+
+  if (!profile || !metrics) {
+    return (
+      <div className="space-y-4 pt-6">
+        <SectionTitle>Quiero comer…</SectionTitle>
+        <p className="max-w-prose text-[var(--dim)]">
+          Tu dieta se genera con tu evaluación: tu IMC, tus calorías según tu meta y tu proteína diaria. Primero haz tu evaluación.
+        </p>
+        <button
+          type="button"
+          onClick={goEval}
+          className="font-display rounded-lg bg-[var(--accent)] px-6 py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Hacer mi evaluación
+        </button>
+      </div>
+    );
+  }
+  const cycle = getDietCycle(profile);
+  const status = monthlyDietStatus(profile, dietAdjustments, todayISO());
+  // En mensual, la dieta se arma con el peso del último ajuste; en
+  // semanal, con el peso actual del perfil. Igual que en DietaView.
+  const effectiveProfile =
+    cycle === "mensual"
+      ? { ...profile, weightKg: status.basisWeightKg }
+      : profile;
+  const effectiveMetrics =
+    cycle === "mensual" ? computeMetrics(effectiveProfile) : metrics;
+  const diet = buildDiet(effectiveProfile, effectiveMetrics);
+  return (
+    <div className="space-y-8 pt-6">
+      <section aria-label="Quiero comer">
+        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+          Quiero comer…
+        </h3>
+        <p className="mt-1 max-w-prose text-[var(--dim)]">
+          ¿Se te antoja algo en especial? Escríbelo y te digo qué lleva, con las cantidades ajustadas a tus datos y sus calorías y proteína. Si te gusta, guárdalo como tu comida.
+        </p>
+        <div className="mt-4">
+          <DishBreakdown
+            profile={effectiveProfile}
+            meals={diet.meals.map((m) => ({
+              name: m.name,
+              calories: m.calories,
+              proteinG: m.proteinG,
+            }))}
+            savedPlates={customPlates}
+            doctorActive={hasDoctorDiet}
+            doctorDiet={doctorDiet}
+            onSave={handleSavePlate}
+            onRemove={handleRemovePlate}
+            token={token}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function DietaView({
   profile,
   metrics,
@@ -10346,31 +10545,6 @@ function DietaView({
             doctorActive={hasDoctorDiet}
             onSave={handleSavePlate}
             onRemove={handleRemovePlate}
-          />
-        </div>
-      </section>
-
-      <section aria-label="Quiero comer">
-        <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
-          Quiero comer…
-        </h3>
-        <p className="mt-1 max-w-prose text-[var(--dim)]">
-          ¿Se te antoja algo en especial? Escríbelo y te digo qué lleva, con las cantidades ajustadas a tus datos y sus calorías y proteína. Si te gusta, guárdalo como tu comida.
-        </p>
-        <div className="mt-4">
-          <DishBreakdown
-            profile={effectiveProfile}
-            meals={diet.meals.map((m) => ({
-              name: m.name,
-              calories: m.calories,
-              proteinG: m.proteinG,
-            }))}
-            savedPlates={customPlates}
-            doctorActive={hasDoctorDiet}
-            doctorDiet={doctorDiet}
-            onSave={handleSavePlate}
-            onRemove={handleRemovePlate}
-            token={token}
           />
         </div>
       </section>
