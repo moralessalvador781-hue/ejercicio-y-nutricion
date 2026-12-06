@@ -321,6 +321,7 @@ import {
   speakGeminiText,
   stopGeminiVoice,
   type GeminiVoiceGuia,
+  type GeminiVoiceOptions,
 } from "./geminiVoice";
 
 const CHEF_VOICE_KEY = "eyn:chef:voz";
@@ -367,14 +368,18 @@ export function chefSpeechText(guide: ChefGuide, dishName: string): string {
 // Lee la guía en voz alta con la voz natural de Gemini del
 // instructor. Devuelve una promesa: true cuando el audio empezó a
 // sonar, false si la persona apagó la voz, no hay sesión, no hay
-// internet, el servidor falló o no hay guía. Antes de hablar, corta
-// cualquier lectura anterior. onEnd se llama cuando la voz termina.
+// internet, el servidor falló, se acabó la cuota del día o no hay
+// guía. Antes de hablar, corta cualquier lectura anterior. onEnd se
+// llama cuando la voz termina. opts.onError avisa el motivo cuando
+// no suena, para que la vista lo diga en palabras sencillas en vez
+// de culpar al internet de todo.
 export function speakChefGuide(
   guide: ChefGuide,
   dishName: string,
   token?: string,
   guia: GeminiVoiceGuia = "marco",
   onEnd?: () => void,
+  opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
   if (!chefVoiceEnabled()) return Promise.resolve(false);
   return speakGeminiText(
@@ -382,6 +387,7 @@ export function speakChefGuide(
     guia,
     token ?? "",
     onEnd,
+    opts,
   );
 }
 
@@ -396,9 +402,10 @@ export function speakChefText(
   token?: string,
   guia: GeminiVoiceGuia = "marco",
   onEnd?: () => void,
+  opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
   if (!chefVoiceEnabled() || !text.trim()) return Promise.resolve(false);
-  return speakGeminiText(text, guia, token ?? "", onEnd);
+  return speakGeminiText(text, guia, token ?? "", onEnd, opts);
 }
 
 // ------------------------- Recomendación del chef -------------------------
@@ -740,8 +747,9 @@ export function speakChefRecommendation(
   token?: string,
   guia: GeminiVoiceGuia = "marco",
   onEnd?: () => void,
+  opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
-  return speakChefText(text, token, guia, onEnd);
+  return speakChefText(text, token, guia, onEnd, opts);
 }
 
 // ------------------------- Platillos ya vistos -------------------------

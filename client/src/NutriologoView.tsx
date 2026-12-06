@@ -77,6 +77,8 @@ function voiceErrorText(reason: GeminiVoiceFailure): string {
     return "La voz no sonó: tu sesión ya no es válida. Vuelve a entrar.";
   if (reason === "sin-red")
     return "La voz no sonó: revisa tu internet y toca Escuchar para intentarlo de nuevo.";
+  if (reason === "cuota")
+    return "La voz no sonó: se acabó la voz gratis de hoy. Vuelve mañana.";
   if (reason === "reproduccion")
     return "La voz no sonó: el teléfono bloqueó el audio. Toca Escuchar para intentarlo de nuevo.";
   return "La voz no sonó: el servidor no devolvió audio. Toca Escuchar para intentarlo de nuevo.";

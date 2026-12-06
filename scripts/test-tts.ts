@@ -270,7 +270,7 @@ check(
 }
 
 {
-  // 429 -> error de límite, sin reintento.
+  // 429 en todos los modelos -> error de límite, sin audio.
   mockFetch(() => jsonResponse(429, { error: { message: "Quota" } }));
   let err: unknown = null;
   try {
@@ -279,9 +279,30 @@ check(
     err = e;
   }
   check(
-    "429 de Gemini es error de límite (la app se queda en texto)",
+    "429 de Gemini en toda la cadena es error de límite (la app se queda en texto)",
     err instanceof TtsRateLimitedError,
     String(err),
+  );
+  globalThis.fetch = realFetch;
+}
+
+{
+  // 429 en el principal -> se prueba el siguiente modelo de la
+  // cadena (la cuota es por modelo: el principal puede estar
+  // saturado y el lite tener todavía) y llega el audio.
+  const calls = mockFetch((call) =>
+    call.body.model === "gemini-3.8-flash-tts"
+      ? jsonResponse(429, { error: { message: "Quota" } })
+      : audioResponse(fakeWavBytes().toString("base64")),
+  );
+  const wav = await synthesizeSpeech({ text: "Hola.", voice: "marco" });
+  check(
+    "429 en el principal no corta la cadena: el siguiente modelo da el audio",
+    calls.length === 2 &&
+      calls[0].body.model === "gemini-3.8-flash-tts" &&
+      calls[1].body.model === "gemini-3.8-flash-lite-tts" &&
+      wav.toString("ascii", 0, 4) === "RIFF",
+    `calls=${calls.length} models=${calls.map((c) => String(c.body.model)).join(",")}`,
   );
   globalThis.fetch = realFetch;
 }

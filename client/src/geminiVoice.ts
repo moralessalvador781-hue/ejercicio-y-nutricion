@@ -20,9 +20,11 @@
 //      pestaña.
 //   2. Sin fallos en silencio: speakGeminiText avisa con onStart
 //      cuando el audio EMPEZÓ a sonar de verdad, y con onError
-//      (motivo: sin-sesion, sin-red, servidor o reproduccion)
-//      cuando no suena. La vista muestra el motivo en vez de
-//      quedarse muda.
+//      (motivo: sin-sesion, sin-red, servidor, cuota o
+//      reproduccion) cuando no suena. La vista muestra el motivo
+//      en vez de quedarse muda. "cuota" es cuando el servidor
+//      responde 429: se acabó la voz gratis de hoy (la cuota es
+//      por día y se libera a medianoche, hora del Pacífico).
 
 export type GeminiVoiceGuia = "valeria" | "marco";
 
@@ -30,6 +32,7 @@ export type GeminiVoiceFailure =
   | "sin-sesion"
   | "sin-red"
   | "servidor"
+  | "cuota"
   | "reproduccion";
 
 export interface GeminiVoiceOptions {
@@ -330,7 +333,8 @@ export async function speakGeminiText(
     );
   } catch (err) {
     const status = (err as { status?: number }).status;
-    if (status === 401) opts?.onError?.("sin-sesion");
+    if (status === 429) opts?.onError?.("cuota");
+    else if (status === 401) opts?.onError?.("sin-sesion");
     else if (status) opts?.onError?.("servidor");
     else opts?.onError?.("sin-red");
     return false;

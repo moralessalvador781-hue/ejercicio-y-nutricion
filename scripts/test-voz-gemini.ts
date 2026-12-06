@@ -197,6 +197,24 @@ function mockTts(status: number): TtsCall[] {
 }
 
 {
+  // El servidor responde 429 (cuota del día agotada): sin voz, solo
+  // texto, y se avisa que se acabó la voz de hoy, no que falta internet.
+  mockTts(429);
+  let reason: string | null = null;
+  const ok = await speakGeminiText("Hola.", "marco", "sesion-123", undefined, {
+    onError: (r) => {
+      reason = r;
+    },
+  });
+  check(
+    "si el servidor responde 429, no suena nada y se avisa que se acabó la voz de hoy",
+    ok === false && reason === "cuota",
+    `reason=${reason}`,
+  );
+  globalThis.fetch = realFetch;
+}
+
+{
   // onStart avisa cuando el audio empezó a sonar de verdad.
   const calls = mockTts(200);
   let started = false;

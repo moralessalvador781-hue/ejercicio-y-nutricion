@@ -17,11 +17,16 @@
 //   envuelve en WAV.
 // Modelos: INFERENCE_TTS_MODEL (por defecto gemini-3.8-flash-tts);
 //   si ese modelo no existe en el proyecto o la clave no lo puede
-//   usar (404), se prueba con los siguientes de la cadena, en orden:
+//   usar (404), o se le acabó la cuota del día (429), se prueba con
+//   los siguientes de la cadena, en orden:
 //   gemini-3.8-flash-lite-tts y gemini-2.5-flash-preview-tts (este
 //   último es el que la documentación de la Interactions API cita
-//   como compatible con clave de AI Studio). El respaldo viejo
-//   gemini-3.1-flash-tts-preview se retiró el 18-dic-2026, por eso
+//   como compatible con clave de AI Studio). La cuota es POR MODELO:
+//   el principal puede estar saturado y el siguiente tener todavía
+//   (comprobado el 2026-12-06: el principal dio 429 repetidos y el
+//   lite respondió 200 en el mismo minuto). Solo si TODOS los
+//   modelos dan 429 se avisa que se acabó la voz de hoy.
+//   El respaldo viejo gemini-3.1-flash-tts-preview se retiró el 18-dic-2026, por eso
 //   ya no está en la cadena. Un 500 se reintenta una vez (Google
 //   documenta que a veces el modelo responde en texto y no en audio).
 //   Cada fallo se registra en el log del servidor (modelo y código),
@@ -51,7 +56,7 @@ export class TtsNotConfiguredError extends Error {
 
 export class TtsRateLimitedError extends Error {
   constructor() {
-    super("La voz está ocupada ahora mismo. Inténtalo en un momento.");
+    super("Se acabó la voz gratis de hoy (cuota de Gemini agotada).");
     this.name = "TtsRateLimitedError";
   }
 }
@@ -289,8 +294,9 @@ export async function synthesizeSpeech(args: {
     lastCallAt = Date.now();
     // Se prueba cada modelo de la cadena hasta que uno devuelva
     // audio: el principal puede no existir para esta clave o
-    // proyecto (404). Un 500 se reintenta una vez con el mismo
-    // modelo (a veces el modelo responde en texto y no en audio).
+    // proyecto (404), o tener la cuota del día agotada (429). Un 500
+    // se reintenta una vez con el mismo modelo (a veces el modelo
+    // responde en texto y no en audio).
     // Cada fallo queda en el log del servidor con modelo y código:
     // sin ese registro, una voz que no suena es imposible de
     // diagnosticar en vivo.
@@ -315,8 +321,13 @@ export async function synthesizeSpeech(args: {
           // 404: este modelo no existe para la clave/proyecto,
           // probar el siguiente de la cadena.
           if (status === 404) break;
-          // 429: límite de cuota, no gastar más intentos.
-          if (err instanceof TtsRateLimitedError) throw err;
+          // 429: se acabó la cuota del día DE ESTE MODELO. No gastar
+          // más intentos con él: probar el siguiente de la cadena
+          // (la cuota es por modelo; el principal puede estar
+          // saturado y el siguiente tener todavía). Solo si TODOS
+          // los modelos dan 429, el error final es de límite y el
+          // cliente avisa que se acabó la voz de hoy.
+          if (err instanceof TtsRateLimitedError) break;
           // 500: un reintento con el mismo modelo; si vuelve a
           // fallar, probar el siguiente de la cadena.
           if (status === 500 && attempt === 0) continue;

@@ -55,6 +55,7 @@ import {
   type ChefGuide,
   type ChefRecommendation,
 } from "./chef";
+import type { GeminiVoiceFailure } from "./geminiVoice";
 import {
   DIET_COVER,
   UniquePhotoPicker,
@@ -803,10 +804,26 @@ export function DishBreakdown({
   // sigue leyendo los pasos en texto. Este mismo interruptor apaga
   // también la voz de la recomendación del chef.
   const [chefVoiceOn, setChefVoiceOn] = useState(chefVoiceEnabled());
-  // Si la voz del chef no sonó (sin internet, sin sesión o falló el
-  // servidor), se avisa en vez de fallar en silencio, igual que el
-  // nutriólogo.
+  // Si la voz del chef no sonó, se avisa EL MOTIVO en palabras
+  // sencillas, igual que el nutriólogo: sin sesión, sin internet,
+  // cuota del día agotada, servidor o teléfono bloqueando el audio.
+  // Antes decía siempre "revisa tu internet" aunque el internet
+  // estuviera bien y lo que se había acabado era la cuota de voz.
   const [chefVoiceError, setChefVoiceError] = useState<string | null>(null);
+  // Por qué no sonó la voz del chef, en palabras sencillas (mismo
+  // texto que el nutriólogo): la cuota es cuando se acabó la voz
+  // gratis del día; se libera a medianoche, hora del Pacífico.
+  const chefVoiceErrorText = (reason: GeminiVoiceFailure): string => {
+    if (reason === "sin-sesion")
+      return "La voz no sonó: tu sesión ya no es válida. Vuelve a entrar.";
+    if (reason === "sin-red")
+      return "La voz no sonó: revisa tu internet y toca Escuchar para intentarlo de nuevo.";
+    if (reason === "cuota")
+      return "La voz no sonó: se acabó la voz gratis de hoy. Vuelve mañana; los pasos se siguen leyendo en texto.";
+    if (reason === "reproduccion")
+      return "La voz no sonó: el teléfono bloqueó el audio. Toca Escuchar para intentarlo de nuevo.";
+    return "La voz no sonó: el servidor no devolvió audio. Toca Escuchar para intentarlo de nuevo.";
+  };
   // Platillos que la persona ya vio en esta sección: la recomendación
   // les baja puntos para variar y no repetir siempre el mismo.
   const [chefSeenIds, setChefSeenIds] = useState<string[]>(() =>
@@ -914,9 +931,13 @@ export function DishBreakdown({
   const listenChefRecommendation = () => {
     if (!chefRecommendation || !chefVoiceOn) return;
     setChefVoiceError(null);
-    void speakChefRecommendation(chefRecommendation.text, token, chefGuia).then(
-      (ok) => {
-        if (!ok) setChefVoiceError("La voz no sonó: revisa tu internet.");
+    void speakChefRecommendation(
+      chefRecommendation.text,
+      token,
+      chefGuia,
+      undefined,
+      {
+        onError: (reason) => setChefVoiceError(chefVoiceErrorText(reason)),
       },
     );
   };
@@ -1115,11 +1136,9 @@ export function DishBreakdown({
   const listenChefSteps = () => {
     if (!chefGuide || !selected || !chefVoiceOn) return;
     setChefVoiceError(null);
-    void speakChefGuide(chefGuide, selected.name, token, chefGuia).then(
-      (ok) => {
-        if (!ok) setChefVoiceError("La voz no sonó: revisa tu internet.");
-      },
-    );
+    void speakChefGuide(chefGuide, selected.name, token, chefGuia, undefined, {
+      onError: (reason) => setChefVoiceError(chefVoiceErrorText(reason)),
+    });
   };
 
   const handleSave = async () => {
