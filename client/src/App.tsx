@@ -91,7 +91,13 @@ import { WarmupView } from "./WarmupView";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
 import { exerciseSpeechText } from "./exerciseSpeech";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
-import { PLAYLISTS, SPOTIFY_PLAYLISTS, SPOTIFY_VERIFICADO_EL } from "./music";
+import {
+  PLAYLISTS,
+  SPOTIFY_PLAYLISTS,
+  SPOTIFY_VERIFICADO_EL,
+  type Track,
+} from "./music";
+import { siguienteCancion } from "./musicPlayback.ts";
 import {
   RECETAS,
   type ComidaDelDia,
@@ -5788,44 +5794,114 @@ function DisciplineView({
 
 /* --------------------------------- Música --------------------------------- */
 
+// Una canción de una lista guardada en la app. El avance
+// secuencial lo coordina la lista (PlaylistTracks): la lista lleva
+// cuál canción suena, y este componente solo obedece (suena o se
+// pausa) y avisa cuando su canción termina o se detiene.
 function TrackPlayer({
   titulo,
   src,
   duracion,
+  playing,
+  onToggle,
+  onEnded,
+  onStopped,
 }: {
   titulo: string;
   src: string;
   duracion: string;
+  playing: boolean;
+  onToggle: () => void;
+  onEnded: () => void;
+  onStopped: () => void;
 }) {
   const ref = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const toggle = () => {
+  // Si el archivo no carga (roto, o sin internet la primera vez),
+  // se avisa en vez de fallar en silencio, como los clips grabados.
+  const [failed, setFailed] = useState(false);
+  // Cuando la lista pone esta canción a sonar (o la pausa), el audio
+  // obedece: playExclusive suena solo y corta cualquier otro audio.
+  useEffect(() => {
     const audio = ref.current;
     if (!audio) return;
-    if (playing) audio.pause();
-    else playExclusive(audio);
-  };
+    if (playing) {
+      setFailed(false);
+      playExclusive(audio);
+    } else {
+      audio.pause();
+    }
+  }, [playing]);
   return (
-    <div className="flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-b-0">
-      <audio
-        ref={ref}
-        src={src}
-        preload="none"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-      />
-      <button
-        type="button"
-        onClick={toggle}
-        aria-pressed={playing}
-        aria-label={`${playing ? "Pausar" : "Reproducir"} ${titulo}`}
-        className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]"
-      >
-        {playing ? "❚❚" : "▶"}
-      </button>
-      <span className="min-w-0 flex-1 truncate font-semibold">{titulo}</span>
-      <span className="shrink-0 text-sm text-[var(--dim)]">{duracion}</span>
+    <div>
+      <div className="flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-b-0">
+        <audio
+          ref={ref}
+          src={src}
+          preload="none"
+          onPause={() => {
+            // Al terminar suena "ended", no "pause": si el audio se
+            // pausó de verdad (otro audio, la voz de Gemini), avisa
+            // para que la lista deje de marcarlo como sonando.
+            if (!ref.current?.ended) onStopped();
+          }}
+          onEnded={onEnded}
+          onError={() => {
+            setFailed(true);
+            onStopped();
+          }}
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={playing}
+          aria-label={`${playing ? "Pausar" : "Reproducir"} ${titulo}`}
+          className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]"
+        >
+          {playing ? "❚❚" : "▶"}
+        </button>
+        <span className="min-w-0 flex-1 truncate font-semibold">{titulo}</span>
+        <span className="shrink-0 text-sm text-[var(--dim)]">{duracion}</span>
+      </div>
+      {failed && (
+        <p className="pb-2 text-sm text-[var(--dim)]">
+          No sonó el audio: revisa tu internet
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Las canciones de una lista guardada, sonando en orden: la lista
+// lleva cuál suena, y al terminar una pone sola la siguiente; al
+// llegar a la última vuelve a la primera (la lista se repite sola).
+// Cada lista avanza por su cuenta: tocar una canción de otra lista
+// corta la que sonaba y empieza esa.
+function PlaylistTracks({ tracks }: { tracks: Track[] }) {
+  const [current, setCurrent] = useState<number | null>(null);
+  const handleToggle = (i: number) =>
+    setCurrent((c) => (c === i ? null : i));
+  const handleEnded = (i: number) =>
+    setCurrent((c) => (c === i ? siguienteCancion(i, tracks.length) : c));
+  const handleStopped = (i: number) =>
+    setCurrent((c) => (c === i ? null : c));
+  return (
+    <div className="mt-1">
+      {tracks.map((t, i) => (
+        <TrackPlayer
+          key={t.titulo}
+          titulo={t.titulo}
+          src={t.src}
+          duracion={t.duracion}
+          playing={current === i}
+          onToggle={() => handleToggle(i)}
+          onEnded={() => handleEnded(i)}
+          onStopped={() => handleStopped(i)}
+        />
+      ))}
+      <p className="pt-2 text-sm text-[var(--dim)]">
+        Suena en orden: al terminar una canción empieza sola la
+        siguiente, y al final de la lista vuelve a empezar.
+      </p>
     </div>
   );
 }
@@ -6558,16 +6634,7 @@ function MusicaView() {
               {pl.nombre} · {pl.tracks.length} canciones
             </h3>
             <p className="mt-1 text-sm text-[var(--dim)]">{pl.descripcion}</p>
-            <div className="mt-1">
-              {pl.tracks.map((t) => (
-                <TrackPlayer
-                  key={t.titulo}
-                  titulo={t.titulo}
-                  src={t.src}
-                  duracion={t.duracion}
-                />
-              ))}
-            </div>
+            <PlaylistTracks tracks={pl.tracks} />
           </div>
         ))}
         <p className="text-sm text-[var(--dim)]">
