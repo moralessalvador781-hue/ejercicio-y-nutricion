@@ -8221,7 +8221,7 @@ function AccountApp({
   onRenew?: () => void;
 }) {
   const { lang } = useUi();
-  const [tab, setTab] = useState<Tab>("hoy");
+  const [tab, setTab] = useState<Tab>("evaluacion");
   // Nutriología: estado de mi registro como nutriólogo (si lo tengo) y
   // la dieta que me dejó mi doctor, si compartí mi avance con uno.
   // La dieta del doctor solo se activa con su código y con mi sí; sin
@@ -8623,6 +8623,9 @@ function AccountApp({
     update((prev) => applyMonthlyDietAdjustment(prev, { today: todayISO() }));
 
   const tabs: { id: Tab; label: string }[] = [
+    // La evaluación va PRIMERO, antes de "Hoy": al entrar a la app lo
+    // primero que se ve es la evaluación (resultados y "Tu ajuste").
+    { id: "evaluacion", label: uiText(lang, "evaluacion") },
     { id: "hoy", label: uiText(lang, "hoy") },
     { id: "rutina", label: uiText(lang, "rutina") },
     { id: "metas", label: uiText(lang, "metas") },
@@ -8637,7 +8640,6 @@ function AccountApp({
     { id: "nutriologo", label: "Tu nutriólogo" },
     { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
-    { id: "evaluacion", label: uiText(lang, "evaluacion") },
     { id: "ejercicios", label: uiText(lang, "ejercicios") },
     { id: "casa", label: uiText(lang, "casa") },
     { id: "mujeres", label: uiText(lang, "mujeres") },
@@ -8915,6 +8917,9 @@ function AccountApp({
           onSaveProfile={handleSaveProfile}
           onDeleteProfile={handleDeleteProfile}
           onSaved={() => setTab("hoy")}
+          doctorActive={doctorDietState?.dietSource === "doctor"}
+          goDieta={() => setTab("dieta")}
+          onAdjust={handleQuickAdjust}
         />
       )}
       {tab === "ejercicios" && <EjerciciosView />}
@@ -10436,12 +10441,18 @@ function EvaluacionView({
   onSaveProfile,
   onDeleteProfile,
   onSaved,
+  doctorActive,
+  goDieta,
+  onAdjust,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
   onSaveProfile: (args: SaveProfileArgs) => void;
   onDeleteProfile: () => void;
   onSaved: () => void;
+  doctorActive: boolean;
+  goDieta: () => void;
+  onAdjust: (patch: QuickAdjustPatch) => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -10494,6 +10505,18 @@ function EvaluacionView({
 
   return (
     <div className="space-y-10 pt-2">
+      {/* "Tu ajuste" va primero en la evaluación, ANTES de los
+      resultados: al entrar a la app, lo primero que se ve es el
+      reajuste personal del nutriólogo, y después los resultados. */}
+      {profile && metrics && (
+        <TuAjusteCard
+          profile={profile}
+          metrics={metrics}
+          doctorActive={doctorActive}
+          goDieta={goDieta}
+          onAdjust={onAdjust}
+        />
+      )}
       {profile && metrics && (
         <section aria-label="Resultados de tu evaluación">
           <SectionTitle>Tus resultados</SectionTitle>
