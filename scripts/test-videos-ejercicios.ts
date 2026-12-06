@@ -75,13 +75,12 @@ const replaced: Array<[string, string, string]> = [
   ["peso-muerto-rumano", "hQgFixeXdZo", "barra"],
   ["lagartijas-diamante", "XtU2VQVuLYs", "pesas rusas"],
   ["subidas-plancha", "Re241ednE6g", "plancha estática"],
-  ["spinning-depie", "cAaNLqprVXU", "RFKJdGLP5Jo"],
-  ["spinning-sprint", "JV2nqyGCaPE", "vSpinningSentado"],
-  ["spinning-recuperacion", "SDW3aHr8xWw", "vSpinningSentado"],
-  ["spinning-cadencia", "hpRAEGb5R7I", "vSpinningSentado"],
   ["jump-rodillas", "0GLkpjcIy_Y", "fIp6Xadfy3g"],
   ["spinning-intervalos", "v35xtQRAnnY", "eOWoJFHWaw0"],
 ];
+// (spinning-depie, spinning-sprint, spinning-recuperacion y
+// spinning-cadencia ya no están aquí: desde 2026-12-06 usan video
+// local descargado — ver el bloque "local-libre" más abajo.)
 // Reemplazos EN CASA 2026-12-05 (noche): el video debe mostrar el ejercicio
 // hecho en una casa — los locales de gimnasio, parque y campo militar y
 // los de YouTube de gimnasio/estudio quedaron fuera. (plancha y
@@ -94,7 +93,6 @@ const replacedHome: Array<[string, string]> = [
   ["zancadas", "ASdqJoDPMHA"],
   ["lagartijas-hombros", "yjRImUAzUlM"],
   ["superman", "cZxtPxeR2H8"],
-  ["abdominales", "5ER5Of4MOPI"],
   ["fondos-sillas", "Elfy6_uBJ4I"],
   ["plancha-lateral", "qPtIWsI0Fws"],
   ["sentadilla-bulgara", "SkNsa3eBwLA"],
@@ -158,13 +156,11 @@ for (const id of ["flexiones-declinadas", "apertura-inversa-mancuernas", "zancad
 
 // Reemplazos ESTILO LIMPIO 2026-12-06: videos de persona real demostrando
 // el ejercicio exacto, sin clases ni hablar a cámara (tablas en
-// ~/workspace/videos-estilo-limpio/). Los 4 reemplazos local-libre ya
-// descargados (sentadilla-corporal, flexiones, curl-biceps,
-// lagartijas-abiertas) se revisan en el bloque "local-libre" de abajo;
-// el 5.º (abdominales, Pexels 4259000) sigue pendiente: Pexels bloquea
-// la descarga con Cloudflare y el sustituto de Mixkit (14654) tiene
-// licencia solo para uso personal, así que abdominales conserva su
-// video actual de YouTube.
+// ~/workspace/videos-estilo-limpio/). Los reemplazos local-libre ya
+// descargados se revisan en el bloque "local-libre" de abajo (ahí
+// están también abdominales, que desde 2026-12-06 usa el video local
+// de Mixkit 40152: el sustituto de Mixkit 14654 tenía licencia solo
+// para uso personal y no se pudo usar).
 const replacedLimpio: Array<[string, string]> = [
   ["plancha", "s6coxb732BA"],
   ["puente-gluteo", "0egdlgcgtUE"],
@@ -191,6 +187,11 @@ for (const [id, file, credit] of [
   ["lagartijas-abiertas", "/videos/lagartijas-abiertas.mp4", "Mixkit"],
   ["press-hombros", "/videos/press-hombros.mp4", "CC BY 3.0 (Wikimedia Commons)"],
   ["elevaciones-laterales", "/videos/elevaciones-laterales.mp4", "Jay Palav"],
+  ["abdominales", "/videos/abdominales.mp4", "Mixkit"],
+  ["spinning-sprint", "/videos/spinning-sprint.mp4", "Mixkit"],
+  ["spinning-recuperacion", "/videos/spinning-recuperacion.mp4", "Mixkit"],
+  ["spinning-cadencia", "/videos/spinning-cadencia.mp4", "Mixkit"],
+  ["spinning-depie", "/videos/spinning-depie.mp4", "Mixkit"],
 ] as Array<[string, string, string]>) {
   const block = exerciseBlock(id)!;
   check(`local-libre ${id}: video ${file}`, block.includes(`video: "${file}"`));

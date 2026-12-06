@@ -69,6 +69,10 @@ function isMedia(url) {
       // desde la primera carga con internet.
       url.pathname.startsWith("/guia/") ||
       url.pathname.startsWith("/guia-tts/") ||
+      // Videos locales de ejercicios en client/public/videos/:
+      // se cachean igual que los demás medios para que se vean
+      // sin internet tras la primera reproducción.
+      url.pathname.startsWith("/videos/") ||
       url.pathname === "/guia-marco.webp" ||
       url.pathname === "/guia-valeria.webp" ||
       url.pathname === "/nutriologo-hombre.webp" ||

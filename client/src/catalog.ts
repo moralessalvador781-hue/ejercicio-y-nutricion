@@ -613,15 +613,14 @@ export const EXERCISES: Exercise[] = [
     group: "Abdomen",
     place: "ambos",
     equipment: ["ninguno"],
-    video: null,
+    // Video local con licencia libre (Mixkit 40152, Licencia Mixkit,
+    // uso comercial): hombre y mujer haciendo crunch con los brazos
+    // cruzados al pecho, en un parque. Se ve sin internet. (El GIF
+    // sigue siendo el de Pexels 4259000: solo el hombre, sin pareja.)
+    video: "/videos/abdominales.mp4",
     // GIF: Pexels 4259000 «Man Doing Sit Ups», Michelangelo Buonarroti — hombre haciendo abdominales en sala (1,9 s: se recortó para no mostrar a la pareja que le sujeta los pies).
     gif: gAbdominalesCasa,
-    youtube: {
-      id: "5ER5Of4MOPI",
-      title: "HOW TO DO CRUNCHES | Perfect Crunch FOR BEGINNERS | Best ABS Exercises | FITNESS SPECIAL | WORKOUT",
-      credit: "Video de YouTube · Mind Body Soul — se reproduce desde YouTube, no está descargado en la app.",
-    },
-    videoCredit: "",
+    videoCredit: "Video: Mixkit · Licencia Mixkit (uso comercial)",
     muscles: "Recto abdominal (parte alta del abdomen)",
     steps: [
       "Boca arriba, rodillas flexionadas y pies apoyados en el suelo; manos cruzadas sobre el pecho o detrás de la cabeza sin jalarla.",
@@ -956,13 +955,11 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: null,
-    youtube: {
-      id: "cAaNLqprVXU",
-      title: "Spinning workout Exercises - Standing Climb",
-      credit: "Video de YouTube · CycleMasters — se reproduce desde YouTube, no está descargado en la app.",
-    },
-    videoCredit: "",
+    // Video local con licencia libre (Mixkit 50987, Licencia Mixkit,
+    // uso comercial): hombre de pie sobre los pedales, pedaleando,
+    // fondo blanco, en blanco y negro. Se ve sin internet.
+    video: "/videos/spinning-depie.mp4",
+    videoCredit: "Video: Mixkit · Licencia Mixkit (uso comercial)",
     muscles: "Cuádriceps, glúteos, pantorrillas y core",
     steps: [
       "Sube la resistencia hasta notar una subida real: de pie con poca resistencia la pedaleada se descontrola.",
@@ -979,14 +976,11 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: null,
-    youtube: {
-      id: "JV2nqyGCaPE",
-      title: "Quick Sprint Session! | 10 Minute Indoor Cycling Workout",
-      credit: "Video de YouTube · GCN Training — se reproduce desde YouTube, no está descargado en la app.",
-    },
-    videoCredit: "",
-    videoNote: "Sesión de 10 minutos de sprints sentados en bici estática: sigue los bloques de sprint y pedalea suave entre ellos.",
+    // Video local con licencia libre (Mixkit 50984, Licencia Mixkit,
+    // uso comercial): hombre pedaleando vigoroso sentado en bici
+    // estática, fondo blanco, en blanco y negro. Se ve sin internet.
+    video: "/videos/spinning-sprint.mp4",
+    videoCredit: "Video: Mixkit · Licencia Mixkit (uso comercial)",
     muscles: "Piernas completas y corazón (cardio intenso)",
     steps: [
       "Calienta al menos 5 minutos con el pedaleo base antes del primer sprint.",
@@ -1003,14 +997,12 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: null,
-    youtube: {
-      id: "SDW3aHr8xWw",
-      title: "20 min Active Recovery Indoor Cycling Workout",
-      credit: "Video de YouTube · Kaleigh Cohen Cycling — se reproduce desde YouTube, no está descargado en la app.",
-    },
-    videoCredit: "",
-    videoNote: "Sesión de 20 minutos de recuperación activa: pedaleo suave con resistencia mínima.",
+    // Video local con licencia libre (Mixkit 50976, Licencia Mixkit,
+    // uso comercial): hombre sentado pedaleando tranquilo y erguido,
+    // cuerpo completo, fondo blanco, en blanco y negro. Se ve sin
+    // internet.
+    video: "/videos/spinning-recuperacion.mp4",
+    videoCredit: "Video: Mixkit · Licencia Mixkit (uso comercial)",
     muscles: "Piernas (descarga) y vuelta a la calma",
     steps: [
       "Al terminar los bloques fuertes, baja la resistencia al mínimo sin dejar de pedalear.",
@@ -1144,14 +1136,13 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: null,
-    youtube: {
-      id: "hpRAEGb5R7I",
-      title: "20 Minutes To Work On Your Cadence | GCN Indoor Cycling Session",
-      credit: "Video de YouTube · GCN Training — se reproduce desde YouTube, no está descargado en la app.",
-    },
-    videoCredit: "",
-    videoNote: "Sesión de 20 minutos de ejercicios de cadencia: sube el ritmo poco a poco como en el video.",
+    // Video local con licencia libre (Mixkit 50978, Licencia Mixkit,
+    // uso comercial): hombre sentado pedaleando con ritmo constante,
+    // fondo blanco, en blanco y negro. Se ve sin internet. (El video
+    // intercala primeros planos de la cara; el pedaleo se ve claro
+    // al inicio.)
+    video: "/videos/spinning-cadencia.mp4",
+    videoCredit: "Video: Mixkit · Licencia Mixkit (uso comercial)",
     muscles: "Piernas y corazón (resistencia)",
     steps: [
       "Empieza sentado a 80 revoluciones por minuto con resistencia media durante 2 minutos.",
