@@ -87,6 +87,7 @@ import {
   type ObjetivoReceta,
   type Receta,
 } from "./recipes";
+import { RECIPE_YOUTUBE } from "./recipeVideos";
 import {
 ALL_THEMES,
 COLOR_THEMES,
@@ -6776,6 +6777,42 @@ function RecetaCard({ receta }: { receta: Receta }) {
                 ))}
               </ol>
             </div>
+            {RECIPE_YOUTUBE[receta.id] ? (
+              <div>
+                <p className="font-semibold">Mira cómo se prepara</p>
+                <div className="relative mt-2 aspect-video w-full overflow-hidden rounded-lg bg-black">
+                  <iframe
+                    className="h-full w-full"
+                    src={`https://www.youtube-nocookie.com/embed/${RECIPE_YOUTUBE[receta.id].id}?rel=0&playsinline=1`}
+                    title={`Video de YouTube: ${RECIPE_YOUTUBE[receta.id].title}`}
+                    loading="lazy"
+                    allow="accelerometer; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2 bottom-8 rounded bg-black/35 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85 select-none"
+                  >
+                    {watermarkLabel(currentWatermarkIdentity())}
+                  </div>
+                </div>
+                <p className="mt-1.5 text-xs text-[var(--dim)]">
+                  {RECIPE_YOUTUBE[receta.id].credit}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-[var(--accent-ink)]">
+                  Este video necesita internet.
+                </p>
+                <a
+                  href={`https://www.youtube.com/watch?v=${RECIPE_YOUTUBE[receta.id].id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-0.5 inline-block text-xs font-semibold underline"
+                >
+                  Ver en YouTube
+                </a>
+              </div>
+            ) : null}
           </div>
         )}
       </div>
