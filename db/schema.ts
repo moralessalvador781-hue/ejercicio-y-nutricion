@@ -554,6 +554,31 @@ export const badges = pgTable(
   ],
 );
 
+// Caché de voces TTS en el servidor (migración 0017): una fila por
+// voz generada. La clave es el hash SHA-256 del texto normalizado +
+// la voz; el audio WAV vive en el almacenamiento de medios bajo
+// assets/tts-cache/<clave>.wav. La segunda vez que se pide la misma
+// voz, el servidor devuelve el audio guardado sin llamar a Gemini.
+// Solo se guardan generaciones exitosas; el tope (150 MB, 200
+// audios, borrado del más viejo primero) lo pone el servicio
+// server/src/services/ttsCache.ts.
+export const ttsCache = pgTable(
+  "tts_cache",
+  {
+    key: text("key").primaryKey(),
+    voice: text("voice").notNull(),
+    objectKey: text("object_key").notNull(),
+    bytes: integer("bytes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("idx_tts_cache_last_used").on(t.lastUsedAt)],
+);
+
 // Tabla NUEVA del standalone (migración 0012): clientes agregados a
 // mano por el dueño de su gym. El dueño escribe nombre y apellido y
 // la página le genera al cliente su usuario y su contraseña (la

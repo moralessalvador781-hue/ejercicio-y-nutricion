@@ -23,7 +23,12 @@
 // Los scripts de subida (scripts/upload-media-to-neon.ts y
 // scripts/upload-media-to-b2.ts) intentan poner esa regla solos; si
 // fallan, hay que ponerla a mano en el panel correspondiente.
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 
@@ -116,6 +121,64 @@ function client(): S3Client | null {
     s3Kind = cfg.kind;
   }
   return s3;
+}
+
+// Sube un objeto al almacenamiento activo (Neon primero, B2
+// después). Lo usa el caché de voces TTS: el audio generado se
+// guarda para reusarlo sin gastar cuota de Gemini. Lanza si no hay
+// almacenamiento configurado.
+export async function putMediaObject(
+  objectKey: string,
+  body: Buffer,
+  contentType: string,
+): Promise<void> {
+  const cfg = activeConfig();
+  const c = client();
+  if (!cfg || !c) throw new Error("Almacenamiento no configurado.");
+  await c.send(
+    new PutObjectCommand({
+      Bucket: cfg.bucket,
+      Key: objectKey,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+}
+
+// Baja un objeto completo a memoria. Devuelve null si no existe o
+// no hay almacenamiento configurado.
+export async function getMediaObject(
+  objectKey: string,
+): Promise<Buffer | null> {
+  const cfg = activeConfig();
+  const c = client();
+  if (!cfg || !c) return null;
+  try {
+    const out = await c.send(
+      new GetObjectCommand({ Bucket: cfg.bucket, Key: objectKey }),
+    );
+    if (!out.Body) return null;
+    const chunks: Buffer[] = [];
+    for await (const chunk of out.Body as AsyncIterable<Uint8Array>) {
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  } catch (err) {
+    const status = (err as { $metadata?: { httpStatusCode?: number } })
+      .$metadata?.httpStatusCode;
+    if (status === 404) return null;
+    throw err;
+  }
+}
+
+// Borra un objeto. No falla si no existe o no hay almacenamiento.
+export async function deleteMediaObject(objectKey: string): Promise<void> {
+  const cfg = activeConfig();
+  const c = client();
+  if (!cfg || !c) return;
+  await c.send(
+    new DeleteObjectCommand({ Bucket: cfg.bucket, Key: objectKey }),
+  );
 }
 
 // URL firmada (24 h) para un objeto del bucket privado. Devuelve

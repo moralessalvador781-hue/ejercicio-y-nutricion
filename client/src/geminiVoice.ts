@@ -168,11 +168,85 @@ export function splitTtsChunks(text: string): string[] {
   return out;
 }
 
-async function fetchTtsAudio(
+// Caché de voces del servidor en el TELÉFONO (Cache Storage,
+// mismo caché "eyn-media-v1" que los mp3 de los guías y los clips
+// fijos): la primera vez que una voz del servidor suena con
+// internet, el audio queda guardado en el teléfono y la siguiente
+// vez suena SIN INTERNET, sin llamar al servidor ni gastar cuota.
+// La clave es la misma que la del servidor (SHA-256 del texto
+// normalizado + la voz), así el audio guardado aquí corresponde al
+// mismo audio guardado allá. Cache Storage es un extra: si no está
+// disponible o guardar falla, la voz suena igual en línea. El
+// navegador puede desalojar el caché si el dispositivo se queda sin
+// espacio; en ese caso la voz se vuelve a bajar con internet.
+const TTS_PHONE_CACHE = "eyn-media-v1";
+
+// Texto canónico de la clave: misma normalización que el servidor
+// (limitTtsText): sin espacios de más. Los trozos que manda el
+// cliente ya vienen normalizados (splitTtsChunks), así que la clave
+// coincide con la del servidor.
+export function ttsCacheKeyText(text: string, voice: GeminiVoiceGuia): string {
+  return `${voice}:${text.trim().replace(/\s+/g, " ")}`;
+}
+
+export async function ttsCacheKey(
+  text: string,
+  voice: GeminiVoiceGuia,
+): Promise<string | null> {
+  try {
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) return null;
+    const data = new TextEncoder().encode(ttsCacheKeyText(text, voice));
+    const digest = await subtle.digest("SHA-256", data);
+    return [...new Uint8Array(digest)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return null;
+  }
+}
+
+export function ttsCacheUrl(key: string): string {
+  return `/tts-cache/${key}.wav`;
+}
+
+async function readPhoneTtsCache(key: string): Promise<Blob | null> {
+  try {
+    if (!("caches" in globalThis)) return null;
+    const cache = await caches.open(TTS_PHONE_CACHE);
+    const res = await cache.match(ttsCacheUrl(key));
+    if (!res) return null;
+    return await res.blob();
+  } catch {
+    return null;
+  }
+}
+
+async function writePhoneTtsCache(key: string, blob: Blob): Promise<void> {
+  try {
+    if (!("caches" in globalThis)) return;
+    const cache = await caches.open(TTS_PHONE_CACHE);
+    await cache.put(
+      ttsCacheUrl(key),
+      new Response(blob, { headers: { "content-type": "audio/wav" } }),
+    );
+  } catch {
+    // Sin caché: la voz suena igual, solo no queda guardada.
+  }
+}
+
+export async function fetchTtsAudio(
   text: string,
   guia: GeminiVoiceGuia,
   token: string,
 ): Promise<Blob> {
+  // Si el audio ya está guardado en el teléfono, suena sin
+  // internet y sin llamar al servidor.
+  const key = await ttsCacheKey(text, guia);
+  if (key) {
+    const hit = await readPhoneTtsCache(key);
+    if (hit) return hit;
+  }
   const res = await fetch("/api/tts", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -185,7 +259,10 @@ async function fetchTtsAudio(
     err.status = res.status;
     throw err;
   }
-  return await res.blob();
+  const blob = await res.blob();
+  // Guardar en el teléfono para la próxima vez (sin internet).
+  if (key) void writePhoneTtsCache(key, blob);
+  return blob;
 }
 
 // Reproduce un audio y resuelve true al terminar, false si se cortó

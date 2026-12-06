@@ -51,6 +51,11 @@ import {
   TtsRateLimitedError,
   type TtsVoice,
 } from "./services/tts.js";
+import {
+  serverTtsCacheStore,
+  speakWithCache,
+  type TtsCacheStore,
+} from "./services/ttsCache.js";
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 8080);
@@ -232,7 +237,28 @@ app.post("/api/tts", async (req, res) => {
   }
   const text = typeof body.text === "string" ? body.text : "";
   try {
-    const wav = await synthesizeSpeech({ text, voice });
+    // La voz pasa por el caché del servidor: si ese texto con esa
+    // voz ya se generó antes, se devuelve el audio guardado sin
+    // llamar a Gemini ni gastar cuota. Si el caché no está
+    // disponible (sin almacenamiento, base caída), la voz se genera
+    // directo, como antes: el caché nunca tumba la voz.
+    let store: TtsCacheStore | null = null;
+    try {
+      store = await serverTtsCacheStore();
+    } catch (err) {
+      console.error(
+        "[tts-cache] caché no disponible, se genera directo:",
+        err,
+      );
+    }
+    const wav = store
+      ? await speakWithCache({
+          text,
+          voice,
+          store,
+          synthesize: synthesizeSpeech,
+        })
+      : await synthesizeSpeech({ text, voice });
     res.setHeader("content-type", "audio/wav");
     res.setHeader("cache-control", "no-store");
     res.send(wav);
