@@ -68,7 +68,7 @@ const replaced: Array<[string, string, string]> = [
   ["remo-barra", "FWJR5Ve8bnQ", "remo en barra T"],
   ["remo-mancuerna", "dFzUjzfih7k", "pesa rusa"],
   ["peso-muerto-rumano", "hQgFixeXdZo", "barra"],
-  ["lagartijas-diamante", "NL0MF6SPfa0", "pesas rusas"],
+  ["lagartijas-diamante", "XtU2VQVuLYs", "pesas rusas"],
   ["subidas-plancha", "Re241ednE6g", "plancha estática"],
   ["spinning-depie", "cAaNLqprVXU", "RFKJdGLP5Jo"],
   ["spinning-sprint", "JV2nqyGCaPE", "vSpinningSentado"],
@@ -79,15 +79,15 @@ const replaced: Array<[string, string, string]> = [
 ];
 // Reemplazos EN CASA 2026-12-05 (noche): el video debe mostrar el ejercicio
 // hecho en una casa — los locales de gimnasio, parque y campo militar y
-// los de YouTube de gimnasio/estudio quedaron fuera.
+// los de YouTube de gimnasio/estudio quedaron fuera. (plancha y
+// puente-gluteo salieron de esta lista: su reemplazo estilo limpio
+// 2026-12-06 es una demo de gimnasio y se revisa en replacedLimpio.)
 const replacedHome: Array<[string, string]> = [
   ["sentadilla-corporal", "YaXPRqUwItQ"],
   ["flexiones", "Z_hiercQwbg"],
   ["press-hombros", "rO_iEImwHyo"],
   ["curl-biceps", "XE_pHwbst04"],
-  ["plancha", "VffCrFKZW04"],
   ["zancadas", "ASdqJoDPMHA"],
-  ["puente-gluteo", "oDXM-a-gBt8"],
   ["lagartijas-hombros", "yjRImUAzUlM"],
   ["lagartijas-abiertas", "aC7IXYtLC64"],
   ["superman", "cZxtPxeR2H8"],
@@ -105,9 +105,9 @@ for (const viejo of ["mkU7DH0KcdE", "RFKJdGLP5Jo", "eOWoJFHWaw0", "fIp6Xadfy3g"]
   check(`ID viejo ${viejo} ya no está en el catálogo`, !src.includes(viejo));
 }
 // IDs viejos de los videos EN CASA que se reemplazaron (solo los que eran
-// de la vista general; iNbH7_edNI8, K-6DG1hcHzU y fkej6PUmvmc se revisan
-// aparte porque la sección de Mujeres los comparte).
-for (const viejo of ["UcXRHuZRrKk", "L8fvypPrzzs", "L9KZfxT654Y", "XtU2VQVuLYs", "L4oFJRDAU4Q", "9EakJJhONb0", "Xyd_fa5zoEU", "PNTB_BeqiMs"]) {
+// de la vista general; iNbH7_edNI8 y K-6DG1hcHzU se revisan aparte porque
+// la sección de Mujeres los comparte).
+for (const viejo of ["UcXRHuZRrKk", "L8fvypPrzzs", "L9KZfxT654Y", "L4oFJRDAU4Q", "9EakJJhONb0", "Xyd_fa5zoEU", "PNTB_BeqiMs"]) {
   check(`ID viejo en casa ${viejo} ya no está en el catálogo`, !src.includes(viejo));
 }
 // Los ejercicios EN CASA que pasaron de video local a YouTube y siguen
@@ -130,22 +130,61 @@ for (const [id, gif] of [
 ] as Array<[string, string]>) {
   check(`${id}: tiene GIF en casa ${gif}`, exerciseBlock(id)!.includes(`gif: ${gif}`));
 }
-// Los dos ejercicios EN CASA sin video en casa en YouTube se quedan con
-// el video que tenían y se reportan como pendientes (no se pone un video
-// que no sea en casa).
+// El peso muerto rumano EN CASA se queda con el video que tenía y se
+// reporta como pendiente (no se pone un video que no sea en casa). El
+// peso muerto a una pierna sí tuvo reemplazo estilo limpio (2026-12-06):
+// demo limpia de un hombre en gimnasio (SET FOR SET).
 check(
   "peso-muerto-rumano: sin reemplazo en casa (se queda el de gimnasio)",
   exerciseBlock("peso-muerto-rumano")!.includes(`id: "hQgFixeXdZo"`),
 );
 check(
-  "peso-muerto-una-pierna: sin reemplazo en casa (se queda el de gimnasio)",
-  exerciseBlock("peso-muerto-una-pierna")!.includes(`id: "fkej6PUmvmc"`),
+  "peso-muerto-una-pierna: reemplazo estilo limpio SET FOR SET",
+  exerciseBlock("peso-muerto-una-pierna")!.includes(`id: "cCQWctzY6m4"`),
 );
+
+// Reemplazos ESTILO LIMPIO 2026-12-06: videos de persona real demostrando
+// el ejercicio exacto, sin clases ni hablar a cámara (tablas en
+// ~/workspace/videos-estilo-limpio/). Los 5 reemplazos local-libre
+// (Pexels/Mixkit) NO entran aquí: quedan pendientes de descarga por
+// navegador y sus ejercicios conservan el video actual.
+const replacedLimpio: Array<[string, string]> = [
+  ["plancha", "s6coxb732BA"],
+  ["puente-gluteo", "0egdlgcgtUE"],
+  ["hip-thrust", "pUdIL5x0fWg"],
+  ["lagartijas-diamante", "XtU2VQVuLYs"],
+  ["peso-muerto-una-pierna", "cCQWctzY6m4"],
+  ["jump-rebote", "wzJqhKvI17s"],
+  ["jump-jacks", "HPfiK7ZLfzY"],
+  ["jump-sentadilla", "rn_YCrzFvak"],
+  ["pilates-plancha", "pSHjTRCQxIw"],
+  ["spinning-sentado", "wJ6ckk219ZA"],
+];
+for (const [id, nuevo] of replacedLimpio) {
+  check(`estilo limpio ${id}: usa ${nuevo}`, exerciseBlock(id)!.includes(`id: "${nuevo}"`));
+}
+// IDs viejos de los reemplazos estilo limpio que ya no están en ningún
+// lado (Jivz6fTsS5Q sigue en jump-tijeras y gFquiz3zZ54 en jump-sprint,
+// que quedaron sin video exacto y conservan el video actual).
+for (const viejo of ["VffCrFKZW04", "oDXM-a-gBt8", "SEdqd1n0cvg", "NL0MF6SPfa0", "fkej6PUmvmc", "fydLSJlGx-0", "agDWuhKjBu4"]) {
+  check(`ID viejo estilo limpio ${viejo} ya no está en el catálogo`, !src.includes(viejo));
+}
+// Los tres Jump que salían de clases ya no abren en mitad de la clase.
+for (const id of ["jump-rebote", "jump-jacks", "jump-sentadilla"]) {
+  check(`${id}: sin start de clase`, !/start:/.test(exerciseBlock(id)!));
+}
+// Plancha de Pilates y pedaleo base: pasaron de video local a YouTube;
+// el GIF viejo mostraba el video que se quitó (grupo en campo / clase).
+for (const id of ["pilates-plancha", "spinning-sentado"]) {
+  check(`${id}: sin GIF del video viejo`, !/gif:/.test(exerciseBlock(id)!));
+}
 
 // Créditos corregidos (canal real, no el que decía la app).
 check(
-  "hip thrust: crédito ScottHermanFitness",
-  src.includes("ScottHermanFitness") && !src.includes("CambiaTuFísico"),
+  "hip thrust: crédito Nuffield Health; plancha de Pilates: ScottHermanFitness",
+  exerciseBlock("hip-thrust")!.includes("Nuffield Health") &&
+    exerciseBlock("pilates-plancha")!.includes("ScottHermanFitness") &&
+    !src.includes("CambiaTuFísico"),
 );
 check(
   "sentadilla búlgara: crédito Max Euceda (general) y Get Strong with Emily (mujeres)",
@@ -160,9 +199,9 @@ const womenFixed: Array<[string, string]> = [
   ["flexiones", "P3D2PPMYWjk"],
   ["hip-thrust", "Zp26q4BY5HE"],
   ["elevaciones-laterales", "DmYr7yuF3z0"],
-  ["peso-muerto-rumano", "agDWuhKjBu4"],
+  ["peso-muerto-rumano", "5WxMW-Fu5KU"],
   ["sentadilla-bulgara", "2Y6zutSm1AA"],
-  ["zancadas", "fydLSJlGx-0"],
+  ["zancadas", "MxfTNXSFiYI"],
   ["plancha-lateral", "dXjPVVEnKtQ"],
   ["peso-muerto-una-pierna", "2gUgirfka7c"],
 ];
@@ -184,7 +223,7 @@ check(
 // IDs viejos de Mujeres que se reemplazaron por videos en casa
 // (iNbH7_edNI8 sigue solo en pilates-plancha-lateral, que es de otra
 // sección y no entra en este cambio).
-for (const viejo of ["5WxMW-Fu5KU", "8fMad4bSZmg", "zdskdkxFVEU", "K-6DG1hcHzU"]) {
+for (const viejo of ["8fMad4bSZmg", "zdskdkxFVEU", "K-6DG1hcHzU"]) {
   check(`ID viejo de Mujeres ${viejo} ya no está en el catálogo`, !src.includes(viejo));
 }
 check(
@@ -231,7 +270,7 @@ check(
 // Los imports de videos locales que se quitaron no quedan huérfanos.
 // (Con límite de palabra: gFlexionesCasa no cuenta como referencia a
 // gFlexiones, que era el GIF viejo que mostraba otro video.)
-for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales", "vFlexiones", "gFlexiones", "vPressHombros", "gPressHombros", "vLagartijasAbiertas", "gLagartijasAbiertas", "vHombresCurl", "gHombresCurl", "vHombresElevacionesLaterales", "gHombresElevacionesLaterales", "vMujeresZancadas", "gMujeresZancadas"]) {
+for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales", "vFlexiones", "gFlexiones", "vPressHombros", "gPressHombros", "vLagartijasAbiertas", "gLagartijasAbiertas", "vHombresCurl", "gHombresCurl", "vHombresElevacionesLaterales", "gHombresElevacionesLaterales", "vMujeresZancadas", "gMujeresZancadas", "vPlancha", "gPlancha", "vSpinningSentado", "gSpinningSentado"]) {
   check(`sin referencias a ${v}`, !new RegExp(`\\b${v}\\b`).test(src));
 }
 

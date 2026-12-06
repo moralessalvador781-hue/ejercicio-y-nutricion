@@ -31,8 +31,6 @@ import {
 import gSentadillaBarra from "./gifs/sentadilla-barra.gif";
 import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
 import gPesoMuerto from "./gifs/peso-muerto.gif";
-import vPlancha from "./assets/videos/plancha.mp4";
-import gPlancha from "./gifs/plancha.gif";
 import vPuenteGluteo from "./assets/videos/puente-gluteo.mp4";
 import gPuenteGluteo from "./gifs/puente-gluteo.gif";
 import vDominadas from "./assets/videos/dominadas.mp4";
@@ -59,8 +57,6 @@ import vPilatesCien from "./assets/videos/pilates-cien.mp4";
 import gPilatesCien from "./gifs/pilates-cien.gif";
 import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
 import gPilatesRollup from "./gifs/pilates-rollup.gif";
-import vSpinningSentado from "./assets/videos/spinning-sentado.mp4";
-import gSpinningSentado from "./gifs/spinning-sentado.gif";
 // GIFs EN CASA (2026-12-05): hechos de videos con licencia libre
 // (Pexels/Mixkit) del ejercicio exacto hecho en una casa. Se muestran
 // aunque el video sea de YouTube — el GIF es archivo local de la app y
@@ -382,9 +378,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "VffCrFKZW04",
-      title: "Plancha Antebrazo",
-      credit: "Video de YouTube · Almost Lic. Rwaffoo — se reproduce desde YouTube, no está descargado en la app.",
+      id: "s6coxb732BA",
+      title: "How To Do A Forearm Plank | Exercise Demonstration Video and Guide",
+      credit: "Video de YouTube · Live Lean TV Daily Exercises — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Core completo: abdomen, lumbares y glúteos",
@@ -426,9 +422,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "oDXM-a-gBt8",
-      title: "Ejercicio del PUENTE (fortalecimiento glúteo e isquiotibial)",
-      credit: "Video de YouTube · Móveo Fisioterapia y Pilates — se reproduce desde YouTube, no está descargado en la app.",
+      id: "0egdlgcgtUE",
+      title: "Glute Bridge Exercise",
+      credit: "Video de YouTube · Elite Performance Institute — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Glúteo mayor e isquiotibiales",
@@ -448,9 +444,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["barra", "banco"],
     video: null,
     youtube: {
-      id: "SEdqd1n0cvg",
-      title: "How To: Hip Thrust",
-      credit: "Video de YouTube · ScottHermanFitness — se reproduce desde YouTube, no está descargado en la app.",
+      id: "pUdIL5x0fWg",
+      title: "Hip Thrust",
+      credit: "Video de YouTube · Nuffield Health — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     videoNote: "Video real reproducido desde YouTube (necesita internet): no está descargado en la app.",
@@ -471,9 +467,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "NL0MF6SPfa0",
-      title: "Lagartijas diamante (pecho)",
-      credit: "Video de YouTube · SPORTI-P MX | CASA WELLNESS — se reproduce desde YouTube, no está descargado en la app.",
+      id: "XtU2VQVuLYs",
+      title: "Diamond Push Up",
+      credit: "Video de YouTube · Marcus Filly — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Tríceps, antebrazos y pecho",
@@ -730,9 +726,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "fkej6PUmvmc",
-      title: "Tutorial del peso muerto con una sola pierna",
-      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+      id: "cCQWctzY6m4",
+      title: "Dumbbell Single Leg Deadlift | SFS Exercise Library",
+      credit: "Video de YouTube · SET FOR SET — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Isquiotibiales, glúteos y equilibrio",
@@ -757,10 +753,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["trampolin"],
     video: null,
     youtube: {
-      id: "Jivz6fTsS5Q",
-      start: 41,
-      title: "Trampolín para principiantes: 5 ejercicios básicos de Power Jump",
-      credit: "Video de YouTube · Power Jump en casa — abre en el rebote básico (0:41). Se ve desde YouTube, no está descargado.",
+      id: "wzJqhKvI17s",
+      title: "How To: Health Bounce on your bellicon | bellicon Mini Trampolines",
+      credit: "Video de YouTube · bellicon - english — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Piernas completas, core y sistema linfático",
@@ -781,10 +776,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["trampolin"],
     video: null,
     youtube: {
-      id: "gFquiz3zZ54",
-      start: 402,
-      title: "Rutina de Jumping Fitness en mini trampolín para principiantes",
-      credit: "Video de YouTube · Ready Girl (Ivy) — abre en el bloque de payasos, abro y cierro (6:42). Se ve desde YouTube, no está descargado.",
+      id: "HPfiK7ZLfzY",
+      title: "Jumping Jacks on a mini trampoline",
+      credit: "Video de YouTube · onesixeight: fitness (Becky Bounce) — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Piernas, hombros y corazón (cardio)",
@@ -805,10 +799,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["trampolin"],
     video: null,
     youtube: {
-      id: "gFquiz3zZ54",
-      start: 595,
-      title: "Rutina de Jumping Fitness en mini trampolín para principiantes",
-      credit: "Video de YouTube · Ready Girl (Ivy) — abre en el bloque «bajo» de sentadilla (9:55). Se ve desde YouTube, no está descargado.",
+      id: "rn_YCrzFvak",
+      title: "Trampoline Fitness Basics: Squat to Bounce Down",
+      credit: "Video de YouTube · the ness — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     videoNote: "En el video de YouTube: baja al centro de la lona como en la sentadilla y sube con un rebote suave al final, aterrizando siempre en el centro, con las rodillas alineadas con los pies.",
@@ -915,9 +908,13 @@ export const EXERCISES: Exercise[] = [
     group: "Abdomen",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vPlancha,
-    gif: gPlancha,
-    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "pSHjTRCQxIw",
+      title: "How To: Plank",
+      credit: "Video de YouTube · ScottHermanFitness — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     videoNote: "El video muestra la plancha clásica: en Pilates se mantiene igual, respirando con el patrón lateral (abriendo las costillas al inhalar) y alargando el cuerpo en dos direcciones.",
     muscles: "Core completo, hombros y glúteos",
     steps: [
@@ -935,9 +932,13 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: vSpinningSentado,
-    gif: gSpinningSentado,
-    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "wJ6ckk219ZA",
+      title: "NFPA Indoor Cycling Instructor Certification (Seated Flat)",
+      credit: "Video de YouTube · NFPA Fitness — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Cuádriceps, glúteos y corazón (cardio)",
     steps: [
       "Ajusta el asiento a la altura de tu cadera: al pedalear, la rodilla debe quedar apenas flexionada con el pedal abajo.",
@@ -1682,13 +1683,13 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
   },
   zancadas: {
     youtube: {
-      id: "fydLSJlGx-0",
-      title: "Lunges For Beginners - How To Do A Lunge Without Pain!",
-      credit: "Video de YouTube · Jessica Valant — una mujer hace zancadas. Se ve desde YouTube, no está descargado.",
+      id: "MxfTNXSFiYI",
+      title: "Forward Lunges Exercise Demonstration",
+      credit: "Video de YouTube · MedStar Health — una mujer hace zancadas. Se ve desde YouTube, no está descargado.",
     },
     // GIF: Pexels 4488004, olia danilevich — mujer haciendo zancadas hacia adelante en sala (4 s).
     gif: gMujeresZancadasCasa,
-    credit: "Video de YouTube · Jessica Valant — zancadas.",
+    credit: "Video de YouTube · MedStar Health — zancadas.",
   },
   "curl-biceps": {
     video: vMujeresCurl,
@@ -1713,11 +1714,11 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
   },
   "peso-muerto-rumano": {
     youtube: {
-      id: "agDWuhKjBu4",
-      title: "How to do Romanian Deadlifts at Home",
-      credit: "Video de YouTube · Ebuni Louise — una mujer hace el peso muerto rumano con mancuernas. Se ve desde YouTube, no está descargado.",
+      id: "5WxMW-Fu5KU",
+      title: "How to do a Dumbbell RDL / Romanian Deadlift",
+      credit: "Video de YouTube · Denvyr | Tall Girl Nutritionist — una mujer hace el peso muerto rumano con mancuernas. Se ve desde YouTube, no está descargado.",
     },
-    credit: "Video de YouTube · Ebuni Louise — peso muerto rumano con mancuernas.",
+    credit: "Video de YouTube · Denvyr | Tall Girl Nutritionist — peso muerto rumano con mancuernas.",
   },
   "puente-gluteo": {
     video: vMujeresPuenteGluteo,
