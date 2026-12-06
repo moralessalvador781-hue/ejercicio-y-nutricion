@@ -7,6 +7,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { buildDiet } from "./diet";
+import {
+  nutriologoGreeting,
+  nutriologoVoiceEnabled,
+  nutriologoVoiceSupported,
+  setNutriologoVoiceEnabled,
+  speakNutriologoGreeting,
+  speakNutriologoText,
+  stopNutriologoVoice,
+  type InstructorGuia,
+} from "./nutriologoVoice";
 import type { LocalProfile, Metrics } from "./offline";
 
 const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
@@ -73,7 +83,82 @@ export function NutriologoView({
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [voiceOn, setVoiceOn] = useState(nutriologoVoiceEnabled());
+  // Qué respuesta se está escuchando (-1 = la presentación). null = ninguna.
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const greetedRef = useRef(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  // Su instructor: Valeria (voz de mujer) para mujeres, Marco (voz de
+  // hombre) para la general. La voz que se escucha es la del propio
+  // teléfono, la más parecida a su instructor.
+  const guia: InstructorGuia =
+    profile?.sex === "femenino" ? "valeria" : "marco";
+
+  // Al abrir la pestaña el nutriólogo se presenta con voz: quién es y
+  // qué puede hacer. Solo una vez por apertura; abrir la pestaña ya es
+  // el toque que el navegador exige para el audio.
+  useEffect(() => {
+    if (configured !== true || greetedRef.current) return;
+    greetedRef.current = true;
+    if (!voiceOn || !nutriologoVoiceSupported()) return;
+    if (
+      speakNutriologoGreeting(guia, () =>
+        setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
+      )
+    ) {
+      setSpeakingIdx(-1);
+    }
+    // La guía no cambia mientras la pestaña está abierta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configured]);
+
+  // Al salir de la pestaña la voz se corta.
+  useEffect(() => {
+    return () => stopNutriologoVoice();
+  }, []);
+
+  function toggleVoice() {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    setNutriologoVoiceEnabled(next);
+    if (!next) {
+      stopNutriologoVoice();
+      setSpeakingIdx(null);
+    }
+  }
+
+  function listenMessage(idx: number, text: string) {
+    if (speakingIdx === idx) {
+      stopNutriologoVoice();
+      setSpeakingIdx(null);
+      return;
+    }
+    if (!voiceOn) return;
+    if (
+      speakNutriologoText(text, guia, () =>
+        setSpeakingIdx((cur) => (cur === idx ? null : cur)),
+      )
+    ) {
+      setSpeakingIdx(idx);
+    }
+  }
+
+  function listenGreeting() {
+    if (speakingIdx === -1) {
+      stopNutriologoVoice();
+      setSpeakingIdx(null);
+      return;
+    }
+    if (!voiceOn) return;
+    if (
+      speakNutriologoGreeting(guia, () =>
+        setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
+      )
+    ) {
+      setSpeakingIdx(-1);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -134,10 +219,20 @@ export function NutriologoView({
         setConfigured(false);
         return;
       }
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", text: res.answer ?? "" },
-      ]);
+      const answer = res.answer ?? "";
+      // La pregunta va en messages.length y la respuesta en +1.
+      const assistantIdx = messages.length + 1;
+      setMessages((prev) => [...prev, { role: "assistant", text: answer }]);
+      // La respuesta también se escucha: el toque en "Preguntar" ya es
+      // el permiso del navegador para el audio.
+      if (
+        voiceOn &&
+        speakNutriologoText(answer, guia, () =>
+          setSpeakingIdx((cur) => (cur === assistantIdx ? null : cur)),
+        )
+      ) {
+        setSpeakingIdx(assistantIdx);
+      }
     } catch {
       setError(
         "Tu nutriólogo no pudo responder ahora. Inténtalo en un momento.",
@@ -174,15 +269,45 @@ export function NutriologoView({
 
       {configured === true && (
         <>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={toggleVoice}
+              className="rounded-lg bg-[var(--surface-alt)] px-4 py-2 text-sm font-semibold"
+            >
+              {voiceOn
+                ? "Voz del nutriólogo: prendida"
+                : "Voz del nutriólogo: apagada"}
+            </button>
+          </div>
+          {voiceOn && !nutriologoVoiceSupported() ? (
+            <p className="text-xs text-[var(--dim)]">
+              Este navegador no tiene voz en español: las respuestas se leen
+              en texto.
+            </p>
+          ) : null}
+
           <div
             aria-live="polite"
             className="space-y-3 rounded-xl bg-[var(--surface)] p-4"
           >
             {messages.length === 0 && (
-              <p className="text-[var(--dim)]">
-                Hola, soy tu nutriólogo. Pregúntame, por ejemplo: “¿qué
-                colación me toca hoy?” o “¿qué como antes de entrenar?”.
-              </p>
+              <>
+                <p className="text-[var(--dim)]">
+                  {nutriologoGreeting()} Por ejemplo: “¿qué colación me toca
+                  hoy?” o “¿qué como antes de entrenar?”.
+                </p>
+                <button
+                  type="button"
+                  onClick={listenGreeting}
+                  disabled={!voiceOn || !nutriologoVoiceSupported()}
+                  className="rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
+                >
+                  {speakingIdx === -1
+                    ? "Parar presentación"
+                    : "Escuchar presentación"}
+                </button>
+              </>
             )}
             {messages.map((m, i) => (
               <div
@@ -193,7 +318,17 @@ export function NutriologoView({
                     : "bg-[var(--surface-alt)]"
                 }`}
               >
-                {m.text}
+                <p>{m.text}</p>
+                {m.role === "assistant" && (
+                  <button
+                    type="button"
+                    onClick={() => listenMessage(i, m.text)}
+                    disabled={!voiceOn || !nutriologoVoiceSupported()}
+                    className="mt-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {speakingIdx === i ? "Parar" : "Escuchar"}
+                  </button>
+                )}
               </div>
             ))}
             {sending && (
