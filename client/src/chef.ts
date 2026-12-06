@@ -347,18 +347,60 @@ export interface SpeechVoiceLike {
   name: string;
 }
 
-// La voz en español: primero la de México, luego la de España y
-// luego cualquier otra en español.
+// Qué tan natural suena una voz según su nombre: las voces
+// "Natural"/"Neural"/"Enhanced" y las de Google o "Online" de
+// Microsoft son neuronales y suenan casi como una persona; las de
+// "Pico"/"eSpeak" son las robóticas de siempre y se evitan. El
+// número solo ordena: más alto = más natural. Sin marcas, la voz
+// queda en 0 y decide la región.
+const NATURAL_VOICE_MARKS: Array<[RegExp, number]> = [
+  [/natural/, 100],
+  [/neural/, 90],
+  [/enhanced|mejorad[oa]/, 70],
+  [/premium/, 60],
+  [/google/, 55],
+  [/siri/, 55],
+  [/online/, 45],
+  [/pico|espeak|robot/, -100],
+  [/compact/, -40],
+];
+
+export function voiceNaturalnessRank(v: SpeechVoiceLike): number {
+  const name = v.name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  let rank = 0;
+  for (const [mark, points] of NATURAL_VOICE_MARKS) {
+    if (mark.test(name)) rank += points;
+  }
+  return rank;
+}
+
+function regionRank(lang: string): number {
+  const norm = lang.toLowerCase().replace("_", "-");
+  if (norm.startsWith("es-mx")) return 0;
+  if (norm.startsWith("es-es")) return 1;
+  if (norm.startsWith("es")) return 2;
+  return 3;
+}
+
+// La voz en español que menos suena a robot: primero la más
+// natural (una neuronal de España suena mejor que una robótica de
+// México), y entre voces igual de naturales, la de México, luego
+// la de España y luego cualquier otra en español.
 export function pickSpanishVoice(
   voices: SpeechVoiceLike[],
 ): SpeechVoiceLike | null {
-  const norm = (v: SpeechVoiceLike) => v.lang.toLowerCase().replace("_", "-");
-  return (
-    voices.find((v) => norm(v).startsWith("es-mx")) ??
-    voices.find((v) => norm(v).startsWith("es-es")) ??
-    voices.find((v) => norm(v).startsWith("es")) ??
-    null
+  const spanish = voices.filter((v) =>
+    v.lang.toLowerCase().replace("_", "-").startsWith("es"),
   );
+  if (spanish.length === 0) return null;
+  return [...spanish].sort(
+    (a, b) =>
+      voiceNaturalnessRank(b) - voiceNaturalnessRank(a) ||
+      regionRank(a.lang) - regionRank(b.lang),
+  )[0];
 }
 
 // Texto que lee el chef en voz alta: el platillo, los pasos

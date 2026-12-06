@@ -328,6 +328,17 @@ check(
     pickSpanishVoice([{ lang: "en-US", name: "English" }]) === null,
 );
 check(
+  "la voz prefiere una neuronal antes que una robótica, aunque la robótica sea de México",
+  pickSpanishVoice([
+    { lang: "es-MX", name: "Pico TTS" },
+    { lang: "es-ES", name: "Microsoft Helena Online (Natural)" },
+  ])?.name.includes("Natural") === true &&
+    pickSpanishVoice([
+      { lang: "es-MX", name: "Google español" },
+      { lang: "es-MX", name: "Español (México)" },
+    ])?.name === "Google español",
+);
+check(
   "sin navegador, la voz queda prendida por defecto",
   chefVoiceEnabled() === true,
 );
