@@ -1,5 +1,8 @@
 // Recetas fitness con foto real (Unsplash, Wikimedia Commons, Pexels y Flickr, licencia libre).
-// Las recetas sin foto real exacta no llevan foto: mejor sin foto que una que no es.
+// 7 recetas llevan foto generada con IA (archivo local en client/public/recetas/,
+// se ve también sin internet): no existía foto real del platillo con licencia
+// libre y Salvador ordenó que ninguna receta quedara sin foto (2026-12-06).
+// Su crédito lo dice: "Imagen generada con IA".
 // Cada receta trae su foto, ingredientes con medidas caseras, preparación
 // en pasos cortos, calorías y macros. Los macros se calcularon desde una
 // tabla de alimentos para que las calorías siempre cuadren con la
@@ -1865,8 +1868,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/pina-con-queso-cottage.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1 taza de piña en cubitos",
       "1/2 taza de queso cottage",
@@ -6769,8 +6772,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/tostadas-de-requeson.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1/2 taza de requesón",
       "2 tostadas horneadas",
@@ -7044,8 +7047,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/durazno-con-queso-cottage.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 durazno en rebanadas"
@@ -7148,8 +7151,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/pina-en-cubos-con-queso-cottage.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 taza de piña en cubitos"
@@ -7201,8 +7204,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/queso-cottage-con-manzana.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 manzana en cubitos",
@@ -7307,8 +7310,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/pera-en-cubos-con-yogur-griego.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1 pera en cubitos",
       "3/4 de taza de yogur griego"
@@ -7467,8 +7470,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "",
-    "fotoCredito": "",
+    "foto": "/recetas/mango-con-queso-cottage.jpg",
+    "fotoCredito": "Imagen generada con IA",
     "ingredientes": [
       "1 taza de mango en cubitos",
       "1/2 taza de queso cottage"

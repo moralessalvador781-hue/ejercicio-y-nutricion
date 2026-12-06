@@ -10,6 +10,7 @@
 // variantes cuando un alimento sale varias veces. No toca la lógica
 // de buildDiet: solo lee lo que genera y lo que el parser visual
 // entiende.
+import { existsSync } from "node:fs";
 import { computeMetrics as clientMetrics } from "../client/src/offline.ts";
 import { buildDiet, plateBuilderGroups } from "../client/src/diet.ts";
 import {
@@ -276,27 +277,14 @@ check(
 
 // -------------------- Recetas: una foto por receta --------------------
 // Regla (2026-12-05): la foto debe mostrar EXACTAMENTE el platillo del
-// título. TODA receta debe tener foto única con https y crédito.
-// Excepción (2026-12-06, ronda 3): quedan 7 sin foto real del platillo
-// con licencia libre tras agotar Pexels, Pixabay (bloqueado por política),
-// Unsplash (bloqueado), Flickr CC, Wikimedia Commons, Openverse y
-// WordPress Photo Directory. Van sin foto — mejor sin foto que una que
-// no es — hasta que aparezcan o el usuario las tome con su teléfono:
-// - tostadas-de-requeson: no existe foto de tostada de maíz con requesón.
-// - pina-con-queso-cottage y pina-en-cubos-con-queso-cottage: el único
-//   ejemplar exacto (Flickr 96212740) ya está usado por
-//   queso-cottage-con-pina y no se puede repetir. Pista sin verificar:
-//   Pixabay 3366480.
-// - durazno-con-queso-cottage: el único ejemplar exacto (Flickr 51341168)
-//   ya está usado por queso-cottage-con-durazno.
-// - queso-cottage-con-manzana y mango-con-queso-cottage: no existe
-//   ninguna foto real del platillo con licencia libre en ninguna fuente.
-// - pera-en-cubos-con-yogur-griego: la única foto de cubos de pera en
-//   yogur (Pexels 1590137) ya está usada por
-//   yogur-griego-con-pera-y-granola.
-// Si una receta de esta lista consigue foto, hay que SACARLA de la lista
-// (el test falla si la lista queda obsoleta).
-const RECETAS_SIN_FOTO_PENDIENTES = new Set([
+// título. TODA receta debe tener foto única con crédito: 293 con foto real
+// (https, licencia libre) y 7 con foto generada con IA (archivo local en
+// client/public/recetas/, se ve también sin internet). Las 7 generadas son
+// las que no tenían foto real con licencia libre en ninguna fuente
+// (ronda 3, 2026-12-06) y Salvador ordenó generarlas para que ninguna
+// receta quedara en blanco (ronda 4, 2026-12-06). Su crédito lo dice:
+// "Imagen generada con IA".
+const RECETAS_FOTO_GENERADA = new Set([
   "tostadas-de-requeson",
   "pina-con-queso-cottage",
   "durazno-con-queso-cottage",
@@ -305,6 +293,7 @@ const RECETAS_SIN_FOTO_PENDIENTES = new Set([
   "mango-con-queso-cottage",
   "pera-en-cubos-con-yogur-griego",
 ]);
+const RECETAS_SIN_FOTO_PENDIENTES = new Set<string>([]);
 {
   const urls = new Set<string>();
   let dupes = 0;
@@ -315,14 +304,24 @@ const RECETAS_SIN_FOTO_PENDIENTES = new Set([
       check(`receta ${r.id}: pendiente, sin foto ni crédito`, r.foto === "" && r.fotoCredito === "", r.nombre);
       continue;
     }
-    check(`receta ${r.id}: foto https`, r.foto.startsWith("https://"));
-    check(`receta ${r.id}: con crédito`, r.fotoCredito.length > 0, r.nombre);
+    if (RECETAS_FOTO_GENERADA.has(r.id)) {
+      check(`receta ${r.id}: foto local generada`, r.foto === `/recetas/${r.id}.jpg`);
+      check(`receta ${r.id}: crédito de imagen generada`, r.fotoCredito === "Imagen generada con IA", r.nombre);
+      check(
+        `receta ${r.id}: archivo local existe`,
+        existsSync(`client/public/recetas/${r.id}.jpg`),
+      );
+    } else {
+      check(`receta ${r.id}: foto https`, r.foto.startsWith("https://"));
+      check(`receta ${r.id}: con crédito`, r.fotoCredito.length > 0, r.nombre);
+    }
     if (urls.has(r.foto)) dupes++;
     urls.add(r.foto);
   }
   check("recetas: 300 en total", RECETAS.length === 300, `${RECETAS.length}`);
   check("recetas: fotos distintas", dupes === 0, `${dupes} repetidas`);
   check("recetas: pendientes sin foto", noPhoto === RECETAS_SIN_FOTO_PENDIENTES.size, `${noPhoto} sin foto, lista ${RECETAS_SIN_FOTO_PENDIENTES.size}`);
+  check("recetas: 7 fotos generadas", RECETAS_FOTO_GENERADA.size === 7, `${RECETAS_FOTO_GENERADA.size}`);
   console.log(`  recetas con foto propia: ${urls.size}/${RECETAS.length} (${noPhoto} sin foto, pendientes)`);
 }
 
