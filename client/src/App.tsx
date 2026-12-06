@@ -1281,26 +1281,32 @@ function LandingView({
         {country.code !== "MX" && (
           <p className="mt-2 text-sm text-[var(--dim)]">
             Precio para {country.name}:{" "}
-            <strong className="text-[var(--text)]">
-              {country.priceLabel} al mes
-            </strong>{" "}
+            {offerOn === true ? (
+              <>
+                por ser nuevo usuario pagas{" "}
+                <strong className="text-[var(--text)]">
+                  {country.newUserPriceLabel} al mes
+                </strong>{" "}
+                los primeros 2 meses; desde el tercer mes,{" "}
+                <strong className="text-[var(--text)]">
+                  {country.priceLabel} al mes
+                </strong>
+              </>
+            ) : (
+              <strong className="text-[var(--text)]">
+                {country.priceLabel} al mes
+              </strong>
+            )}{" "}
             (ya incluye la comisión del pago internacional, para que el
             cobro llegue completo). Ya dentro pagas con tarjeta por
             Stripe o por transferencia internacional.
-            {offerOn === true && (
-              <>
-                {" "}
-                Por ser nuevo usuario pagas {country.newUserPriceLabel} los
-                primeros 2 meses.
-              </>
-            )}
           </p>
         )}
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
         <p className="font-display text-3xl leading-none font-bold">
-          {country.priceLabel}
+          {offerOn === true ? country.newUserPriceLabel : country.priceLabel}
           <span className="font-sans text-base font-semibold"> /mes</span>
         </p>
         <p className="text-right text-[13px] leading-snug text-[var(--dim)]">
@@ -1313,8 +1319,8 @@ function LandingView({
       </div>
       {offerOn === true && (
         <p className="mt-2 rounded-lg bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
-          Por ser nuevo usuario pagas {country.newUserPriceLabel} los
-          primeros 2 meses; desde el tercer mes, {country.priceLabel} al mes.
+          Tus primeros 2 meses como nuevo usuario. Después,{" "}
+          {country.priceLabel} al mes a partir del tercer mes.
         </p>
       )}
 
@@ -1381,14 +1387,21 @@ function LandingView({
                 pones tus datos, defines tu meta y se generan tu rutina y tu dieta.
               </li>
               <li>
-                <strong className="text-[var(--text)]">Ya dentro, pagas {country.priceLabel} al mes</strong>{" "}
-                por transferencia a la CLABE y la app detecta tu pago sola. Sin
-                reportar nada.
-                {offerOn === true && (
+                {offerOn === true ? (
                   <>
-                    {" "}
-                    Por ser nuevo usuario pagas {country.newUserPriceLabel} los
-                    primeros 2 meses.
+                    <strong className="text-[var(--text)]">
+                      Ya dentro, pagas {country.newUserPriceLabel} al mes tus
+                      primeros 2 meses
+                    </strong>{" "}
+                    por transferencia a la CLABE y la app detecta tu pago sola. Sin
+                    reportar nada. Después, {country.priceLabel} al mes a partir
+                    del tercer mes.
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-[var(--text)]">Ya dentro, pagas {country.priceLabel} al mes</strong>{" "}
+                    por transferencia a la CLABE y la app detecta tu pago sola. Sin
+                    reportar nada.
                   </>
                 )}
               </li>
@@ -1584,12 +1597,14 @@ function LandingView({
         </p>
       )}
       <p className="mt-4 text-sm text-[var(--dim)]">
-        La membresía cuesta {country.priceLabel} al mes
-        {offerOn === true && (
+        {offerOn === true ? (
           <>
-            , y por ser nuevo usuario pagas {country.newUserPriceLabel} los
-            primeros 2 meses
+            La membresía cuesta {country.newUserPriceLabel} al mes tus
+            primeros 2 meses como nuevo usuario; después,{" "}
+            {country.priceLabel} al mes a partir del tercer mes
           </>
+        ) : (
+          <>La membresía cuesta {country.priceLabel} al mes</>
         )}
         : se paga por transferencia a la CLABE y se activa por 30 días en
         cuanto se confirma el pago.
@@ -1876,6 +1891,9 @@ function MembershipView({
             emailEditable
             busy={busy}
             onCard={submitCardIntl}
+            payLabel={payPrice.label}
+            isNewUserPrice={isNewUserPrice}
+            payMxn={expectedMxn}
           />
         )}
 
@@ -2680,12 +2698,21 @@ function IntlPaymentPanel({
   emailEditable,
   busy,
   onCard,
+  payLabel,
+  isNewUserPrice,
+  payMxn,
 }: {
   clabe: string;
   initialEmail: string;
   emailEditable: boolean;
   busy: string | null;
   onCard: (email: string) => void;
+  // Lo que le toca pagar ahora a esta persona (regular o de nuevo
+  // usuario) y el monto en pesos que le llega íntegro al dueño. Si no
+  // se pasan, se muestra el precio regular, como antes.
+  payLabel?: string;
+  isNewUserPrice?: boolean;
+  payMxn?: number;
 }) {
   const { country } = useUi();
   const online = useOnlineStatus();
@@ -2695,11 +2722,21 @@ function IntlPaymentPanel({
       <div className="rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
         <p>
           <strong>
-            Precio para {country.name}: {country.priceLabel} al mes.
+            Precio para {country.name}:{" "}
+            {isNewUserPrice === true && payLabel !== undefined ? (
+              <>
+                {payLabel} al mes tus primeros 2 meses como nuevo usuario;
+                después, {country.priceLabel} al mes a partir del tercer
+                mes
+              </>
+            ) : (
+              <>{payLabel ?? country.priceLabel} al mes</>
+            )}
+            .
           </strong>{" "}
           Ese total ya incluye la comisión del pago internacional: la
           comisión va por encima y la pagas tú, para que el cobro llegue
-          completo (los $119 MXN íntegros). Fuera de México no aplica el
+          completo (los ${payMxn ?? 119} MXN íntegros). Fuera de México no aplica el
           depósito local: paga con tarjeta o por transferencia
           internacional.
         </p>
@@ -7452,6 +7489,9 @@ function GuestPaymentForms({
           emailEditable={false}
           busy={busy}
           onCard={() => submitCardIntl()}
+          payLabel={payPrice.label}
+          isNewUserPrice={isNewUserPrice}
+          payMxn={expectedMxn}
         />
       )}
 
@@ -7678,7 +7718,7 @@ function JoinGymForm({
         ¿Eres socio de un gimnasio?
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Si tu gimnasio ya paga la app, escribe su código y entras sin pagar los $119: te lo da tu gimnasio.
+        Si tu gimnasio ya paga la app, escribe su código y entras sin pagar nada: te lo da tu gimnasio.
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <Field label="Código del gimnasio" hint="Empieza con GYM-, por ejemplo: GYM-AB12CD.">
@@ -7755,7 +7795,7 @@ function JoinNutritionistForm({
         ¿Tu nutriólogo te atiende con la app?
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Si tu nutriólogo usa la app, escribe su código y entras sin pagar los $119: él paga por ti cada mes y lo cobra en su consulta. El código te lo da tu nutriólogo.
+        Si tu nutriólogo usa la app, escribe su código y entras sin pagar nada: él paga por ti cada mes y lo cobra en su consulta. El código te lo da tu nutriólogo.
       </p>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <Field label="Código de tu nutriólogo" hint="Empieza con NUT-, por ejemplo: NUT-AB12CD.">

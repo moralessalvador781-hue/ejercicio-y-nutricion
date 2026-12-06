@@ -134,7 +134,7 @@ export function sendAccessCodeEmail(
       "Este es tu código de ACCESO para entrar a tu prueba gratuita de 24 horas en Ejercicio y Nutrición (no es un código de pago). Escríbelo en la página para entrar:",
       code,
       offerOn
-        ? "Ya dentro, la membresía cuesta $119 pesos al mes, y por ser nuevo usuario pagas $99 los primeros 2 meses. Sin este código no hay acceso."
+        ? "Ya dentro, la membresía cuesta $99 pesos al mes tus primeros 2 meses como nuevo usuario; después, $119 pesos al mes a partir del tercer mes. Sin este código no hay acceso."
         : "Ya dentro, la membresía cuesta $119 pesos al mes. Sin este código no hay acceso.",
     ),
   });
