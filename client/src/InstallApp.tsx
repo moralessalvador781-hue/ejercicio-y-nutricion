@@ -139,9 +139,14 @@ export function InstallAppButton({
           {busy ? "Instalando…" : "Instalar la app"}
         </span>
       </button>
-      {!showGuide && os === "android" && (
+      {!showGuide && os === "android" && deferredPrompt && (
         <p className="mt-2 text-sm text-[var(--dim)]">
           Tu teléfono es Android: instala con un toque.
+        </p>
+      )}
+      {!showGuide && os === "android" && !deferredPrompt && (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Tu teléfono es Android: toca el botón y sigue los pasos.
         </p>
       )}
       {!showGuide && os === "ios" && (

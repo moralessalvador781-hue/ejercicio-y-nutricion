@@ -6,22 +6,15 @@
 //  - analyzeFood: foto de comida (+ detalle escrito) -> calorías/macros.
 //  - translateTexts: traducir los textos de la app al idioma elegido.
 //
-// Proveedor por defecto: Groq (plan gratis, sin tarjeta ni teléfono,
-// solo correo). Verificado 2026-11-26 contra los docs de Groq:
-//  - Visión (foto de comida): meta-llama/llama-4-scout-17b-16e-instruct
-//    (Preview: 30 RPM, 1.000 req/día, acepta imágenes hasta 20 MB).
-//  - Texto (traducciones): llama-3.3-70b-versatile (30 RPM,
-//    1.000 req/día). Alternativa con más cuota: llama-3.1-8b-instant
-//    (14.400 req/día).
-//  OJO: los modelos de Groq cambian con frecuencia y los Preview se
-//  retiran con poco aviso. Si la visión devuelve 404 model_not_found,
-//  la alternativa vigente documentada es qwen/qwen3.8-27b (también
-//  multimodal en Groq) — cambiar solo INFERENCE_VISION_MODEL.
-//  Respaldo opcional (no automático): Gemini Flash por su endpoint
-//  compatible con OpenAI
-//  (https://generativelanguage.googleapis.com/v1beta/openai/ con una
-//  clave de Google AI Studio; verificar el nombre del modelo vigente
-//  en AI Studio antes de fijarlo).
+// Proveedor por defecto: Gemini gratis de Google AI Studio (plan
+// gratuito, sin tarjeta, 1.500 peticiones/día), por su endpoint
+// compatible con OpenAI
+// (https://generativelanguage.googleapis.com/v1beta/openai, modelo
+// gemini-3.8-flash para visión y texto). Groq quedó descartado el
+// 2026-12-05: bloquea el registro (signup_blocked) y su soporte
+// cerró el caso sin desbloquearlo; ya no es el proveedor de nada
+// en esta app. Si la visión devuelve 404 model_not_found, verificar
+// el nombre del modelo vigente en AI Studio antes de fijarlo.
 //
 // Respaldo con Neon AI Gateway: si NO hay INFERENCE_API_KEY pero sí
 // NEON_AI_GATEWAY_TOKEN (lo inyecta `neon deploy` cuando neon.ts
@@ -33,9 +26,9 @@
 // créditos prepagos, y comprar créditos exige tarjeta en la página
 // de Billing de Neon (ver skill neon-ai-gateway). Sin tarjeta ni
 // créditos, el gateway responde 403 y la app degrada igual que sin
-// inferencia (ver abajo). Por eso Groq gratis sigue siendo el
-// proveedor principal: el gateway es solo un respaldo si Salvador
-// decide ponerle créditos algún día.
+// inferencia (ver abajo). Por eso Gemini gratis es el proveedor
+// principal: el gateway es solo un respaldo si Salvador decide
+// ponerle créditos algún día.
 //
 // SIN INFERENCE_API_KEY la app NO se rompe:
 //  - analyzeFoodImage lanza InferenceNotConfiguredError: la acción
@@ -60,9 +53,9 @@ export function inferenceConfigured(): boolean {
   );
 }
 
-const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
-const DEFAULT_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
-const DEFAULT_TEXT_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+const DEFAULT_VISION_MODEL = "gemini-3.8-flash";
+const DEFAULT_TEXT_MODEL = "gemini-3.8-flash";
 // Modelos del AI Gateway de Neon (catálogo: gpt-5-mini, claude-sonnet-4-6,
 // gemini-3-flash, ...). gpt-5-mini es multimodal, sirve para foto y texto.
 const DEFAULT_GATEWAY_VISION_MODEL = "gpt-5-mini";
@@ -76,8 +69,8 @@ interface Provider {
 }
 
 // Resolución del proveedor, en orden:
-//  1. Variables explícitas INFERENCE_* (Groq por defecto). GROQ_API_KEY
-//     se acepta como alias de INFERENCE_API_KEY (misma clave de Groq).
+//  1. Variables explícitas INFERENCE_* (Gemini por defecto). GROQ_API_KEY
+//     se acepta como alias de INFERENCE_API_KEY por compatibilidad.
 //  2. Neon AI Gateway (NEON_AI_GATEWAY_*, inyectadas por `neon deploy`).
 //  3. Nada: se lanza InferenceNotConfiguredError y la app degrada.
 function resolveProvider(): Provider {
@@ -152,7 +145,7 @@ async function chat(args: {
 
 // Chat de texto libre (sin JSON): lo usa "Tu nutriólogo" para
 // responder en español sencillo. El modelo es el de texto del
-// proveedor (Groq llama-3.3-70b-versatile por defecto).
+// proveedor (Gemini gemini-3.8-flash por defecto).
 export async function completeText(args: {
   system: string;
   user: string;

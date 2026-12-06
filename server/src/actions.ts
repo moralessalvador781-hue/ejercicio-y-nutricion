@@ -1458,7 +1458,15 @@ export const actions: Record<string, Handler> = {
       z.object({
         token: tokenField,
         gymId: z.number().int().positive(),
-        amount: z.number().int().min(1).max(100000).default(core.GYM_PRICE_MXN),
+        amount: z
+          .number()
+          .int()
+          .min(
+            core.GYM_PRICE_MXN,
+            `El monto es menor a la mensualidad del gimnasio ($${core.GYM_PRICE_MXN}).`,
+          )
+          .max(100000)
+          .default(core.GYM_PRICE_MXN),
         reference: z.string().trim().max(200).default(""),
         method: z.enum(["deposito", "transferencia"]).default("transferencia"),
       }),

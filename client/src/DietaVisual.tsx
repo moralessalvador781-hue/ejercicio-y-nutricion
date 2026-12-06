@@ -803,6 +803,10 @@ export function DishBreakdown({
   // sigue leyendo los pasos en texto. Este mismo interruptor apaga
   // también la voz de la recomendación del chef.
   const [chefVoiceOn, setChefVoiceOn] = useState(chefVoiceEnabled());
+  // Si la voz del chef no sonó (sin internet, sin sesión o falló el
+  // servidor), se avisa en vez de fallar en silencio, igual que el
+  // nutriólogo.
+  const [chefVoiceError, setChefVoiceError] = useState<string | null>(null);
   // Platillos que la persona ya vio en esta sección: la recomendación
   // les baja puntos para variar y no repetir siempre el mismo.
   const [chefSeenIds, setChefSeenIds] = useState<string[]>(() =>
@@ -909,7 +913,12 @@ export function DishBreakdown({
   const chefGuia = profile.sex === "femenino" ? "valeria" : "marco";
   const listenChefRecommendation = () => {
     if (!chefRecommendation || !chefVoiceOn) return;
-    void speakChefRecommendation(chefRecommendation.text, token, chefGuia);
+    setChefVoiceError(null);
+    void speakChefRecommendation(chefRecommendation.text, token, chefGuia).then(
+      (ok) => {
+        if (!ok) setChefVoiceError("La voz no sonó: revisa tu internet.");
+      },
+    );
   };
 
   const totals = scaled ? scaled.totals : { calories: 0, proteinG: 0 };
@@ -1099,12 +1108,18 @@ export function DishBreakdown({
     const next = !chefVoiceOn;
     setChefVoiceOn(next);
     setChefVoiceEnabled(next);
+    setChefVoiceError(null);
     if (!next) stopChefVoice();
   };
 
   const listenChefSteps = () => {
     if (!chefGuide || !selected || !chefVoiceOn) return;
-    void speakChefGuide(chefGuide, selected.name, token, chefGuia);
+    setChefVoiceError(null);
+    void speakChefGuide(chefGuide, selected.name, token, chefGuia).then(
+      (ok) => {
+        if (!ok) setChefVoiceError("La voz no sonó: revisa tu internet.");
+      },
+    );
   };
 
   const handleSave = async () => {
@@ -1175,6 +1190,9 @@ export function DishBreakdown({
             >
               Escuchar recomendación
             </button>
+            <span className="self-center text-xs text-[var(--dim)]">
+              Necesita internet
+            </span>
             <button
               type="button"
               onClick={toggleChefVoice}
@@ -1202,6 +1220,11 @@ export function DishBreakdown({
               La voz necesita internet: sin internet, la recomendación se lee en texto.
             </p>
           ) : null}
+          {chefVoiceError && (
+            <p role="status" className="mt-2 text-sm font-semibold">
+              {chefVoiceError}
+            </p>
+          )}
           {doctorActive && !chefRecommendation.doctorRespected ? (
             <p className="mt-2 text-xs text-[var(--dim)]">
               Tu nutriólogo te hizo una dieta y ningún platillo coincidió con esta comida: te muestro uno que sí puedes comer por tus alergias y tu condición.
@@ -1464,6 +1487,11 @@ export function DishBreakdown({
                         Escuchar los pasos
                       </button>
                     ) : null}
+                    {chefVoiceOn ? (
+                      <span className="self-center text-xs text-[var(--dim)]">
+                        Necesita internet
+                      </span>
+                    ) : null}
                   </div>
                   {chefVoiceOn && !chefVoiceSupported() ? (
                     <p className="mt-2 text-xs text-[var(--dim)]">
@@ -1471,6 +1499,11 @@ export function DishBreakdown({
                       siguen leyendo en texto.
                     </p>
                   ) : null}
+                  {chefVoiceError && (
+                    <p role="status" className="mt-2 text-sm font-semibold">
+                      {chefVoiceError}
+                    </p>
+                  )}
                   {/* Temporizador con los tiempos de la receta:
                       iniciar, pausar y reiniciar, como el de
                       ejercicios. Al terminar avisa que el platillo

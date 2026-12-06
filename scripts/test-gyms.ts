@@ -126,6 +126,19 @@ async function main() {
   const until = new Date(paid.activeUntil).getTime() - Date.now();
   check("pago del gym activa ~30 días", until > 29 * 86400000 && until < 31 * 86400000);
 
+  // 3b. Un monto menor a la mensualidad ($1,990) no activa nada.
+  await throws(
+    "pago del gym con $1 es rechazado",
+    () =>
+      actions.confirmGymPayment({
+        token: OWNER_TOKEN,
+        gymId: ids.gym,
+        amount: 1,
+        reference: "prueba-monto-bajo",
+        method: "transferencia",
+      }) as Promise<unknown>,
+  );
+
   // 4. El socio entra con el código y crea su usuario.
   const joined = (await actions.joinGym({
     email: socioEmail,

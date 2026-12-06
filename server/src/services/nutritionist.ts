@@ -1,10 +1,9 @@
 // "Tu nutriólogo" — asistente de nutrición dentro de la app.
 // Responde preguntas de comida usando SIEMPRE los datos reales de
 // la persona (su dieta, su objetivo, sus alergias, sus condiciones,
-// lo que no come y su presupuesto). El motor es Groq gratis, el
+// lo que no come y su presupuesto). El motor es Gemini gratis, el
 // mismo cliente de inferencia de la foto de comida
-// (services/inference.ts, INFERENCE_API_KEY; GROQ_API_KEY también
-// se acepta como alias). Sin clave, askNutritionist devuelve
+// (services/inference.ts, INFERENCE_API_KEY). Sin clave, askNutritionist devuelve
 // configured:false y la app lo dice en español sencillo, sin errores
 // técnicos.
 //
