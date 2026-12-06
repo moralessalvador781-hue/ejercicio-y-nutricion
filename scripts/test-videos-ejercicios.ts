@@ -196,6 +196,12 @@ for (const [id, file, credit] of [
   ["spinning-recuperacion", "/videos/spinning-recuperacion.mp4", "Mixkit"],
   ["spinning-cadencia", "/videos/spinning-cadencia.mp4", "Mixkit"],
   ["spinning-depie", "/videos/spinning-depie.mp4", "Mixkit"],
+  // YMove 2026-12-06 (ymove.app, uso comercial con crédito "Your Move"):
+  // verificados fotograma a fotograma contra la técnica escrita.
+  ["curl-martillo-mancuernas", "/videos/curl-martillo-mancuernas.mp4", "Your Move"],
+  ["remo-sentado-polea", "/videos/remo-sentado-polea.mp4", "Your Move"],
+  ["jalon-triceps-polea-cuerda", "/videos/jalon-triceps-polea-cuerda.mp4", "Your Move"],
+  ["extension-piernas-maquina", "/videos/extension-piernas-maquina.mp4", "Your Move"],
 ] as Array<[string, string, string]>) {
   const block = exerciseBlock(id)!;
   check(`local-libre ${id}: video ${file}`, block.includes(`video: "${file}"`));

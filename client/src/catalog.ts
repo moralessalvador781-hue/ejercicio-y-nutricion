@@ -1346,13 +1346,11 @@ export const EXERCISES: Exercise[] = [
     group: "Espalda",
     place: "gym",
     equipment: ["cable"],
-    video: null,
-    youtube: {
-      id: "vwHG9Jfu4sw",
-      title: "How to do the SEATED CABLE ROW! | 2 Minute Tutorial",
-      credit: "Video de YouTube · Max Euceda — se reproduce desde YouTube, no está descargado en la app.",
-    },
-    videoCredit: "",
+    // Video local de YMove (ymove.app, uso comercial con crédito), verificado
+    // fotograma a fotograma contra la técnica: sentado, pies en el apoyo,
+    // mango con las dos manos, tiro al abdomen con codos pegados.
+    video: "/videos/remo-sentado-polea.mp4",
+    videoCredit: "Exercise video by Your Move — ymove.app",
     muscles: "Espalda media, dorsales y bíceps",
     steps: [
       "Siéntate frente a la polea baja con las rodillas un poco dobladas, los pies en el apoyo y la espalda recta.",
@@ -1478,16 +1476,13 @@ export const EXERCISES: Exercise[] = [
     group: "Brazos",
     place: "ambos",
     equipment: ["mancuernas"],
-    video: null,
-    youtube: {
-      id: "5LxLRVPg2h8",
-      title: "Curl de bíceps martillo",
-      credit: "Video de YouTube · Ejercicios en Casa — un hombre hace curl martillo con mancuernas en casa. Se ve desde YouTube, no está descargado.",
-    },
+    // Video local de YMove (ymove.app, uso comercial con crédito), verificado
+    // fotograma a fotograma contra la técnica: agarre neutro, palmas adentro.
+    video: "/videos/curl-martillo-mancuernas.mp4",
     // GIF hecho de video con licencia libre (Pexels 5319094) del ejercicio
     // exacto: curl alternado con agarre neutro, palma hacia el cuerpo.
     gif: gCurlMartilloMancuernas,
-    videoCredit: "",
+    videoCredit: "Exercise video by Your Move — ymove.app",
     muscles: "Bíceps, braquial y antebrazos",
     steps: [
       "Párate derecho con una mancuerna en cada mano a los lados, palmas mirando hacia el cuerpo (agarre neutro).",
@@ -1528,16 +1523,14 @@ export const EXERCISES: Exercise[] = [
     group: "Brazos",
     place: "gym",
     equipment: ["cable"],
-    video: null,
-    youtube: {
-      id: "OlZnLb3S8pk",
-      title: "Jalón de cuerda para tríceps en polea alta",
-      credit: "Video de YouTube · Fitness Consciente — un hombre hace jalón de tríceps con cuerda en polea alta. Se ve desde YouTube, no está descargado.",
-    },
+    // Video local de YMove (ymove.app, uso comercial con crédito), verificado
+    // fotograma a fotograma contra la técnica: cuerda con las dos manos,
+    // codos pegados, extensión y separación de las puntas al final.
+    video: "/videos/jalon-triceps-polea-cuerda.mp4",
     // GIF hecho de video con licencia libre (Pexels 11300036) del ejercicio
     // exacto: brazo y codo con la cuerda en polea alta (primeros planos).
     gif: gJalonTricepsPoleaCuerda,
-    videoCredit: "",
+    videoCredit: "Exercise video by Your Move — ymove.app",
     muscles: "Tríceps y antebrazos",
     steps: [
       "Párate frente a la polea alta, agarra la cuerda con las dos manos y pega los codos al cuerpo.",
@@ -1860,16 +1853,14 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "gym",
     equipment: ["maquina"],
-    video: null,
-    youtube: {
-      id: "iQ92TuvBqRo",
-      title: "The Perfect Leg Extension",
-      credit: "Video de YouTube · Andrew Kwong (DeltaBolic) — se reproduce desde YouTube, no está descargado en la app.",
-    },
+    // Video local de YMove (ymove.app, uso comercial con crédito), verificado
+    // fotograma a fotograma contra la técnica: sentado, tobillos detrás del
+    // rodillo, extensión completa y bajada a 90° sin dejar caer el peso.
+    video: "/videos/extension-piernas-maquina.mp4",
     // GIF hecho de video con licencia libre (Pexels 6540196) del ejercicio
     // exacto: sentada en la máquina, estira las piernas hasta rectas.
     gif: gExtensionPiernasMaquina,
-    videoCredit: "",
+    videoCredit: "Exercise video by Your Move — ymove.app",
     muscles: "Cuádriceps",
     steps: [
       "Siéntate en la máquina con la espalda apoyada y las rodillas alineadas con el eje de la máquina.",
