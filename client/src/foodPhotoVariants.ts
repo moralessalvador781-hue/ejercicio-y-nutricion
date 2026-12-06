@@ -94,20 +94,20 @@ export const FOOD_PHOTO_VARIANTS: Record<
       "credit": "CC BY-SA 3.0 · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Bowl_milk_glass.jpg/960px-Bowl_milk_glass.jpg",
-      "credit": "CC BY-SA 3.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Milk_cup_and_bottle.JPG/960px-Milk_cup_and_bottle.JPG",
+      "credit": "Foto: Milk cup and bottle · CC BY-SA 3.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Blue_Room_-_Milk_Glass_Collection.jpg/960px-Blue_Room_-_Milk_Glass_Collection.jpg",
-      "credit": "CC BY 2.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Dairy_Crest_Semi_Skimmed_Milk_Bottle.jpg/960px-Dairy_Crest_Semi_Skimmed_Milk_Bottle.jpg",
+      "credit": "Foto: Dairy Crest Semi Skimmed Milk Bottle · CC BY 3.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Pressed_Glas_Milk_Glass.jpg/960px-Pressed_Glas_Milk_Glass.jpg",
-      "credit": "CC BY-SA 4.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Tetra-Milk-Carton---Betsukai-Milk---2024-04-27_03.jpg/960px-Tetra-Milk-Carton---Betsukai-Milk---2024-04-27_03.jpg",
+      "credit": "Foto: Tetra-Milk-Carton---Betsukai-Milk---2024-04-27 03 · CC BY 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Westmoreland_Old_Quilt_milk_glass_goblets.jpg/960px-Westmoreland_Old_Quilt_milk_glass_goblets.jpg",
-      "credit": "CC0 · Wikimedia Commons"
+      "photo": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Plastic_bottle_of_milk.jpg",
+      "credit": "Foto: Plastic bottle of milk · CC BY-SA 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
       "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/A_glass_of_rice_milk.JPG/960px-A_glass_of_rice_milk.JPG",
@@ -224,8 +224,8 @@ export const FOOD_PHOTO_VARIANTS: Record<
   ],
   "tortilla": [
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Tortillero_y_masa_pa_tortillas.JPG/960px-Tortillero_y_masa_pa_tortillas.JPG",
-      "credit": "CC BY 2.5 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Stack_of_corn_and_flour_tortillas.jpg/960px-Stack_of_corn_and_flour_tortillas.jpg",
+      "credit": "Foto: Stack of corn and flour tortillas · CC BY 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
       "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Ceviche_con_tortilla_de_maiz.JPG/960px-Ceviche_con_tortilla_de_maiz.JPG",
@@ -246,24 +246,24 @@ export const FOOD_PHOTO_VARIANTS: Record<
   ],
   "pollo": [
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Chicken_on_the_grounds_of_Melville_Castle.jpg/960px-Chicken_on_the_grounds_of_Melville_Castle.jpg",
-      "credit": "CC BY-SA 4.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Pechuga_de_pollo_cocinada_a_la_brasa_de_le%C3%B1a_%28Espa%C3%B1a%29.jpg/960px-Pechuga_de_pollo_cocinada_a_la_brasa_de_le%C3%B1a_%28Espa%C3%B1a%29.jpg",
+      "credit": "Foto: Pechuga de pollo cocinada a la brasa de leña (España) · CC BY 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/A_chicken_in_a_cage_(Photo_2).jpg/960px-A_chicken_in_a_cage_(Photo_2).jpg",
-      "credit": "CC0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Homemade_roast_chicken.jpg/960px-Homemade_roast_chicken.jpg",
+      "credit": "Foto: Homemade roast chicken · CC BY-SA 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
       "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Golden_Chicken_Milanesa_with_Crisp_Breadcrumb_Coating.jpg/960px-Golden_Chicken_Milanesa_with_Crisp_Breadcrumb_Coating.jpg",
       "credit": "CC BY-SA 4.0 · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Barred_Rock_Chicken_Bathed_in_a_Heat_Lamp_at_3.5_Weeks_Old.jpg/960px-Barred_Rock_Chicken_Bathed_in_a_Heat_Lamp_at_3.5_Weeks_Old.jpg",
-      "credit": "CC BY-SA 4.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Roasted_Chicken_Dinner_Plate%2C_Broccoli%2C_Demi_Glace.jpg/960px-Roasted_Chicken_Dinner_Plate%2C_Broccoli%2C_Demi_Glace.jpg",
+      "credit": "Foto: Roasted Chicken Dinner Plate, Broccoli, Demi Glace · CC BY-SA 3.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Articulated_skeleton_of_a_domestic_fowl_(chicken%2C_Gallus_gallus_domesticus)%2C.jpg/960px-Articulated_skeleton_of_a_domestic_fowl_(chicken%2C_Gallus_gallus_domesticus)%2C.jpg",
-      "credit": "CC BY-SA 4.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Roast_Chicken_-_Kitchen_Cafe_2023-06-10.jpg/960px-Roast_Chicken_-_Kitchen_Cafe_2023-06-10.jpg",
+      "credit": "Foto: Roast Chicken - Kitchen Cafe 2023-06-10 · CC0 · Wikimedia Commons · Wikimedia Commons"
     }
   ],
   "fresas": [
@@ -286,12 +286,12 @@ export const FOOD_PHOTO_VARIANTS: Record<
   ],
   "panela": [
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Santa_Barbara_(V)_%E2%80%93_fresh_tomato_sauce%2C_saut%C3%A9ed_spinach%2C_saut%C3%A9ed_mushrooms%2C_and_goat_cheese.jpg/960px-Santa_Barbara_(V)_%E2%80%93_fresh_tomato_sauce%2C_saut%C3%A9ed_spinach%2C_saut%C3%A9ed_mushrooms%2C_and_goat_cheese.jpg",
-      "credit": "CC BY-SA 4.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/WikiCheese_-_Queso_Panela_01.jpg/960px-WikiCheese_-_Queso_Panela_01.jpg",
+      "credit": "Foto: WikiCheese - Queso Panela 01 · CC BY-SA 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Grilled_Cheese_Cheeseburger_Double_-_Wendy's_2025-11-21.jpg/960px-Grilled_Cheese_Cheeseburger_Double_-_Wendy's_2025-11-21.jpg",
-      "credit": "CC0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Panela_entera.jpg/960px-Panela_entera.jpg",
+      "credit": "Foto: Panela entera · CC BY-SA 4.0 · Wikimedia Commons · Wikimedia Commons"
     },
     {
       "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Liat_Portal_for_Foodie_Disorder_-_Watermelon_with_nuts_and_cheese.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Watermelon_with_nuts_and_cheese.jpg",
@@ -428,8 +428,8 @@ export const FOOD_PHOTO_VARIANTS: Record<
   ],
   "jitomate": [
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Tomatoes_plain_and_sliced.jpg/960px-Tomatoes_plain_and_sliced.jpg",
-      "credit": "CC BY-SA 3.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Tomato_by_snak.jpg/960px-Tomato_by_snak.jpg",
+      "credit": "CC BY 2.0 · Wikimedia Commons"
     }
   ],
   "platano": [
@@ -446,14 +446,14 @@ export const FOOD_PHOTO_VARIANTS: Record<
   ],
   "papa": [
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Roasted_Sweet_Potatoes_in_South_Korea.jpg/960px-Roasted_Sweet_Potatoes_in_South_Korea.jpg",
-      "credit": "CC0 · Wikimedia Commons"
+      "photo": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Roasted_potatoes_in_bowl.jpg",
+      "credit": "Foto: Roasted potatoes in bowl · CC0 · Wikimedia Commons · Wikimedia Commons"
     }
   ],
   "frijoles": [
     {
-      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Liat_Portal_for_Foodie_Disorder_-_Algerian_dairy_couscous_with_fava_beans_and_turnip.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Algerian_dairy_couscous_with_fava_beans_and_turnip.jpg",
-      "credit": "CC BY-SA 4.0 · Wikimedia Commons"
+      "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Frijoles_de_la_olla.jpg/960px-Frijoles_de_la_olla.jpg",
+      "credit": "Foto: Frijoles de la olla · CC BY-SA 4.0 · Wikimedia Commons · Wikimedia Commons"
     }
   ],
   "sopa": [

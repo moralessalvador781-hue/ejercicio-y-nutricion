@@ -275,22 +275,27 @@ check(
 }
 
 // -------------------- Recetas: una foto por receta --------------------
+// Regla (2026-12-05): la foto debe mostrar EXACTAMENTE el platillo del
+// título; si no hay foto real exacta con licencia libre, la receta va
+// SIN foto (foto ""), mejor sin foto que una que no es.
 {
   const urls = new Set<string>();
   let dupes = 0;
   let noPhoto = 0;
   for (const r of RECETAS) {
-    check(`receta ${r.id}: con foto`, !!r.foto, r.nombre);
+    if (!r.foto) {
+      noPhoto++;
+      check(`receta ${r.id}: sin foto, sin crédito`, r.fotoCredito === "", r.nombre);
+      continue;
+    }
     check(`receta ${r.id}: foto https`, r.foto.startsWith("https://"));
     check(`receta ${r.id}: con crédito`, r.fotoCredito.length > 0, r.nombre);
-    if (!r.foto) noPhoto++;
     if (urls.has(r.foto)) dupes++;
     urls.add(r.foto);
   }
   check("recetas: 300 en total", RECETAS.length === 300, `${RECETAS.length}`);
   check("recetas: fotos distintas", dupes === 0, `${dupes} repetidas`);
-  check("recetas: ninguna sin foto", noPhoto === 0, `${noPhoto} sin foto`);
-  console.log(`  recetas con foto propia: ${urls.size}/${RECETAS.length}`);
+  console.log(`  recetas con foto propia: ${urls.size}/${RECETAS.length} (${noPhoto} sin foto)`);
 }
 
 // Casos que el parser no debe confundir.

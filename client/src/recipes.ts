@@ -1,4 +1,5 @@
-// Recetas fitness con foto real (Unsplash, licencia libre).
+// Recetas fitness con foto real (Unsplash y Wikimedia Commons, licencia libre).
+// Las recetas sin foto real exacta no llevan foto: mejor sin foto que una que no es.
 // Cada receta trae su foto, ingredientes con medidas caseras, preparación
 // en pasos cortos, calorías y macros. Los macros se calcularon desde una
 // tabla de alimentos para que las calorías siempre cuadren con la
@@ -33,8 +34,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://images.unsplash.com/photo-1494597564530-871f2b93ac55?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Banana_blueberry_oatmeal.jpg/960px-Banana_blueberry_oatmeal.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -63,8 +64,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Konnyaku_steak_by_jetalone.jpg/960px-Konnyaku_steak_by_jetalone.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -93,8 +94,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Twisted_Ranch_Oatmeal_Texas_2014.jpg/960px-Twisted_Ranch_Oatmeal_Texas_2014.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Apple_oatmeal_3.jpg/960px-Apple_oatmeal_3.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -123,8 +124,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Oatmeal_121345.JPG/960px-Oatmeal_121345.JPG",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Tropical_Fruit_%26_Nut_Overnight_Oats_Bowl.jpg/960px-Tropical_Fruit_%26_Nut_Overnight_Oats_Bowl.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -154,8 +155,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Cooked_oatmeal_in_bowl.jpg/960px-Cooked_oatmeal_in_bowl.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Granola_oatmeal_with_soymilk_flickr_user_daisybush.jpg/960px-Granola_oatmeal_with_soymilk_flickr_user_daisybush.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -184,8 +185,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Oatmeal_with_raisins.jpg/960px-Oatmeal_with_raisins.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -214,8 +215,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Macroom_oatmeal_porridge%2C_topped_with_muscovado_sugar_and_butter.jpg/960px-Macroom_oatmeal_porridge%2C_topped_with_muscovado_sugar_and_butter.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -244,8 +245,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Healthy_Oatmeal_with_Berries.jpg/960px-Healthy_Oatmeal_with_Berries.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -274,8 +275,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Apple_cinnamon_oatmeal.jpg/960px-Apple_cinnamon_oatmeal.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Blueberry_oatmeal.jpg/960px-Blueberry_oatmeal.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -304,8 +305,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Apple_cinnamon_oatmeal_2.jpg/960px-Apple_cinnamon_oatmeal_2.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -335,8 +336,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1525351484163-7529414344d8?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Gymnema_omelette_-_Chiang_Mai_-_2017-07-09_%28002%29.jpg/960px-Gymnema_omelette_-_Chiang_Mai_-_2017-07-09_%28002%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "2 huevos",
       "1 taza de espinaca",
@@ -365,8 +366,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Scrambed_eggs.jpg/960px-Scrambed_eggs.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Eggs_with_mushrooms_cottage_cheese_and_olives.jpg/960px-Eggs_with_mushrooms_cottage_cheese_and_olives.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "1 taza de champiñones en rebanadas",
@@ -395,8 +396,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Indian_style_scrambled_eggs_1.JPG/960px-Indian_style_scrambled_eggs_1.JPG",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Hunan_cuisine%2C_stir-fried_tomato_with_eggs.jpg/960px-Hunan_cuisine%2C_stir-fried_tomato_with_eggs.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 3.0",
     "ingredientes": [
       "2 huevos",
       "1 jitomate en cubitos",
@@ -425,8 +426,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Scrambled_Egg_and_Brown_Bread.jpg/960px-Scrambled_Egg_and_Brown_Bread.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos",
       "1 calabacita en cubitos",
@@ -455,8 +456,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Scrambled_Eggs_at_Cracker_Barrel.jpg/960px-Scrambled_Eggs_at_Cracker_Barrel.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Ham_and_Cheddar_Scramble_%282%29_%2838273824891%29.jpg/960px-Ham_and_Cheddar_Scramble_%282%29_%2838273824891%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 huevos",
       "2 rebanadas de jamón de pavo picado",
@@ -485,8 +486,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Chilli_Scrambled_Eggs.jpg/960px-Chilli_Scrambled_Eggs.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Liat_Portal_for_Foodie_Disorder_-_Scrambled_eggs_with_spinach_avocado_and_vegetables.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Scrambled_eggs_with_spinach_avocado_and_vegetables.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "30 g de queso panela en cubitos",
@@ -515,8 +516,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Scrambled_egg.jpg/960px-Scrambled_egg.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Desayuno_tradicional_de_Costa_Rica.jpg/960px-Desayuno_tradicional_de_Costa_Rica.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "2 huevos",
       "1/2 taza de frijoles cocidos",
@@ -545,8 +546,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Cheesy_Scrambled_Eggs_(23)_(37562841324).jpg/960px-Cheesy_Scrambled_Eggs_(23)_(37562841324).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/2020-03-10_18_33_58_A_plate_of_scrambled_eggs%2C_chopped_avocado_and_ugali_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg/960px-2020-03-10_18_33_58_A_plate_of_scrambled_eggs%2C_chopped_avocado_and_ugali_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "1/3 de aguacate en rebanadas",
@@ -575,8 +576,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Cheesy_Scrambled_Eggs_(21)_(38273958861).jpg/960px-Cheesy_Scrambled_Eggs_(21)_(38273958861).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos",
       "1 chile poblano asado en rajas",
@@ -605,8 +606,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Cheesy_Scrambled_Eggs_(19)_(24403179598).jpg/960px-Cheesy_Scrambled_Eggs_(19)_(24403179598).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/%22the_kitchen_sink%22_scramble_%282512109065%29.jpg/960px-%22the_kitchen_sink%22_scramble_%282512109065%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "2 huevos",
       "1 jitomate, 1/4 de cebolla y chile al gusto",
@@ -635,8 +636,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1488477181946-6428a0291777?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Yogurt_parfait_cups_with_fruit_in_an_IGA_store%2C_Limoilou%2C_Quebec_City.jpg/960px-Yogurt_parfait_cups_with_fruit_in_an_IGA_store%2C_Limoilou%2C_Quebec_City.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 taza de fresas en mitades",
@@ -664,8 +665,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Yasuda_yogurt_150ml.jpg/960px-Yasuda_yogurt_150ml.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Diamond_Grains_yogurt.jpg/960px-Diamond_Grains_yogurt.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 plátano en rodajas",
@@ -694,8 +695,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Yogurt_180.jpg/960px-Yogurt_180.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Fruit%2C_yogurt%2C_granola_%2835130143875%29.jpg/960px-Fruit%2C_yogurt%2C_granola_%2835130143875%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 taza de mango en cubitos",
@@ -724,8 +725,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Yogurt_2014-01-28_01-31.jpg/960px-Yogurt_2014-01-28_01-31.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 manzana en cubitos",
@@ -754,8 +755,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Vegan_yogurt%2C_March_2012.jpg/960px-Vegan_yogurt%2C_March_2012.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Masusten_errezeta.jpg/960px-Masusten_errezeta.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1/2 taza de frutos rojos",
@@ -784,8 +785,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Miyako_loves_Yogurt_(7659190886).jpg/960px-Miyako_loves_Yogurt_(7659190886).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 durazno en rebanadas",
@@ -814,8 +815,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Yogurt%2C_Samoa%2C_Yoggi_original.JPG/960px-Yogurt%2C_Samoa%2C_Yoggi_original.JPG",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 taza de papaya en cubitos",
@@ -844,8 +845,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Llaeth_y_Llan%2C_Village_Dairy_yogurt.jpg/960px-Llaeth_y_Llan%2C_Village_Dairy_yogurt.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "3/4 de taza de yogur griego natural",
       "1 pera en cubitos",
@@ -873,8 +874,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Banana_Smoothie.jpg/960px-Banana_Smoothie.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 plátano",
       "1/2 taza de avena",
@@ -903,8 +904,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Emma_%26_Tom's_Whole_Fruit_Smoothie_Range.jpg/960px-Emma_%26_Tom's_Whole_Fruit_Smoothie_Range.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Plain_yoghurt_and_strawberry_smoothie_%285700145998%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1 taza de fresas",
       "3/4 de taza de yogur griego",
@@ -932,8 +933,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Flickr_-_cyclonebill_-_Smoothie_og_kaffe.jpg/960px-Flickr_-_cyclonebill_-_Smoothie_og_kaffe.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Mango_Banana_Smoothie.jpg/960px-Mango_Banana_Smoothie.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de mango",
       "1/2 taza de avena",
@@ -989,8 +990,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Smoothie_(2580641628).jpg/960px-Smoothie_(2580641628).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Chocolate_Smoothie_with_vanilla_ice_cream_and_Dryfruits.jpg/960px-Chocolate_Smoothie_with_vanilla_ice_cream_and_Dryfruits.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 plátano",
       "1 cda de cacao",
@@ -1018,8 +1019,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Chocolate_Green_Smoothie_Bowl.jpg/960px-Chocolate_Green_Smoothie_Bowl.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Flickr_-_cyclonebill_-_Kaffe-banan-shake.jpg/960px-Flickr_-_cyclonebill_-_Kaffe-banan-shake.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1 taza de café frío",
       "1 plátano",
@@ -1048,8 +1049,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Banana_smoothie_with_weetbix.jpeg/960px-Banana_smoothie_with_weetbix.jpeg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/MyPlate_gov_Cultural_Food_%2820241025-USDA-FNS-UNK-0076%29.jpg/960px-MyPlate_gov_Cultural_Food_%2820241025-USDA-FNS-UNK-0076%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · Public domain",
     "ingredientes": [
       "1 taza de papaya",
       "3/4 de taza de yogur griego",
@@ -1077,8 +1078,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Smoothie_do_not_use.JPG/960px-Smoothie_do_not_use.JPG",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Apple_orange_smoothie_%2834365737850%29.jpg/960px-Apple_orange_smoothie_%2834365737850%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 manzana sin semillas",
       "1/2 taza de avena",
@@ -1107,8 +1108,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Smoothie_C_IMG_9650.JPG/960px-Smoothie_C_IMG_9650.JPG",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/3/33/Berry_smoothie_on_a_planterbox.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1/2 taza de frutos rojos",
       "1/2 taza de fresas",
@@ -1137,8 +1138,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Vegan_Papaya_Peach_Smoothie_(4464087422).jpg/960px-Vegan_Papaya_Peach_Smoothie_(4464087422).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/A_glass_of_hyderabad_smoothie.jpg/960px-A_glass_of_hyderabad_smoothie.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1/2 taza de avena",
       "1 taza de leche descremada",
@@ -1195,8 +1196,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Tuna_salad_001.jpg/960px-Tuna_salad_001.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Tuna_fish_and_cornichons_mixed_with_garlic_mayonnaise%2C_topped_with_grape_tomatoes_and_black_pepper%2C_on_toasted_whole_wheat_bread%2C_with_baby_carrots_-_Massachusetts.jpg/960px-thumbnail.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 rebanada de pan integral tostado",
       "1 lata de atún en agua",
@@ -1224,8 +1225,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 rebanada de pan integral",
       "1/2 taza de queso cottage",
@@ -1252,8 +1253,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Home_made_bread_and_soup%2C_Omagh_-_geograph.org.uk_-_1073417.jpg/960px-Home_made_bread_and_soup%2C_Omagh_-_geograph.org.uk_-_1073417.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Peanut_butter_and_banana_on_toasted_homemade_bread_-_Massachusetts.jpg/960px-Peanut_butter_and_banana_on_toasted_homemade_bread_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 rebanada de pan integral",
       "1 cda de crema de cacahuate",
@@ -1280,8 +1281,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Avocado_lemon_toast.JPG/960px-Avocado_lemon_toast.JPG",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Classic_Ham_and_Cheese_Sanwich.jpg/960px-Classic_Ham_and_Cheese_Sanwich.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 rebanadas de pan integral",
       "2 rebanadas de jamón de pavo",
@@ -1309,8 +1310,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Avocado_Toast_(17347159772).jpg/960px-Avocado_Toast_(17347159772).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/BakedBeansAndEggOnToast.jpg/960px-BakedBeansAndEggOnToast.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "1 rebanada de pan integral",
       "1 huevo revuelto",
@@ -1337,8 +1338,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Avocado_toast_with_lemon%2C_smoked_paprika%2C_and_sesame_seeds.jpg/960px-Avocado_toast_with_lemon%2C_smoked_paprika%2C_and_sesame_seeds.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Avocado_%26_Smoked_Salmon_On_Sourdough_Toast_-_Amo_2026-02-04.jpg/960px-Avocado_%26_Smoked_Salmon_On_Sourdough_Toast_-_Amo_2026-02-04.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 rebanada de pan integral tostado",
       "1/3 de aguacate",
@@ -1365,8 +1366,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Avocado_toast_with_eggs_(28508171495).jpg/960px-Avocado_toast_with_eggs_(28508171495).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 rebanada de pan integral",
       "1/2 taza de requesón",
@@ -1392,8 +1393,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Pancake_Breakfast_%28Unsplash%29.jpg/960px-Pancake_Breakfast_%28Unsplash%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1/4 de taza de harina de avena",
       "1 huevo",
@@ -1423,8 +1424,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Breakfast_Pancakes.jpg/960px-Breakfast_Pancakes.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Pancakes_with_Berries_%28Unsplash%29.jpg/960px-Pancakes_with_Berries_%28Unsplash%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1/4 de taza de harina de avena",
       "1 huevo",
@@ -1453,8 +1454,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Banana_pancakes_Gili_Trawangan.JPG/960px-Banana_pancakes_Gili_Trawangan.JPG",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Apple_%26_Cinnamon_pancakes_at_IHOP.jpg/960px-Apple_%26_Cinnamon_pancakes_at_IHOP.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1/4 de taza de harina de avena",
       "1 huevo",
@@ -1484,8 +1485,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Banana_Chocolate_Pancakes_%283226474219%29.jpg/960px-Banana_Chocolate_Pancakes_%283226474219%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1/4 de taza de harina de avena",
       "1 huevo",
@@ -1515,8 +1516,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/The_Original_Pancake_House_Southfield_Michigan.JPG/960px-The_Original_Pancake_House_Southfield_Michigan.JPG",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Bacon_%26_maple_pancakes_-_Trading_Post_Coffee_Roasters_2026-02-24.jpg/960px-Bacon_%26_maple_pancakes_-_Trading_Post_Coffee_Roasters_2026-02-24.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1/4 de taza de harina de avena",
       "1 huevo",
@@ -1546,8 +1547,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Pancakes%2C_Bacon_and_Eggs.jpeg/960px-Pancakes%2C_Bacon_and_Eggs.jpeg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/American_panecakes.jpg/960px-American_panecakes.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1/4 de taza de harina de avena",
       "1 huevo",
@@ -1578,8 +1579,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Chilaquiles_verdes_con_pollo.jpg/960px-Chilaquiles_verdes_con_pollo.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tostadas horneadas en trozos",
       "4 cdas de salsa verde o roja",
@@ -1608,8 +1609,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Mexico.Chilaquiles.01.jpg/960px-Mexico.Chilaquiles.01.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Chilaquiles.jpg/960px-Chilaquiles.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tostadas horneadas en trozos",
       "4 cdas de salsa verde o roja",
@@ -1638,8 +1639,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Chilaquiles_Rojos.JPG/960px-Chilaquiles_Rojos.JPG",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Chilaquiles_de_un_restaurante_en_el_Barrio_del_Encino_01.jpg/960px-Chilaquiles_de_un_restaurante_en_el_Barrio_del_Encino_01.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tostadas horneadas en trozos",
       "4 cdas de salsa verde o roja",
@@ -1668,8 +1669,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Chilaquiles_in_Mole_Negro.jpg/960px-Chilaquiles_in_Mole_Negro.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Chilaquiles_at_Rancho_del_Zocalo_Restaurante.jpg/960px-Chilaquiles_at_Rancho_del_Zocalo_Restaurante.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 tostadas horneadas en trozos",
       "4 cdas de salsa verde o roja",
@@ -1699,8 +1700,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/01_Chilaquiles_verdes_con_frijoles_chinos.jpg/960px-01_Chilaquiles_verdes_con_frijoles_chinos.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 tostadas horneadas en trozos",
       "4 cdas de salsa verde o roja",
@@ -1729,8 +1730,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/15-_Papaya_nixtamalizada%2C_yogurt%2C_helado_de_miel%2C_lim%C3%B3n_cristalizado%2C_miel_%2811398170486%29.jpg/960px-15-_Papaya_nixtamalizada%2C_yogurt%2C_helado_de_miel%2C_lim%C3%B3n_cristalizado%2C_miel_%2811398170486%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de papaya en cubitos",
       "3/4 de taza de yogur griego",
@@ -1756,8 +1757,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Cheese_platter.jpg/960px-Cheese_platter.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/20120106-OC-AMW-0752_%287943576876%29.jpg/960px-20120106-OC-AMW-0752_%287943576876%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · Public domain",
     "ingredientes": [
       "1 taza de melón en cubitos",
       "1/2 taza de queso cottage",
@@ -1783,8 +1784,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Cheese_plate_-_Thanksgiving_-_Sarah_Stierch_2019.jpg/960px-Cheese_plate_-_Thanksgiving_-_Sarah_Stierch_2019.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Watermelon_Vegan_Feta_Salad_%2810695235746%29.jpg/960px-Watermelon_Vegan_Feta_Salad_%2810695235746%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de sandía en cubitos",
       "30 g de queso panela en cubitos",
@@ -1810,8 +1811,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Fruit_salad_(1).jpg/960px-Fruit_salad_(1).jpg",
-    "fotoCredito": "Public domain · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 manzana en rebanadas",
       "1 cda de crema de cacahuate",
@@ -1837,8 +1838,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Making_yogurt_in_a_water_bath_(407042017).jpg/960px-Making_yogurt_in_a_water_bath_(407042017).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 pera en cubitos",
       "3/4 de taza de yogur griego",
@@ -1864,8 +1865,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Cheese_(1105942243).jpg/960px-Cheese_(1105942243).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de piña en cubitos",
       "1/2 taza de queso cottage",
@@ -1891,8 +1892,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Frittata2.jpg/960px-Frittata2.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 3.0",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -1921,8 +1922,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Cheesy_Scrambled_Eggs_(22)_(37562847414).jpg/960px-Cheesy_Scrambled_Eggs_(22)_(37562847414).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -1952,8 +1953,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Cheesy_Scrambled_Eggs_(20)_(38273961731).jpg/960px-Cheesy_Scrambled_Eggs_(20)_(38273961731).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -1982,8 +1983,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Cheesy_Scrambled_Eggs_(18)_(24403182848).jpg/960px-Cheesy_Scrambled_Eggs_(18)_(24403182848).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/-2019-08-09_Courgette%2C_spring_onion_and_cheese_melt_fritter%2C_Cromer.JPG/960px--2019-08-09_Courgette%2C_spring_onion_and_cheese_melt_fritter%2C_Cromer.JPG",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -2013,8 +2014,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Cheesy_Scrambled_Eggs_(16)_(38219249386).jpg/960px-Cheesy_Scrambled_Eggs_(16)_(38219249386).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/This_is_frittata_with_sliced_asparagus%2C_goats_cheese_and_parsley_2014-05-25_21-54.jpg/960px-This_is_frittata_with_sliced_asparagus%2C_goats_cheese_and_parsley_2014-05-25_21-54.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "2 huevos",
       "2 claras",
@@ -2043,8 +2044,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Cheesy_Scrambled_Eggs_(15)_(38242286472).jpg/960px-Cheesy_Scrambled_Eggs_(15)_(38242286472).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos",
       "1 taza de espinaca",
@@ -2072,8 +2073,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Cheesy_Scrambled_Eggs_(14)_(38242290212).jpg/960px-Cheesy_Scrambled_Eggs_(14)_(38242290212).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Hungarian_Mushroom_Omelette_%288414795810%29.jpg/960px-Hungarian_Mushroom_Omelette_%288414795810%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "2 huevos",
       "1 taza de champiñones",
@@ -2101,8 +2102,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Cheesy_Scrambled_Eggs_(17)_(24403186088).jpg/960px-Cheesy_Scrambled_Eggs_(17)_(24403186088).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Ham_%26_Cheddar_Omelet_%281%29_%2838273841901%29.jpg/960px-Ham_%26_Cheddar_Omelet_%281%29_%2838273841901%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 huevos",
       "2 rebanadas de jamón de pavo",
@@ -2130,8 +2131,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Cheesy_Scrambled_Eggs_(11)_(26497840479).jpg/960px-Cheesy_Scrambled_Eggs_(11)_(26497840479).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Bell_Pepper_Omelette_kolkata_West_Bengal_02.jpg/960px-Bell_Pepper_Omelette_kolkata_West_Bengal_02.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "1/2 calabacita en cubitos",
@@ -2159,8 +2160,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Cheesy_Scrambled_Eggs_(9)_(26497859069).jpg/960px-Cheesy_Scrambled_Eggs_(9)_(26497859069).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "4 claras",
       "1 taza de espinaca",
@@ -2187,8 +2188,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Taco_plate_with_lengua_(left)_and_pastor._-Mexican_-tacos_-oalland_-lengua_-pastor_(15848356933).jpg/960px-Taco_plate_with_lengua_(left)_and_pastor._-Mexican_-tacos_-oalland_-lengua_-pastor_(15848356933).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos revueltos",
       "1 nopal en tiras",
@@ -2215,8 +2216,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Breakfast_taco_at_C_Casa_-_2021-09-24_-_Sarah_Stierch_01.jpg/960px-Breakfast_taco_at_C_Casa_-_2021-09-24_-_Sarah_Stierch_01.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "2 huevos revueltos",
       "1/2 taza de frijoles cocidos",
@@ -2244,8 +2245,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Liat_Portal_for_Foodie_Disorder_-_Homemade_Healthy_Chicken_Lunch.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Homemade_Healthy_Chicken_Lunch.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1/2 taza de arroz cocido",
@@ -2275,8 +2276,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Fresh_garden_salad_with_grilled_chicken%2C_lettuce%2C_radishes%2C_and_a_creamy_dressing_undefined.jpg/960px-Fresh_garden_salad_with_grilled_chicken%2C_lettuce%2C_radishes%2C_and_a_creamy_dressing_undefined.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 taza de lechuga",
@@ -2336,8 +2337,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Chicken_makhani.jpg/960px-Chicken_makhani.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Fried_Irish_Potatoes_with_grilled_chicken.jpg/960px-Fried_Irish_Potatoes_with_grilled_chicken.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 papa cocida en cubos",
@@ -2366,8 +2367,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Chickens_in_market.jpg/960px-Chickens_in_market.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Liat_Portal_for_Foodie_Disorder_-_Home_Cooked_Chicken_and_Roasted_Vegetables.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Home_Cooked_Chicken_and_Roasted_Vegetables.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 camote en cubos",
@@ -2396,8 +2397,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/%28332-365%29_Majam_%286205386194%29.jpg/960px-%28332-365%29_Majam_%286205386194%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 elote",
@@ -2426,8 +2427,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Chicken_February_2009-1.jpg/960px-Chicken_February_2009-1.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Frida%27s_Mexican_Grill_-_November_2022_-_Sarah_Stierch_07.jpg/960px-Frida%27s_Mexican_Grill_-_November_2022_-_Sarah_Stierch_07.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1/2 taza de frijoles cocidos",
@@ -2456,8 +2457,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1598866594230-a7c12756260f?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Slater%27s_50-50_products_-_5.jpg/960px-Slater%27s_50-50_products_-_5.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 taza de pasta cocida",
@@ -2486,8 +2487,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Ayam_kampung_free_range_chicken_meat_Indonesia.JPG/960px-Ayam_kampung_free_range_chicken_meat_Indonesia.JPG",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Grilled_Chicken_Breast_with_Sauteed_Vegetables.jpg/960px-Grilled_Chicken_Breast_with_Sauteed_Vegetables.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 zanahoria en tiras",
@@ -2517,8 +2518,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Feral_Chickens_at_Chicken_roundabout_-_geograph.org.uk_-_1714813.jpg/960px-Feral_Chickens_at_Chicken_roundabout_-_geograph.org.uk_-_1714813.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Boneless_Chicken_Trencher%2C_classic_%E2%80%98Hunter%E2%80%99_sauce_-_Sally_Lunn%E2%80%99s_House_2025-07-22.jpg/960px-Boneless_Chicken_Trencher%2C_classic_%E2%80%98Hunter%E2%80%99_sauce_-_Sally_Lunn%E2%80%99s_House_2025-07-22.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 taza de champiñones",
@@ -2547,8 +2548,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Chicken_Egg_without_Eggshell_5859.jpg/960px-Chicken_Egg_without_Eggshell_5859.jpg",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Grilled_chicken_with_mashed_potato_and_spinach.jpg/960px-Grilled_chicken_with_mashed_potato_and_spinach.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 taza de espinaca",
@@ -2577,8 +2578,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1562967914-608f82629710?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Barbecue_chicken-05.jpg/960px-Barbecue_chicken-05.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 zanahoria en tiras",
@@ -2607,8 +2608,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Turkey_tacos_at_Punto_y_Coma.jpg/960px-Turkey_tacos_at_Punto_y_Coma.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Tacos_-_al_pastor%2C_pollo_and_a_sunkist.jpg/960px-Tacos_-_al_pastor%2C_pollo_and_a_sunkist.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "100 g de pollo en tiras",
       "2 tortillas de maíz",
@@ -2637,8 +2638,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Tacos_2.jpg/960px-Tacos_2.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/De_Guerreros_Taquer%C3%ADa_Pollo_Tacos.jpg/960px-De_Guerreros_Taquer%C3%ADa_Pollo_Tacos.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de pollo en tiras",
       "2 tortillas de maíz",
@@ -2666,8 +2667,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/A_bowl_of_chicken_fried_rice.jpg/960px-A_bowl_of_chicken_fried_rice.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1/2 taza de arroz cocido",
@@ -2695,8 +2696,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Liat_Portal_for_Foodie_Disorder_-_Quinoa%2C_Schnitzel_and_Israeli_Salad.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Quinoa%2C_Schnitzel_and_Israeli_Salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1/2 taza de quinoa cocida",
@@ -2724,8 +2725,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Mi_Amigo's_Mexican_Grill_-_beef_tacos_(32963027705).jpg/960px-Mi_Amigo's_Mexican_Grill_-_beef_tacos_(32963027705).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Indian_Fry_Bread_Chicken_Taco.jpg/960px-Indian_Fry_Bread_Chicken_Taco.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de pollo deshebrado",
       "2 tortillas de maíz",
@@ -2753,8 +2754,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1547592180-85f173990554?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Burrito_rice_bowl.jpg/960px-Burrito_rice_bowl.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1/2 taza de frijoles cocidos",
@@ -2782,8 +2783,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Gali%C3%B1a_-_Gallina_-_Chicken_-_Gallus_gallus_domesticus_-_01.jpg/960px-Gali%C3%B1a_-_Gallina_-_Chicken_-_Gallus_gallus_domesticus_-_01.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Grilled_chicken_at_restaurant_Wanha_Mestari.jpg/960px-Grilled_chicken_at_restaurant_Wanha_Mestari.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 camote en cubos",
@@ -2811,8 +2812,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Puesto_de_tacos_b%26w.jpg/960px-Puesto_de_tacos_b%26w.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Chicken_Tacos_%282382785084%29.jpg/960px-Chicken_Tacos_%282382785084%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de pollo en tiras",
       "1/2 taza de frijoles cocidos",
@@ -2840,8 +2841,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Grilled_Sirloin_Steak_with_Vegetables.jpg/960px-Grilled_Sirloin_Steak_with_Vegetables.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de bistec de res",
       "Sal y limón al gusto",
@@ -2870,8 +2871,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Picadillo_de_res_con_papa_y_zanahoria.jpg/960px-Picadillo_de_res_con_papa_y_zanahoria.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de carne molida de res",
       "1 jitomate picado",
@@ -2901,8 +2902,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Steak_and_fries.jpeg/960px-Steak_and_fries.jpeg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Meatballs_added_to_tomato_sauce.jpg/960px-Meatballs_added_to_tomato_sauce.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "100 g de carne molida de res",
       "2 jitomates para la salsa",
@@ -2930,8 +2931,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1600891964092-4316c288032e?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/DSC04532t5re.jpg/960px-DSC04532t5re.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de res en tiras",
       "1/2 pimiento en tiras",
@@ -2959,8 +2960,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Beef_vegetables_soup.jpg/960px-Beef_vegetables_soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de res en trozos",
       "1 zanahoria en rodajas",
@@ -2989,8 +2990,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Reindeer_steak_2.jpg/960px-Reindeer_steak_2.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/DFC_2244_Juicy_grilled_steak_smothered_in_savory_brown_gravy_served_with_roasted_potatoes_saut%C3%A9ed_vegetables_and_a_crisp_mixed_salad.jpg/960px-DFC_2244_Juicy_grilled_steak_smothered_in_savory_brown_gravy_served_with_roasted_potatoes_saut%C3%A9ed_vegetables_and_a_crisp_mixed_salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de res asada",
       "1 papa asada en cubos",
@@ -3078,8 +3079,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Steak%2C_tatarka%2C_hranolky.jpg/960px-Steak%2C_tatarka%2C_hranolky.jpg",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Beef_and_broccoli_stir_fry.jpg/960px-Beef_and_broccoli_stir_fry.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de res en tiras",
       "1 taza de brócoli",
@@ -3108,8 +3109,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Steak_777.jpg/960px-Steak_777.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Beef_stew_%2813499700243%29.jpg/960px-Beef_stew_%2813499700243%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de res en trozos",
       "1 taza de ejotes",
@@ -3137,8 +3138,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Grilled_fish_on_mixed_salad%2C_Madrid.jpg/960px-Grilled_fish_on_mixed_salad%2C_Madrid.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de tilapia",
       "1 taza de lechuga",
@@ -3166,8 +3167,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Savory_Cedar_Salmon%2C_Applebee's.jpg/960px-Savory_Cedar_Salmon%2C_Applebee's.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/2021-02-23_20_32_58_Herb-grilled_salmon%2C_asparagus_and_broccoli_at_the_Olive_Garden_in_Fair_Lakes%2C_Fairfax_County%2C_Virginia.jpg/960px-2021-02-23_20_32_58_Herb-grilled_salmon%2C_asparagus_and_broccoli_at_the_Olive_Garden_in_Fair_Lakes%2C_Fairfax_County%2C_Virginia.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de salmón",
       "1 taza de brócoli al vapor",
@@ -3194,8 +3195,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Pan_Seared_Tuna_Mandarin_Cashew_Salad.jpg/960px-Pan_Seared_Tuna_Mandarin_Cashew_Salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de atún fresco",
       "1 taza de lechuga",
@@ -3252,8 +3253,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Ceviche.png/960px-Ceviche.png",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de pescado en cubos",
       "1 jitomate en cubitos",
@@ -3282,8 +3283,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Marinated_Fish_Fillets_5994.JPG/960px-Marinated_Fish_Fillets_5994.JPG",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/BakedFish.jpg/960px-BakedFish.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · Public domain",
     "ingredientes": [
       "150 g de tilapia",
       "1 calabacita en rodajas",
@@ -3312,8 +3313,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/ALBAIK%C2%AE_Fish_Fillet_Meal_(5245098802).jpg/960px-ALBAIK%C2%AE_Fish_Fillet_Meal_(5245098802).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Fish-and-vegetables-soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de pescado en trozos",
       "1 zanahoria",
@@ -3342,8 +3343,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Fish_Fillet_Tilapia.jpg/960px-Fish_Fillet_Tilapia.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Fish_fillet_with_rice.jpg/960px-Fish_fillet_with_rice.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de filete de pescado",
       "1/2 taza de arroz cocido",
@@ -3370,8 +3371,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Mexican_Taco.jpg/960px-Mexican_Taco.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Fish_tacos_with_lemonade.jpg/960px-Fish_tacos_with_lemonade.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de pescado a la plancha",
       "2 tortillas de maíz",
@@ -3400,8 +3401,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Fish_fillet.jpg/960px-Fish_fillet.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/CHILEAN_SEA_BASS_with_SUKI_SAUCE_%28Spicy%29_Steamed_sea_bass_topped_with_our_special_spicy_chili_sauce._Served_on_top_of_steamed_vegetables.jpg/960px-CHILEAN_SEA_BASS_with_SUKI_SAUCE_%28Spicy%29_Steamed_sea_bass_topped_with_our_special_spicy_chili_sauce._Served_on_top_of_steamed_vegetables.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de mojarra",
       "1 taza de brócoli",
@@ -3428,8 +3429,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Fried_Fish_Fillet.JPG/960px-Fried_Fish_Fillet.JPG",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Grilled_Sardines_in-the-Charcoal_with_salad_7.50%E2%82%AC_%283784714323%29.jpg/960px-Grilled_Sardines_in-the-Charcoal_with_salad_7.50%E2%82%AC_%283784714323%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 lata de sardinas",
       "1 taza de lechuga",
@@ -3458,8 +3459,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Unfried_Ready_Fish_Fillet_-_Baduria_-_North_24_Parganas_2017-05-10_7931.JPG/960px-Unfried_Ready_Fish_Fillet_-_Baduria_-_North_24_Parganas_2017-05-10_7931.JPG",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Chinese_New_Year_Eve_dinner%2C_with_trout%2C_mashed_potatos%2C_green_beans%2C_and_bok_choy_-_Massachusetts.jpg/960px-Chinese_New_Year_Eve_dinner%2C_with_trout%2C_mashed_potatos%2C_green_beans%2C_and_bok_choy_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de trucha",
       "1 taza de ejotes",
@@ -3486,8 +3487,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Chicken_with_pasta_and_mushroom_ragout_and_Broccoli.jpg/960px-Chicken_with_pasta_and_mushroom_ragout_and_Broccoli.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1 taza de pasta cocida",
       "100 g de pollo en tiras",
@@ -3515,8 +3516,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Pasta_with_tuna%2C_squash%2C_tomatoes_and_philadelphia_%285896331175%29.jpg/960px-Pasta_with_tuna%2C_squash%2C_tomatoes_and_philadelphia_%285896331175%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de pasta cocida",
       "1 lata de atún en agua",
@@ -3602,8 +3603,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Steak_banh_mi_with_spicy_mayonnaise_on_fresh_bread.jpg/960px-Steak_banh_mi_with_spicy_mayonnaise_on_fresh_bread.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Black_pepper_beef_tenderloin_pasta.jpg/960px-Black_pepper_beef_tenderloin_pasta.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "1 taza de pasta cocida",
       "100 g de res en tiras",
@@ -3630,8 +3631,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Bowtie_pasta_salad_bowl_close-up.jpg/960px-Bowtie_pasta_salad_bowl_close-up.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de pasta integral cocida",
       "2 jitomates en cubitos",
@@ -3658,8 +3659,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Rose_Pasta.jpg/960px-Rose_Pasta.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Pasta_Pesto%2C_Dec_2025.jpg/960px-Pasta_Pesto%2C_Dec_2025.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de pasta cocida",
       "1 taza de espinaca",
@@ -3688,8 +3689,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Gali%C3%B1a_-_Gallina_-_Chicken_-_Gallus_gallus_domesticus_-_03.jpg/960px-Gali%C3%B1a_-_Gallina_-_Chicken_-_Gallus_gallus_domesticus_-_03.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Farfalle_dish_with_chicken_and_mushrooms_at_home.jpg/960px-Farfalle_dish_with_chicken_and_mushrooms_at_home.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de pasta cocida",
       "1 taza de champiñones",
@@ -3717,8 +3718,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Gali%C3%B1a_-_Gallina_-_Chicken_-_Gallus_gallus_domesticus_-_02.jpg/960px-Gali%C3%B1a_-_Gallina_-_Chicken_-_Gallus_gallus_domesticus_-_02.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Chicken_Vegetable_Soup_%288731954951%29.jpg/960px-Chicken_Vegetable_Soup_%288731954951%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "100 g de pollo en trozos",
       "1 zanahoria",
@@ -3747,8 +3748,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Chicken-IMG_5803.jpg/960px-Chicken-IMG_5803.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/KFC_Chicken_Soup.jpg/960px-KFC_Chicken_Soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "100 g de pollo deshebrado",
       "1 taza de brócoli",
@@ -3776,8 +3777,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Soup_of_Tender_Leaves_of_Jutes.jpg/960px-Soup_of_Tender_Leaves_of_Jutes.jpg",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Amy%27s_lentil_vegetable_soup.jpg/960px-Amy%27s_lentil_vegetable_soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 taza de lentejas cocidas",
       "1 zanahoria",
@@ -3805,8 +3806,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Black_Bean_Vegetable_Soup_in_Sourdough_Bowl_(4465544569).jpg/960px-Black_Bean_Vegetable_Soup_in_Sourdough_Bowl_(4465544569).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/f/f6/13-bean_Soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 taza de frijoles cocidos",
       "1 jitomate",
@@ -3835,8 +3836,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Steak_with_Chimichurri_Sauce_(13316528445).jpg/960px-Steak_with_Chimichurri_Sauce_(13316528445).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "100 g de res en trozos",
       "1 zanahoria",
@@ -3864,8 +3865,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/0390jfFish_fillet_salad_pipino_tomatoes_mangoesfvf_02.jpg/960px-0390jfFish_fillet_salad_pipino_tomatoes_mangoesfvf_02.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Fish_soup%2C_Ibiza.jpg/960px-Fish_soup%2C_Ibiza.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "100 g de pescado en trozos",
       "1 jitomate",
@@ -3893,8 +3894,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Black_Bean_Vegetable_Soup_in_Sourdough_Bowl_(4466319394).jpg/960px-Black_Bean_Vegetable_Soup_in_Sourdough_Bowl_(4466319394).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Callos_a_la_gallega_2.jpg/960px-Callos_a_la_gallega_2.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1 taza de garbanzos cocidos",
       "1 taza de espinaca",
@@ -3921,8 +3922,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Broccoli_soup_Fresh_Buffet_Solaire_23_January_2025_Filipinas17.jpg/960px-Broccoli_soup_Fresh_Buffet_Solaire_23_January_2025_Filipinas17.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tazas de brócoli",
       "1 taza de leche descremada",
@@ -3949,8 +3950,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Noodle_Soup_in_Chiang_Rai.jpg/960px-Noodle_Soup_in_Chiang_Rai.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Cremas_de_calabaza-2.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "2 tazas de calabaza cocida",
       "1 taza de leche descremada",
@@ -3977,8 +3978,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/0390jfFish_fillet_salad_pipino_tomatoes_mangoesfvf_01.jpg/960px-0390jfFish_fillet_salad_pipino_tomatoes_mangoesfvf_01.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/3182Corn_and_malunggay_soup_with_shrimps_Suam_na_Mais_02.jpg/960px-3182Corn_and_malunggay_soup_with_shrimps_Suam_na_Mais_02.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "100 g de camarones",
       "1 jitomate",
@@ -4007,8 +4008,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Chicken_head_2.jpg/960px-Chicken_head_2.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Caesar_salad_with_chicken%2C_homemade_-_Massachusetts.jpg/960px-Caesar_salad_with_chicken%2C_homemade_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "2 tazas de lechuga",
@@ -4037,8 +4038,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Salad_with_tuna_fish_and_bell_peppers%2C_garlic%2C_olive_oil%2C_vinegar%2C_and_black_pepper_-_Massachusetts.jpg/960px-Salad_with_tuna_fish_and_bell_peppers%2C_garlic%2C_olive_oil%2C_vinegar%2C_and_black_pepper_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 lata de atún en agua",
       "1 taza de lechuga",
@@ -4066,8 +4067,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Salad_-_Kolkata_2014-02-13_2655.JPG/960px-Salad_-_Kolkata_2014-02-13_2655.JPG",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Chick_pea_salad_%285045986717%29.jpg/960px-Chick_pea_salad_%285045986717%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de garbanzos cocidos",
       "1 jitomate",
@@ -4095,8 +4096,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Vegetable_Salad_Cuisine.jpg/960px-Vegetable_Salad_Cuisine.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Healthy_Lentil_Salad_%28Unsplash%29.jpg/960px-Healthy_Lentil_Salad_%28Unsplash%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 taza de lentejas cocidas",
       "1 zanahoria rallada",
@@ -4125,8 +4126,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Durham_Ranger_salmon_fly.jpg/960px-Durham_Ranger_salmon_fly.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Grilled_Salmon_Nicoise_Salad.jpg/960px-Grilled_Salmon_Nicoise_Salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de salmón a la plancha",
       "1 taza de espinaca",
@@ -4153,8 +4154,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Greek_Salad_from_Thessaloniki.jpg/960px-Greek_Salad_from_Thessaloniki.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos cocidos",
       "1 taza de lechuga",
@@ -4183,8 +4184,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/GOC_Much_Hadham_049_Chicken_(Gallus_gallus_domesticus)_(14864610797).jpg/960px-GOC_Much_Hadham_049_Chicken_(Gallus_gallus_domesticus)_(14864610797).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Balsamic_Roasted_Turkey_Salad_%2849164001303%29.jpg/960px-Balsamic_Roasted_Turkey_Salad_%2849164001303%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de pechuga de pavo",
       "1 taza de lechuga",
@@ -4212,8 +4213,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Keto_Caesar_salad.jpg/960px-Keto_Caesar_salad.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Gluten-Free_Quinoa_Vegetable_Slaw_With_Peanut_Dressing.jpg/960px-Gluten-Free_Quinoa_Vegetable_Slaw_With_Peanut_Dressing.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 3.0",
     "ingredientes": [
       "1/2 taza de quinoa cocida",
       "1 taza de brócoli",
@@ -4242,8 +4243,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Plymouth_Rock_chicken_(Gallus_gallus_domesticus).jpg/960px-Plymouth_Rock_chicken_(Gallus_gallus_domesticus).jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Chicken_Apple_Pimento_Salad_%288309192013%29.jpg/960px-Chicken_Apple_Pimento_Salad_%288309192013%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 manzana en cubitos",
@@ -4272,8 +4273,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/0390jfFish_fillet_salad_pipino_tomatoes_mangoesfvf_03.jpg/960px-0390jfFish_fillet_salad_pipino_tomatoes_mangoesfvf_03.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Caesar_salad_with_shrimp_-_San_Francisco.jpg/960px-Caesar_salad_with_shrimp_-_San_Francisco.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de camarones",
       "1 taza de lechuga",
@@ -4301,8 +4302,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Salad_(4447935276).jpg/960px-Salad_(4447935276).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Me_Casa_Tofu_Salad_%283725200257%29.jpg/960px-Me_Casa_Tofu_Salad_%283725200257%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de tofu en cubos",
       "1 taza de brócoli",
@@ -4331,8 +4332,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Steak_with_Chimichurri_Sauce_(13316522335).jpg/960px-Steak_with_Chimichurri_Sauce_(13316522335).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Beef%2C_Mushoom_and_Olive_Salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de res a la plancha en tiras",
       "1 taza de lechuga",
@@ -4391,8 +4392,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Scarecrow_in_a_chicken_field_(DSCF5735).jpg/960px-Scarecrow_in_a_chicken_field_(DSCF5735).jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Golden_chicken_and_egg_bowl_of_Nakau.jpg/960px-Golden_chicken_and_egg_bowl_of_Nakau.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1/2 taza de arroz cocido",
@@ -4421,8 +4422,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Steak_on_the_grid.JPG/960px-Steak_on_the_grid.JPG",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Beef_Bowl%2C_Gy%C5%ABdon.jpg/960px-Beef_Bowl%2C_Gy%C5%ABdon.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de res en tiras",
       "1/2 taza de arroz cocido",
@@ -4479,8 +4480,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Salmon_Plates_(5161919818).jpg/960px-Salmon_Plates_(5161919818).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Philadelphia_Poke_Bowl_-_Happy_Maki_2026-09-08.jpg/960px-Philadelphia_Poke_Bowl_-_Happy_Maki_2026-09-08.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "100 g de salmón a la plancha",
       "1/2 taza de arroz cocido",
@@ -4509,8 +4510,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Fried_Fish_Fillet_with_Mayonnaise.jpg/960px-Fried_Fish_Fillet_with_Mayonnaise.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Shrimp_poke_bowl_at_Treffi_Verkkosaari.jpg/960px-Shrimp_poke_bowl_at_Treffi_Verkkosaari.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de camarones",
       "1/2 taza de arroz cocido",
@@ -4538,8 +4539,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Curry_in_a_Hurry_Chickpea_Bowl_(51383382685).jpg/960px-Curry_in_a_Hurry_Chickpea_Bowl_(51383382685).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de garbanzos",
       "1/2 taza de quinoa cocida",
@@ -4568,8 +4569,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Chicken_Biryani_combo.jpg/960px-Chicken_Biryani_combo.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Bowl_of_Chiayi_turkey_rice_2006-10-07.jpg/960px-Bowl_of_Chiayi_turkey_rice_2006-10-07.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pavo a la plancha",
       "1/2 taza de arroz cocido",
@@ -4597,8 +4598,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Backyard_chicken_-_australia.jpg/960px-Backyard_chicken_-_australia.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/El_Pavo_Real_Lunch_Chicken_Tinga_Tacos.jpg/960px-El_Pavo_Real_Lunch_Chicken_Tinga_Tacos.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de pollo deshebrado",
       "2 jitomates",
@@ -4627,8 +4628,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Golden_Chicken_Milanesa_with_Crisp_Breadcrumb_Coating.jpg/960px-Golden_Chicken_Milanesa_with_Crisp_Breadcrumb_Coating.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Mexican_picadillo.jpg/960px-Mexican_picadillo.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pavo molido",
       "1 jitomate picado",
@@ -4656,8 +4657,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Roasted_asparagus_with_strawberries-836789.jpg/960px-Roasted_asparagus_with_strawberries-836789.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Huevo_con_nopales.jpg/960px-Huevo_con_nopales.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 nopales en tiras",
       "2 huevos",
@@ -4686,8 +4687,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Dornbirn-Chickens_(Gallus_gallus_domesticus)-04ASD.jpg/960px-Dornbirn-Chickens_(Gallus_gallus_domesticus)-04ASD.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 calabacitas",
       "100 g de pollo deshebrado",
@@ -4714,8 +4715,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Chile_Relleno_-_Step_9_%283849752911%29.jpg/960px-Chile_Relleno_-_Step_9_%283849752911%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 chiles poblanos asados",
       "30 g de queso panela",
@@ -4743,8 +4744,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Dornbirn-Chickens_(Gallus_gallus_domesticus)-08ASD.jpg/960px-Dornbirn-Chickens_(Gallus_gallus_domesticus)-08ASD.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/MoleChickenMuniMarketChiapa.jpg/960px-MoleChickenMuniMarketChiapa.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "150 g de pollo cocido",
       "1/2 taza de arroz cocido",
@@ -4772,8 +4773,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/New_Mexican_Food_Plate.JPG/960px-New_Mexican_Food_Plate.JPG",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Authentic_Cochinita_Pibil.jpg/960px-Authentic_Cochinita_Pibil.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de lomo de cerdo",
       "1/4 de cebolla",
@@ -4800,8 +4801,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Fried_Chicken_Kerala.jpg/960px-Fried_Chicken_Kerala.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Tostadas_de_Rajas_en_Crema_con_Pollo.jpg/960px-Tostadas_de_Rajas_en_Crema_con_Pollo.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "150 g de pollo en tiras",
       "1 chile poblano en rajas",
@@ -4829,8 +4830,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Sunday_roast_vegetable_side_dish_at_The_Stag%2C_Little_Easton%2C_Essex%2C_England.jpg/960px-Sunday_roast_vegetable_side_dish_at_The_Stag%2C_Little_Easton%2C_Essex%2C_England.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Bratkartoffeln_mit_R%C3%BChrei_und_Bohnen.jpg/960px-Bratkartoffeln_mit_R%C3%BChrei_und_Bohnen.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "1 taza de ejotes",
       "2 huevos",
@@ -4857,8 +4858,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1518843875459-f738682238a6?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/White_bean_and_swiss_chard_soup_%2816101828797%29.jpg/960px-White_bean_and_swiss_chard_soup_%2816101828797%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 tazas de acelga",
       "1/2 taza de frijoles cocidos",
@@ -4916,8 +4917,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Chicken_Paprica_Lyoner_01.jpg/960px-Chicken_Paprica_Lyoner_01.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/8/86/Chicken_Noodle_Soup_US.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de pollo en trozos",
       "1 zanahoria",
@@ -4944,8 +4945,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Song_dynasty's_'Patriotic_soup'_-Protect_the_Country_Dish_(%E8%AD%B7%E5%9C%8B%E8%8F%9C)_.jpg/960px-Song_dynasty's_'Patriotic_soup'_-Protect_the_Country_Dish_(%E8%AD%B7%E5%9C%8B%E8%8F%9C)_.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Bowl_of_lentil_soup_with_green_and_red_lentils.jpg/960px-Bowl_of_lentil_soup_with_green_and_red_lentils.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de lentejas cocidas",
       "1 zanahoria",
@@ -4972,8 +4973,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Leek_Soup.jpg/960px-Leek_Soup.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/A_bowl_of_bean_soup_soup_made_using_a_tiktok_recipe.jpg/960px-A_bowl_of_bean_soup_soup_made_using_a_tiktok_recipe.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "1 taza de frijoles cocidos",
       "1 jitomate",
@@ -5000,8 +5001,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Song_dynasty's_'patriotic_soup'_(prepared_in_Fresno_California)_-_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89.png/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Fresno_California)_-_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89.png",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/-2021-11-01_Bowl_of_homemade_pumpkin_soup%2C_Trimingham%2C_Norfolk.JPG/960px--2021-11-01_Bowl_of_homemade_pumpkin_soup%2C_Trimingham%2C_Norfolk.JPG",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tazas de calabaza cocida",
       "1 taza de leche descremada",
@@ -5027,8 +5028,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Song_dynasty's_'patriotic_soup'_(prepared_in_Fresno_California)_-_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89_(2).jpg/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Fresno_California)_-_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89_(2).jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Broccoli_Soup.JPG/960px-Broccoli_Soup.JPG",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "2 tazas de brócoli",
       "1 taza de leche descremada",
@@ -5054,8 +5055,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Song_dynasty's_'patriotic_soup'_(prepared_in_Fresno_California)_-_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89_(3).jpg/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Fresno_California)_-_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%B7%9E%E5%BC%97%E9%9B%B7%E6%96%AF%E8%AB%BE%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89_(3).jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de garbanzos cocidos",
       "1 taza de espinaca",
@@ -5082,8 +5083,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/9442Imelda_fish_fillets_06.jpg/960px-9442Imelda_fish_fillets_06.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Fish_Mulligatawny_Soup_-_Pollack_with_Yam_Sweet_Potatoes.jpg/960px-Fish_Mulligatawny_Soup_-_Pollack_with_Yam_Sweet_Potatoes.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "100 g de pescado en trozos",
       "1 zanahoria",
@@ -5110,8 +5111,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/9442Imelda_fish_fillets_07.jpg/960px-9442Imelda_fish_fillets_07.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Green_leafy_veggies_soup_with_shrimp.jpg/960px-Green_leafy_veggies_soup_with_shrimp.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de camarones",
       "1 jitomate",
@@ -5138,8 +5139,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89%E3%80%82.jpg/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89%E3%80%82.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/02022_0887_Tomato_Soup_in_a_mug.jpg/960px-02022_0887_Tomato_Soup_in_a_mug.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3 jitomates asados",
       "1/4 de cebolla",
@@ -5166,8 +5167,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89(2)%E3%80%82.jpg/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89(2)%E3%80%82.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Corn_soup.jpg/960px-Corn_soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "1 elote desgranado",
       "1 taza de leche descremada",
@@ -5194,8 +5195,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89(3)%E3%80%82.jpg/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89(3)%E3%80%82.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/House_Special_Tofu_%26_Mushroom_-_The_Big_Bowl_2023-10-25.jpg/960px-House_Special_Tofu_%26_Mushroom_-_The_Big_Bowl_2023-10-25.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "2 tazas de champiñones",
       "1 taza de leche descremada",
@@ -5223,8 +5224,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Chicken_Paprica_Lyoner_02.jpg/960px-Chicken_Paprica_Lyoner_02.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/DSC_7112_A_plate_of_grilled_chicken_Caesar_salad_on_a_table_set_for_dinner_with_glasses_of_red_wine_and_soft_candlelight_in_the_background.jpg/960px-DSC_7112_A_plate_of_grilled_chicken_Caesar_salad_on_a_table_set_for_dinner_with_glasses_of_red_wine_and_soft_candlelight_in_the_background.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 taza de lechuga",
@@ -5280,8 +5281,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Salad_3.jpg/960px-Salad_3.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/120261106_potato%2C_chicken%2C_and_egg_salad_meal_01.jpg/960px-120261106_potato%2C_chicken%2C_and_egg_salad_meal_01.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos cocidos",
       "1 taza de lechuga",
@@ -5308,8 +5309,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Tomato%2C_Pesto_%26_Bocconcini_Salad_-_Fatto_a_Mano.jpg/960px-Tomato%2C_Pesto_%26_Bocconcini_Salad_-_Fatto_a_Mano.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Salad_with_blackened_salmon%2C_watermelon_radish%2C_pine_nuts%2C_fennel_crystals%2C_etc_-_San_Francisco%2C_CA.jpg/960px-Salad_with_blackened_salmon%2C_watermelon_radish%2C_pine_nuts%2C_fennel_crystals%2C_etc_-_San_Francisco%2C_CA.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "100 g de salmón a la plancha",
       "1 taza de espinaca",
@@ -5336,8 +5337,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/9442Imelda_fish_fillets_09.jpg/960px-9442Imelda_fish_fillets_09.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Shrimp_Cobb_salad_-_Massachusetts.jpg/960px-Shrimp_Cobb_salad_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "150 g de camarones",
       "1 taza de lechuga",
@@ -5365,8 +5366,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Roasted_Chicken_Ongata_Rongai.jpg/960px-Roasted_Chicken_Ongata_Rongai.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Turkey_salad_with_dried_tomatoes.jpg/960px-Turkey_salad_with_dried_tomatoes.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pavo a la plancha",
       "1 taza de lechuga",
@@ -5393,8 +5394,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/020211024_114201_shopska_salad%2C_beskids.jpg/960px-020211024_114201_shopska_salad%2C_beskids.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Autumn_Chickpea_Salad_%283986173540%29.jpg/960px-Autumn_Chickpea_Salad_%283986173540%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de garbanzos cocidos",
       "1 jitomate",
@@ -5421,8 +5422,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Mandalay%2C_Salad_plate%2C_Myanmar.jpg/960px-Mandalay%2C_Salad_plate%2C_Myanmar.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Cascais_L1190785_%2825208124886%29.jpg/960px-Cascais_L1190785_%2825208124886%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "60 g de queso panela",
       "1 taza de lechuga",
@@ -5449,8 +5450,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Knife_in_salad.jpg/960px-Knife_in_salad.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Beancurd_salad_%2836406658502%29.jpg/960px-Beancurd_salad_%2836406658502%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de tofu en cubos",
       "1 taza de brócoli",
@@ -5478,8 +5479,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/A_steak!_(10945667315).jpg/960px-A_steak!_(10945667315).jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/f/fc/Leftover_Roast_Beef_Rib-Eye_salad_with_Pomegranate_Vinaigrette.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de res en tiras",
       "1 taza de lechuga",
@@ -5506,8 +5507,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Tomato_salad_with_onions_and_tuna.jpg/960px-Tomato_salad_with_onions_and_tuna.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Couscous_and_lentil_salad_%283658113458%29.jpg/960px-Couscous_and_lentil_salad_%283658113458%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de lentejas cocidas",
       "1 zanahoria rallada",
@@ -5534,8 +5535,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Roast_Chicken_Hot_Plate.jpg/960px-Roast_Chicken_Hot_Plate.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Flickr_sa_ku_ra_10556400--Chicken_salad.jpg/960px-Flickr_sa_ku_ra_10556400--Chicken_salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 manzana en cubitos",
@@ -5562,8 +5563,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Cheesy_Scrambled_Eggs_(12)_(38273974111).jpg/960px-Cheesy_Scrambled_Eggs_(12)_(38273974111).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/346_-_Mon_Ami_Gabi.jpg/960px-346_-_Mon_Ami_Gabi.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "2 huevos",
       "1 taza de espinaca",
@@ -5589,8 +5590,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Cheesy_Scrambled_Eggs_(10)_(38219270016).jpg/960px-Cheesy_Scrambled_Eggs_(10)_(38219270016).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Nopales_con_huevo_%2833798458511%29.jpg/960px-Nopales_con_huevo_%2833798458511%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 huevos",
       "1 nopal en tiras",
@@ -5617,8 +5618,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Cheesy_Scrambled_Eggs_(13)_(38242293722).jpg/960px-Cheesy_Scrambled_Eggs_(13)_(38242293722).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Nargesi_omelette.jpg/960px-Nargesi_omelette.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "1 taza de espinaca",
@@ -5644,8 +5645,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Cheesy_Scrambled_Eggs_(7)_(38242314432).jpg/960px-Cheesy_Scrambled_Eggs_(7)_(38242314432).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Eggs_with_cheese%2C_mushrooms%2C_and_basil.jpg/960px-Eggs_with_cheese%2C_mushrooms%2C_and_basil.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "2 huevos",
       "1 taza de champiñones",
@@ -5699,8 +5700,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Cheesy_Scrambled_Eggs_(6)_(38242318872).jpg/960px-Cheesy_Scrambled_Eggs_(6)_(38242318872).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Ela_huevos_rancheros.jpg/960px-Ela_huevos_rancheros.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "2 huevos",
       "1/2 taza de frijoles cocidos",
@@ -5726,8 +5727,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Cheesy_Scrambled_Eggs_(5)_(24403218898).jpg/960px-Cheesy_Scrambled_Eggs_(5)_(24403218898).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Flickr_-_cyclonebill_-_Omelet_med_squash%2C_for%C3%A5rsl%C3%B8g%2C_guler%C3%B8dder_og_gedeost.jpg/960px-Flickr_-_cyclonebill_-_Omelet_med_squash%2C_for%C3%A5rsl%C3%B8g%2C_guler%C3%B8dder_og_gedeost.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "2 huevos",
       "1 calabacita en cubitos",
@@ -5753,8 +5754,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Cheesy_Scrambled_Eggs_(4)_(38219296706).jpg/960px-Cheesy_Scrambled_Eggs_(4)_(38219296706).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Desayuno_veracruzano.jpg/960px-Desayuno_veracruzano.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 huevos",
       "1 jitomate picado",
@@ -5781,8 +5782,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Cheesy_Scrambled_Eggs_(8)_(38242309782).jpg/960px-Cheesy_Scrambled_Eggs_(8)_(38242309782).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Breakfast_plate_with_wholemeal_bread%2C_ham%2C_cheese%2C_salami_and_scrambled_eggs.jpg/960px-Breakfast_plate_with_wholemeal_bread%2C_ham%2C_cheese%2C_salami_and_scrambled_eggs.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "2 huevos",
       "2 rebanadas de jamón de pavo",
@@ -5808,8 +5809,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Cheesy_Scrambled_Eggs_(3)_(24403226028).jpg/960px-Cheesy_Scrambled_Eggs_(3)_(24403226028).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 huevos",
       "30 g de queso panela",
@@ -5836,8 +5837,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/9442Imelda_fish_fillets_08.jpg/960px-9442Imelda_fish_fillets_08.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Tilapia_Grill.jpg/960px-Tilapia_Grill.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de tilapia",
       "1 taza de brócoli al vapor",
@@ -5863,8 +5864,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/%22_15_-_ITALY_-_salmon_fillet_esselunga_dishes.jpg/960px-%22_15_-_ITALY_-_salmon_fillet_esselunga_dishes.jpg",
-    "fotoCredito": "CC BY-SA 3.0 it · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/2021-01-02_17_02_06_A_plate_of_cherry_tomatoes%2C_salmon%2C_spinach_and_carrots_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg/960px-2021-01-02_17_02_06_A_plate_of_cherry_tomatoes%2C_salmon%2C_spinach_and_carrots_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de salmón",
       "1 taza de espinaca",
@@ -5891,8 +5892,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Tuna_pasta_salad.jpg/960px-Tuna_pasta_salad.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 lata de atún en agua",
       "1/2 pepino en rodajas",
@@ -5920,8 +5921,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/9442Imelda_fish_fillets_11.jpg/960px-9442Imelda_fish_fillets_11.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Noyo_River_Grill_-_March_2024_-_Sarah_Stierch_01.jpg/960px-Noyo_River_Grill_-_March_2024_-_Sarah_Stierch_01.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "150 g de camarones",
       "1 calabacita",
@@ -5949,8 +5950,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/9442Imelda_fish_fillets_12.jpg/960px-9442Imelda_fish_fillets_12.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Alaskan_ceviche.jpg/960px-Alaskan_ceviche.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "150 g de pescado en cubos",
       "1 jitomate",
@@ -5978,8 +5979,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/9442Imelda_fish_fillets_15.jpg/960px-9442Imelda_fish_fillets_15.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Sliced_fish_soup%2C_Pek_Kio_Market_%26_Food_Centre_%2825065937730%29.jpg/960px-Sliced_fish_soup%2C_Pek_Kio_Market_%26_Food_Centre_%2825065937730%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de pescado en trozos",
       "1 zanahoria",
@@ -6007,8 +6008,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/9442Imelda_fish_fillets_14.jpg/960px-9442Imelda_fish_fillets_14.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Homemade_steamed_fish_in_dinner.jpg/960px-Homemade_steamed_fish_in_dinner.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de filete de pescado",
       "1 taza de brócoli al vapor",
@@ -6034,8 +6035,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Tacos_misantecos_con_cebolla.jpg/960px-Tacos_misantecos_con_cebolla.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Fish_tacos_from_Pezcow_-_April_2023_-_Sarah_Stierch.jpg/960px-Fish_tacos_from_Pezcow_-_April_2023_-_Sarah_Stierch.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "100 g de pescado a la plancha",
       "2 tortillas de maíz",
@@ -6063,8 +6064,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/9442Imelda_fish_fillets_16.jpg/960px-9442Imelda_fish_fillets_16.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Branzino_al_cartoccio.jpg/960px-Branzino_al_cartoccio.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de tilapia",
       "1 calabacita",
@@ -6121,8 +6122,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/A_bowl_of_salad.jpg/960px-A_bowl_of_salad.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/El_Meson_Beech_Grove_-_May_2022_-_Sarah_Stierch_03.jpg/960px-El_Meson_Beech_Grove_-_May_2022_-_Sarah_Stierch_03.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "150 g de pechuga de pollo",
       "1 taza de lechuga",
@@ -6150,8 +6151,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Chicken_fry_2.jpg/960px-Chicken_fry_2.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Chicken_Noodle_Soup.jpg/960px-Chicken_Noodle_Soup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "100 g de pollo en trozos",
       "1 zanahoria",
@@ -6179,8 +6180,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Chicken_Curry_with_Rice.jpg/960px-Chicken_Curry_with_Rice.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Chicken_fajitas.jpg/960px-Chicken_fajitas.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "150 g de pollo en tiras",
       "1/2 pimiento en tiras",
@@ -6208,8 +6209,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Grilled_meat_-_chicken_legs_near_Host%C3%A1kov%2C_Vladislav%2C_T%C5%99eb%C3%AD%C4%8D_District.jpg/960px-Grilled_meat_-_chicken_legs_near_Host%C3%A1kov%2C_Vladislav%2C_T%C5%99eb%C3%AD%C4%8D_District.jpg",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Ginger_chicken_%283168342551%29.jpg/960px-Ginger_chicken_%283168342551%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 taza de brócoli al vapor",
@@ -6236,8 +6237,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Grilled_chicken_in_Thailand.jpg/960px-Grilled_chicken_in_Thailand.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Chicken_rolled_with_zucchini_mad_and_potato_crisps.jpg/960px-Chicken_rolled_with_zucchini_mad_and_potato_crisps.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 calabacita",
@@ -6264,8 +6265,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/CHICKEN_BREAST.jpg/960px-CHICKEN_BREAST.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Bhutanese_red_rice_with_chicken_and_spinach.jpg/960px-Bhutanese_red_rice_with_chicken_and_spinach.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 taza de espinaca",
@@ -6292,8 +6293,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Male_chicken_(Gallus_gallus_domesticus)_with_prominent_plumage.jpg/960px-Male_chicken_(Gallus_gallus_domesticus)_with_prominent_plumage.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Chicken_Piccata_-_52060244637.png/960px-Chicken_Piccata_-_52060244637.png",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 taza de brócoli al vapor",
@@ -6320,8 +6321,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Marathon_chicken_prepration.jpg/960px-Marathon_chicken_prepration.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Chicken_Marsala_12.jpg/960px-Chicken_Marsala_12.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.5",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 taza de champiñones",
@@ -6348,8 +6349,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/05_Shrimp_Tacos_-_Puebla_Mexican_Food.jpg/960px-05_Shrimp_Tacos_-_Puebla_Mexican_Food.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/6/69/Chicken_Club_Tacos%2C_Chilis_%288428054670%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de pollo en tiras",
       "2 tortillas de maíz",
@@ -6377,8 +6378,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Chicken_6.jpg/960px-Chicken_6.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "150 g de pollo a la plancha",
       "1 nopal en tiras",
@@ -6404,8 +6405,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Soubois%2C_WikiCheese_Lausanne%2C_10-2016.jpg/960px-Soubois%2C_WikiCheese_Lausanne%2C_10-2016.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Sandal_sefasi.jpg/960px-Sandal_sefasi.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 calabacitas",
       "1/2 taza de requesón",
@@ -6432,8 +6433,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Course_-1-_Lightly_toasted_Mexican_herb_salad_with_Cotija_cheese_and_grilled_tomato_(11303571905).jpg/960px-Course_-1-_Lightly_toasted_Mexican_herb_salad_with_Cotija_cheese_and_grilled_tomato_(11303571905).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Algunos_Chiles_rellenos.jpg/960px-Algunos_Chiles_rellenos.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 chiles poblanos asados",
       "30 g de queso panela",
@@ -6460,8 +6461,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Broccoli_Soup_With_Roasted_Bread_(164927623).jpeg/960px-Broccoli_Soup_With_Roasted_Bread_(164927623).jpeg",
-    "fotoCredito": "CC BY 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Eggplant_Parmigiana_-_The_Fat_Chef%2C_Bangalore_-_Karnataka_-_PXL6146.jpg/960px-Eggplant_Parmigiana_-_The_Fat_Chef%2C_Bangalore_-_Karnataka_-_PXL6146.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 berenjena en rebanadas",
       "30 g de queso panela",
@@ -6488,8 +6489,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Belper_M%C3%BCrggel_B%2C_WikiCheese_Lausanne.jpg/960px-Belper_M%C3%BCrggel_B%2C_WikiCheese_Lausanne.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Baby_bella_mushrooms%2C_baked_with_cheeses%2C_garlic%2C_and_olive_oil_-_Massachusetts.jpg/960px-Baby_bella_mushrooms%2C_baked_with_cheeses%2C_garlic%2C_and_olive_oil_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "2 tazas de champiñones grandes",
       "1/2 taza de requesón",
@@ -6515,8 +6516,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Egusi_soup_with_vegetables_and_dried_catfish%2C_prawns%2C_beef_and_roasted_cowskin.jpg/960px-Egusi_soup_with_vegetables_and_dried_catfish%2C_prawns%2C_beef_and_roasted_cowskin.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Quinoa_stuffed_peppers.jpg/960px-Quinoa_stuffed_peppers.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "2 pimientos",
       "1/2 taza de quinoa cocida",
@@ -6543,8 +6544,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Salchich%C3%B3n_sausage%2C_roasted_Roma_tomato%2C_boiled_yellow_potatoes%2C_sauerkraut_with_mixed_vegetables%2C_Boston_brown_bread_with_cheddar_cheese%2C_and_cornichons%2C_with_salt%2C_pepper%2C_two_mustards%2C_and_chili_powder_-_Massachusetts.jpg/960px-Salchich%C3%B3n_sausage%2C_roasted_Roma_tomato%2C_boiled_yellow_potatoes%2C_sauerkraut_with_mixed_vegetables%2C_Boston_brown_bread_with_cheddar_cheese%2C_and_cornichons%2C_with_salt%2C_pepper%2C_two_mustards%2C_and_chili_powder_-_Massachusetts.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Nopal_relleno.jpg/960px-Nopal_relleno.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 nopales",
       "30 g de queso panela",
@@ -6571,8 +6572,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Vegetable_biryani_with_beef_roast.jpg/960px-Vegetable_biryani_with_beef_roast.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Cauliflower_cheese_side_dish_for_Sunday_roast_at_The_Black_Bull%2C_Fyfield%2C_Essex%2C_England.jpg/960px-Cauliflower_cheese_side_dish_for_Sunday_roast_at_The_Black_Bull%2C_Fyfield%2C_Essex%2C_England.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "2 tazas de coliflor",
       "30 g de queso panela",
@@ -6599,8 +6600,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Tuna_salad_sandwich_(1).jpg/960px-Tuna_salad_sandwich_(1).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 chayotes cocidos",
       "1 lata de atún en agua",
@@ -6627,8 +6628,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Roasted_meat_skewers_with_vegetable_gravy.jpg/960px-Roasted_meat_skewers_with_vegetable_gravy.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Bathtub_gratin_dish.JPG/960px-Bathtub_gratin_dish.JPG",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "2 tazas de brócoli",
       "1 taza de leche descremada",
@@ -6654,8 +6655,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Roasted_Tilapia_bream.jpg/960px-Roasted_Tilapia_bream.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 tazas de ejotes",
       "1 cdita de aceite",
@@ -6683,8 +6684,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Tuna_salad_sandwich.jpg/960px-Tuna_salad_sandwich.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Contramar_%2846565418311%29.jpg/960px-Contramar_%2846565418311%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 lata de atún en agua",
       "2 tostadas horneadas",
@@ -6712,8 +6713,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Tacos_-_Tulum_QR_Feb_2020.jpg/960px-Tacos_-_Tulum_QR_Feb_2020.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Chicken_Soft_Tacos_from_Panchero%27s.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de pollo en tiras",
       "2 tortillas de maíz",
@@ -6740,8 +6741,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Avocado_Toast_(12565663524).jpg/960px-Avocado_Toast_(12565663524).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Tostada_%285076307841%29_%282%29.jpg/960px-Tostada_%285076307841%29_%282%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1/2 taza de frijoles cocidos",
       "2 tostadas horneadas",
@@ -6768,8 +6769,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Sliced_Avocado_Toast.jpg/960px-Sliced_Avocado_Toast.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de requesón",
       "2 tostadas horneadas",
@@ -6797,8 +6798,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Chicken_2_2.jpg/960px-Chicken_2_2.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Tostada_de_tinga_de_pollo.jpg/960px-Tostada_de_tinga_de_pollo.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "100 g de pollo deshebrado",
       "1 jitomate",
@@ -6827,8 +6828,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/9442Imelda_fish_fillets_17.jpg/960px-9442Imelda_fish_fillets_17.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Flickr_dongkwan_540812245--Shrimp_Tostada.jpg/960px-Flickr_dongkwan_540812245--Shrimp_Tostada.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "100 g de camarones",
       "2 tostadas horneadas",
@@ -6855,8 +6856,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Klosterst%C3%BCbel_St._Marienstern_-_Steak_im_Nussmantel_1.JPG/960px-Klosterst%C3%BCbel_St._Marienstern_-_Steak_im_Nussmantel_1.JPG",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Seattle_in_July_2024_-_08.jpg/960px-Seattle_in_July_2024_-_08.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 taza de fresas",
@@ -6882,8 +6883,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Cheese_Platter_(14362170692).jpg/960px-Cheese_Platter_(14362170692).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 durazno en rebanadas",
@@ -6909,8 +6910,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Making_Yogurt_(407042703).jpg/960px-Making_Yogurt_(407042703).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Jazz_apples_with_yoghurt_15-02-2026.jpg/960px-Jazz_apples_with_yoghurt_15-02-2026.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 manzana en cubitos",
@@ -6936,8 +6937,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Business_class_cheese_plate_on_Fiji_Airways_910.jpg/960px-Business_class_cheese_plate_on_Fiji_Airways_910.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 taza de piña en cubitos",
@@ -6963,8 +6964,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Making_Yogurt_(407042450).jpg/960px-Making_Yogurt_(407042450).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Berry_Parfait%2C_Chick-fil%E2%80%90A%2C_Northern_Blvd.jpg/960px-Berry_Parfait%2C_Chick-fil%E2%80%90A%2C_Northern_Blvd.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1/2 taza de frutos rojos",
@@ -6991,8 +6992,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Steak_with_mashed_potatoes_and_caramelised_onions.jpg/960px-Steak_with_mashed_potatoes_and_caramelised_onions.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Muesli_with_Berries.jpg/960px-Muesli_with_Berries.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 taza de fresas"
@@ -7016,8 +7017,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Yogurt_to_be_used_in_reverse_spherification.jpg/960px-Yogurt_to_be_used_in_reverse_spherification.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/9/94/Granola%2C_yogurt%2C_fruit._%2816696981528%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1/4 de taza de granola",
@@ -7043,8 +7044,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Cheese_%26_meat_plate_at_the_girl_%26_the_fig_-_Sarah_Stierch.jpg/960px-Cheese_%26_meat_plate_at_the_girl_%26_the_fig_-_Sarah_Stierch.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 durazno en rebanadas"
@@ -7068,8 +7069,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Yogurt_seller.jpg/960px-Yogurt_seller.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Double_choc_yogurt.jpg/960px-Double_choc_yogurt.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1/2 plátano en rodajas",
@@ -7095,8 +7096,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Steak_and_potato_(2378021458).jpg/960px-Steak_and_potato_(2378021458).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Healthy_snack.jpg/960px-Healthy_snack.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · Public domain",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 taza de fresas"
@@ -7120,8 +7121,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/The_Awesome_Culture_Flavoured_Yogurt_Drinks.jpg/960px-The_Awesome_Culture_Flavoured_Yogurt_Drinks.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Food_Portions_%28Team_Nutrition%29_%2820210902-FNS-UNC-0055%29.jpg/960px-Food_Portions_%28Team_Nutrition%29_%2820210902-FNS-UNC-0055%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · Public domain",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1/2 taza de arándanos",
@@ -7147,8 +7148,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Cheese_%26_meat_plate_-_Sarah_Stierch.jpg/960px-Cheese_%26_meat_plate_-_Sarah_Stierch.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 taza de piña en cubitos"
@@ -7173,8 +7174,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Yogurt%2C_grape_-_32916790867.jpg/960px-Yogurt%2C_grape_-_32916790867.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 cda de cacao",
@@ -7200,8 +7201,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Quesos-LaRural-00921.jpg/960px-Quesos-LaRural-00921.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1/2 taza de queso cottage",
       "1 manzana en cubitos",
@@ -7227,8 +7228,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Yogurt%2C_grape.jpg/960px-Yogurt%2C_grape.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Flickr_-_cyclonebill_-_Gr%C3%A6sk_yoghurt_med_honning_og_valn%C3%B8dder.jpg/960px-Flickr_-_cyclonebill_-_Gr%C3%A6sk_yoghurt_med_honning_og_valn%C3%B8dder.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 cdita de miel",
@@ -7253,8 +7254,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89(4)%E3%80%82.jpg/960px-Song_dynasty's_'patriotic_soup'_(prepared_in_Clovis_California)_%E5%AE%8B%E6%9C%9D%E7%9A%84%E2%80%9C%E8%AD%B7%E5%9C%8B%E8%8F%9C%E2%80%9D%EF%BC%88%E5%9C%A8%E5%8A%A0%E5%88%A9%E7%A6%8F%E5%B0%BC%E4%BA%9E%E5%85%8B%E6%B4%9B%E7%B6%AD%E6%96%AF%E5%B8%82%E8%A3%BD%E5%82%99%EF%BC%89(4)%E3%80%82.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 manzana en rebanadas",
       "1 cda de crema de cacahuate"
@@ -7279,8 +7280,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Song_dynasty's_'patriotic_soup'_with_tofu.jpg/960px-Song_dynasty's_'patriotic_soup'_with_tofu.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Avocado_Toast_and_Peanut_Butter_Toast_with_Strawberries_and_Bananas.jpg/960px-Avocado_Toast_and_Peanut_Butter_Toast_with_Strawberries_and_Bananas.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 plátano",
       "1 cda de crema de cacahuate"
@@ -7306,8 +7307,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/BananaYogurt.jpg/960px-BananaYogurt.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 pera en cubitos",
       "3/4 de taza de yogur griego"
@@ -7333,8 +7334,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Steak_and_onions.jpg/960px-Steak_and_onions.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Yogurt_fruit_bowl.jpg/960px-Yogurt_fruit_bowl.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de fresas",
       "3/4 de taza de yogur griego"
@@ -7360,8 +7361,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Yogurt_drinks_in_baskets.jpg/960px-Yogurt_drinks_in_baskets.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de papaya en cubitos",
       "3/4 de taza de yogur griego"
@@ -7387,8 +7388,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Cheese_plate_at_Lake_Sonoma_Winery_-_Sarah_Stierch.jpg/960px-Cheese_plate_at_Lake_Sonoma_Winery_-_Sarah_Stierch.jpg",
-    "fotoCredito": "CC BY 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de melón en cubitos",
       "1/2 taza de queso cottage"
@@ -7413,8 +7414,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Cheese_platter%2C_french_style_(42231088730).jpg/960px-Cheese_platter%2C_french_style_(42231088730).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Watermelon_%26_Feta_Salad.jpg/960px-Watermelon_%26_Feta_Salad.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de sandía en cubitos",
       "30 g de queso panela en cubitos"
@@ -7439,8 +7440,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Cheese_plate_(29957836238).jpg/960px-Cheese_plate_(29957836238).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Cheese_plate_-_Thanksgiving_-_Sarah_Stierch_2019.jpg/960px-Cheese_plate_-_Thanksgiving_-_Sarah_Stierch_2019.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 4.0",
     "ingredientes": [
       "1 taza de uvas",
       "30 g de queso panela en cubitos"
@@ -7466,8 +7467,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Vine_%26_Dine_Cheese_plate_New_Orleans.jpg/960px-Vine_%26_Dine_Cheese_plate_New_Orleans.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de mango en cubitos",
       "1/2 taza de queso cottage"
@@ -7493,8 +7494,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Meiji_Milk_LG21_Yogurt.jpg/960px-Meiji_Milk_LG21_Yogurt.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Fruktsallad_%28Fruit_salad%29.jpg/960px-Fruktsallad_%28Fruit_salad%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "1 kiwi en rodajas",
       "3/4 de taza de yogur griego"
@@ -7519,8 +7520,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Mixed_nuts_bowl.jpg/960px-Mixed_nuts_bowl.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/b/b4/HK_nut_%E5%A0%85%E6%9E%9C_Juglans_regia_%E5%90%88%E6%A1%83_Dec-2013.JPG",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "30 g de nuez"
     ],
@@ -7543,8 +7544,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Mixed_nuts_small_tile.jpg/960px-Mixed_nuts_small_tile.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Almonds_in_a_bowl.jpg/960px-Almonds_in_a_bowl.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "30 g de almendras"
     ],
@@ -7567,8 +7568,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Mixed_nuts_small_white1.jpg/960px-Mixed_nuts_small_white1.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Bowl_of_peanuts_-_stonesoup.jpg/960px-Bowl_of_peanuts_-_stonesoup.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "30 g de cacahuates"
     ],
@@ -7590,8 +7591,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Mixed_nuts_small_white2.jpg/960px-Mixed_nuts_small_white2.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Liat_Portal_for_Foodie_Disorder_-_Mixed_nuts_and_dried_cranberries.jpg/960px-Liat_Portal_for_Foodie_Disorder_-_Mixed_nuts_and_dried_cranberries.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "15 g de nuez",
       "15 g de almendras",
@@ -7616,8 +7617,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Avocado_toast_in_Stockholm%2C_Sweden.jpg/960px-Avocado_toast_in_Stockholm%2C_Sweden.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Pumpkin_Seeds_macro_1.jpg/960px-Pumpkin_Seeds_macro_1.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 3.0",
     "ingredientes": [
       "2 cdas de semilla de calabaza",
       "Sal al gusto"
@@ -7640,8 +7641,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Mixed_nuts_small_white3.jpg/960px-Mixed_nuts_small_white3.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/2020-10-08_08_09_11_A_sample_of_Nature%27s_Promise_Organic_Cranberry_Walnut_Mix_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg/960px-2020-10-08_08_09_11_A_sample_of_Nature%27s_Promise_Organic_Cranberry_Walnut_Mix_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "30 g de nuez",
       "1/2 taza de arándanos"
@@ -7665,8 +7666,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/2020-04-27_11_06_37_Orchard_Valley_Harvest_almonds_coated_in_dark_chocolate_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg/960px-2020-04-27_11_06_37_Orchard_Valley_Harvest_almonds_coated_in_dark_chocolate_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "30 g de almendras",
       "1 cda de cacao en polvo"
@@ -7689,8 +7690,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Mixed_nuts_small_wood1.jpg/960px-Mixed_nuts_small_wood1.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/9/91/Gorp.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "30 g de cacahuates",
       "2 cdas de pasas"
@@ -7714,8 +7715,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Fresh-mango-smoothie_01.jpg/960px-Fresh-mango-smoothie_01.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Banana_Milkshake.jpg/960px-Banana_Milkshake.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 plátano",
       "1/2 taza de avena",
@@ -7766,8 +7767,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/2009-365-146_Water_Melon_Smoothie_(3570991499).jpg/960px-2009-365-146_Water_Melon_Smoothie_(3570991499).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Fresh-mango-smoothie_01.jpg/960px-Fresh-mango-smoothie_01.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de mango",
       "3/4 de taza de yogur griego",
@@ -7792,8 +7793,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Praha_Bistro_Z%C3%A1meck%C3%A9_schody_Smoothies.jpg/960px-Praha_Bistro_Z%C3%A1meck%C3%A9_schody_Smoothies.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Chocolate_Smoothie.jpg/960px-Chocolate_Smoothie.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 cda de cacao",
       "1 plátano",
@@ -7819,8 +7820,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Acai_Smoothie_Bowls_(Unsplash).jpg/960px-Acai_Smoothie_Bowls_(Unsplash).jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Cold%CC%A0Coffee.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de café frío",
       "1 plátano",
@@ -7844,8 +7845,8 @@ export const RECETAS: Receta[] = [
     "objetivos": [
       "mantenerse"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Smoothie_bowlin_(Unsplash).jpg/960px-Smoothie_bowlin_(Unsplash).jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Green_smoothie_%288222465502%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de espinaca",
       "1 plátano",
@@ -7871,8 +7872,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Zen_Smoothie_Zone_(50299744).jpeg/960px-Zen_Smoothie_Zone_(50299744).jpeg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 taza de leche descremada",
       "3/4 de taza de yogur griego",
@@ -7898,8 +7899,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Apple_orange_smoothie_(34365737850).jpg/960px-Apple_orange_smoothie_(34365737850).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Batido_de_papaya.jpg/960px-Batido_de_papaya.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de papaya",
       "3/4 de taza de yogur griego",
@@ -7924,8 +7925,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Smoothie_booth_2020.jpg/960px-Smoothie_booth_2020.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Fresh_fruit_smoothie_being_poured_into_a_glass.jpg/960px-Fresh_fruit_smoothie_being_poured_into_a_glass.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 manzana sin semillas",
       "1/2 taza de avena",
@@ -7952,8 +7953,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Green_Smoothie.jpg/960px-Green_Smoothie.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Berries_%26_Buttermilk_%284386326529%29.jpg/960px-Berries_%26_Buttermilk_%284386326529%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1/2 taza de frutos rojos",
       "3/4 de taza de yogur griego",
@@ -7978,8 +7979,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Skordalia%2C_hummus_and_vegetables.jpg/960px-Skordalia%2C_hummus_and_vegetables.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "2 zanahorias en bastones",
       "2 cdas de hummus"
@@ -8005,8 +8006,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Abstract_Tube_Yogurt.jpg/960px-Abstract_Tube_Yogurt.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Cucumber-raita.jpg/960px-Cucumber-raita.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1 pepino en rodajas",
       "3/4 de taza de yogur griego",
@@ -8032,8 +8033,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Vegetable_soup_and_beer_in_Tapiola.jpg/960px-Vegetable_soup_and_beer_in_Tapiola.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Celery_Sticks_with_Peanut_Butter.JPG/960px-Celery_Sticks_with_Peanut_Butter.JPG",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 3.0",
     "ingredientes": [
       "1 taza de apio en bastones",
       "1 cda de crema de cacahuate"
@@ -8058,8 +8059,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Chayote_Jicama_Slaw_with_Handmade_Tortillas_(4605750948).jpg/960px-Chayote_Jicama_Slaw_with_Handmade_Tortillas_(4605750948).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/MyPlate_gov_Cultural_Food_%2820241025-USDA-FNS-UNK-0030%29.jpg/960px-MyPlate_gov_Cultural_Food_%2820241025-USDA-FNS-UNK-0030%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · Public domain",
     "ingredientes": [
       "1 taza de jícama en bastones",
       "Limón y sal al gusto"
@@ -8085,8 +8086,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Yogurt_made_from_EM_rice_wash.jpg/960px-Yogurt_made_from_EM_rice_wash.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/2019-11-05_09_59_35_A_paper_plate_holding_a_celery_stick%2C_a_piece_of_broccoli%2C_a_piece_of_cauliflower%2C_a_baby_carrot_and_some_dipping_sauce_in_the_Dulles_section_of_Sterling%2C_Loudoun_County%2C_Virginia.jpg/960px-thumbnail.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 taza de brócoli al vapor",
       "3/4 de taza de yogur griego",
@@ -8112,8 +8113,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Vegetable_and_Basil-Garlic_Hummus_Wrap_(4800115998).jpg/960px-Vegetable_and_Basil-Garlic_Hummus_Wrap_(4800115998).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Bell_peppers%2C_celery%2C_garlic_hummus%2C_marinated_olives%2C_and_Japanese_rice_soy_crackers_-_Massachusetts.jpg/960px-Bell_peppers%2C_celery%2C_garlic_hummus%2C_marinated_olives%2C_and_Japanese_rice_soy_crackers_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 pimiento en tiras",
       "2 cdas de hummus"
@@ -8139,8 +8140,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Yogurt_fruit_bowl.jpg/960px-Yogurt_fruit_bowl.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 calabacita en bastones",
       "3/4 de taza de yogur griego"
@@ -8217,8 +8218,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Boiled_Egg_-_Crossection.jpg/960px-Boiled_Egg_-_Crossection.jpg",
-    "fotoCredito": "CC BY-SA 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Five_egg_white_fluffy_omlette.jpg/960px-Five_egg_white_fluffy_omlette.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "4 claras cocidas",
       "Sal y limón al gusto"
@@ -8242,8 +8243,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Tuna_salad%2C_Milicz.jpg/960px-Tuna_salad%2C_Milicz.jpg",
-    "fotoCredito": "CC BY-SA 4.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "1 lata de atún en agua",
       "3 galletas integrales",
@@ -8268,8 +8269,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/9442Imelda_fish_fillets_19.jpg/960px-9442Imelda_fish_fillets_19.jpg",
-    "fotoCredito": "CC0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Canned_sardines_with_lemon.jpg/960px-Canned_sardines_with_lemon.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 lata de sardinas",
       "Limón al gusto",
@@ -8295,8 +8296,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Day_242-_Tuna_Salad_(8028465782).jpg/960px-Day_242-_Tuna_Salad_(8028465782).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/GAI-Indianapolis_Open_House_-_44196897592.jpg/960px-GAI-Indianapolis_Open_House_-_44196897592.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 lata de atún en agua",
       "1/2 pepino en rodajas",
@@ -8321,8 +8322,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Half_boiled_eggs_with_coffee.jpg/960px-Half_boiled_eggs_with_coffee.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Avocado_Toast_with_Boiled_Eggs_%26_Berry_Seed_Bowl.jpg/960px-Avocado_Toast_with_Boiled_Eggs_%26_Berry_Seed_Bowl.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 huevo cocido",
       "1/3 de aguacate",
@@ -8348,8 +8349,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Day_245-_Tuna_Salad_(8045315284).jpg/960px-Day_245-_Tuna_Salad_(8045315284).jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Salad_of_mixed_greens%2C_tuna_fish%2C_and_grape_tomatoes%2C_with_mustard_and_garlic_olive_oil_dressing%2C_plus_black_pepper_-_Massachusetts.jpg/960px-Salad_of_mixed_greens%2C_tuna_fish%2C_and_grape_tomatoes%2C_with_mustard_and_garlic_olive_oil_dressing%2C_plus_black_pepper_-_Massachusetts.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 lata de atún en agua",
       "1 jitomate en cubitos",
@@ -8374,8 +8375,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Gelatina_de_cereza_con_rodajitas_de_banana.jpg/960px-Gelatina_de_cereza_con_rodajitas_de_banana.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 3.0",
     "ingredientes": [
       "1 taza de gelatina light",
       "1/2 taza de fresas"
@@ -8400,8 +8401,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://images.unsplash.com/photo-1551024506-0bccd828d307?w=800&q=80",
-    "fotoCredito": "Foto: Unsplash",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Bagt_%C3%A6ble_med_kanel_og_marcipan_%286936168241%29.jpg/960px-Bagt_%C3%A6ble_med_kanel_og_marcipan_%286936168241%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 2.0",
     "ingredientes": [
       "1 manzana",
       "Canela al gusto",
@@ -8427,8 +8428,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Dessert-miam-miam-p1010507.jpg/960px-Dessert-miam-miam-p1010507.jpg",
-    "fotoCredito": "CC BY-SA 2.0 fr · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/BANANA_CHOCOLATE.jpg/960px-BANANA_CHOCOLATE.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY-SA 4.0",
     "ingredientes": [
       "1 plátano en rodajas",
       "1 cda de cacao en polvo",
@@ -8455,8 +8456,8 @@ export const RECETAS: Receta[] = [
       "bajar",
       "ganar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Dessert_aux_pommes_et_fraises_by_Mikani.jpg/960px-Dessert_aux_pommes_et_fraises_by_Mikani.jpg",
-    "fotoCredito": "CC BY-SA 3.0 · Wikimedia Commons",
+    "foto": "",
+    "fotoCredito": "",
     "ingredientes": [
       "3/4 de taza de yogur griego",
       "1 taza de fresas",
@@ -8482,8 +8483,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Fruit_dessert_in_Armenia.jpg/960px-Fruit_dessert_in_Armenia.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/20110703-10-chocolate_strawberries_%285972262155%29.jpg/960px-20110703-10-chocolate_strawberries_%285972262155%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 taza de fresas",
       "1 cda de cacao en polvo",
@@ -8509,8 +8510,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Fruit_cup_dessert.jpg/960px-Fruit_cup_dessert.jpg",
-    "fotoCredito": "Public domain · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Pinot_Poached_Pear_%2813590162055%29.jpg/960px-Pinot_Poached_Pear_%2813590162055%29.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC BY 2.0",
     "ingredientes": [
       "1 pera",
       "Canela al gusto",
@@ -8536,8 +8537,8 @@ export const RECETAS: Receta[] = [
       "mantenerse",
       "bajar"
     ],
-    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Fresh_Fruit_Dessert.jpg/960px-Fresh_Fruit_Dessert.jpg",
-    "fotoCredito": "CC BY 2.0 · Wikimedia Commons",
+    "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Frutta_Tropicale_-_Giuseppes_2026-08-17.jpg/960px-Frutta_Tropicale_-_Giuseppes_2026-08-17.jpg",
+    "fotoCredito": "Foto: Wikimedia Commons · CC0",
     "ingredientes": [
       "1 taza de piña",
       "Canela al gusto",

@@ -143,6 +143,15 @@ import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
 import nutriImg from "./assets/nutri.jpg";
 
+// Segundas fotos de sección (Wikimedia Commons, licencia libre): distintas
+// de gym.jpg/casa.jpg/nutri.jpg para que ninguna imagen se repita en la app.
+const gymImg2 =
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Strong_woman_performs_shoulder_press_exercise_in_fitness_gym_during_afternoon_workout_session.jpg/960px-Strong_woman_performs_shoulder_press_exercise_in_fitness_gym_during_afternoon_workout_session.jpg"; // Foto: Wikimedia Commons · CC BY 2.0
+const casaImg2 =
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Woman_exercising_with_pink_dumbbells_on_a_yoga_mat.jpg/960px-Woman_exercising_with_pink_dumbbells_on_a_yoga_mat.jpg"; // Foto: Wikimedia Commons · CC BY 2.0
+const nutriImg2 =
+  "https://upload.wikimedia.org/wikipedia/commons/1/1e/Brenda_Davis%2C_MS%2C_RD%2C_at_2012_NAVS_Vegetarian_Summerfest_at_UPJ_in_Johnstown%2C_PA.jpg"; // Foto: Wikimedia Commons · CC0
+
 const FIELDS = actionFields<typeof Actions>();
 
 type RemoteState = ApiResponse<typeof api, "getState">;
@@ -6837,7 +6846,7 @@ function RecetasView() {
         ))}
       </div>
       <p className="text-sm text-[var(--dim)]">
-        Fotos: Unsplash (licencia libre). Las fotos necesitan internet; la receta en texto siempre está.
+        Fotos: Unsplash y Wikimedia Commons (licencias libres). Las fotos necesitan internet; la receta en texto siempre está.
       </p>
     </div>
   );
@@ -9511,8 +9520,8 @@ function HoyView({
       <div className="space-y-8 pt-2">
         <div className="relative overflow-hidden rounded-xl">
           <img
-            src={gymImg}
-            alt="Persona haciendo remo con mancuernas en un gimnasio"
+            src={gymImg2}
+            alt="Mujer haciendo press de hombro en un gimnasio"
             className="h-64 w-full object-cover sm:h-80"
           />
           <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/25 to-transparent p-5">
@@ -9534,8 +9543,8 @@ function HoyView({
         <div className="grid gap-4 sm:grid-cols-2">
           <figure>
             <img
-              src={casaImg}
-              alt="Mujer haciendo sentadillas con mancuernas en la sala de su casa"
+              src={casaImg2}
+              alt="Mujer entrenando en casa con mancuernas rosas sobre un tapete" 
               className="h-44 w-full rounded-lg object-cover"
             />
             <figcaption className="pt-2 font-semibold">
@@ -10574,8 +10583,8 @@ function EvaluacionView({
       <section aria-label="Cómo evalúa un nutriólogo">
         <div className="relative overflow-hidden rounded-xl">
           <img
-            src={nutriImg}
-            alt="Nutrióloga en consulta midiendo una manzana con cinta métrica"
+            src={nutriImg2}
+            alt="Nutrióloga Brenda Davis, MS, RD, en una charla de nutrición"
             className="h-44 w-full object-cover sm:h-56"
           />
           <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 to-transparent p-5">
