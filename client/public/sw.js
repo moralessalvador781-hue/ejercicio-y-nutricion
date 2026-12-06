@@ -60,10 +60,19 @@ function isMedia(url) {
       // Audios de los guías en client/public/guia/ (y sus avatares):
       // mismo origen, sin pasar por /media/ (esa ruta fallaba en
       // vivo); se cachean igual que los demás medios para que
-      // suenen sin internet tras la primera reproducción.
+      // suenen sin internet tras la primera reproducción. Los clips
+      // pre-generados de TTS viven en /guia-tts/ y los avatares del
+      // nutriólogo son /nutriologo-hombre.webp y
+      // /nutriologo-mujer.webp: también entran aquí para que se
+      // guarden en el mismo caché (eyn-media-v1) al abrirlos, y la
+      // precarga de client/src/precacheGuia.ts los deja guardados
+      // desde la primera carga con internet.
       url.pathname.startsWith("/guia/") ||
+      url.pathname.startsWith("/guia-tts/") ||
       url.pathname === "/guia-marco.webp" ||
-      url.pathname === "/guia-valeria.webp")
+      url.pathname === "/guia-valeria.webp" ||
+      url.pathname === "/nutriologo-hombre.webp" ||
+      url.pathname === "/nutriologo-mujer.webp")
   );
 }
 

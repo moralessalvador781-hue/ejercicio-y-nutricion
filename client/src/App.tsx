@@ -634,7 +634,8 @@ function GuideAudioButton({
       </button>
       {failed && (
         <span className="text-sm text-[var(--dim)]">
-          No sonó el audio: revisa tu internet
+          El audio aún no está guardado en este teléfono: ábrelo una vez
+          con internet
         </span>
       )}
     </span>

@@ -6,6 +6,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { warmGifCache } from "./precacheGifs";
+import { warmGuiaCache } from "./precacheGuia";
 import "./theme.css";
 
 const queryClient = new QueryClient();
@@ -22,6 +23,12 @@ if ("serviceWorker" in navigator) {
 // Precarga los GIFs de ejercicios en Cache Storage para que se vean sin
 // internet después de la primera carga (ver precacheGifs.ts).
 warmGifCache();
+
+// Precarga los audios grabados de los guías y los 4 avatares en Cache
+// Storage para que suenen sin internet después de la primera carga
+// (ver precacheGuia.ts). Sin esto, un clip solo se guardaba al
+// escucharlo una vez y en modo avión salía "revisa tu internet".
+warmGuiaCache();
 
 const rootEl = document.querySelector<HTMLElement>("[data-generated-space-root]");
 if (!rootEl) {
