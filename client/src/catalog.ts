@@ -362,7 +362,11 @@ export const EXERCISES: Exercise[] = [
     id: "curl-biceps",
     name: "Curl de bíceps con mancuernas",
     group: "Brazos",
-    place: "ambos",
+    // Solo gym: la técnica exige un banco inclinado (pecho y una mano
+    // apoyados, un brazo a la vez) y el video es en gimnasio; en casa
+    // no hay banco inclinado. Antes estaba en "ambos" y aparecía en
+    // "En casa" como ejercicio de gimnasio (2026-12-06).
+    place: "gym",
     equipment: ["mancuernas"],
     // Video local con licencia libre (Pixabay 66991, tixonov_valentin):
     // hombre en gimnasio haciendo curl con mancuerna apoyado en un

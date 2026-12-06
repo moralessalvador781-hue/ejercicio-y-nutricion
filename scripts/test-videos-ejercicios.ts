@@ -59,7 +59,9 @@ const casa = ids.filter((id) => {
   const b = exerciseBlock(id)!;
   return !/place: "gym"/.test(b) && !/discipline:/.test(b);
 });
-check("47 ejercicios en casa", casa.length === 47, `son ${casa.length}`);
+// 46 en casa desde 2026-12-06: curl-biceps pasó a solo gym (su
+// técnica exige un banco inclinado y su video es en gimnasio).
+check("46 ejercicios en casa", casa.length === 46, `son ${casa.length}`);
 // Jump en el suelo (2026-12-06, sin trampolín) y Pilates crecieron;
 // Spinning sigue con sus 6.
 const DISCIPLINA_ESPERADA = { jump: 11, pilates: 8, spinning: 6 } as const;
@@ -121,12 +123,14 @@ for (const id of ["plancha", "lagartijas-hombros"]) {
 // GIFs EN CASA (2026-12-05): hechos de video con licencia libre del
 // ejercicio exacto en casa; se muestran aunque el video sea de YouTube
 // y se precargan para verse sin internet (precacheGifs.ts).
+// (curl-biceps salió de esta lista el 2026-12-06: pasó a solo gym
+// porque su técnica exige un banco inclinado; su GIF sigue en el
+// ejercicio, que es de gimnasio.)
 for (const [id, gif] of [
   ["flexiones", "gFlexionesCasa"],
   ["lagartijas-abiertas", "gLagartijasAbiertasCasa"],
   ["abdominales", "gAbdominalesCasa"],
   ["sentadilla-corporal", "gSentadillaCorporalCasa"],
-  ["curl-biceps", "gCurlBicepsCasa"],
 ] as Array<[string, string]>) {
   check(`${id}: tiene GIF en casa ${gif}`, exerciseBlock(id)!.includes(`gif: ${gif}`));
 }
