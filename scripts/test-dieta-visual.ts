@@ -276,16 +276,55 @@ check(
 
 // -------------------- Recetas: una foto por receta --------------------
 // Regla (2026-12-05): la foto debe mostrar EXACTAMENTE el platillo del
-// título; si no hay foto real exacta con licencia libre, la receta va
-// SIN foto (foto ""), mejor sin foto que una que no es.
+// título. TODA receta debe tener foto única con https y crédito.
+// Excepción (2026-12-06): las 27 de RECETAS_SIN_FOTO_PENDIENTES no tienen
+// foto real exacta con licencia libre en ninguna fuente consultada
+// (Pexels, Pixabay-bloqueado, Unsplash-bloqueado, Flickr CC, Wikimedia
+// Commons, Openverse). Van sin foto — mejor sin foto que una que no es —
+// hasta que aparezca una exacta. 9 de ellas tienen una "reserva" (casi
+// exacta, con un ingrediente extra) pendiente de decisión de Salvador:
+// avena-con-fresa-y-nuez, avena-con-kiwi-y-nuez, yogur-griego-con-pera-y-granola,
+// omelette-de-espinaca-y-queso-panela, omelette-de-claras-y-espinaca,
+// tacos-de-huevo-con-nopales, chayote-relleno-de-atun, tostadas-de-requeson,
+// yogur-griego-con-cacao. Si una receta de esta lista consigue foto, hay
+// que SACARLA de la lista (el test falla si la lista queda obsoleta).
+const RECETAS_SIN_FOTO_PENDIENTES = new Set([
+  "avena-con-fresa-y-nuez",
+  "avena-con-durazno-y-nuez",
+  "avena-con-pera-y-nuez",
+  "avena-con-papaya-y-nuez",
+  "avena-con-kiwi-y-nuez",
+  "yogur-griego-con-papaya-y-granola",
+  "yogur-griego-con-pera-y-granola",
+  "pan-con-queso-cottage-y-fresa",
+  "pan-con-requeson-y-miel",
+  "chilaquiles-ligeros-con-atun",
+  "pera-con-yogur-griego",
+  "pina-con-queso-cottage",
+  "tortitas-de-huevo-de-champinones",
+  "tortitas-de-huevo-de-jamon-de-pavo",
+  "omelette-de-espinaca-y-queso-panela",
+  "omelette-de-claras-y-espinaca",
+  "tacos-de-huevo-con-nopales",
+  "pollo-con-nopales",
+  "chayote-relleno-de-atun",
+  "tostadas-de-requeson",
+  "durazno-con-queso-cottage",
+  "pina-en-cubos-con-queso-cottage",
+  "yogur-griego-con-cacao",
+  "queso-cottage-con-manzana",
+  "pera-en-cubos-con-yogur-griego",
+  "melon-en-cubos-con-queso-cottage",
+  "mango-con-queso-cottage",
+]);
 {
   const urls = new Set<string>();
   let dupes = 0;
   let noPhoto = 0;
   for (const r of RECETAS) {
-    if (!r.foto) {
+    if (RECETAS_SIN_FOTO_PENDIENTES.has(r.id)) {
       noPhoto++;
-      check(`receta ${r.id}: sin foto, sin crédito`, r.fotoCredito === "", r.nombre);
+      check(`receta ${r.id}: pendiente, sin foto ni crédito`, r.foto === "" && r.fotoCredito === "", r.nombre);
       continue;
     }
     check(`receta ${r.id}: foto https`, r.foto.startsWith("https://"));
@@ -295,7 +334,8 @@ check(
   }
   check("recetas: 300 en total", RECETAS.length === 300, `${RECETAS.length}`);
   check("recetas: fotos distintas", dupes === 0, `${dupes} repetidas`);
-  console.log(`  recetas con foto propia: ${urls.size}/${RECETAS.length} (${noPhoto} sin foto)`);
+  check("recetas: pendientes sin foto", noPhoto === RECETAS_SIN_FOTO_PENDIENTES.size, `${noPhoto} sin foto, lista ${RECETAS_SIN_FOTO_PENDIENTES.size}`);
+  console.log(`  recetas con foto propia: ${urls.size}/${RECETAS.length} (${noPhoto} sin foto, pendientes)`);
 }
 
 // Casos que el parser no debe confundir.

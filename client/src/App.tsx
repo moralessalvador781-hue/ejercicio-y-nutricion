@@ -6848,7 +6848,7 @@ function RecetasView() {
         ))}
       </div>
       <p className="text-sm text-[var(--dim)]">
-        Fotos: Unsplash y Wikimedia Commons (licencias libres). Las fotos necesitan internet; la receta en texto siempre está.
+        Fotos: Unsplash, Wikimedia Commons, Pexels y Flickr (licencias libres). Las fotos necesitan internet; la receta en texto siempre está.
       </p>
     </div>
   );
