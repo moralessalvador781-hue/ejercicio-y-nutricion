@@ -8,28 +8,25 @@
 //   personas demostrando el ejercicio; se reproducen sin internet y
 //   cada ejercicio conserva su crédito en videoCredit.
 // - Los ejercicios de los que no existe grabación real con licencia
-//   libre (hip thrust, plancha lateral, sentadilla búlgara, peso muerto
-//   a una pierna, los ejercicios de mini trampolín de Jump, la escalada
-//   de pie de Spinning, las flexiones de mujer y los demás huecos) llevan
-//   un video REAL de YouTube EMBEBIDO (campo `youtube`): se reproduce
-//   desde YouTube dentro de la app, con el crédito del creador bajo el
-//   video y su enlace «Ver en YouTube». NO están descargados en la app:
-//   necesitan internet, como pidió Salvador el 2026-11-26.
+//   libre (hip thrust, peso muerto a una pierna, los ejercicios de mini
+//   trampolín de Jump, la escalada de pie de Spinning, las flexiones de
+//   mujer y los demás huecos) llevan un video REAL de YouTube EMBEBIDO
+//   (campo `youtube`): se reproduce desde YouTube dentro de la app, con
+//   el crédito del creador bajo el video y su enlace «Ver en YouTube».
+//   NO están descargados en la app: necesitan internet, como pidió
+//   Salvador el 2026-11-26. Desde 2026-12-05 los ejercicios EN CASA
+//   también usan YouTube cuando el video local no se grabó en una casa:
+//   el video debe mostrar el ejercicio hecho en una casa (sala, cuarto
+//   o piso de casa), nunca en gimnasio, al aire libre ni en estudio.
 // Ningún video de la app es una animación.
 import vSentadillaBarra from "./assets/videos/sentadilla-barra.mp4";
 import gSentadillaBarra from "./gifs/sentadilla-barra.gif";
-import vFlexiones from "./assets/videos/flexiones.mp4";
-import gFlexiones from "./gifs/flexiones.gif";
 import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
 import gPesoMuerto from "./gifs/peso-muerto.gif";
-import vPressHombros from "./assets/videos/press-hombros.mp4";
-import gPressHombros from "./gifs/press-hombros.gif";
 import vPlancha from "./assets/videos/plancha.mp4";
 import gPlancha from "./gifs/plancha.gif";
 import vPuenteGluteo from "./assets/videos/puente-gluteo.mp4";
 import gPuenteGluteo from "./gifs/puente-gluteo.gif";
-import vLagartijasAbiertas from "./assets/videos/lagartijas-abiertas.mp4";
-import gLagartijasAbiertas from "./gifs/lagartijas-abiertas.gif";
 import vDominadas from "./assets/videos/dominadas.mp4";
 import gDominadas from "./gifs/dominadas.gif";
 import vMujeresPesoMuerto from "./assets/videos/mujeres-peso-muerto.mp4";
@@ -42,8 +39,6 @@ import vMujeresPressMancuernas from "./assets/videos/mujeres-press-mancuernas.mp
 import gMujeresPressMancuernas from "./gifs/mujeres-press-mancuernas.gif";
 import vMujeresSentadilla from "./assets/videos/mujeres-sentadilla-corporal.mp4";
 import gMujeresSentadilla from "./gifs/mujeres-sentadilla-corporal.gif";
-import vMujeresZancadas from "./assets/videos/mujeres-zancadas.mp4";
-import gMujeresZancadas from "./gifs/mujeres-zancadas.gif";
 import vMujeresCurl from "./assets/videos/mujeres-curl-biceps.mp4";
 import gMujeresCurl from "./gifs/mujeres-curl-biceps.gif";
 import vMujeresSuperman from "./assets/videos/mujeres-superman.mp4";
@@ -52,16 +47,12 @@ import vMujeresAbdominales from "./assets/videos/mujeres-abdominales.mp4";
 import gMujeresAbdominales from "./gifs/mujeres-abdominales.gif";
 import vMujeresPuenteGluteo from "./assets/videos/mujeres-puente-gluteo.mp4";
 import gMujeresPuenteGluteo from "./gifs/mujeres-puente-gluteo.gif";
-import vHombresCurl from "./assets/videos/hombres-curl-biceps.mp4";
-import gHombresCurl from "./gifs/hombres-curl-biceps.gif";
 import vPilatesCien from "./assets/videos/pilates-cien.mp4";
 import gPilatesCien from "./gifs/pilates-cien.gif";
 import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
 import gPilatesRollup from "./gifs/pilates-rollup.gif";
 import vSpinningSentado from "./assets/videos/spinning-sentado.mp4";
 import gSpinningSentado from "./gifs/spinning-sentado.gif";
-import vHombresElevacionesLaterales from "./assets/videos/hombres-elevaciones-laterales.mp4";
-import gHombresElevacionesLaterales from "./gifs/hombres-elevaciones-laterales.gif";
 
 export type Place = "gym" | "casa" | "ambos";
 export type Equipment =
@@ -150,9 +141,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "UcXRHuZRrKk",
-      title: "Cómo hacer sentadillas con peso corporal",
-      credit: "Video de YouTube · Myprotein España — se reproduce desde YouTube, no está descargado en la app.",
+      id: "YaXPRqUwItQ",
+      title: "How To Do Perfect SQUAT | FITNESS SPECIAL | SQUATS For Beginners | WORKOUT VIDEO",
+      credit: "Video de YouTube · Mind Body Soul — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Cuádriceps, glúteos e isquiotibiales",
@@ -170,9 +161,13 @@ export const EXERCISES: Exercise[] = [
     group: "Pecho",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vFlexiones,
-    gif: gFlexiones,
-    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "Z_hiercQwbg",
+      title: "Konkura.com Living Room Fitness: Regular Push-ups",
+      credit: "Video de YouTube · Konkura1 — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Pectorales, deltoides anterior, tríceps y core",
     steps: [
       "Manos un poco más abiertas que los hombros y cuerpo en línea recta de la cabeza a los talones.",
@@ -294,9 +289,13 @@ export const EXERCISES: Exercise[] = [
     group: "Hombros",
     place: "ambos",
     equipment: ["mancuernas"],
-    video: vPressHombros,
-    gif: gPressHombros,
-    videoCredit: "Video: CC BY 3.0 (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "rO_iEImwHyo",
+      title: "How to do the SEATED DUMBBELL SHOULDER PRESS! | 2 Minute Tutorial",
+      credit: "Video de YouTube · Max Euceda — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Deltoides y tríceps",
     steps: [
       "Sentado en un banco con respaldo a 90°, mancuernas a la altura de los hombros y palmas hacia adelante.",
@@ -312,9 +311,13 @@ export const EXERCISES: Exercise[] = [
     group: "Brazos",
     place: "ambos",
     equipment: ["mancuernas"],
-    video: vHombresCurl,
-    gif: gHombresCurl,
-    videoCredit: "Video: Jay Palav · CC BY 3.0 (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "XE_pHwbst04",
+      title: "Bicep Curls — (DUMBBELL FORM & TECHNIQUE)",
+      credit: "Video de YouTube · Fit Father Project - Fitness For Busy Fathers — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Bíceps braquial",
     steps: [
       "De pie o sentado, mancuernas a los lados con las palmas hacia adelante.",
@@ -330,9 +333,13 @@ export const EXERCISES: Exercise[] = [
     group: "Abdomen",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vPlancha,
-    gif: gPlancha,
-    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "VffCrFKZW04",
+      title: "Plancha Antebrazo",
+      credit: "Video de YouTube · Almost Lic. Rwaffoo — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Core completo: abdomen, lumbares y glúteos",
     steps: [
       "Apoya los antebrazos en el suelo, codos bajo los hombros, y las puntas de los pies.",
@@ -350,9 +357,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "L8fvypPrzzs",
-      title: "Zancadas (walking lunge): técnica y ejecución",
-      credit: "Video de YouTube · WodCat — se reproduce desde YouTube, no está descargado en la app.",
+      id: "ASdqJoDPMHA",
+      title: "HOW TO DO A LUNGE / LUNGES FOR BEGINNERS",
+      credit: "Video de YouTube · Alas Family Adventures — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Cuádriceps, glúteos y equilibrio",
@@ -372,9 +379,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "L9KZfxT654Y",
-      title: "Tutorial del ejercicio puente glúteo",
-      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+      id: "oDXM-a-gBt8",
+      title: "Ejercicio del PUENTE (fortalecimiento glúteo e isquiotibial)",
+      credit: "Video de YouTube · Móveo Fisioterapia y Pilates — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Glúteo mayor e isquiotibiales",
@@ -417,9 +424,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "XtU2VQVuLYs",
-      title: "Diamond Push Up",
-      credit: "Video de YouTube · Marcus Filly — se reproduce desde YouTube, no está descargado en la app.",
+      id: "NL0MF6SPfa0",
+      title: "Lagartijas diamante (pecho)",
+      credit: "Video de YouTube · SPORTI-P MX | CASA WELLNESS — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Tríceps, antebrazos y pecho",
@@ -441,9 +448,13 @@ export const EXERCISES: Exercise[] = [
     group: "Pecho",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vFlexiones,
-    gif: gFlexiones,
-    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "yjRImUAzUlM",
+      title: "Shoulder Width Push ups At Home",
+      credit: "Video de YouTube · Jackson Fitness — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     videoNote: "El video muestra las flexiones con las manos justo a la altura de los hombros, que es la posición de este ejercicio.",
     muscles: "Pecho interno/central, tríceps y hombros",
     steps: [
@@ -466,9 +477,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "L4oFJRDAU4Q",
-      title: "Up and Down Plank",
-      credit: "Video de YouTube · oxygenmagazine — se reproduce desde YouTube, no está descargado en la app.",
+      id: "Re241ednE6g",
+      title: "How to do an up down plank",
+      credit: "Video de YouTube · Jared Hamilton — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Tríceps, core y hombros",
@@ -490,10 +501,13 @@ export const EXERCISES: Exercise[] = [
     group: "Pecho",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vLagartijasAbiertas,
-    gif: gLagartijasAbiertas,
-    videoCredit: "Video: U.S. Army · dominio público (Wikimedia Commons)",
-    videoNote: "El video muestra la lagartija con liberación de manos del Ejército de EE. UU., con las manos en la misma posición abierta; en tu rutina baja igual, sin soltar las manos al final.",
+    video: null,
+    youtube: {
+      id: "aC7IXYtLC64",
+      title: "Flexiones abiertas - ejercicios para pecho",
+      credit: "Video de YouTube · Ejercicios en Casa — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Pecho completo, hombros y tríceps",
     steps: [
       "Sobre un tapete, apoya las manos bien separadas: como a un palmo por fuera de cada hombro, a su misma altura.",
@@ -533,9 +547,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "9EakJJhONb0",
-      title: "Tutorial de ejercicios de Superman",
-      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+      id: "cZxtPxeR2H8",
+      title: "Superman Exercise For The Back — (LOW BACK AND CORE EXERCISES)",
+      credit: "Video de YouTube · Fit Father Project - Fitness For Busy Fathers — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Espalda baja, glúteos y hombros",
@@ -555,10 +569,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "Xyd_fa5zoEU",
-      start: 23,
-      title: "Cómo se hace un crunch correctamente",
-      credit: "Video de YouTube · Deporte y Nutrición — se reproduce desde YouTube, no está descargado en la app.",
+      id: "5ER5Of4MOPI",
+      title: "HOW TO DO CRUNCHES | Perfect Crunch FOR BEGINNERS | Best ABS Exercises | FITNESS SPECIAL | WORKOUT",
+      credit: "Video de YouTube · Mind Body Soul — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Recto abdominal (parte alta del abdomen)",
@@ -578,9 +591,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "PNTB_BeqiMs",
-      title: "Fondos entre dos sillas",
-      credit: "Video de YouTube · Bee Brown Universal — se reproduce desde YouTube, no está descargado en la app.",
+      id: "Elfy6_uBJ4I",
+      title: "Fondos entre sillas",
+      credit: "Video de YouTube · A10 Entrenamiento Personal — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Tríceps, hombros y pecho",
@@ -598,9 +611,13 @@ export const EXERCISES: Exercise[] = [
     group: "Hombros",
     place: "ambos",
     equipment: ["mancuernas"],
-    video: vHombresElevacionesLaterales,
-    gif: gHombresElevacionesLaterales,
-    videoCredit: "Video: Jay Palav · CC BY 3.0 (Wikimedia Commons)",
+    video: null,
+    youtube: {
+      id: "PzsMitRdI_8",
+      title: "How to do the DUMBBELL LATERAL RAISE! | 2 Minute Tutorial",
+      credit: "Video de YouTube · Max Euceda — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Deltoides medio (el ancho del hombro)",
     steps: [
       "De pie, una mancuerna ligera en cada mano a los lados del cuerpo, palmas mirando hacia adentro y codos apenas flexionados.",
@@ -618,9 +635,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "iNbH7_edNI8",
-      title: "Tutorial del ejercicio de plancha lateral",
-      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+      id: "qPtIWsI0Fws",
+      title: "Ejercicio de plancha lateral",
+      credit: "Video de YouTube · Fisiovalle Fisioterapia y Osteopatía — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Oblicuos y core completo",
@@ -640,9 +657,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["ninguno"],
     video: null,
     youtube: {
-      id: "K-6DG1hcHzU",
-      title: "Cómo hacer sentadillas búlgaras correctamente",
-      credit: "Video de YouTube · Karen Zárate — se reproduce desde YouTube, no está descargado en la app.",
+      id: "SkNsa3eBwLA",
+      title: "How to do the BULGARIAN SPLIT SQUAT! | 2 Minute Tutorial",
+      credit: "Video de YouTube · Max Euceda — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Cuádriceps, glúteos y equilibrio",
@@ -1569,9 +1586,12 @@ export function timerSpecFor(ex: Exercise, prescriptionText?: string): TimerSpec
 // vista de mujeres sustituye el video del ejercicio por el de aquí.
 // La mayoría son grabaciones reales con licencia libre de una mujer
 // demostrando el ejercicio, guardadas en la app. Las flexiones, el hip
-// thrust, la plancha lateral, la sentadilla búlgara y el peso muerto a
-// una pierna entran con video real de YouTube embebido (campo `youtube`,
+// thrust, la plancha lateral, la sentadilla búlgara, el peso muerto a
+// una pierna, el peso muerto rumano, las elevaciones laterales y las
+// zancadas entran con video real de YouTube embebido (campo `youtube`,
 // con su crédito): se reproducen desde YouTube, no están descargados.
+// Desde 2026-12-05 esos videos de YouTube son de mujeres haciendo el
+// ejercicio EN UNA CASA, igual que en la sección general.
 export interface WomenVideo {
   video?: string;
   gif?: string;
@@ -1602,10 +1622,12 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
     credit: "Video: una mujer hace la sentadilla con peso corporal · Go4Life / NIA, dominio público (Wikimedia Commons)",
   },
   zancadas: {
-    video: vMujeresZancadas,
-    gif: gMujeresZancadas,
-    credit: "Video: una mujer hace zancadas · U.S. Army, dominio público (Wikimedia Commons)",
-    note: "El video usa pesas rusas en las manos; la zancada se hace igual sin peso o con mancuernas.",
+    youtube: {
+      id: "fydLSJlGx-0",
+      title: "Lunges For Beginners - How To Do A Lunge Without Pain!",
+      credit: "Video de YouTube · Jessica Valant — una mujer hace zancadas. Se ve desde YouTube, no está descargado.",
+    },
+    credit: "Video de YouTube · Jessica Valant — zancadas.",
   },
   "curl-biceps": {
     video: vMujeresCurl,
@@ -1630,11 +1652,11 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
   },
   "peso-muerto-rumano": {
     youtube: {
-      id: "5WxMW-Fu5KU",
-      title: "How to do a Dumbbell RDL / Romanian Deadlift",
-      credit: "Video de YouTube · Denvyr — una mujer hace el peso muerto rumano con mancuernas. Se ve desde YouTube, no está descargado.",
+      id: "agDWuhKjBu4",
+      title: "How to do Romanian Deadlifts at Home",
+      credit: "Video de YouTube · Ebuni Louise — una mujer hace el peso muerto rumano con mancuernas. Se ve desde YouTube, no está descargado.",
     },
-    credit: "Video de YouTube · Denvyr — peso muerto rumano con mancuernas.",
+    credit: "Video de YouTube · Ebuni Louise — peso muerto rumano con mancuernas.",
   },
   "puente-gluteo": {
     video: vMujeresPuenteGluteo,
@@ -1643,19 +1665,19 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
   },
   "elevaciones-laterales": {
     youtube: {
-      id: "8fMad4bSZmg",
-      title: "How to Dumbbell Lateral Raise (for women)",
-      credit: "Video de YouTube · FS46 — una mujer hace elevaciones laterales con mancuernas. Se ve desde YouTube, no está descargado.",
+      id: "DmYr7yuF3z0",
+      title: "HOW TO: Lateral Raise with Dumbbell for women",
+      credit: "Video de YouTube · Isadora Gama — una mujer hace elevaciones laterales con mancuernas. Se ve desde YouTube, no está descargado.",
     },
-    credit: "Video de YouTube · FS46 — elevaciones laterales con mancuernas.",
+    credit: "Video de YouTube · Isadora Gama — elevaciones laterales con mancuernas.",
   },
   flexiones: {
     youtube: {
-      id: "zdskdkxFVEU",
-      title: "Flexiones desde cero",
-      credit: "Video de YouTube · Priscilla_bc — una mujer demuestra las flexiones. Se ve desde YouTube, no está descargado.",
+      id: "P3D2PPMYWjk",
+      title: "Learn How To Do a Push-Up",
+      credit: "Video de YouTube · Kayla Itsines — una mujer demuestra las flexiones. Se ve desde YouTube, no está descargado.",
     },
-    credit: "Video de YouTube · Priscilla_bc — flexiones demostradas por una mujer.",
+    credit: "Video de YouTube · Kayla Itsines — flexiones demostradas por una mujer.",
   },
   "hip-thrust": {
     youtube: {
@@ -1667,27 +1689,27 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
   },
   "plancha-lateral": {
     youtube: {
-      id: "iNbH7_edNI8",
-      title: "Tutorial del ejercicio de plancha lateral",
-      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+      id: "dXjPVVEnKtQ",
+      title: "Home Workout - Side Plank",
+      credit: "Video de YouTube · Holly Joi Rigsby — se reproduce desde YouTube, no está descargado en la app.",
     },
-    credit: "Video de YouTube · Runna — plancha lateral.",
+    credit: "Video de YouTube · Holly Joi Rigsby — plancha lateral.",
   },
   "sentadilla-bulgara": {
     youtube: {
-      id: "K-6DG1hcHzU",
-      title: "Cómo hacer sentadillas búlgaras correctamente",
-      credit: "Video de YouTube · Karen Zárate — se reproduce desde YouTube, no está descargado en la app.",
+      id: "2Y6zutSm1AA",
+      title: "Bulgarian Split Squat at Home",
+      credit: "Video de YouTube · Get Strong with Emily — se reproduce desde YouTube, no está descargado en la app.",
     },
-    credit: "Video de YouTube · Karen Zárate — sentadilla búlgara.",
+    credit: "Video de YouTube · Get Strong with Emily — sentadilla búlgara.",
   },
   "peso-muerto-una-pierna": {
     youtube: {
-      id: "fkej6PUmvmc",
-      title: "Tutorial del peso muerto con una sola pierna",
-      credit: "Video de YouTube · Runna — se reproduce desde YouTube, no está descargado en la app.",
+      id: "2gUgirfka7c",
+      title: "Single-Leg Deadlift",
+      credit: "Video de YouTube · Rachel Meyer — se reproduce desde YouTube, no está descargado en la app.",
     },
-    credit: "Video de YouTube · Runna — peso muerto a una pierna.",
+    credit: "Video de YouTube · Rachel Meyer — peso muerto a una pierna.",
   },
 };
 

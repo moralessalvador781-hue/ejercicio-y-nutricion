@@ -68,8 +68,8 @@ const replaced: Array<[string, string, string]> = [
   ["remo-barra", "FWJR5Ve8bnQ", "remo en barra T"],
   ["remo-mancuerna", "dFzUjzfih7k", "pesa rusa"],
   ["peso-muerto-rumano", "hQgFixeXdZo", "barra"],
-  ["lagartijas-diamante", "XtU2VQVuLYs", "pesas rusas"],
-  ["subidas-plancha", "L4oFJRDAU4Q", "plancha estática"],
+  ["lagartijas-diamante", "NL0MF6SPfa0", "pesas rusas"],
+  ["subidas-plancha", "Re241ednE6g", "plancha estática"],
   ["spinning-depie", "cAaNLqprVXU", "RFKJdGLP5Jo"],
   ["spinning-sprint", "JV2nqyGCaPE", "vSpinningSentado"],
   ["spinning-recuperacion", "SDW3aHr8xWw", "vSpinningSentado"],
@@ -77,13 +77,55 @@ const replaced: Array<[string, string, string]> = [
   ["jump-rodillas", "0GLkpjcIy_Y", "fIp6Xadfy3g"],
   ["spinning-intervalos", "v35xtQRAnnY", "eOWoJFHWaw0"],
 ];
-for (const [id, nuevo] of replaced) {
+// Reemplazos EN CASA 2026-12-05 (noche): el video debe mostrar el ejercicio
+// hecho en una casa — los locales de gimnasio, parque y campo militar y
+// los de YouTube de gimnasio/estudio quedaron fuera.
+const replacedHome: Array<[string, string]> = [
+  ["sentadilla-corporal", "YaXPRqUwItQ"],
+  ["flexiones", "Z_hiercQwbg"],
+  ["press-hombros", "rO_iEImwHyo"],
+  ["curl-biceps", "XE_pHwbst04"],
+  ["plancha", "VffCrFKZW04"],
+  ["zancadas", "ASdqJoDPMHA"],
+  ["puente-gluteo", "oDXM-a-gBt8"],
+  ["lagartijas-hombros", "yjRImUAzUlM"],
+  ["lagartijas-abiertas", "aC7IXYtLC64"],
+  ["superman", "cZxtPxeR2H8"],
+  ["abdominales", "5ER5Of4MOPI"],
+  ["fondos-sillas", "Elfy6_uBJ4I"],
+  ["elevaciones-laterales", "PzsMitRdI_8"],
+  ["plancha-lateral", "qPtIWsI0Fws"],
+  ["sentadilla-bulgara", "SkNsa3eBwLA"],
+];
+for (const [id, nuevo] of [...replaced, ...replacedHome].map(([a, b]) => [a, b] as [string, string])) {
   const block = exerciseBlock(id)!;
   check(`${id}: usa el video correcto ${nuevo}`, block.includes(`id: "${nuevo}"`));
 }
 for (const viejo of ["mkU7DH0KcdE", "RFKJdGLP5Jo", "eOWoJFHWaw0", "fIp6Xadfy3g"]) {
   check(`ID viejo ${viejo} ya no está en el catálogo`, !src.includes(viejo));
 }
+// IDs viejos de los videos EN CASA que se reemplazaron (solo los que eran
+// de la vista general; iNbH7_edNI8, K-6DG1hcHzU y fkej6PUmvmc se revisan
+// aparte porque la sección de Mujeres los comparte).
+for (const viejo of ["UcXRHuZRrKk", "L8fvypPrzzs", "L9KZfxT654Y", "XtU2VQVuLYs", "L4oFJRDAU4Q", "9EakJJhONb0", "Xyd_fa5zoEU", "PNTB_BeqiMs"]) {
+  check(`ID viejo en casa ${viejo} ya no está en el catálogo`, !src.includes(viejo));
+}
+// Los ejercicios EN CASA que pasaron de video local a YouTube ya no
+// llevan GIF: el GIF viejo mostraba el video que no era en casa.
+for (const id of ["flexiones", "press-hombros", "curl-biceps", "plancha", "lagartijas-hombros", "lagartijas-abiertas", "elevaciones-laterales"]) {
+  check(`${id}: sin GIF del video viejo`, !/gif:/.test(exerciseBlock(id)!));
+}
+// Los dos ejercicios EN CASA sin video en casa en YouTube se quedan con
+// el video que tenían y se reportan como pendientes (no se pone un video
+// que no sea en casa).
+check(
+  "peso-muerto-rumano: sin reemplazo en casa (se queda el de gimnasio)",
+  exerciseBlock("peso-muerto-rumano")!.includes(`id: "hQgFixeXdZo"`),
+);
+check(
+  "peso-muerto-una-pierna: sin reemplazo en casa (se queda el de gimnasio)",
+  exerciseBlock("peso-muerto-una-pierna")!.includes(`id: "fkej6PUmvmc"`),
+);
 
 // Créditos corregidos (canal real, no el que decía la app).
 check(
@@ -91,28 +133,42 @@ check(
   src.includes("ScottHermanFitness") && !src.includes("CambiaTuFísico"),
 );
 check(
-  "sentadilla búlgara: crédito Karen Zárate",
-  src.includes("Karen Zárate") && !src.includes("Vitónica"),
+  "sentadilla búlgara: crédito Max Euceda (general) y Get Strong with Emily (mujeres)",
+  src.includes("Max Euceda") && src.includes("Get Strong with Emily") && !src.includes("Vitónica") && !src.includes("Karen Zárate"),
 );
 
-// Mujeres: 17 ejercicios y los 5 reemplazos con video de mujer.
+// Mujeres: 17 ejercicios y los reemplazos EN CASA con video de mujer.
 const womenSection = src.slice(src.indexOf("export const WOMEN_VIDEOS"));
 const womenIds = [...womenSection.matchAll(/^  "?([a-z0-9-]+)"?: \{/gm)].map((m) => m[1]);
 check("17 ejercicios en Mujeres", womenIds.length === 17, `son ${womenIds.length}`);
 const womenFixed: Array<[string, string]> = [
-  ["flexiones", "zdskdkxFVEU"],
+  ["flexiones", "P3D2PPMYWjk"],
   ["hip-thrust", "Zp26q4BY5HE"],
-  ["elevaciones-laterales", "8fMad4bSZmg"],
-  ["peso-muerto-rumano", "5WxMW-Fu5KU"],
-  ["sentadilla-bulgara", "K-6DG1hcHzU"],
+  ["elevaciones-laterales", "DmYr7yuF3z0"],
+  ["peso-muerto-rumano", "agDWuhKjBu4"],
+  ["sentadilla-bulgara", "2Y6zutSm1AA"],
+  ["zancadas", "fydLSJlGx-0"],
+  ["plancha-lateral", "dXjPVVEnKtQ"],
+  ["peso-muerto-una-pierna", "2gUgirfka7c"],
 ];
 for (const [id, nuevo] of womenFixed) {
   check(`Mujeres ${id}: usa ${nuevo}`, womenSection.includes(`id: "${nuevo}"`));
 }
 check(
   "Mujeres: flexiones e hip thrust con crédito de mujer",
-  womenSection.includes("Priscilla_bc — una mujer demuestra las flexiones") &&
+  womenSection.includes("Kayla Itsines — una mujer demuestra las flexiones") &&
     womenSection.includes("Girls Gone Strong — una mujer hace el hip thrust"),
+);
+// IDs viejos de Mujeres que se reemplazaron por videos en casa
+// (iNbH7_edNI8 sigue solo en pilates-plancha-lateral, que es de otra
+// sección y no entra en este cambio).
+for (const viejo of ["5WxMW-Fu5KU", "8fMad4bSZmg", "zdskdkxFVEU", "K-6DG1hcHzU"]) {
+  check(`ID viejo de Mujeres ${viejo} ya no está en el catálogo`, !src.includes(viejo));
+}
+check(
+  "ID viejo de Mujeres iNbH7_edNI8 ya no está en Mujeres ni en la plancha lateral de casa",
+  !womenSection.includes("iNbH7_edNI8") &&
+    !exerciseBlock("plancha-lateral")!.includes("iNbH7_edNI8"),
 );
 check(
   "Mujeres: sin créditos falsos de hombre",
@@ -130,7 +186,7 @@ check(
 );
 
 // Los imports de videos locales que se quitaron no quedan huérfanos.
-for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales"]) {
+for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales", "vFlexiones", "gFlexiones", "vPressHombros", "gPressHombros", "vLagartijasAbiertas", "gLagartijasAbiertas", "vHombresCurl", "gHombresCurl", "vHombresElevacionesLaterales", "gHombresElevacionesLaterales", "vMujeresZancadas", "gMujeresZancadas"]) {
   check(`sin referencias a ${v}`, !src.includes(v));
 }
 
