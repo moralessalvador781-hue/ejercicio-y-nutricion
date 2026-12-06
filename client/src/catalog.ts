@@ -20,8 +20,6 @@ import vSentadillaBarra from "./assets/videos/sentadilla-barra.mp4";
 import gSentadillaBarra from "./gifs/sentadilla-barra.gif";
 import vFlexiones from "./assets/videos/flexiones.mp4";
 import gFlexiones from "./gifs/flexiones.gif";
-import vRemoMancuerna from "./assets/videos/remo-mancuerna.mp4";
-import gRemoMancuerna from "./gifs/remo-mancuerna.gif";
 import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
 import gPesoMuerto from "./gifs/peso-muerto.gif";
 import vPressHombros from "./assets/videos/press-hombros.mp4";
@@ -30,10 +28,6 @@ import vPlancha from "./assets/videos/plancha.mp4";
 import gPlancha from "./gifs/plancha.gif";
 import vPuenteGluteo from "./assets/videos/puente-gluteo.mp4";
 import gPuenteGluteo from "./gifs/puente-gluteo.gif";
-import vLagartijasDiamante from "./assets/videos/lagartijas-diamante.mp4";
-import gLagartijasDiamante from "./gifs/lagartijas-diamante.gif";
-import vSubidasPlancha from "./assets/videos/subidas-plancha.mp4";
-import gSubidasPlancha from "./gifs/subidas-plancha.gif";
 import vLagartijasAbiertas from "./assets/videos/lagartijas-abiertas.mp4";
 import gLagartijasAbiertas from "./gifs/lagartijas-abiertas.gif";
 import vDominadas from "./assets/videos/dominadas.mp4";
@@ -58,12 +52,8 @@ import vMujeresAbdominales from "./assets/videos/mujeres-abdominales.mp4";
 import gMujeresAbdominales from "./gifs/mujeres-abdominales.gif";
 import vMujeresPuenteGluteo from "./assets/videos/mujeres-puente-gluteo.mp4";
 import gMujeresPuenteGluteo from "./gifs/mujeres-puente-gluteo.gif";
-import vElevacionesLaterales from "./assets/videos/elevaciones-laterales.mp4";
-import gElevacionesLaterales from "./gifs/elevaciones-laterales.gif";
 import vHombresCurl from "./assets/videos/hombres-curl-biceps.mp4";
 import gHombresCurl from "./gifs/hombres-curl-biceps.gif";
-import vHombresRemoBarra from "./assets/videos/hombres-remo-barra.mp4";
-import gHombresRemoBarra from "./gifs/hombres-remo-barra.gif";
 import vPilatesCien from "./assets/videos/pilates-cien.mp4";
 import gPilatesCien from "./gifs/pilates-cien.gif";
 import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
@@ -220,10 +210,13 @@ export const EXERCISES: Exercise[] = [
     group: "Espalda",
     place: "gym",
     equipment: ["barra"],
-    video: vHombresRemoBarra,
-    gif: gHombresRemoBarra,
-    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
-    videoNote: "El video muestra el remo en barra T, con la barra apoyada en un eje: es la misma tracción del remo inclinado, llevando la barra hacia el abdomen con la espalda plana.",
+    video: null,
+    youtube: {
+      id: "FWJR5Ve8bnQ",
+      title: "How to do the BENT-OVER BARBELL ROW! | 2 Minute Tutorial",
+      credit: "Video de YouTube · Max Euceda — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Dorsales, trapecio y romboides",
     steps: [
       "Agarra la barra con las palmas hacia abajo, pies al ancho de los hombros.",
@@ -239,10 +232,13 @@ export const EXERCISES: Exercise[] = [
     group: "Espalda",
     place: "ambos",
     equipment: ["mancuernas"],
-    video: vRemoMancuerna,
-    gif: gRemoMancuerna,
-    videoCredit: "Video: remo con pesa rusa a un brazo · CC BY-SA 4.0 (Wikimedia Commons)",
-    videoNote: "El video usa una pesa rusa; el movimiento con mancuerna es el mismo: tira hacia la cadera con la espalda plana.",
+    video: null,
+    youtube: {
+      id: "dFzUjzfih7k",
+      title: "How to do the SINGLE ARM DUMBBELL ROW! | 2 Minute Tutorial",
+      credit: "Video de YouTube · Max Euceda — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Dorsal ancho, trapecio y bíceps",
     steps: [
       "Apoya una rodilla y la mano del mismo lado en un banco o silla; la espalda queda plana, paralela al suelo.",
@@ -276,10 +272,13 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["mancuernas"],
-    video: vPesoMuerto,
-    gif: gPesoMuerto,
-    videoCredit: "Video: FitnessScape · CC BY 3.0 (Wikimedia Commons)",
-    videoNote: "El video muestra el peso muerto con barra: el rumano usa el mismo patrón de bisagra de cadera, con las rodillas casi fijas y el peso pegado a las piernas.",
+    video: null,
+    youtube: {
+      id: "hQgFixeXdZo",
+      title: "Dumbbell Romanian (RDL) Deadlift | TECHNIQUE for Beginners",
+      credit: "Video de YouTube · Mike | J2FIT — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Isquiotibiales, glúteos y espalda baja",
     steps: [
       "De pie, mancuernas frente a los muslos y rodillas apenas flexionadas.",
@@ -396,8 +395,8 @@ export const EXERCISES: Exercise[] = [
     video: null,
     youtube: {
       id: "SEdqd1n0cvg",
-      title: "Hip Thrust con barra: guía completa para glúteos",
-      credit: "Video de YouTube · CambiaTuFísico — se reproduce desde YouTube, no está descargado en la app.",
+      title: "How To: Hip Thrust",
+      credit: "Video de YouTube · ScottHermanFitness — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     videoNote: "Video real reproducido desde YouTube (necesita internet): no está descargado en la app.",
@@ -416,10 +415,13 @@ export const EXERCISES: Exercise[] = [
     group: "Brazos",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vLagartijasDiamante,
-    gif: gLagartijasDiamante,
-    videoCredit: "Video: CC BY-SA 4.0 (Wikimedia Commons)",
-    videoNote: "El video muestra la lagartija cerrada apoyando las manos sobre una pesa rusa; en el tapete, junta las manos en forma de diamante bajo el pecho.",
+    video: null,
+    youtube: {
+      id: "XtU2VQVuLYs",
+      title: "Diamond Push Up",
+      credit: "Video de YouTube · Marcus Filly — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Tríceps, antebrazos y pecho",
     steps: [
       "Sobre un tapete, coloca las manos juntas bajo el centro del pecho, uniendo pulgares e índices para formar un diamante.",
@@ -462,10 +464,13 @@ export const EXERCISES: Exercise[] = [
     group: "Brazos",
     place: "ambos",
     equipment: ["ninguno"],
-    video: vSubidasPlancha,
-    gif: gSubidasPlancha,
-    videoCredit: "Video: U.S. Navy · dominio público (Wikimedia Commons)",
-    videoNote: "Video de referencia del reto de plancha de la Marina de EE. UU.: observa cómo se entra y se sale de la posición de plancha, que es justo el movimiento de este ejercicio.",
+    video: null,
+    youtube: {
+      id: "L4oFJRDAU4Q",
+      title: "Up and Down Plank",
+      credit: "Video de YouTube · oxygenmagazine — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
     muscles: "Tríceps, core y hombros",
     steps: [
       "Empieza en plancha de antebrazos sobre un tapete: codos bajo los hombros y cuerpo en línea recta.",
@@ -637,7 +642,7 @@ export const EXERCISES: Exercise[] = [
     youtube: {
       id: "K-6DG1hcHzU",
       title: "Cómo hacer sentadillas búlgaras correctamente",
-      credit: "Video de YouTube · Vitónica — se reproduce desde YouTube, no está descargado en la app.",
+      credit: "Video de YouTube · Karen Zárate — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Cuádriceps, glúteos y equilibrio",
@@ -883,9 +888,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["bici_estatica"],
     video: null,
     youtube: {
-      id: "RFKJdGLP5Jo",
-      title: "SPINNING 305 · Clase de fuerza: pedaleo pesado de escalada, sentado y de pie",
-      credit: "Video de YouTube · Limitless Cycling (Óscar Sádaba) — se reproduce desde YouTube, no está descargado en la app.",
+      id: "cAaNLqprVXU",
+      title: "Spinning workout Exercises - Standing Climb",
+      credit: "Video de YouTube · CycleMasters — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     muscles: "Cuádriceps, glúteos, pantorrillas y core",
@@ -904,10 +909,14 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: vSpinningSentado,
-    gif: gSpinningSentado,
-    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
-    videoNote: "El video muestra la postura sentada base: para el sprint, baja un poco la resistencia y acelera la cadencia al máximo controlado durante 20–30 segundos, sin rebotar en el asiento.",
+    video: null,
+    youtube: {
+      id: "JV2nqyGCaPE",
+      title: "Quick Sprint Session! | 10 Minute Indoor Cycling Workout",
+      credit: "Video de YouTube · GCN Training — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "Sesión de 10 minutos de sprints sentados en bici estática: sigue los bloques de sprint y pedalea suave entre ellos.",
     muscles: "Piernas completas y corazón (cardio intenso)",
     steps: [
       "Calienta al menos 5 minutos con el pedaleo base antes del primer sprint.",
@@ -924,10 +933,14 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: vSpinningSentado,
-    gif: gSpinningSentado,
-    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
-    videoNote: "El video muestra la postura sentada base: en la recuperación la resistencia va al mínimo y la cadencia suave, para bajar las pulsaciones sin detener las piernas.",
+    video: null,
+    youtube: {
+      id: "SDW3aHr8xWw",
+      title: "20 min Active Recovery Indoor Cycling Workout",
+      credit: "Video de YouTube · Kaleigh Cohen Cycling — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "Sesión de 20 minutos de recuperación activa: pedaleo suave con resistencia mínima.",
     muscles: "Piernas (descarga) y vuelta a la calma",
     steps: [
       "Al terminar los bloques fuertes, baja la resistencia al mínimo sin dejar de pedalear.",
@@ -946,9 +959,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["trampolin"],
     video: null,
     youtube: {
-      id: "fIp6Xadfy3g",
-      title: "Clase de Jumping Fitness · Rutina Básica 1 para principiantes",
-      credit: "Video de YouTube · Ready Girl — clase completa con los pasos básicos del trampolín, incluidas las rodillas arriba. Se ve desde YouTube, no está descargado.",
+      id: "0GLkpjcIy_Y",
+      title: "A.G.O. ELEVACION DE RODILLAS EN TRAMPOLIN",
+      credit: "Video de YouTube · A.G.O. Entrenamiento Personalizado — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     videoNote: "En el video de YouTube: en cada rebote sube una rodilla hacia el pecho, alternando las piernas, con el torso firme y aterrizando siempre en el centro de la lona.",
@@ -1039,9 +1052,9 @@ export const EXERCISES: Exercise[] = [
     equipment: ["bici_estatica"],
     video: null,
     youtube: {
-      id: "eOWoJFHWaw0",
-      title: "Aula de Spinning MD · Clase HIIT de 42 minutos con escaladas de pie",
-      credit: "Video de YouTube · Musicadeporte / Aula Spinning MD — se reproduce desde YouTube, no está descargado en la app.",
+      id: "v35xtQRAnnY",
+      title: "Seated Climb/Standing Climb",
+      credit: "Video de YouTube · Robert Roa — se reproduce desde YouTube, no está descargado en la app.",
     },
     videoCredit: "",
     videoNote: "Los intervalos alternan 1 minuto de escalada de pie con carga y 1 minuto de pedaleo sentado suave, repitiendo el ciclo durante todo el bloque.",
@@ -1061,10 +1074,14 @@ export const EXERCISES: Exercise[] = [
     group: "Piernas",
     place: "ambos",
     equipment: ["bici_estatica"],
-    video: vSpinningSentado,
-    gif: gSpinningSentado,
-    videoCredit: "Video: clase real de ciclismo indoor · University of Edinburgh, CC BY-SA 3.0 (Wikimedia Commons)",
-    videoNote: "El video muestra la postura sentada base: en la cadencia progresiva subes el ritmo poco a poco cada 2 minutos sin cambiar la resistencia, hasta tu tope controlado.",
+    video: null,
+    youtube: {
+      id: "hpRAEGb5R7I",
+      title: "20 Minutes To Work On Your Cadence | GCN Indoor Cycling Session",
+      credit: "Video de YouTube · GCN Training — se reproduce desde YouTube, no está descargado en la app.",
+    },
+    videoCredit: "",
+    videoNote: "Sesión de 20 minutos de ejercicios de cadencia: sube el ritmo poco a poco como en el video.",
     muscles: "Piernas y corazón (resistencia)",
     steps: [
       "Empieza sentado a 80 revoluciones por minuto con resistencia media durante 2 minutos.",
@@ -1612,10 +1629,12 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
     note: "La demostración usa la barra hexagonal del ACFT; el patrón de bisagra de cadera es el mismo del peso muerto.",
   },
   "peso-muerto-rumano": {
-    video: vMujeresPesoMuerto,
-    gif: gMujeresPesoMuerto,
-    credit: "Video: una mujer hace peso muerto · U.S. Army (ACFT), dominio público (Wikimedia Commons)",
-    note: "La demostración usa la barra hexagonal del ACFT: el rumano usa el mismo patrón de bisagra de cadera, con las rodillas casi fijas y el peso pegado a las piernas.",
+    youtube: {
+      id: "5WxMW-Fu5KU",
+      title: "How to do a Dumbbell RDL / Romanian Deadlift",
+      credit: "Video de YouTube · Denvyr — una mujer hace el peso muerto rumano con mancuernas. Se ve desde YouTube, no está descargado.",
+    },
+    credit: "Video de YouTube · Denvyr — peso muerto rumano con mancuernas.",
   },
   "puente-gluteo": {
     video: vMujeresPuenteGluteo,
@@ -1623,25 +1642,28 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
     credit: "Video: una mujer hace el puente de glúteo · Shim Euddeum (Minus Life), CC BY 3.0 (Wikimedia Commons)",
   },
   "elevaciones-laterales": {
-    video: vElevacionesLaterales,
-    gif: gElevacionesLaterales,
-    credit: "Video: una mujer hace elevaciones laterales con mancuernas · Shim Euddeum (Minus Life), CC BY 3.0 (Wikimedia Commons)",
+    youtube: {
+      id: "8fMad4bSZmg",
+      title: "How to Dumbbell Lateral Raise (for women)",
+      credit: "Video de YouTube · FS46 — una mujer hace elevaciones laterales con mancuernas. Se ve desde YouTube, no está descargado.",
+    },
+    credit: "Video de YouTube · FS46 — elevaciones laterales con mancuernas.",
   },
   flexiones: {
     youtube: {
-      id: "mkU7DH0KcdE",
-      title: "Progresión de pushups para mujeres: pushup estándar",
-      credit: "Video de YouTube · Tommy Training — una mujer demuestra la flexión (pushup) estándar, paso final de su progresión para mujeres. Se ve desde YouTube, no está descargado.",
+      id: "zdskdkxFVEU",
+      title: "Flexiones desde cero",
+      credit: "Video de YouTube · Priscilla_bc — una mujer demuestra las flexiones. Se ve desde YouTube, no está descargado.",
     },
-    credit: "Video de YouTube · Tommy Training — flexiones demostradas por una mujer.",
+    credit: "Video de YouTube · Priscilla_bc — flexiones demostradas por una mujer.",
   },
   "hip-thrust": {
     youtube: {
-      id: "SEdqd1n0cvg",
-      title: "Hip Thrust con barra: guía completa para glúteos",
-      credit: "Video de YouTube · CambiaTuFísico — se reproduce desde YouTube, no está descargado en la app.",
+      id: "Zp26q4BY5HE",
+      title: "How To Do a Barbell Hip Thrust",
+      credit: "Video de YouTube · Girls Gone Strong — una mujer hace el hip thrust con barra. Se ve desde YouTube, no está descargado.",
     },
-    credit: "Video de YouTube · CambiaTuFísico — hip thrust con barra.",
+    credit: "Video de YouTube · Girls Gone Strong — hip thrust con barra.",
   },
   "plancha-lateral": {
     youtube: {
@@ -1655,9 +1677,9 @@ export const WOMEN_VIDEOS: Record<string, WomenVideo> = {
     youtube: {
       id: "K-6DG1hcHzU",
       title: "Cómo hacer sentadillas búlgaras correctamente",
-      credit: "Video de YouTube · Vitónica — se reproduce desde YouTube, no está descargado en la app.",
+      credit: "Video de YouTube · Karen Zárate — se reproduce desde YouTube, no está descargado en la app.",
     },
-    credit: "Video de YouTube · Vitónica — sentadilla búlgara.",
+    credit: "Video de YouTube · Karen Zárate — sentadilla búlgara.",
   },
   "peso-muerto-una-pierna": {
     youtube: {
