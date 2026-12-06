@@ -75,6 +75,26 @@ export function devToolsOpenBySize(
   );
 }
 
+// Espera breve antes de decidir si el escudo se tapa al perder el foco
+// de la ventana: al tocar un video de YouTube incrustado el navegador
+// dispara blur, pero el foco se asienta dentro del iframe en ese
+// instante; con 100 ms basta para que document.hasFocus() ya diga la
+// verdad, y el retraso es imperceptible cuando el usuario de verdad
+// cambia de ventana o de aplicación.
+export const WINDOW_BLUR_SHIELD_DELAY_MS = 100;
+
+// Al hacer clic dentro de un iframe incrustado (el video de YouTube),
+// la ventana dispara blur, pero el documento sigue teniendo el foco:
+// el iframe es parte de la página, así que el usuario sigue dentro de
+// la app y el escudo NO debe tapar el contenido. Solo se tapa cuando
+// el documento de verdad perdió el foco (cambio de ventana o de
+// aplicación). La pestaña oculta se maneja aparte con
+// visibilitychange, así que cambiar de pestaña sigue tapando el
+// contenido aunque el foco estuviera en el iframe.
+export function shouldShieldOnWindowBlur(documentHasFocus: boolean): boolean {
+  return !documentHasFocus;
+}
+
 export function isDesktopPointer(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   return window.matchMedia("(pointer:fine)").matches;

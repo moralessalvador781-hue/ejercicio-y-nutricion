@@ -6,7 +6,9 @@ import {
   isBlockedShortcut,
   isDesktopPointer,
   isEditableTarget,
+  shouldShieldOnWindowBlur,
   watermarkLabel,
+  WINDOW_BLUR_SHIELD_DELAY_MS,
 } from "./antiCopy.ts";
 import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
@@ -8292,12 +8294,16 @@ function AccountApp({
   // Candado anticopia y anticaptura: el contenido no se puede
   // seleccionar ni copiar (los campos de texto sí se pueden editar), el
   // menú contextual queda desactivado sobre el contenido, y cuando la
-  // ventana pierde el foco o la pestaña se oculta —como pasa al abrir
-  // herramientas de captura— el contenido se tapa con el aviso de
-  // contenido protegido. Además: los atajos para abrir las herramientas
-  // del navegador y ver el código fuente están bloqueados, imprimir
-  // deja la hoja en blanco, y si las herramientas se abren acopladas
-  // (la ventana interior se achica) el contenido también se tapa. Los
+  // ventana pierde el foco de verdad o la pestaña se oculta —como pasa
+  // al abrir herramientas de captura— el contenido se tapa con el aviso
+  // de contenido protegido. Ojo: tocar un video de YouTube incrustado
+  // también dispara blur en la ventana, pero el foco queda dentro del
+  // iframe, que es parte de la página: en ese caso el usuario sigue
+  // dentro de la app y el escudo NO se tapa, para que el video se pueda
+  // reproducir. Además: los atajos para abrir las herramientas del
+  // navegador y ver el código fuente están bloqueados, imprimir deja
+  // la hoja en blanco, y si las herramientas se abren acopladas (la
+  // ventana interior se achica) el contenido también se tapa. Los
   // videos llevan además marca de agua visible con el usuario y el
   // botón de descarga desactivado. Nada de esto es imposible de rodear
   // en una app web —el navegador tiene que bajar el código para que
@@ -8307,12 +8313,31 @@ function AccountApp({
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   useEffect(() => {
     const onVis = () => setShielded(document.hidden);
-    const onBlur = () => setShielded(true);
-    const onFocus = () => setShielded(false);
+    // Al tocar un video de YouTube incrustado la ventana dispara blur,
+    // pero el documento sigue con el foco (el iframe es parte de la
+    // página): el usuario sigue dentro de la app y el escudo no debe
+    // tapar el video ni impedir que se reproduzca. Se espera un
+    // instante a que el foco se asiente y solo se tapa si el documento
+    // de verdad lo perdió (cambio de ventana o de aplicación). Si el
+    // foco vuelve a la ventana antes de ese instante, el escudo
+    // pendiente se cancela. El cambio de pestaña lo cubre
+    // visibilitychange, que no depende del foco.
+    let blurTimer: number | undefined;
+    const onBlur = () => {
+      blurTimer = window.setTimeout(() => {
+        if (shouldShieldOnWindowBlur(document.hasFocus()))
+          setShielded(true);
+      }, WINDOW_BLUR_SHIELD_DELAY_MS);
+    };
+    const onFocus = () => {
+      if (blurTimer !== undefined) window.clearTimeout(blurTimer);
+      setShielded(false);
+    };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     return () => {
+      if (blurTimer !== undefined) window.clearTimeout(blurTimer);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);

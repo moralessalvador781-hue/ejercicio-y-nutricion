@@ -11,7 +11,9 @@ import {
   isBlockedShortcut,
   isDesktopPointer,
   isEditableTarget,
+  shouldShieldOnWindowBlur,
   watermarkLabel,
+  WINDOW_BLUR_SHIELD_DELAY_MS,
   type ShortcutEvent,
 } from "../client/src/antiCopy.ts";
 
@@ -178,6 +180,25 @@ check(
   } as unknown as EventTarget),
 );
 check("sin objetivo no es editable", !isEditableTarget(null));
+
+/* ------------------- Escudo al perder el foco ------------------- */
+// Tocar un video de YouTube incrustado dispara blur en la ventana,
+// pero el documento sigue con el foco (el iframe es parte de la
+// página): el escudo NO debe tapar el video. Solo se tapa cuando el
+// documento de verdad perdió el foco (cambio de ventana o de app).
+
+check(
+  "blur con el foco dentro del iframe (video de YouTube): no se tapa",
+  !shouldShieldOnWindowBlur(true),
+);
+check(
+  "blur con el documento sin foco (cambio de ventana): sí se tapa",
+  shouldShieldOnWindowBlur(false),
+);
+check(
+  "la espera para asentar el foco es breve (100 ms)",
+  WINDOW_BLUR_SHIELD_DELAY_MS === 100,
+);
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail > 0 ? 1 : 0);
