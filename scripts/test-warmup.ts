@@ -189,7 +189,7 @@ check(
   app.includes("<WarmupView groups={home.map((e) => e.group)} />"),
 );
 check(
-  "App.tsx: EjerciciosView (Biblioteca) muestra el calentamiento",
+  "App.tsx: EjerciciosView (Hombres) muestra el calentamiento",
   /<WarmupView\s*\n?\s*groups=\{EXERCISES\.filter\(\(e\) => !e\.discipline\)\.map\(\(e\) => e\.group\)\}/.test(
     app,
   ),

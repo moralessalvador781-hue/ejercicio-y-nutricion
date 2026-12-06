@@ -184,7 +184,7 @@ const UI = {
   es: {
     hoy: "Hoy", rutina: "Mi rutina", metas: "Metas", dieta: "Mi dieta",
     recetas: "Recetas", evaluacion: "Evaluación", ejercicios: "Ejercicios", progreso: "Progreso",
-    casa: "En casa", mujeres: "Mujeres", musica: "Música", comida: "Comida", personalizar: "Personaliza tu app",
+    casa: "En casa", mujeres: "Mujeres", hombres: "Hombres", musica: "Música", comida: "Comida", personalizar: "Personaliza tu app",
     cuenta: "Cuenta", cerrarSesion: "Cerrar sesión", verVideo: "Ver video",
     cerrarVideo: "Cerrar video", escucharGuia: "Escuchar a tu guía",
     pais: "País", idioma: "Idioma", colorFavorito: "Tu color favorito",
@@ -193,7 +193,7 @@ const UI = {
   en: {
     hoy: "Today", rutina: "My routine", metas: "Goals", dieta: "My diet",
     recetas: "Recipes", evaluacion: "Assessment", ejercicios: "Exercises", progreso: "Progress",
-    casa: "At home", mujeres: "Women", musica: "Music", comida: "Food", personalizar: "Customize your app",
+    casa: "At home", mujeres: "Women", hombres: "Men", musica: "Music", comida: "Food", personalizar: "Customize your app",
     cuenta: "Account", cerrarSesion: "Log out", verVideo: "Watch video",
     cerrarVideo: "Close video", escucharGuia: "Listen to your guide",
     pais: "Country", idioma: "Language", colorFavorito: "Your favorite color",
@@ -202,7 +202,7 @@ const UI = {
   pt: {
     hoy: "Hoje", rutina: "Minha rotina", metas: "Metas", dieta: "Minha dieta",
     recetas: "Receitas", evaluacion: "Avaliação", ejercicios: "Exercícios", progreso: "Progresso",
-    casa: "Em casa", mujeres: "Mulheres", musica: "Música", comida: "Comida", personalizar: "Personalize seu app",
+    casa: "Em casa", mujeres: "Mulheres", hombres: "Homens", musica: "Música", comida: "Comida", personalizar: "Personalize seu app",
     cuenta: "Conta", cerrarSesion: "Sair", verVideo: "Ver vídeo",
     cerrarVideo: "Fechar vídeo", escucharGuia: "Ouvir sua guia",
     pais: "País", idioma: "Idioma", colorFavorito: "Sua cor favorita",
@@ -211,7 +211,7 @@ const UI = {
   fr: {
     hoy: "Aujourd'hui", rutina: "Ma routine", metas: "Objectifs", dieta: "Mon régime",
     recetas: "Recettes", evaluacion: "Évaluation", ejercicios: "Exercices", progreso: "Progrès",
-    casa: "À la maison", mujeres: "Femmes", musica: "Musique", comida: "Repas", personalizar: "Personnalise ton app",
+    casa: "À la maison", mujeres: "Femmes", hombres: "Hommes", musica: "Musique", comida: "Repas", personalizar: "Personnalise ton app",
     cuenta: "Compte", cerrarSesion: "Se déconnecter", verVideo: "Voir la vidéo",
     cerrarVideo: "Fermer la vidéo", escucharGuia: "Écouter ton guide",
     pais: "Pays", idioma: "Langue", colorFavorito: "Ta couleur préférée",
@@ -220,7 +220,7 @@ const UI = {
   de: {
     hoy: "Heute", rutina: "Mein Plan", metas: "Ziele", dieta: "Meine Ernährung",
     recetas: "Rezepte", evaluacion: "Bewertung", ejercicios: "Übungen", progreso: "Fortschritt",
-    casa: "Zu Hause", mujeres: "Frauen", musica: "Musik", comida: "Essen", personalizar: "Passe deine App an",
+    casa: "Zu Hause", mujeres: "Frauen", hombres: "Männer", musica: "Musik", comida: "Essen", personalizar: "Passe deine App an",
     cuenta: "Konto", cerrarSesion: "Abmelden", verVideo: "Video ansehen",
     cerrarVideo: "Video schließen", escucharGuia: "Höre deinen Guide",
     pais: "Land", idioma: "Sprache", colorFavorito: "Deine Lieblingsfarbe",

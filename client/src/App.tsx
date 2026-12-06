@@ -209,7 +209,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "ejercicios" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -8851,8 +8851,11 @@ function AccountApp({
     { id: "nutriologo", label: "Tu nutriólogo" },
     { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
-    { id: "ejercicios", label: uiText(lang, "ejercicios") },
     { id: "casa", label: uiText(lang, "casa") },
+    // "Hombres" es el catálogo general (la antigua "Biblioteca de
+    // ejercicios"), guiado por Marco; va junto a "Mujeres", que es
+    // el catálogo de mujeres guiado por Valeria.
+    { id: "hombres", label: uiText(lang, "hombres") },
     { id: "mujeres", label: uiText(lang, "mujeres") },
     { id: "jump", label: "Jump" },
     { id: "pilates", label: "Pilates" },
@@ -9171,7 +9174,7 @@ function AccountApp({
           needsLevel={needsLevel}
         />
       )}
-      {tab === "ejercicios" && <EjerciciosView token={session.token} />}
+      {tab === "hombres" && <EjerciciosView token={session.token} />}
       {tab === "casa" && <CasaView token={session.token} />}
       {tab === "mujeres" && (
         <MujeresView
@@ -11613,9 +11616,9 @@ function EjerciciosView({ token }: { token?: string }) {
   return (
     <div className="space-y-5 pt-2">
       <div>
-        <SectionTitle>Biblioteca de ejercicios</SectionTitle>
+        <SectionTitle>Hombres</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Cada ejercicio con su propósito, los pasos de la técnica, su temporizador y el error más común; y con video real, que se ve aquí mismo, sin salir de la app: guardado en la app (sin internet) cuando hay grabación con licencia libre y desde YouTube en los demás. Filtra por propósito, por dónde entrenas o por grupo muscular.
+          El catálogo general de ejercicios, con tu guía Marco: cada ejercicio con su propósito, los pasos de la técnica, su temporizador y el error más común; y con video real, que se ve aquí mismo, sin salir de la app: guardado en la app (sin internet) cuando hay grabación con licencia libre y desde YouTube en los demás. Filtra por propósito, por dónde entrenas o por grupo muscular.
         </p>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por propósito">
