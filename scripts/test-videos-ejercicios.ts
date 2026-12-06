@@ -39,12 +39,14 @@ function exerciseBlock(id: string): string | null {
 }
 
 const ids = [...src.matchAll(/^    id: "([^"]+)",$/gm)].map((m) => m[1]);
-check("45 ejercicios en el catálogo", ids.length === 45, `son ${ids.length}`);
+check("101 ejercicios en el catálogo", ids.length === 101, `son ${ids.length}`);
 check("sin ids duplicados", new Set(ids).size === ids.length);
 
 for (const id of ids) {
   const block = exerciseBlock(id)!;
-  const hasLocal = /video: v\w+/.test(block);
+  // Video local: import de ./assets/videos (vX, servido por /media/)
+  // o ruta en client/public/videos/ ("/videos/...", se ve sin internet).
+  const hasLocal = /video: (v\w+|"\/videos\/[^"]+")/.test(block);
   const yt = block.match(/youtube: \{\s*\n?\s*id: "([A-Za-z0-9_-]{11})"/);
   check(`${id}: tiene video local o de YouTube`, hasLocal || yt !== null);
   if (yt) {
@@ -57,10 +59,13 @@ const casa = ids.filter((id) => {
   const b = exerciseBlock(id)!;
   return !/place: "gym"/.test(b) && !/discipline:/.test(b);
 });
-check("21 ejercicios en casa", casa.length === 21, `son ${casa.length}`);
+check("47 ejercicios en casa", casa.length === 47, `son ${casa.length}`);
+// Jump en el suelo (2026-12-06, sin trampolín) y Pilates crecieron;
+// Spinning sigue con sus 6.
+const DISCIPLINA_ESPERADA = { jump: 11, pilates: 8, spinning: 6 } as const;
 for (const d of ["jump", "pilates", "spinning"] as const) {
   const n = ids.filter((id) => exerciseBlock(id)!.includes(`discipline: "${d}"`)).length;
-  check(`6 ejercicios de ${d}`, n === 6, `son ${n}`);
+  check(`${DISCIPLINA_ESPERADA[d]} ejercicios de ${d}`, n === DISCIPLINA_ESPERADA[d], `son ${n}`);
 }
 
 // Reemplazos de la auditoría 2026-12-05: el ID nuevo está y el viejo no.
@@ -81,19 +86,16 @@ const replaced: Array<[string, string, string]> = [
 // hecho en una casa — los locales de gimnasio, parque y campo militar y
 // los de YouTube de gimnasio/estudio quedaron fuera. (plancha y
 // puente-gluteo salieron de esta lista: su reemplazo estilo limpio
-// 2026-12-06 es una demo de gimnasio y se revisa en replacedLimpio.)
+// 2026-12-06 es una demo de gimnasio y se revisa en replacedLimpio.
+// sentadilla-corporal, flexiones, curl-biceps y lagartijas-abiertas
+// salieron también: desde 2026-12-06 usan video local descargado —
+// ver el bloque "local-libre" más abajo.)
 const replacedHome: Array<[string, string]> = [
-  ["sentadilla-corporal", "YaXPRqUwItQ"],
-  ["flexiones", "Z_hiercQwbg"],
-  ["press-hombros", "rO_iEImwHyo"],
-  ["curl-biceps", "XE_pHwbst04"],
   ["zancadas", "ASdqJoDPMHA"],
   ["lagartijas-hombros", "yjRImUAzUlM"],
-  ["lagartijas-abiertas", "aC7IXYtLC64"],
   ["superman", "cZxtPxeR2H8"],
   ["abdominales", "5ER5Of4MOPI"],
   ["fondos-sillas", "Elfy6_uBJ4I"],
-  ["elevaciones-laterales", "PzsMitRdI_8"],
   ["plancha-lateral", "qPtIWsI0Fws"],
   ["sentadilla-bulgara", "SkNsa3eBwLA"],
 ];
@@ -112,10 +114,10 @@ for (const viejo of ["UcXRHuZRrKk", "L8fvypPrzzs", "L9KZfxT654Y", "L4oFJRDAU4Q",
 }
 // Los ejercicios EN CASA que pasaron de video local a YouTube y siguen
 // sin GIF: el GIF viejo mostraba el video que no era en casa.
-// (flexiones, lagartijas-abiertas y curl-biceps ya tienen GIF nuevo
-// hecho de video libre en casa — ver el bloque siguiente — y por eso no
-// están aquí.)
-for (const id of ["press-hombros", "plancha", "lagartijas-hombros", "elevaciones-laterales"]) {
+// (press-hombros y elevaciones-laterales ya no están aquí: desde
+// 2026-12-06 volvieron a su video local y a su GIF — ver el bloque
+// "local-libre".)
+for (const id of ["plancha", "lagartijas-hombros"]) {
   check(`${id}: sin GIF del video viejo`, !/gif:/.test(exerciseBlock(id)!));
 }
 // GIFs EN CASA (2026-12-05): hechos de video con licencia libre del
@@ -143,11 +145,26 @@ check(
   exerciseBlock("peso-muerto-una-pierna")!.includes(`id: "cCQWctzY6m4"`),
 );
 
+// Nuevos 2026-12-06 con video exacto pero no en casa (gimnasio o
+// estudio): se quedan con su video y se reportan como pendientes,
+// igual que el peso muerto rumano. El crédito del video lo dice con
+// "PENDIENTE".
+for (const id of ["flexiones-declinadas", "apertura-inversa-mancuernas", "zancada-inversa", "zancada-lateral", "zancada-reverencia", "sentadilla-sumo-mancuerna", "sentadilla-mancuernas", "step-up-cajon", "puente-gluteo-una-pierna", "patada-burro", "sentadilla-pared", "burpee", "escaladores"]) {
+  check(
+    `${id}: video no en casa reportado como pendiente`,
+    exerciseBlock(id)!.includes("PENDIENTE"),
+  );
+}
+
 // Reemplazos ESTILO LIMPIO 2026-12-06: videos de persona real demostrando
 // el ejercicio exacto, sin clases ni hablar a cámara (tablas en
-// ~/workspace/videos-estilo-limpio/). Los 5 reemplazos local-libre
-// (Pexels/Mixkit) NO entran aquí: quedan pendientes de descarga por
-// navegador y sus ejercicios conservan el video actual.
+// ~/workspace/videos-estilo-limpio/). Los 4 reemplazos local-libre ya
+// descargados (sentadilla-corporal, flexiones, curl-biceps,
+// lagartijas-abiertas) se revisan en el bloque "local-libre" de abajo;
+// el 5.º (abdominales, Pexels 4259000) sigue pendiente: Pexels bloquea
+// la descarga con Cloudflare y el sustituto de Mixkit (14654) tiene
+// licencia solo para uso personal, así que abdominales conserva su
+// video actual de YouTube.
 const replacedLimpio: Array<[string, string]> = [
   ["plancha", "s6coxb732BA"],
   ["puente-gluteo", "0egdlgcgtUE"],
@@ -163,6 +180,28 @@ const replacedLimpio: Array<[string, string]> = [
 for (const [id, nuevo] of replacedLimpio) {
   check(`estilo limpio ${id}: usa ${nuevo}`, exerciseBlock(id)!.includes(`id: "${nuevo}"`));
 }
+// Reemplazos LOCAL-LIBRE 2026-12-06: videos con licencia libre
+// descargados, verificados fotograma a fotograma y guardados en
+// client/public/videos/ (se ven sin internet); el ejercicio ya no usa
+// YouTube y su técnica escrita dice lo que el video muestra.
+for (const [id, file, credit] of [
+  ["sentadilla-corporal", "/videos/sentadilla-corporal.mp4", "MART PRODUCTION"],
+  ["flexiones", "/videos/flexiones.mp4", "Kampus Production"],
+  ["curl-biceps", "/videos/curl-biceps.mp4", "tixonov_valentin"],
+  ["lagartijas-abiertas", "/videos/lagartijas-abiertas.mp4", "Mixkit"],
+  ["press-hombros", "/videos/press-hombros.mp4", "CC BY 3.0 (Wikimedia Commons)"],
+  ["elevaciones-laterales", "/videos/elevaciones-laterales.mp4", "Jay Palav"],
+] as Array<[string, string, string]>) {
+  const block = exerciseBlock(id)!;
+  check(`local-libre ${id}: video ${file}`, block.includes(`video: "${file}"`));
+  check(`local-libre ${id}: sin YouTube`, !/youtube:/.test(block));
+  check(`local-libre ${id}: crédito ${credit}`, block.includes(credit));
+}
+check(
+  "local-libre curl-biceps: técnica dice lo que el video muestra (banco inclinado, un brazo)",
+  exerciseBlock("curl-biceps")!.includes("banco inclinado") &&
+    exerciseBlock("curl-biceps")!.includes("cambia al otro"),
+);
 // IDs viejos de los reemplazos estilo limpio que ya no están en ningún
 // lado (Jivz6fTsS5Q sigue en jump-tijeras y gFquiz3zZ54 en jump-sprint,
 // que quedaron sin video exacto y conservan el video actual).
@@ -194,7 +233,7 @@ check(
 // Mujeres: 18 ejercicios y los reemplazos EN CASA con video de mujer.
 const womenSection = src.slice(src.indexOf("export const WOMEN_VIDEOS"));
 const womenIds = [...womenSection.matchAll(/^  "?([a-z0-9-]+)"?: \{/gm)].map((m) => m[1]);
-check("18 ejercicios en Mujeres", womenIds.length === 18, `son ${womenIds.length}`);
+check("40 ejercicios en Mujeres", womenIds.length === 40, `son ${womenIds.length}`);
 const womenFixed: Array<[string, string]> = [
   ["flexiones", "P3D2PPMYWjk"],
   ["hip-thrust", "Zp26q4BY5HE"],
@@ -270,7 +309,7 @@ check(
 // Los imports de videos locales que se quitaron no quedan huérfanos.
 // (Con límite de palabra: gFlexionesCasa no cuenta como referencia a
 // gFlexiones, que era el GIF viejo que mostraba otro video.)
-for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales", "vFlexiones", "gFlexiones", "vPressHombros", "gPressHombros", "vLagartijasAbiertas", "gLagartijasAbiertas", "vHombresCurl", "gHombresCurl", "vHombresElevacionesLaterales", "gHombresElevacionesLaterales", "vMujeresZancadas", "gMujeresZancadas", "vPlancha", "gPlancha", "vSpinningSentado", "gSpinningSentado"]) {
+for (const v of ["vRemoMancuerna", "gRemoMancuerna", "vLagartijasDiamante", "gLagartijasDiamante", "vSubidasPlancha", "gSubidasPlancha", "vHombresRemoBarra", "gHombresRemoBarra", "vElevacionesLaterales", "gElevacionesLaterales", "vFlexiones", "gFlexiones", "vLagartijasAbiertas", "gLagartijasAbiertas", "vHombresCurl", "gHombresCurl", "vMujeresZancadas", "gMujeresZancadas", "vPlancha", "gPlancha", "vSpinningSentado", "gSpinningSentado"]) {
   check(`sin referencias a ${v}`, !new RegExp(`\\b${v}\\b`).test(src));
 }
 

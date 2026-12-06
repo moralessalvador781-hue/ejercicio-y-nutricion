@@ -4,10 +4,10 @@
 // texto que se escucha vive en client/src/exerciseSpeech.ts y el
 // catálogo y las guías se leen como texto (sus imports de mp3/mp4/
 // gif solo los resuelve el plugin de medios de vite, no tsx).
-// Verifica que los 45 ejercicios tienen vía de voz para Marco:
-// 19 con clip grabado (suenan sin internet) y 26 leídos con la voz
-// natural de Gemini (Fenrir), y que los 18 ejercicios de Mujeres
-// tienen vía de voz para Valeria: 11 con clip grabado y 6 leídos con
+// Verifica que los 101 ejercicios tienen vía de voz para Marco:
+// 19 con clip grabado (suenan sin internet) y 82 leídos con la voz
+// natural de Gemini (Fenrir), y que los 40 ejercicios de Mujeres
+// tienen vía de voz para Valeria: 11 con clip grabado y 29 leídos con
 // Gemini (Kore). En ambos casos, el texto hablado de cada ejercicio
 // sin clip no está vacío y contiene sus pasos y su error común, el
 // botón de Gemini solo aparece sin clip grabado, un solo audio suena
@@ -86,7 +86,7 @@ function guiaExerciseIds(guiaName: "GUIA_MARCO" | "GUIA_VALERIA"): string[] {
 }
 
 const ids = [...catalog.matchAll(/^    id: "([^"]+)",$/gm)].map((m) => m[1]);
-check("45 ejercicios en el catálogo", ids.length === 45, `son ${ids.length}`);
+check("101 ejercicios en el catálogo", ids.length === 101, `son ${ids.length}`);
 check("sin ids duplicados", new Set(ids).size === ids.length);
 
 const marcoClips = guiaExerciseIds("GUIA_MARCO");
@@ -130,21 +130,77 @@ const esperados26 = [
   "spinning-recuperacion",
   "spinning-intervalos",
   "spinning-cadencia",
+  "press-banca-barra",
+  "press-banca-inclinado-barra",
+  "aperturas-inclinadas-mancuernas",
+  "aperturas-maquina-pec-deck",
+  "flexiones-declinadas",
+  "flexiones-pica",
+  "dominada-supina-chin-up",
+  "jalon-pecho-polea",
+  "remo-sentado-polea",
+  "remo-renegado-mancuernas",
+  "press-hombros-barra",
+  "press-arnold-mancuernas",
+  "elevaciones-laterales-polea",
+  "curl-biceps-barra",
+  "curl-martillo-mancuernas",
+  "extension-triceps-mancuerna",
+  "jalon-triceps-polea-cuerda",
+  "extension-triceps-tumbado-barra",
+  "patada-triceps-mancuerna",
+  "fondos-paralelas",
+  "apertura-inversa-mancuernas",
+  "peso-muerto-rumano-barra",
+  "sentadilla-frontal-barra",
+  "zancadas-barra",
+  "zancada-inversa",
+  "zancada-lateral",
+  "zancada-reverencia",
+  "sentadilla-sumo-mancuerna",
+  "sentadilla-mancuernas",
+  "step-up-cajon",
+  "prensa-piernas-maquina",
+  "extension-piernas-maquina",
+  "curl-femoral-maquina",
+  "elevacion-pantorrillas-sentado-maquina",
+  "puente-gluteo-una-pierna",
+  "patada-gluteo-polea",
+  "caminata-lateral-banda",
+  "patada-burro",
+  "sentadilla-pared",
+  "abdominales-bicicleta",
+  "crunch-inverso",
+  "abdominales-en-v",
+  "giros-rusos",
+  "elevacion-piernas-colgado",
+  "plancha-toque-hombro",
+  "dead-bug",
+  "bird-dog",
+  "burpee",
+  "salto-tijera",
+  "rodillas-altas",
+  "sentadilla-salto",
+  "zancada-salto",
+  "escaladores",
+  "columpio-kettlebell",
+  "caminata-granjero",
+  "thruster-mancuernas",
 ];
 check(
-  "26 ejercicios de Marco sin clip grabado (45 − 19)",
-  sinClip.length === 26,
+  "82 ejercicios de Marco sin clip grabado (101 − 19)",
+  sinClip.length === 82,
   `son ${sinClip.length}`,
 );
 check(
-  "los 26 sin clip son los esperados",
+  "los 82 sin clip son los esperados",
   esperados26.length === sinClip.length &&
     esperados26.every((id) => sinClip.includes(id)),
   `faltan: ${esperados26.filter((id) => !sinClip.includes(id)).join(", ")}; sobran: ${sinClip.filter((id) => !esperados26.includes(id)).join(", ")}`,
 );
 check(
-  "19 con clip + 26 con Gemini cubren los 45 ejercicios de Marco",
-  new Set([...marcoClips, ...sinClip]).size === 45,
+  "19 con clip + 82 con Gemini cubren los 101 ejercicios de Marco",
+  new Set([...marcoClips, ...sinClip]).size === 101,
 );
 
 /* ------------------------- Texto que se escucha ------------------------- */
@@ -194,7 +250,7 @@ check(
 /* ------------------------- Mujeres / Valeria ------------------------- */
 
 // Los ejercicios de la sección Mujeres son las claves de WOMEN_VIDEOS
-// (18, no 13: el encargo decía 13, pero el catálogo trae 18 —
+// (40, no 13: el encargo decía 13, pero el catálogo trae 40 —
 // superman, zancadas, abdominales y flexiones también están, más la
 // sentadilla frontal con pesa rusa de 2026-12-06). Sus
 // pasos y su error común son los del catálogo general: womenExercise
@@ -203,7 +259,7 @@ const womenSection = catalog.slice(catalog.indexOf("export const WOMEN_VIDEOS"))
 const womenIds = [
   ...womenSection.matchAll(/^  "?([a-z0-9-]+)"?: \{/gm),
 ].map((m) => m[1]);
-check("18 ejercicios en Mujeres", womenIds.length === 18, `son ${womenIds.length}`);
+check("40 ejercicios en Mujeres", womenIds.length === 40, `son ${womenIds.length}`);
 check(
   "todos los ejercicios de Mujeres están en el catálogo general",
   womenIds.every((id) => ids.includes(id)),
@@ -218,29 +274,51 @@ const esperados7 = [
   "plancha-lateral",
   "sentadilla-bulgara",
   "peso-muerto-una-pierna",
+  "aperturas-inclinadas-mancuernas",
+  "flexiones-declinadas",
+  "jalon-pecho-polea",
+  "apertura-inversa-mancuernas",
+  "zancada-inversa",
+  "zancada-lateral",
+  "zancada-reverencia",
+  "sentadilla-sumo-mancuerna",
+  "sentadilla-mancuernas",
+  "step-up-cajon",
+  "puente-gluteo-una-pierna",
+  "patada-gluteo-polea",
+  "caminata-lateral-banda",
+  "patada-burro",
+  "abdominales-bicicleta",
+  "abdominales-en-v",
+  "bird-dog",
+  "crunch-inverso",
+  "dead-bug",
+  "escaladores",
+  "giros-rusos",
+  "plancha-toque-hombro",
 ];
 check(
-  "11 ejercicios de Mujeres con clip grabado de Valeria (18 − 7)",
+  "11 ejercicios de Mujeres con clip grabado de Valeria (40 − 29)",
   womenIds.length - mujeresSinClip.length === 11,
   `son ${womenIds.length - mujeresSinClip.length}`,
 );
 check(
-  "7 ejercicios de Mujeres sin clip de Valeria",
-  mujeresSinClip.length === 7,
+  "29 ejercicios de Mujeres sin clip de Valeria",
+  mujeresSinClip.length === 29,
   `son ${mujeresSinClip.length}: ${mujeresSinClip.join(", ")}`,
 );
 check(
-  "los 7 sin clip de Valeria son los esperados",
+  "los 29 sin clip de Valeria son los esperados",
   esperados7.length === mujeresSinClip.length &&
     esperados7.every((id) => mujeresSinClip.includes(id)),
   `faltan: ${esperados7.filter((id) => !mujeresSinClip.includes(id)).join(", ")}; sobran: ${mujeresSinClip.filter((id) => !esperados7.includes(id)).join(", ")}`,
 );
 check(
-  "11 con clip + 7 con Gemini cubren los 18 ejercicios de Mujeres",
+  "11 con clip + 29 con Gemini cubren los 40 ejercicios de Mujeres",
   new Set([
     ...womenIds.filter((id) => valeriaClips.includes(id)),
     ...mujeresSinClip,
-  ]).size === 18,
+  ]).size === 40,
 );
 
 for (const id of esperados7) {

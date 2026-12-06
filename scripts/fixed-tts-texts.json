@@ -3,6 +3,162 @@
   "note": "Textos fijos en español para pre-generar con la voz Gemini del guía (Marco: Fenrir, Valeria: Kore) vía POST /api/tts. Generado desde el código con scripts/gen-fixed-tts-manifest.mjs: ejercicios de EXERCISES + WOMEN_VIDEOS sin clip grabado en guia.ts, más el saludo del nutriólogo. Los textos en otros idiomas NO se pre-generan: en otro idioma la app sigue usando Gemini en línea.",
   "exercises": [
     {
+      "id": "abdominales-bicicleta",
+      "guia": "marco",
+      "file": "abdominales-bicicleta-marco.mp3",
+      "text": "Abdominales en bicicleta. Acuéstate boca arriba, manos detrás de la cabeza con los codos abiertos, piernas en el aire con las rodillas dobladas a 90°. Lleva el codo derecho hacia la rodilla izquierda mientras estiras la pierna derecha. Cambia de lado sin bajar las piernas: codo izquierdo a rodilla derecha, pierna izquierda estirada. Sigue alternando con un pedaleo suave, exhalando cada vez que giras el torso. Error común: Tirar del cuello con las manos; las manos solo sostienen la cabeza, el giro sale del abdomen."
+    },
+    {
+      "id": "abdominales-bicicleta",
+      "guia": "valeria",
+      "file": "abdominales-bicicleta-valeria.mp3",
+      "text": "Abdominales en bicicleta. Acuéstate boca arriba, manos detrás de la cabeza con los codos abiertos, piernas en el aire con las rodillas dobladas a 90°. Lleva el codo derecho hacia la rodilla izquierda mientras estiras la pierna derecha. Cambia de lado sin bajar las piernas: codo izquierdo a rodilla derecha, pierna izquierda estirada. Sigue alternando con un pedaleo suave, exhalando cada vez que giras el torso. Error común: Tirar del cuello con las manos; las manos solo sostienen la cabeza, el giro sale del abdomen."
+    },
+    {
+      "id": "abdominales-en-v",
+      "guia": "marco",
+      "file": "abdominales-en-v-marco.mp3",
+      "text": "Abdominal en V (V-up). Acuéstate boca arriba, piernas estiradas y brazos extendidos por encima de la cabeza. Levanta el torso y las piernas a la vez hasta formar una V, llevando las manos hacia los pies. Baja despacio sin tocar el suelo con los talones ni con los hombros. Repite manteniendo el abdomen apretado todo el tiempo. Error común: Doblar mucho las rodillas o arquear la espalda baja al bajar; baja despacio y con control."
+    },
+    {
+      "id": "abdominales-en-v",
+      "guia": "valeria",
+      "file": "abdominales-en-v-valeria.mp3",
+      "text": "Abdominal en V (V-up). Acuéstate boca arriba, piernas estiradas y brazos extendidos por encima de la cabeza. Levanta el torso y las piernas a la vez hasta formar una V, llevando las manos hacia los pies. Baja despacio sin tocar el suelo con los talones ni con los hombros. Repite manteniendo el abdomen apretado todo el tiempo. Error común: Doblar mucho las rodillas o arquear la espalda baja al bajar; baja despacio y con control."
+    },
+    {
+      "id": "apertura-inversa-mancuernas",
+      "guia": "marco",
+      "file": "apertura-inversa-mancuernas-marco.mp3",
+      "text": "Apertura inversa con mancuernas. Párate con los pies al ancho de los hombros y una mancuerna en cada mano, palmas enfrentadas. Inclina el tronco hacia adelante hasta casi paralelo al suelo, con la espalda recta y las rodillas un poco dobladas. Con los codos un poco doblados, abre los brazos hacia los lados hasta la altura de los hombros, juntando las escápulas. Baja las mancuernas despacio hasta el inicio, sin encorvar la espalda. Error común: Subir las mancuernas con impulso o encorvar la espalda; el tronco se queda quieto y suben los brazos, no el cuerpo."
+    },
+    {
+      "id": "apertura-inversa-mancuernas",
+      "guia": "valeria",
+      "file": "apertura-inversa-mancuernas-valeria.mp3",
+      "text": "Apertura inversa con mancuernas. Párate con los pies al ancho de los hombros y una mancuerna en cada mano, palmas enfrentadas. Inclina el tronco hacia adelante hasta casi paralelo al suelo, con la espalda recta y las rodillas un poco dobladas. Con los codos un poco doblados, abre los brazos hacia los lados hasta la altura de los hombros, juntando las escápulas. Baja las mancuernas despacio hasta el inicio, sin encorvar la espalda. Error común: Subir las mancuernas con impulso o encorvar la espalda; el tronco se queda quieto y suben los brazos, no el cuerpo."
+    },
+    {
+      "id": "aperturas-inclinadas-mancuernas",
+      "guia": "marco",
+      "file": "aperturas-inclinadas-mancuernas-marco.mp3",
+      "text": "Aperturas inclinadas con mancuernas. Pon el banco inclinado a unos 30 grados y acuéstate con una mancuerna en cada mano sobre el pecho, palmas enfrentadas. Con los codos un poco doblados y fijos, abre los brazos en un arco amplio hacia los lados. Baja hasta sentir un estiramiento suave en el pecho, sin que los brazos bajen más que los hombros. Cierra el arco juntando las mancuernas sobre el pecho, apretando el pecho arriba. Error común: Doblar y estirar los codos como si fuera un press; el codo se queda fijo y el movimiento es un arco abierto."
+    },
+    {
+      "id": "aperturas-inclinadas-mancuernas",
+      "guia": "valeria",
+      "file": "aperturas-inclinadas-mancuernas-valeria.mp3",
+      "text": "Aperturas inclinadas con mancuernas. Pon el banco inclinado a unos 30 grados y acuéstate con una mancuerna en cada mano sobre el pecho, palmas enfrentadas. Con los codos un poco doblados y fijos, abre los brazos en un arco amplio hacia los lados. Baja hasta sentir un estiramiento suave en el pecho, sin que los brazos bajen más que los hombros. Cierra el arco juntando las mancuernas sobre el pecho, apretando el pecho arriba. Error común: Doblar y estirar los codos como si fuera un press; el codo se queda fijo y el movimiento es un arco abierto."
+    },
+    {
+      "id": "aperturas-maquina-pec-deck",
+      "guia": "marco",
+      "file": "aperturas-maquina-pec-deck-marco.mp3",
+      "text": "Aperturas en máquina (pec deck). Ajusta el asiento para que las manijas o almohadillas queden a la altura del pecho y siéntate con la espalda pegada al respaldo. Agarra las manijas con los codos doblados a unos 90 grados y los pies firmes en el suelo. Junta las manijas frente al pecho en un arco suave, apretando el pecho al final. Vuelve despacio hasta sentir el estiramiento, sin dejar que el peso caiga de golpe. Error común: Echar los hombros hacia adelante o usar el impulso del cuerpo; el pecho es el que mueve las manijas."
+    },
+    {
+      "id": "bird-dog",
+      "guia": "marco",
+      "file": "bird-dog-marco.mp3",
+      "text": "Bird dog (perro-pájaro). En cuatro puntos, manos bajo los hombros y rodillas bajo las caderas, espalda en posición neutra. Estira el brazo derecho hacia adelante y la pierna izquierda hacia atrás, en línea con el cuerpo. Aguanta un segundo sin que la cadera se gire ni la espalda se arquee. Vuelve despacio y repite con el brazo izquierdo y la pierna derecha. Error común: Girar la cadera al estirar la pierna; imagina que llevas un vaso de agua en la espalda y no debe caerse."
+    },
+    {
+      "id": "bird-dog",
+      "guia": "valeria",
+      "file": "bird-dog-valeria.mp3",
+      "text": "Bird dog (perro-pájaro). En cuatro puntos, manos bajo los hombros y rodillas bajo las caderas, espalda en posición neutra. Estira el brazo derecho hacia adelante y la pierna izquierda hacia atrás, en línea con el cuerpo. Aguanta un segundo sin que la cadera se gire ni la espalda se arquee. Vuelve despacio y repite con el brazo izquierdo y la pierna derecha. Error común: Girar la cadera al estirar la pierna; imagina que llevas un vaso de agua en la espalda y no debe caerse."
+    },
+    {
+      "id": "burpee",
+      "guia": "marco",
+      "file": "burpee-marco.mp3",
+      "text": "Burpee. De pie, baja a sentadilla y apoya las manos en el suelo frente a los pies. Salta con los pies hacia atrás hasta quedar en plancha alta. Haz una lagartija (o quédate en plancha si aún no puedes) y salta con los pies hacia las manos. Desde la sentadilla, salta hacia arriba con los brazos extendidos y cae suave. Error común: Dejar caer la cadera en la plancha; mantén el cuerpo en línea recta y cae con las rodillas un poco dobladas."
+    },
+    {
+      "id": "caminata-granjero",
+      "guia": "marco",
+      "file": "caminata-granjero-marco.mp3",
+      "text": "Caminata del granjero (farmer carry). Toma una mancuerna pesada en cada mano y párate derecho, hombros atrás y pecho arriba. Aprieta el abdomen y camina con pasos cortos y parejos. Mantén los brazos estirados a los lados, sin encoger los hombros. Camina durante el tiempo indicado y deja las mancuernas con control al terminar. Error común: Inclinarte hacia un lado o encoger los hombros; si te inclinas, usa menos peso y camina más despacio."
+    },
+    {
+      "id": "caminata-lateral-banda",
+      "guia": "marco",
+      "file": "caminata-lateral-banda-marco.mp3",
+      "text": "Caminata lateral con banda. Coloca una banda elástica justo por encima de las rodillas y párate con los pies a lo ancho de tus caderas. Flexiona apenas las rodillas y la cadera, con el pecho arriba, como en media sentadilla. Da pasos laterales manteniendo la tensión de la banda y sin juntar los pies. Camina varios pasos hacia un lado y luego vuelve hacia el otro, con las rodillas siempre alineadas con las puntas de los pies. Error común: Dejar que las rodillas se junten hacia adentro o estirar las piernas al caminar, con lo que la banda pierde tensión."
+    },
+    {
+      "id": "caminata-lateral-banda",
+      "guia": "valeria",
+      "file": "caminata-lateral-banda-valeria.mp3",
+      "text": "Caminata lateral con banda. Coloca una banda elástica justo por encima de las rodillas y párate con los pies a lo ancho de tus caderas. Flexiona apenas las rodillas y la cadera, con el pecho arriba, como en media sentadilla. Da pasos laterales manteniendo la tensión de la banda y sin juntar los pies. Camina varios pasos hacia un lado y luego vuelve hacia el otro, con las rodillas siempre alineadas con las puntas de los pies. Error común: Dejar que las rodillas se junten hacia adentro o estirar las piernas al caminar, con lo que la banda pierde tensión."
+    },
+    {
+      "id": "columpio-kettlebell",
+      "guia": "marco",
+      "file": "columpio-kettlebell-marco.mp3",
+      "text": "Columpio con kettlebell (swing). De pie, pies un poco más abiertos que los hombros, con la pesa rusa en el suelo frente a ti. Agarra la pesa con las dos manos, empuja la cadera hacia atrás y deja que la pesa pase entre las piernas. Empuja la cadera hacia adelante con fuerza para que la pesa suba sola hasta el pecho, sin levantarla con los brazos. Deja que la pesa baje entre las piernas y repite el impulso de cadera. Error común: Levantar la pesa con los brazos o arquear la espalda; la fuerza sale de la cadera, los brazos solo la guían."
+    },
+    {
+      "id": "crunch-inverso",
+      "guia": "marco",
+      "file": "crunch-inverso-marco.mp3",
+      "text": "Crunch inverso. Acuéstate boca arriba, brazos a los lados con las palmas en el suelo, piernas levantadas con las rodillas dobladas a 90°. Aprieta el abdomen y levanta las caderas del suelo, llevando las rodillas hacia el pecho. Baja las caderas despacio, sin dejar caer las piernas de golpe. Repite sin despegar la parte alta de la espalda del suelo. Error común: Usar impulso con las piernas; el movimiento sale del abdomen, no de un balanceo."
+    },
+    {
+      "id": "crunch-inverso",
+      "guia": "valeria",
+      "file": "crunch-inverso-valeria.mp3",
+      "text": "Crunch inverso. Acuéstate boca arriba, brazos a los lados con las palmas en el suelo, piernas levantadas con las rodillas dobladas a 90°. Aprieta el abdomen y levanta las caderas del suelo, llevando las rodillas hacia el pecho. Baja las caderas despacio, sin dejar caer las piernas de golpe. Repite sin despegar la parte alta de la espalda del suelo. Error común: Usar impulso con las piernas; el movimiento sale del abdomen, no de un balanceo."
+    },
+    {
+      "id": "curl-biceps-barra",
+      "guia": "marco",
+      "file": "curl-biceps-barra-marco.mp3",
+      "text": "Curl de bíceps con barra. Párate derecho con la barra agarrada al ancho de los hombros, palmas hacia adelante y codos pegados al cuerpo. Aprieta el abdomen y no muevas los codos de su lugar. Sube la barra doblando los codos hasta acercarla al pecho, sin balancear el cuerpo. Baja despacio hasta estirar los brazos por completo. Error común: Balancear la espalda para subir la barra; si tienes que echarte atrás, baja el peso."
+    },
+    {
+      "id": "curl-femoral-maquina",
+      "guia": "marco",
+      "file": "curl-femoral-maquina-marco.mp3",
+      "text": "Curl femoral tumbado en máquina. Acuéstate boca abajo en la máquina con las rodillas justo fuera del borde del banco y los tobillos bajo el rodillo. Agarra las manijas de adelante y mantén la cadera pegada al banco. Flexiona las rodillas para subir el rodillo hacia tus glúteos, sin levantar la cadera. Baja despacio hasta estirar casi por completo las piernas, sin dejar caer el peso. Error común: Levantar la cadera del banco al subir el peso, con lo que el trabajo se va a la espalda baja."
+    },
+    {
+      "id": "curl-martillo-mancuernas",
+      "guia": "marco",
+      "file": "curl-martillo-mancuernas-marco.mp3",
+      "text": "Curl martillo con mancuernas. Párate derecho con una mancuerna en cada mano a los lados, palmas mirando hacia el cuerpo (agarre neutro). Codos pegados al cuerpo y muñecas firmes, sin doblarlas. Sube las mancuernas doblando los codos, con las palmas siempre mirando hacia adentro, hasta cerca de los hombros. Baja despacio hasta estirar los brazos por completo. Error común: Girar las palmas hacia arriba al subir (eso ya es curl normal); en martillo la palma mira al cuerpo todo el tiempo."
+    },
+    {
+      "id": "dead-bug",
+      "guia": "marco",
+      "file": "dead-bug-marco.mp3",
+      "text": "Dead bug (bicho muerto). Acuéstate boca arriba, brazos estirados hacia el techo y rodillas dobladas a 90° sobre las caderas. Pega la espalda baja al suelo y aprieta el abdomen. Estira despacio el brazo derecho y la pierna izquierda, sin despegar la espalda del suelo. Vuelve al centro y repite con el brazo izquierdo y la pierna derecha. Error común: Que la espalda baja se arquee al estirar; si se despega del suelo, estira menos lejos."
+    },
+    {
+      "id": "dead-bug",
+      "guia": "valeria",
+      "file": "dead-bug-valeria.mp3",
+      "text": "Dead bug (bicho muerto). Acuéstate boca arriba, brazos estirados hacia el techo y rodillas dobladas a 90° sobre las caderas. Pega la espalda baja al suelo y aprieta el abdomen. Estira despacio el brazo derecho y la pierna izquierda, sin despegar la espalda del suelo. Vuelve al centro y repite con el brazo izquierdo y la pierna derecha. Error común: Que la espalda baja se arquee al estirar; si se despega del suelo, estira menos lejos."
+    },
+    {
+      "id": "dominada-supina-chin-up",
+      "guia": "marco",
+      "file": "dominada-supina-chin-up-marco.mp3",
+      "text": "Dominada supina (chin-up). Cuelga de la barra con las palmas mirando hacia ti, manos al ancho de los hombros y brazos estirados. Aprieta el abdomen y junta las escápulas antes de empezar a subir. Tira con los codos hacia abajo hasta que la barbilla pase la barra, sin balancear el cuerpo. Baja despacio hasta estirar los brazos por completo y repite. Error común: Balancearse para subir con impulso; si no llegas, baja despacio desde arriba en vez de dar saltos con el cuerpo."
+    },
+    {
+      "id": "elevacion-pantorrillas-sentado-maquina",
+      "guia": "marco",
+      "file": "elevacion-pantorrillas-sentado-maquina-marco.mp3",
+      "text": "Elevación de pantorrillas sentado en máquina. Siéntate en la máquina con las puntas de los pies sobre la plataforma y los rodillos acolchados sobre tus rodillas. Baja los talones todo lo que puedas, sintiendo que se estiran las pantorrillas. Sube sobre las puntas de los pies hasta quedar lo más alto posible, apretando las pantorrillas arriba. Baja despacio hasta el estiramiento y repite sin rebotar. Error común: Hacer el movimiento a medias, sin bajar los talones ni subir por completo, o rebotar en cada repetición."
+    },
+    {
+      "id": "elevacion-piernas-colgado",
+      "guia": "marco",
+      "file": "elevacion-piernas-colgado-marco.mp3",
+      "text": "Elevación de piernas colgado. Cuélgate de la barra con las manos al ancho de los hombros y el cuerpo quieto, sin balancearte. Aprieta el abdomen y sube las piernas estiradas hasta que queden en horizontal. Baja las piernas despacio, sin dejarlas caer ni balancearte. Repite manteniendo los hombros activos, lejos de las orejas. Error común: Balancear el cuerpo para subir las piernas; si te balanceas, baja más despacio y sube menos alto."
+    },
+    {
       "id": "elevaciones-laterales",
       "guia": "marco",
       "file": "elevaciones-laterales-marco.mp3",
@@ -15,16 +171,106 @@
       "text": "Elevaciones laterales con mancuernas. De pie, una mancuerna ligera en cada mano a los lados del cuerpo, palmas mirando hacia adentro y codos apenas flexionados. Eleva ambos brazos hacia los lados, como si formaras una T, hasta que las manos queden a la altura de los hombros. Guía el movimiento con los codos, no con las manos: las manos no deben pasar por encima de los codos. Baja despacio hasta la posición inicial y repite; el torso se queda quieto, sin balanceo. Error común: Subir las manos por encima de los hombros o impulsarte con el tronco; con peso ligero y control trabaja el hombro, no el impulso."
     },
     {
+      "id": "elevaciones-laterales-polea",
+      "guia": "marco",
+      "file": "elevaciones-laterales-polea-marco.mp3",
+      "text": "Elevaciones laterales en polea. Párate de lado a una polea baja, agarra el mango con la mano de afuera y deja el brazo cruzado frente al cuerpo. Con el codo un poco doblado y fijo, sube el brazo hacia el lado hasta la altura del hombro. No subas más arriba del hombro ni encojas el trapecio hacia la oreja. Baja despacio hasta cruzar el brazo frente al cuerpo y repite; luego cambia de lado. Error común: Subir con impulso o encoger el hombro; sube despacio y piensa en llevar el codo, no la mano."
+    },
+    {
+      "id": "escaladores",
+      "guia": "marco",
+      "file": "escaladores-marco.mp3",
+      "text": "Escaladores (mountain climbers). En plancha alta, manos bajo los hombros y cuerpo en línea recta. Lleva la rodilla derecha hacia el pecho, sin subir la cadera. Cambia rápido a la rodilla izquierda, como si corrieras en el suelo. Sigue alternando con ritmo parejo, respirando sin aguantar el aire. Error común: Subir la cadera y rebotar; la cadera queda quieta y solo se mueven las piernas."
+    },
+    {
+      "id": "escaladores",
+      "guia": "valeria",
+      "file": "escaladores-valeria.mp3",
+      "text": "Escaladores (mountain climbers). En plancha alta, manos bajo los hombros y cuerpo en línea recta. Lleva la rodilla derecha hacia el pecho, sin subir la cadera. Cambia rápido a la rodilla izquierda, como si corrieras en el suelo. Sigue alternando con ritmo parejo, respirando sin aguantar el aire. Error común: Subir la cadera y rebotar; la cadera queda quieta y solo se mueven las piernas."
+    },
+    {
+      "id": "extension-piernas-maquina",
+      "guia": "marco",
+      "file": "extension-piernas-maquina-marco.mp3",
+      "text": "Extensión de piernas en máquina. Siéntate en la máquina con la espalda apoyada y las rodillas alineadas con el eje de la máquina. Coloca los tobillos detrás del rodillo acolchado y agarra las manijas de los lados. Estira las piernas hasta que queden rectas, apretando los muslos arriba, sin bloquear las rodillas de golpe. Baja despacio hasta volver a flexionar las rodillas a unos 90°, sin dejar caer el peso. Error común: Dejar caer el peso en la bajada en vez de bajarlo despacio, o dar un tirón con la espalda para subirlo."
+    },
+    {
+      "id": "extension-triceps-mancuerna",
+      "guia": "marco",
+      "file": "extension-triceps-mancuerna-marco.mp3",
+      "text": "Extensión de tríceps con mancuerna. Párate o siéntate derecho y agarra una mancuerna con las dos manos por encima de la cabeza, brazos estirados. Codos apuntando hacia adelante, pegados a la cabeza, sin abrirlos hacia los lados. Baja la mancuerna detrás de la cabeza doblando solo los codos, sin mover los brazos de arriba. Estira los brazos hacia arriba apretando los tríceps, sin arquear la espalda baja. Error común: Abrir los codos hacia los lados o arquear la espalda; los codos se quedan junto a la cabeza y el abdomen apretado."
+    },
+    {
+      "id": "extension-triceps-tumbado-barra",
+      "guia": "marco",
+      "file": "extension-triceps-tumbado-barra-marco.mp3",
+      "text": "Extensión de tríceps tumbado con barra (skull crusher). Acuéstate en el banco con la barra (recta o EZ) agarrada al ancho de los hombros, brazos estirados sobre el pecho. Deja los brazos quietos, apuntando hacia arriba, y dobla solo los codos. Baja la barra despacio hacia la frente, sin mover los hombros. Estira los brazos de nuevo apretando los tríceps, sin que los codos se abran hacia los lados. Error común: Mover los hombros o bajar la barra hasta la cara sin control; baja despacio y usa un peso que puedas frenar."
+    },
+    {
+      "id": "flexiones-declinadas",
+      "guia": "marco",
+      "file": "flexiones-declinadas-marco.mp3",
+      "text": "Flexiones declinadas. Apoya las manos en el suelo al ancho de los hombros y sube los pies a un banco, silla o escalón firme. Estira las piernas y deja el cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado. Baja el pecho hacia el suelo en unos 2 segundos, con los codos a unos 45 grados del cuerpo. Empuja el suelo hasta estirar los brazos, sin dejar caer la cadera ni subirla de más. Error común: Dejar caer la cadera o subir el trasero: el cuerpo debe bajar y subir como una sola tabla inclinada."
+    },
+    {
+      "id": "flexiones-declinadas",
+      "guia": "valeria",
+      "file": "flexiones-declinadas-valeria.mp3",
+      "text": "Flexiones declinadas. Apoya las manos en el suelo al ancho de los hombros y sube los pies a un banco, silla o escalón firme. Estira las piernas y deja el cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado. Baja el pecho hacia el suelo en unos 2 segundos, con los codos a unos 45 grados del cuerpo. Empuja el suelo hasta estirar los brazos, sin dejar caer la cadera ni subirla de más. Error común: Dejar caer la cadera o subir el trasero: el cuerpo debe bajar y subir como una sola tabla inclinada."
+    },
+    {
+      "id": "flexiones-pica",
+      "guia": "marco",
+      "file": "flexiones-pica-marco.mp3",
+      "text": "Flexiones en pica. Desde una plancha alta, camina las manos hacia los pies y sube la cadera hasta formar una V invertida con el cuerpo. Manos al ancho de los hombros, dedos bien abiertos y cabeza entre los brazos, mirando hacia los pies. Dobla los codos y baja la cabeza hacia el suelo, entre las manos, sin mover la cadera. Empuja el suelo hasta estirar los brazos y vuelve a la V invertida. Error común: Bajar la cadera y convertirlo en una flexión normal; la cadera se queda alta todo el tiempo."
+    },
+    {
+      "id": "fondos-paralelas",
+      "guia": "marco",
+      "file": "fondos-paralelas-marco.mp3",
+      "text": "Fondos en paralelas. Agarra las paralelas con las manos a los lados del cuerpo y sube hasta dejar los brazos estirados, piernas dobladas o cruzadas. Aprieta el abdomen y mantén el pecho un poco hacia adelante. Baja despacio doblando los codos hasta que los hombros queden a la altura de las manos, sin encogerlos. Empuja las paralelas hasta estirar los brazos, sin balancear las piernas. Error común: Bajar de golpe o a medias; baja despacio y hasta donde el hombro lo permita sin dolor."
+    },
+    {
       "id": "fondos-sillas",
       "guia": "marco",
       "file": "fondos-sillas-marco.mp3",
       "text": "Fondos entre sillas. Coloca dos sillas firmes, una a cada lado de tu cuerpo, y apoya una mano en el asiento de cada silla, con los dedos hacia adelante y los brazos estirados. Estira las piernas al frente con los pies apoyados en el suelo; el cuerpo queda suspendido entre las dos sillas, sostenido solo por las manos y los pies. Baja el cuerpo flexionando los codos, llevándolos hacia atrás, hasta que los brazos queden cerca de los 90°. Empuja con las manos hasta estirar los brazos de nuevo, concentrando el esfuerzo en los tríceps, y repite sin apoyarte en ningún asiento. Error común: Dejar que los codos se abran hacia los lados o encoger los hombros hacia las orejas; los codos bajan hacia atrás, pegados al cuerpo, y los hombros van abajo y atrás."
     },
     {
+      "id": "giros-rusos",
+      "guia": "marco",
+      "file": "giros-rusos-marco.mp3",
+      "text": "Giros rusos. Siéntate en el suelo, rodillas dobladas y pies levantados, con la espalda inclinada hacia atrás en diagonal. Junta las manos frente al pecho y gira el torso hacia la derecha. Gira hacia la izquierda sin mover las caderas. Sigue alternando de lado a lado, respirando parejo. Error común: Girar solo los brazos; el giro sale del torso, con el pecho apuntando a cada lado."
+    },
+    {
+      "id": "giros-rusos",
+      "guia": "valeria",
+      "file": "giros-rusos-valeria.mp3",
+      "text": "Giros rusos. Siéntate en el suelo, rodillas dobladas y pies levantados, con la espalda inclinada hacia atrás en diagonal. Junta las manos frente al pecho y gira el torso hacia la derecha. Gira hacia la izquierda sin mover las caderas. Sigue alternando de lado a lado, respirando parejo. Error común: Girar solo los brazos; el giro sale del torso, con el pecho apuntando a cada lado."
+    },
+    {
       "id": "hip-thrust",
       "guia": "valeria",
       "file": "hip-thrust-valeria.mp3",
       "text": "Hip thrust. Apoya la parte alta de la espalda en un banco y la barra sobre la pelvis (con almohadilla). Pies al ancho de las caderas, rodillas flexionadas a unos 90°. Eleva la cadera hasta que muslos y torso formen una línea, apretando los glúteos 2 segundos arriba. Baja con control sin dejar caer la cadera de golpe. Error común: Hiperextender la espalda arriba en lugar de terminar con la pelvis metida y el glúteo apretado."
+    },
+    {
+      "id": "jalon-pecho-polea",
+      "guia": "marco",
+      "file": "jalon-pecho-polea-marco.mp3",
+      "text": "Jalón al pecho en polea. Siéntate en la máquina con las rodillas bajo el soporte, agarra la barra más ancha que los hombros, palmas hacia adelante. Pecho arriba, hombros abajo y abdomen apretado antes de tirar. Tira de la barra hacia la parte alta del pecho, llevando los codos hacia abajo y hacia atrás. Sube la barra despacio hasta estirar los brazos, sin levantarte del asiento. Error común: Echarse hacia atrás con el tronco para bajar la barra; el tronco se queda quieto y tiran los codos."
+    },
+    {
+      "id": "jalon-pecho-polea",
+      "guia": "valeria",
+      "file": "jalon-pecho-polea-valeria.mp3",
+      "text": "Jalón al pecho en polea. Siéntate en la máquina con las rodillas bajo el soporte, agarra la barra más ancha que los hombros, palmas hacia adelante. Pecho arriba, hombros abajo y abdomen apretado antes de tirar. Tira de la barra hacia la parte alta del pecho, llevando los codos hacia abajo y hacia atrás. Sube la barra despacio hasta estirar los brazos, sin levantarte del asiento. Error común: Echarse hacia atrás con el tronco para bajar la barra; el tronco se queda quieto y tiran los codos."
+    },
+    {
+      "id": "jalon-triceps-polea-cuerda",
+      "guia": "marco",
+      "file": "jalon-triceps-polea-cuerda-marco.mp3",
+      "text": "Jalón de tríceps con cuerda en polea. Párate frente a la polea alta, agarra la cuerda con las dos manos y pega los codos al cuerpo. Inclínate un poco hacia adelante con la espalda recta y el abdomen apretado. Baja la cuerda estirando los brazos y separando un poco las puntas al final, apretando los tríceps. Sube despacio hasta que los antebrazos queden a unos 90 grados, sin mover los codos de su lugar. Error común: Mover los codos o balancear el cuerpo para bajar la cuerda; los codos se quedan fijos pegados al cuerpo."
     },
     {
       "id": "jump-jacks",
@@ -73,6 +319,42 @@
       "guia": "marco",
       "file": "lagartijas-diamante-marco.mp3",
       "text": "Lagartijas diamante. Sobre un tapete, coloca las manos juntas bajo el centro del pecho, uniendo pulgares e índices para formar un diamante. Estira las piernas hacia atrás y deja el cuerpo en línea recta de la cabeza a los talones, con el abdomen apretado. Baja el pecho hacia las manos manteniendo los codos pegados a las costillas, apuntando hacia atrás y no hacia los lados. Empuja el suelo hasta estirar los brazos, concentrando el esfuerzo en los tríceps. Si cuesta, apoya las rodillas. Error común: Abrir los codos hacia los lados: así el trabajo se va del tríceps al hombro. Los codos van pegados al cuerpo."
+    },
+    {
+      "id": "patada-burro",
+      "guia": "marco",
+      "file": "patada-burro-marco.mp3",
+      "text": "Patada de burro. Ponte en cuatro puntos, con las manos bajo los hombros y las rodillas bajo la cadera. Mantén la rodilla flexionada a 90° y sube una pierna hacia atrás y hacia arriba, con la planta del pie mirando al techo. Aprieta el glúteo arriba sin arquear la espalda baja ni mover la cadera de lado. Baja despacio hasta casi apoyar la rodilla y repite; luego cambia de pierna. Error común: Arquear la espalda baja al subir la pierna, en vez de moverla solo con el glúteo."
+    },
+    {
+      "id": "patada-burro",
+      "guia": "valeria",
+      "file": "patada-burro-valeria.mp3",
+      "text": "Patada de burro. Ponte en cuatro puntos, con las manos bajo los hombros y las rodillas bajo la cadera. Mantén la rodilla flexionada a 90° y sube una pierna hacia atrás y hacia arriba, con la planta del pie mirando al techo. Aprieta el glúteo arriba sin arquear la espalda baja ni mover la cadera de lado. Baja despacio hasta casi apoyar la rodilla y repite; luego cambia de pierna. Error común: Arquear la espalda baja al subir la pierna, en vez de moverla solo con el glúteo."
+    },
+    {
+      "id": "patada-gluteo-polea",
+      "guia": "marco",
+      "file": "patada-gluteo-polea-marco.mp3",
+      "text": "Patada de glúteo en polea. Colócate la tobillera en un tobillo y párate frente a la polea baja, agarrándote de la máquina con las dos manos. Inclina el tronco apenas hacia adelante y mantén la espalda recta. Patea hacia atrás con la pierna de la tobillera, manteniéndola estirada, hasta sentir que el glúteo se aprieta. Vuelve despacio sin apoyar el pie en el piso y repite; luego cambia de pierna. Error común: Patear con impulso y arquear la espalda baja, en vez de mover solo la pierna con el glúteo."
+    },
+    {
+      "id": "patada-gluteo-polea",
+      "guia": "valeria",
+      "file": "patada-gluteo-polea-valeria.mp3",
+      "text": "Patada de glúteo en polea. Colócate la tobillera en un tobillo y párate frente a la polea baja, agarrándote de la máquina con las dos manos. Inclina el tronco apenas hacia adelante y mantén la espalda recta. Patea hacia atrás con la pierna de la tobillera, manteniéndola estirada, hasta sentir que el glúteo se aprieta. Vuelve despacio sin apoyar el pie en el piso y repite; luego cambia de pierna. Error común: Patear con impulso y arquear la espalda baja, en vez de mover solo la pierna con el glúteo."
+    },
+    {
+      "id": "patada-triceps-mancuerna",
+      "guia": "marco",
+      "file": "patada-triceps-mancuerna-marco.mp3",
+      "text": "Patada de tríceps con mancuerna. Apoya una mano y una rodilla en un banco o silla, con la espalda recta y paralela al suelo. Agarra la mancuerna con la mano libre, codo pegado al cuerpo y doblado a 90 grados. Estira el brazo hacia atrás hasta dejarlo recto, sin mover el brazo de arriba ni la espalda. Aprieta el tríceps arriba y baja despacio hasta los 90 grados; luego cambia de brazo. Error común: Balancear el brazo o bajar el codo; el brazo de arriba se queda fijo y solo se mueve el antebrazo."
+    },
+    {
+      "id": "peso-muerto-rumano-barra",
+      "guia": "marco",
+      "file": "peso-muerto-rumano-barra-marco.mp3",
+      "text": "Peso muerto rumano con barra. Párate detrás de la barra con los pies a lo ancho de tus caderas y las rodillas apenas flexionadas. Agarra la barra con las manos a lo ancho de tus hombros, con las palmas hacia ti. Baja la barra deslizándola pegada a tus muslos y espinillas, empujando la cadera hacia atrás hasta que sientas que se estiran los muslos por detrás. Sube empujando la cadera hacia adelante y apretando los glúteos, sin redondear la espalda. Error común: Doblar demasiado las rodillas y convertirlo en un peso muerto normal, o redondear la espalda al bajar."
     },
     {
       "id": "peso-muerto-una-pierna",
@@ -135,10 +417,88 @@
       "text": "Plancha lateral. Acuéstate de lado y apóyate en el antebrazo, con el codo justo debajo del hombro y las piernas estiradas, un pie sobre el otro. Eleva la cadera hasta que el cuerpo forme una línea recta de la cabeza a los pies. Aprieta el abdomen y los oblicuos y respira con normalidad, sin dejar caer la cadera. Mantén la posición el tiempo indicado y cambia de lado. Si cuesta, apoya la rodilla de abajo en el suelo. Error común: Dejar caer la cadera o girar el torso hacia el suelo; la cadera va alta y el cuerpo mirando de frente, como una tabla de lado."
     },
     {
+      "id": "plancha-toque-hombro",
+      "guia": "marco",
+      "file": "plancha-toque-hombro-marco.mp3",
+      "text": "Plancha con toque de hombro. En plancha alta, manos bajo los hombros y cuerpo en línea recta de la cabeza a los talones. Aprieta el abdomen y los glúteos para que las caderas no se muevan. Levanta la mano derecha y toca el hombro izquierdo, sin girar la cadera. Vuelve la mano al suelo y repite con la mano izquierda al hombro derecho. Error común: Dejar que la cadera se mueva de lado a lado; si se mueve mucho, separa más los pies."
+    },
+    {
+      "id": "plancha-toque-hombro",
+      "guia": "valeria",
+      "file": "plancha-toque-hombro-valeria.mp3",
+      "text": "Plancha con toque de hombro. En plancha alta, manos bajo los hombros y cuerpo en línea recta de la cabeza a los talones. Aprieta el abdomen y los glúteos para que las caderas no se muevan. Levanta la mano derecha y toca el hombro izquierdo, sin girar la cadera. Vuelve la mano al suelo y repite con la mano izquierda al hombro derecho. Error común: Dejar que la cadera se mueva de lado a lado; si se mueve mucho, separa más los pies."
+    },
+    {
+      "id": "prensa-piernas-maquina",
+      "guia": "marco",
+      "file": "prensa-piernas-maquina-marco.mp3",
+      "text": "Prensa de piernas en máquina. Siéntate en la máquina con la espalda bien apoyada y los pies sobre la plataforma, a lo ancho de tus hombros. Quita el seguro y baja la plataforma flexionando las rodillas, con control, hasta que formen un ángulo de unos 90°. Empuja la plataforma con toda la planta de los pies, sin despegar la espalda del respaldo. Vuelve a bajar despacio, sin que las rodillas se junten ni la cadera se levante del asiento. Error común: Bajar demasiado, con lo que la cadera se levanta del asiento y la espalda baja se redondea."
+    },
+    {
+      "id": "press-arnold-mancuernas",
+      "guia": "marco",
+      "file": "press-arnold-mancuernas-marco.mp3",
+      "text": "Press Arnold con mancuernas. Siéntate o párate derecho con una mancuerna en cada mano frente al pecho, palmas mirando hacia ti y codos pegados al cuerpo. Empieza a empujar hacia arriba girando las manos, para que las palmas terminen mirando hacia adelante arriba. Estira los brazos por completo sin encoger los hombros hacia las orejas. Baja despacio deshaciendo el giro hasta volver a las palmas hacia ti. Error común: Hacerlo como un press normal sin girar; el giro es lo que hace al Arnold: palmas hacia ti abajo, hacia adelante arriba."
+    },
+    {
+      "id": "press-banca-barra",
+      "guia": "marco",
+      "file": "press-banca-barra-marco.mp3",
+      "text": "Press de banca con barra. Acuéstate en el banco con los ojos bajo la barra, pies firmes en el suelo y espalda con su curvatura natural. Agarra la barra un poco más ancha que los hombros, sácala del soporte y déjala quieta sobre el pecho con los brazos estirados. Baja la barra despacio hasta rozar la parte media del pecho, con los codos a unos 45 grados del cuerpo. Empuja la barra hacia arriba hasta estirar los brazos, sin rebotar en el pecho ni levantar la cadera del banco. Error común: Rebotar la barra en el pecho o abrir mucho los codos; baja despacio y mantén los codos a unos 45 grados."
+    },
+    {
+      "id": "press-banca-inclinado-barra",
+      "guia": "marco",
+      "file": "press-banca-inclinado-barra-marco.mp3",
+      "text": "Press de banca inclinado con barra. Pon el banco inclinado a unos 30-45 grados y acuéstate con los pies firmes en el suelo. Agarra la barra un poco más ancha que los hombros y sácala del soporte con los brazos estirados. Baja la barra despacio hasta la parte alta del pecho, con los codos a unos 45 grados del cuerpo. Empuja hacia arriba hasta estirar los brazos, sin rebotar ni arquear de más la espalda baja. Error común: Inclinar demasiado el banco (se vuelve press de hombros) o rebotar la barra en el pecho."
+    },
+    {
+      "id": "press-hombros-barra",
+      "guia": "marco",
+      "file": "press-hombros-barra-marco.mp3",
+      "text": "Press de hombros con barra. Párate con los pies al ancho de los hombros y la barra apoyada en la parte alta del pecho, manos un poco más anchas que los hombros. Aprieta el abdomen y los glúteos para no arquear la espalda baja. Empuja la barra hacia arriba en línea recta, echando un poco la cabeza hacia atrás para que pase. Con los brazos estirados, vuelve la cabeza al centro y baja la barra despacio hasta el pecho. Error común: Arquear la espalda baja para ayudarse; aprieta abdomen y glúteos y no uses peso que te obligue a echarte atrás."
+    },
+    {
       "id": "puente-gluteo",
       "guia": "valeria",
       "file": "puente-gluteo-valeria.mp3",
       "text": "Puente de glúteo. Boca arriba, rodillas flexionadas y pies apoyados cerca de los glúteos. Empuja con los talones y eleva la cadera apretando fuerte los glúteos. Arriba, el cuerpo forma una línea de las rodillas a los hombros; aguanta 1–2 segundos. Baja despacio sin apoyar del todo y repite. Con banda sobre las rodillas, empuja las rodillas hacia afuera. Error común: Arquear la espalda baja arriba; la fuerza sale del glúteo, con la pelvis ligeramente metida."
+    },
+    {
+      "id": "puente-gluteo-una-pierna",
+      "guia": "marco",
+      "file": "puente-gluteo-una-pierna-marco.mp3",
+      "text": "Puente de glúteo a una pierna. Acuéstate boca arriba con las rodillas flexionadas, los pies pegados al piso y los brazos a los lados. Estira una pierna hacia adelante, manteniéndola en el aire sin apoyar el pie. Empuja el piso con el pie apoyado y sube la cadera hasta que el cuerpo forme una línea recta de hombros a rodilla. Baja despacio sin apoyar del todo la cadera y repite; haz todas las repeticiones de un lado y luego cambia de pierna. Error común: Dejar que la cadera se caiga hacia el lado de la pierna que está en el aire, en vez de mantenerla nivelada."
+    },
+    {
+      "id": "puente-gluteo-una-pierna",
+      "guia": "valeria",
+      "file": "puente-gluteo-una-pierna-valeria.mp3",
+      "text": "Puente de glúteo a una pierna. Acuéstate boca arriba con las rodillas flexionadas, los pies pegados al piso y los brazos a los lados. Estira una pierna hacia adelante, manteniéndola en el aire sin apoyar el pie. Empuja el piso con el pie apoyado y sube la cadera hasta que el cuerpo forme una línea recta de hombros a rodilla. Baja despacio sin apoyar del todo la cadera y repite; haz todas las repeticiones de un lado y luego cambia de pierna. Error común: Dejar que la cadera se caiga hacia el lado de la pierna que está en el aire, en vez de mantenerla nivelada."
+    },
+    {
+      "id": "remo-renegado-mancuernas",
+      "guia": "marco",
+      "file": "remo-renegado-mancuernas-marco.mp3",
+      "text": "Remo renegado con mancuernas. En plancha alta, apoya las manos en dos mancuernas en el suelo, pies separados para tener equilibrio y cuerpo en línea recta. Aprieta el abdomen y los glúteos para que la cadera no se mueva. Rema con un brazo llevando la mancuerna hacia la cadera, con el codo pegado al cuerpo. Baja la mancuerna despacio, cambia de brazo y repite sin girar la cadera. Error común: Girar la cadera al remar; si la cadera se mueve mucho, separa más los pies o usa menos peso."
+    },
+    {
+      "id": "remo-sentado-polea",
+      "guia": "marco",
+      "file": "remo-sentado-polea-marco.mp3",
+      "text": "Remo sentado en polea. Siéntate frente a la polea baja con las rodillas un poco dobladas, los pies en el apoyo y la espalda recta. Agarra el mango con las dos manos y siéntate derecho, con el pecho abierto. Tira del mango hacia el abdomen, llevando los codos pegados al cuerpo y juntando las escápulas. Vuelve despacio hasta estirar los brazos, sin encorvar la espalda ni balancear el tronco. Error común: Remar con la espalda baja y balancear el tronco; el tronco se queda quieto y solo se mueven los brazos y las escápulas."
+    },
+    {
+      "id": "rodillas-altas",
+      "guia": "marco",
+      "file": "rodillas-altas-marco.mp3",
+      "text": "Rodillas altas. De pie, con los pies al ancho de las caderas y los brazos doblados como si corrieras. Corre en tu lugar subiendo una rodilla a la altura de la cadera. Cambia rápido a la otra rodilla, manteniendo el torso derecho. Sigue alternando con pasos cortos y rápidos, sin rebotar el cuerpo. Error común: Inclinar el torso hacia atrás o correr solo con las puntas; sube la rodilla de verdad y mantén el pecho arriba."
+    },
+    {
+      "id": "salto-tijera",
+      "guia": "marco",
+      "file": "salto-tijera-marco.mp3",
+      "text": "Salto de tijera (jumping jack). De pie, con los pies juntos y los brazos a los lados. Salta abriendo las piernas a los lados y subiendo los brazos por encima de la cabeza. Salta de nuevo juntando los pies y bajando los brazos. Sigue con un ritmo parejo, cayendo con las puntas de los pies y las rodillas un poco dobladas. Error común: Caer con los pies planos y las rodillas rígidas; cae suave, con las puntas primero."
     },
     {
       "id": "sentadilla-bulgara",
@@ -153,6 +513,12 @@
       "text": "Sentadilla búlgara. De pie, de espaldas a una silla o banco bajo, apoya el empeine de un pie sobre el asiento y da un paso adelante con la otra pierna. Con el torso recto, baja flexionando la rodilla delantera hasta que el muslo quede cerca de paralelo al suelo. La rodilla delantera sigue la línea del pie y el peso va en el talón y el centro del pie delantero. Empuja con la pierna delantera para subir y repite; al terminar la serie, cambia de pierna. Error común: Apoyarte demasiado en la pierna de atrás o dejar que la rodilla delantera se meta hacia adentro; casi todo el trabajo lo hace la pierna delantera."
     },
     {
+      "id": "sentadilla-frontal-barra",
+      "guia": "marco",
+      "file": "sentadilla-frontal-barra-marco.mp3",
+      "text": "Sentadilla frontal con barra. Coloca la barra sobre tus hombros, por delante del cuello, con los codos bien arriba y los dedos por debajo de la barra. Párate con los pies a lo ancho de tus hombros y las puntas apenas hacia afuera. Baja flexionando las rodillas y la cadera, manteniendo el pecho arriba y los codos altos, hasta que los muslos queden paralelos al piso. Sube empujando el piso con los pies, sin que los codos caigan ni la espalda se redondee. Error común: Bajar los codos al subir, con lo que la barra rueda hacia adelante y se pierde el equilibrio."
+    },
+    {
       "id": "sentadilla-frontal-pesa-rusa",
       "guia": "marco",
       "file": "sentadilla-frontal-pesa-rusa-marco.mp3",
@@ -163,6 +529,42 @@
       "guia": "valeria",
       "file": "sentadilla-frontal-pesa-rusa-valeria.mp3",
       "text": "Sentadilla frontal con pesa rusa. Sujeta la pesa rusa con las dos manos, pegada al pecho, con los codos apuntando hacia abajo y cerca del cuerpo. Pies al ancho de los hombros, puntas ligeramente hacia afuera, y aprieta el abdomen como si te fueras a reír y alguien te fuera a empujar. Baja llevando la cadera hacia atrás y abajo, con el pecho erguido y la pesa rusa siempre pegada al pecho. Baja hasta que los muslos queden paralelos al suelo (o hasta donde puedas sin despegar los talones) y sube empujando con todo el pie. Error común: Dejar que la pesa rusa se aleje del pecho o que el pecho se caiga hacia adelante al bajar; si pasa, baja menos y mantén los codos pegados al cuerpo."
+    },
+    {
+      "id": "sentadilla-mancuernas",
+      "guia": "marco",
+      "file": "sentadilla-mancuernas-marco.mp3",
+      "text": "Sentadilla con mancuernas. Párate con los pies a lo ancho de tus hombros y una mancuerna en cada mano, a los lados del cuerpo. Baja flexionando las rodillas y la cadera, como si te sentaras, con el pecho arriba. Baja hasta que los muslos queden paralelos al piso, con las rodillas siguiendo la línea de las puntas de los pies. Sube empujando el piso con los pies, sin inclinar el tronco hacia adelante. Error común: Levantar los talones del piso al bajar, con lo que el peso se va a las puntas de los pies."
+    },
+    {
+      "id": "sentadilla-mancuernas",
+      "guia": "valeria",
+      "file": "sentadilla-mancuernas-valeria.mp3",
+      "text": "Sentadilla con mancuernas. Párate con los pies a lo ancho de tus hombros y una mancuerna en cada mano, a los lados del cuerpo. Baja flexionando las rodillas y la cadera, como si te sentaras, con el pecho arriba. Baja hasta que los muslos queden paralelos al piso, con las rodillas siguiendo la línea de las puntas de los pies. Sube empujando el piso con los pies, sin inclinar el tronco hacia adelante. Error común: Levantar los talones del piso al bajar, con lo que el peso se va a las puntas de los pies."
+    },
+    {
+      "id": "sentadilla-pared",
+      "guia": "marco",
+      "file": "sentadilla-pared-marco.mp3",
+      "text": "Sentadilla en pared (wall sit). Apoya la espalda completa contra una pared y camina los pies hacia adelante hasta que las rodillas queden a 90°. Mantén los pies a lo ancho de tus caderas y las rodillas alineadas con las puntas de los pies. Aprieta el abdomen y mantén la posición sin apoyar las manos en las piernas. Aguanta el tiempo indicado respirando con calma y luego sube despacio. Error común: Dejar que las rodillas se junten o que la cadera se deslice hacia abajo, saliéndose del ángulo de 90°."
+    },
+    {
+      "id": "sentadilla-salto",
+      "guia": "marco",
+      "file": "sentadilla-salto-marco.mp3",
+      "text": "Sentadilla con salto. De pie, pies al ancho de los hombros, baja a sentadilla hasta que los muslos queden paralelos al suelo. Impúlsate con los pies y salta hacia arriba, extendiendo el cuerpo. Cae suave sobre las puntas de los pies, con las rodillas un poco dobladas. Baja de inmediato a la siguiente sentadilla, sin pausas largas. Error común: Caer con las rodillas rígidas o dejar que se metan hacia adentro; cae suave y con las rodillas en línea con las puntas."
+    },
+    {
+      "id": "sentadilla-sumo-mancuerna",
+      "guia": "marco",
+      "file": "sentadilla-sumo-mancuerna-marco.mp3",
+      "text": "Sentadilla sumo con mancuerna. Párate con los pies bien separados, puntas hacia afuera, y agarra una mancuerna con las dos manos, dejándola colgar entre tus piernas. Baja flexionando las rodillas y empujando la cadera hacia atrás, con el pecho arriba. Baja hasta que los muslos queden paralelos al piso, con las rodillas siguiendo la línea de las puntas de los pies. Sube empujando el piso con los pies y apretando los glúteos arriba. Error común: Dejar que las rodillas se junten hacia adentro al bajar, en vez de abrirlas en la dirección de las puntas de los pies."
+    },
+    {
+      "id": "sentadilla-sumo-mancuerna",
+      "guia": "valeria",
+      "file": "sentadilla-sumo-mancuerna-valeria.mp3",
+      "text": "Sentadilla sumo con mancuerna. Párate con los pies bien separados, puntas hacia afuera, y agarra una mancuerna con las dos manos, dejándola colgar entre tus piernas. Baja flexionando las rodillas y empujando la cadera hacia atrás, con el pecho arriba. Baja hasta que los muslos queden paralelos al piso, con las rodillas siguiendo la línea de las puntas de los pies. Sube empujando el piso con los pies y apretando los glúteos arriba. Error común: Dejar que las rodillas se junten hacia adentro al bajar, en vez de abrirlas en la dirección de las puntas de los pies."
     },
     {
       "id": "spinning-cadencia",
@@ -199,6 +601,72 @@
       "guia": "marco",
       "file": "spinning-sprint-marco.mp3",
       "text": "Sprint sentado. Calienta al menos 5 minutos con el pedaleo base antes del primer sprint. Baja la resistencia a media-baja y acelera la cadencia todo lo que puedas sin rebotar en el asiento (tope ~120 rpm). Mantén el sprint 20–30 segundos con el torso quieto y las manos firmes pero sin apretar el manillar. Recupera 1–2 minutos pedaleando suave y repite; termina con 5 minutos de pedaleo ligero. Error común: Rebotar en el asiento al acelerar: significa que la resistencia es muy baja o la cadencia demasiado alta para tu control."
+    },
+    {
+      "id": "step-up-cajon",
+      "guia": "marco",
+      "file": "step-up-cajon-marco.mp3",
+      "text": "Step-up (subida al cajón). Párate frente a un cajón, banco o escalón firme, a la altura de tu rodilla, con los pies juntos. Sube un pie al cajón y empuja con esa pierna hasta quedar parada arriba, con el otro pie junto a él. Baja con control, primero el pie que subió segundo, hasta volver al piso. Haz todas las repeticiones con la misma pierna que sube primero y luego cambia. Error común: Impulsarte con la pierna que queda en el piso, en vez de subir con la fuerza de la pierna que está sobre el cajón."
+    },
+    {
+      "id": "step-up-cajon",
+      "guia": "valeria",
+      "file": "step-up-cajon-valeria.mp3",
+      "text": "Step-up (subida al cajón). Párate frente a un cajón, banco o escalón firme, a la altura de tu rodilla, con los pies juntos. Sube un pie al cajón y empuja con esa pierna hasta quedar parada arriba, con el otro pie junto a él. Baja con control, primero el pie que subió segundo, hasta volver al piso. Haz todas las repeticiones con la misma pierna que sube primero y luego cambia. Error común: Impulsarte con la pierna que queda en el piso, en vez de subir con la fuerza de la pierna que está sobre el cajón."
+    },
+    {
+      "id": "thruster-mancuernas",
+      "guia": "marco",
+      "file": "thruster-mancuernas-marco.mp3",
+      "text": "Thruster con mancuernas. Párate con los pies al ancho de los hombros y una mancuerna en cada mano a la altura de los hombros, palmas enfrentadas. Baja a sentadilla hasta que los muslos queden paralelos al suelo, con el pecho arriba y las rodillas en línea con las puntas. Sube empujando el suelo y aprovecha el impulso para empujar las mancuernas por encima de la cabeza hasta estirar los brazos. Baja las mancuernas despacio hasta los hombros y encadena la siguiente sentadilla sin pausas largas. Error común: Hacer la sentadilla y el press como dos movimientos separados y lentos; el press sale del impulso de las piernas."
+    },
+    {
+      "id": "zancada-inversa",
+      "guia": "marco",
+      "file": "zancada-inversa-marco.mp3",
+      "text": "Zancada inversa. Párate derecho con los pies juntos y las manos en la cadera o cruzadas al pecho. Da un paso largo hacia atrás y baja la rodilla de atrás casi hasta el piso, con el tronco recto. Empuja con la pierna de adelante para volver a la posición inicial. Repite con la otra pierna. Haz todas las repeticiones de un lado y luego cambia, o alterna pierna por pierna. Error común: Inclinar el tronco hacia adelante al dar el paso atrás, en vez de bajar recta con el pecho arriba."
+    },
+    {
+      "id": "zancada-inversa",
+      "guia": "valeria",
+      "file": "zancada-inversa-valeria.mp3",
+      "text": "Zancada inversa. Párate derecho con los pies juntos y las manos en la cadera o cruzadas al pecho. Da un paso largo hacia atrás y baja la rodilla de atrás casi hasta el piso, con el tronco recto. Empuja con la pierna de adelante para volver a la posición inicial. Repite con la otra pierna. Haz todas las repeticiones de un lado y luego cambia, o alterna pierna por pierna. Error común: Inclinar el tronco hacia adelante al dar el paso atrás, en vez de bajar recta con el pecho arriba."
+    },
+    {
+      "id": "zancada-lateral",
+      "guia": "marco",
+      "file": "zancada-lateral-marco.mp3",
+      "text": "Zancada lateral. Párate con los pies juntos y las manos juntas al pecho o en la cadera. Da un paso amplio hacia un lado y flexiona esa rodilla, empujando la cadera hacia atrás; la otra pierna queda estirada. Mantén el pie de apoyo bien pegado al piso y el pecho arriba. Empuja con la pierna flexionada para volver al centro y repite hacia el otro lado. Error común: Dejar que la rodilla de la pierna que trabaja se vaya hacia adentro, en vez de seguir la línea de la punta del pie."
+    },
+    {
+      "id": "zancada-lateral",
+      "guia": "valeria",
+      "file": "zancada-lateral-valeria.mp3",
+      "text": "Zancada lateral. Párate con los pies juntos y las manos juntas al pecho o en la cadera. Da un paso amplio hacia un lado y flexiona esa rodilla, empujando la cadera hacia atrás; la otra pierna queda estirada. Mantén el pie de apoyo bien pegado al piso y el pecho arriba. Empuja con la pierna flexionada para volver al centro y repite hacia el otro lado. Error común: Dejar que la rodilla de la pierna que trabaja se vaya hacia adentro, en vez de seguir la línea de la punta del pie."
+    },
+    {
+      "id": "zancada-reverencia",
+      "guia": "marco",
+      "file": "zancada-reverencia-marco.mp3",
+      "text": "Zancada de reverencia. Párate derecho con los pies juntos y las manos juntas al pecho. Cruza una pierna hacia atrás y hacia el lado contrario, como una reverencia, y baja flexionando las dos rodillas. Mantén el pecho arriba y la rodilla de adelante alineada con la punta del pie. Empuja con la pierna de adelante para volver al centro y repite con la otra pierna. Error común: Cruzar demasiado la pierna de atrás, con lo que se pierde el equilibrio y la cadera se tuerce."
+    },
+    {
+      "id": "zancada-reverencia",
+      "guia": "valeria",
+      "file": "zancada-reverencia-valeria.mp3",
+      "text": "Zancada de reverencia. Párate derecho con los pies juntos y las manos juntas al pecho. Cruza una pierna hacia atrás y hacia el lado contrario, como una reverencia, y baja flexionando las dos rodillas. Mantén el pecho arriba y la rodilla de adelante alineada con la punta del pie. Empuja con la pierna de adelante para volver al centro y repite con la otra pierna. Error común: Cruzar demasiado la pierna de atrás, con lo que se pierde el equilibrio y la cadera se tuerce."
+    },
+    {
+      "id": "zancada-salto",
+      "guia": "marco",
+      "file": "zancada-salto-marco.mp3",
+      "text": "Zancada con salto. De pie, da un paso largo hacia adelante y baja a zancada, con la rodilla de adelante a 90° y la de atrás cerca del suelo. Impúlsate y salta, cambiando las piernas en el aire. Cae suave en zancada con la otra pierna adelante. Sigue alternando sin pausas, manteniendo el torso derecho. Error común: Caer con el pie de atrás plano o perder el equilibrio; cae con las puntas y mantén las zancadas largas."
+    },
+    {
+      "id": "zancadas-barra",
+      "guia": "marco",
+      "file": "zancadas-barra-marco.mp3",
+      "text": "Zancadas con barra. Coloca la barra sobre tus hombros, detrás del cuello, con las manos firmes a los lados. Da un paso largo hacia adelante y baja la rodilla de atrás casi hasta el piso, con el tronco recto. Empuja con la pierna de adelante para volver a juntar los pies. Repite con la otra pierna. Haz todas las repeticiones de un lado y luego cambia, o alterna pierna por pierna. Error común: Dar un paso demasiado corto, con lo que la rodilla de adelante se va por delante de la punta del pie."
     }
   ],
   "greeting": [
