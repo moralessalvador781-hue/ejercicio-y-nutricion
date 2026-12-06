@@ -904,10 +904,12 @@ export function DishBreakdown({
     setChefSeenIds(markChefDishSeen(dishId));
   };
 
-  // Escucha la recomendación del chef con la voz del teléfono.
+  // Escucha la recomendación del chef con la voz natural de Gemini
+  // de su instructor (Valeria para mujeres, Marco para la general).
+  const chefGuia = profile.sex === "femenino" ? "valeria" : "marco";
   const listenChefRecommendation = () => {
     if (!chefRecommendation || !chefVoiceOn) return;
-    speakChefRecommendation(chefRecommendation.text);
+    void speakChefRecommendation(chefRecommendation.text, token, chefGuia);
   };
 
   const totals = scaled ? scaled.totals : { calories: 0, proteinG: 0 };
@@ -1102,7 +1104,7 @@ export function DishBreakdown({
 
   const listenChefSteps = () => {
     if (!chefGuide || !selected || !chefVoiceOn) return;
-    speakChefGuide(chefGuide, selected.name);
+    void speakChefGuide(chefGuide, selected.name, token, chefGuia);
   };
 
   const handleSave = async () => {
@@ -1197,7 +1199,7 @@ export function DishBreakdown({
           </div>
           {chefVoiceOn && !chefVoiceSupported() ? (
             <p className="mt-2 text-xs text-[var(--dim)]">
-              Este navegador no tiene voz en español: la recomendación se lee en texto.
+              La voz necesita internet: sin internet, la recomendación se lee en texto.
             </p>
           ) : null}
           {doctorActive && !chefRecommendation.doctorRespected ? (
@@ -1465,8 +1467,8 @@ export function DishBreakdown({
                   </div>
                   {chefVoiceOn && !chefVoiceSupported() ? (
                     <p className="mt-2 text-xs text-[var(--dim)]">
-                      Este navegador no tiene voz en español: los pasos
-                      se siguen leyendo en texto.
+                      La voz necesita internet: sin internet, los pasos se
+                      siguen leyendo en texto.
                     </p>
                   ) : null}
                   {/* Temporizador con los tiempos de la receta:

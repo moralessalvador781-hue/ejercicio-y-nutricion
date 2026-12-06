@@ -90,25 +90,26 @@ export function NutriologoView({
   const endRef = useRef<HTMLDivElement | null>(null);
 
   // Su instructor: Valeria (voz de mujer) para mujeres, Marco (voz de
-  // hombre) para la general. La voz que se escucha es la del propio
-  // teléfono, la más parecida a su instructor.
+  // hombre) para la general. La voz que se escucha es la natural de
+  // Gemini del servidor, no la del teléfono.
   const guia: InstructorGuia =
     profile?.sex === "femenino" ? "valeria" : "marco";
 
-  // Al abrir la pestaña el nutriólogo se presenta con voz: quién es y
-  // qué puede hacer. Solo una vez por apertura; abrir la pestaña ya es
-  // el toque que el navegador exige para el audio.
+  // Al abrir la pestaña el nutriólogo se presenta con voz natural de
+  // Gemini: quién es y qué puede hacer. Solo una vez por apertura;
+  // abrir la pestaña ya es el toque que el navegador exige para el
+  // audio.
   useEffect(() => {
     if (configured !== true || greetedRef.current) return;
     greetedRef.current = true;
     if (!voiceOn || !nutriologoVoiceSupported()) return;
-    if (
-      speakNutriologoGreeting(guia, () =>
-        setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
-      )
-    ) {
-      setSpeakingIdx(-1);
-    }
+    void speakNutriologoGreeting(
+      guia,
+      () => setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
+      token,
+    ).then((ok) => {
+      if (ok) setSpeakingIdx(-1);
+    });
     // La guía no cambia mientras la pestaña está abierta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configured]);
@@ -135,13 +136,14 @@ export function NutriologoView({
       return;
     }
     if (!voiceOn) return;
-    if (
-      speakNutriologoText(text, guia, () =>
-        setSpeakingIdx((cur) => (cur === idx ? null : cur)),
-      )
-    ) {
-      setSpeakingIdx(idx);
-    }
+    void speakNutriologoText(
+      text,
+      guia,
+      () => setSpeakingIdx((cur) => (cur === idx ? null : cur)),
+      token,
+    ).then((ok) => {
+      if (ok) setSpeakingIdx(idx);
+    });
   }
 
   function listenGreeting() {
@@ -151,13 +153,13 @@ export function NutriologoView({
       return;
     }
     if (!voiceOn) return;
-    if (
-      speakNutriologoGreeting(guia, () =>
-        setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
-      )
-    ) {
-      setSpeakingIdx(-1);
-    }
+    void speakNutriologoGreeting(
+      guia,
+      () => setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
+      token,
+    ).then((ok) => {
+      if (ok) setSpeakingIdx(-1);
+    });
   }
 
   useEffect(() => {
@@ -223,15 +225,18 @@ export function NutriologoView({
       // La pregunta va en messages.length y la respuesta en +1.
       const assistantIdx = messages.length + 1;
       setMessages((prev) => [...prev, { role: "assistant", text: answer }]);
-      // La respuesta también se escucha: el toque en "Preguntar" ya es
-      // el permiso del navegador para el audio.
-      if (
-        voiceOn &&
-        speakNutriologoText(answer, guia, () =>
-          setSpeakingIdx((cur) => (cur === assistantIdx ? null : cur)),
-        )
-      ) {
-        setSpeakingIdx(assistantIdx);
+      // La respuesta también se escucha con la voz natural de Gemini:
+      // el toque en "Preguntar" ya es el permiso del navegador para
+      // el audio.
+      if (voiceOn) {
+        void speakNutriologoText(
+          answer,
+          guia,
+          () => setSpeakingIdx((cur) => (cur === assistantIdx ? null : cur)),
+          token,
+        ).then((ok) => {
+          if (ok) setSpeakingIdx(assistantIdx);
+        });
       }
     } catch {
       setError(
@@ -282,8 +287,8 @@ export function NutriologoView({
           </div>
           {voiceOn && !nutriologoVoiceSupported() ? (
             <p className="text-xs text-[var(--dim)]">
-              Este navegador no tiene voz en español: las respuestas se leen
-              en texto.
+              La voz necesita internet: sin internet, las respuestas se
+              leen en texto.
             </p>
           ) : null}
 

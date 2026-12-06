@@ -308,17 +308,25 @@ export function chefReadyText(dishName: string): string {
 
 // ------------------------- Voz -------------------------
 
-// La voz del chef usa lo que ya trae el teléfono o el navegador
-// (speechSynthesis, voz en español del sistema): no es un servicio
-// de pago ni una clave nueva, y funciona sin internet una vez que
-// las voces del sistema están cargadas. La persona la puede apagar
-// y seguir leyendo los pasos en texto.
+// La voz del chef es la voz natural de Gemini (misma clave gratis
+// del servidor), no la voz del teléfono. La voz del teléfono
+// (speechSynthesis) sonaba robotizada y Salvador ordenó quitarla:
+// sin internet o si el servidor falla, NO se escucha nada y los
+// pasos se siguen leyendo en texto, jamás con la voz robotizada.
+// La voz es la de su instructor: Valeria (mujer) para mujeres,
+// Marco (hombre) para la general. La persona la puede apagar y
+// seguir leyendo los pasos en texto.
+import {
+  geminiVoiceSupported,
+  speakGeminiText,
+  stopGeminiVoice,
+  type GeminiVoiceGuia,
+} from "./geminiVoice";
+
 const CHEF_VOICE_KEY = "eyn:chef:voz";
 
 export function chefVoiceSupported(): boolean {
-  return (
-    typeof window !== "undefined" && "speechSynthesis" in window
-  );
+  return geminiVoiceSupported();
 }
 
 export function chefVoiceEnabled(): boolean {
@@ -342,67 +350,6 @@ export function setChefVoiceEnabled(on: boolean): void {
   }
 }
 
-export interface SpeechVoiceLike {
-  lang: string;
-  name: string;
-}
-
-// Qué tan natural suena una voz según su nombre: las voces
-// "Natural"/"Neural"/"Enhanced" y las de Google o "Online" de
-// Microsoft son neuronales y suenan casi como una persona; las de
-// "Pico"/"eSpeak" son las robóticas de siempre y se evitan. El
-// número solo ordena: más alto = más natural. Sin marcas, la voz
-// queda en 0 y decide la región.
-const NATURAL_VOICE_MARKS: Array<[RegExp, number]> = [
-  [/natural/, 100],
-  [/neural/, 90],
-  [/enhanced|mejorad[oa]/, 70],
-  [/premium/, 60],
-  [/google/, 55],
-  [/siri/, 55],
-  [/online/, 45],
-  [/pico|espeak|robot/, -100],
-  [/compact/, -40],
-];
-
-export function voiceNaturalnessRank(v: SpeechVoiceLike): number {
-  const name = v.name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  let rank = 0;
-  for (const [mark, points] of NATURAL_VOICE_MARKS) {
-    if (mark.test(name)) rank += points;
-  }
-  return rank;
-}
-
-function regionRank(lang: string): number {
-  const norm = lang.toLowerCase().replace("_", "-");
-  if (norm.startsWith("es-mx")) return 0;
-  if (norm.startsWith("es-es")) return 1;
-  if (norm.startsWith("es")) return 2;
-  return 3;
-}
-
-// La voz en español que menos suena a robot: primero la más
-// natural (una neuronal de España suena mejor que una robótica de
-// México), y entre voces igual de naturales, la de México, luego
-// la de España y luego cualquier otra en español.
-export function pickSpanishVoice(
-  voices: SpeechVoiceLike[],
-): SpeechVoiceLike | null {
-  const spanish = voices.filter((v) =>
-    v.lang.toLowerCase().replace("_", "-").startsWith("es"),
-  );
-  if (spanish.length === 0) return null;
-  return [...spanish].sort(
-    (a, b) =>
-      voiceNaturalnessRank(b) - voiceNaturalnessRank(a) ||
-      regionRank(a.lang) - regionRank(b.lang),
-  )[0];
-}
-
 // Texto que lee el chef en voz alta: el platillo, los pasos
 // numerados y el consejo, en lenguaje sencillo.
 export function chefSpeechText(guide: ChefGuide, dishName: string): string {
@@ -417,74 +364,41 @@ export function chefSpeechText(guide: ChefGuide, dishName: string): string {
   );
 }
 
-// Lee la guía en voz alta con la voz en español del sistema.
-// Devuelve false si el navegador no tiene voz o la persona la
-// apagó. Antes de hablar, corta cualquier lectura anterior.
+// Lee la guía en voz alta con la voz natural de Gemini del
+// instructor. Devuelve una promesa: true cuando el audio empezó a
+// sonar, false si la persona apagó la voz, no hay sesión, no hay
+// internet, el servidor falló o no hay guía. Antes de hablar, corta
+// cualquier lectura anterior. onEnd se llama cuando la voz termina.
 export function speakChefGuide(
   guide: ChefGuide,
   dishName: string,
-): boolean {
-  if (!chefVoiceEnabled() || !chefVoiceSupported()) return false;
-  try {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(
-      chefSpeechText(guide, dishName),
-    );
-    utter.lang = "es-MX";
-    utter.rate = 0.95;
-    const voices = synth.getVoices();
-    const voice = pickSpanishVoice(
-      voices.map((v) => ({ lang: v.lang, name: v.name })),
-    );
-    if (voice) {
-      const real = voices.find(
-        (v) => v.lang === voice.lang && v.name === voice.name,
-      );
-      if (real) utter.voice = real;
-    }
-    synth.speak(utter);
-    return true;
-  } catch {
-    return false;
-  }
+  token?: string,
+  guia: GeminiVoiceGuia = "marco",
+  onEnd?: () => void,
+): Promise<boolean> {
+  if (!chefVoiceEnabled()) return Promise.resolve(false);
+  return speakGeminiText(
+    chefSpeechText(guide, dishName),
+    guia,
+    token ?? "",
+    onEnd,
+  );
 }
 
 export function stopChefVoice(): void {
-  try {
-    if (chefVoiceSupported()) window.speechSynthesis.cancel();
-  } catch {
-    // Sin voz: no hay nada que cortar.
-  }
+  stopGeminiVoice();
 }
 
-// Lee cualquier texto del chef en voz alta con la voz en español del
-// sistema (es-MX preferida). Devuelve false si no hay voz o la
-// persona la apagó. Antes de hablar, corta cualquier lectura anterior.
-export function speakChefText(text: string): boolean {
-  if (!chefVoiceEnabled() || !chefVoiceSupported() || !text.trim())
-    return false;
-  try {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "es-MX";
-    utter.rate = 0.95;
-    const voices = synth.getVoices();
-    const voice = pickSpanishVoice(
-      voices.map((v) => ({ lang: v.lang, name: v.name })),
-    );
-    if (voice) {
-      const real = voices.find(
-        (v) => v.lang === voice.lang && v.name === voice.name,
-      );
-      if (real) utter.voice = real;
-    }
-    synth.speak(utter);
-    return true;
-  } catch {
-    return false;
-  }
+// Lee cualquier texto del chef en voz alta con la voz natural de
+// Gemini del instructor. Devuelve una promesa (ver speakChefGuide).
+export function speakChefText(
+  text: string,
+  token?: string,
+  guia: GeminiVoiceGuia = "marco",
+  onEnd?: () => void,
+): Promise<boolean> {
+  if (!chefVoiceEnabled() || !text.trim()) return Promise.resolve(false);
+  return speakGeminiText(text, guia, token ?? "", onEnd);
 }
 
 // ------------------------- Recomendación del chef -------------------------
@@ -819,10 +733,15 @@ export function recommendChefDish(
   };
 }
 
-// Lee la recomendación del chef en voz alta con la voz del teléfono.
-// Devuelve false si no hay voz o la persona la apagó.
-export function speakChefRecommendation(text: string): boolean {
-  return speakChefText(text);
+// Lee la recomendación del chef en voz alta con la voz natural de
+// Gemini del instructor. Devuelve una promesa (ver speakChefText).
+export function speakChefRecommendation(
+  text: string,
+  token?: string,
+  guia: GeminiVoiceGuia = "marco",
+  onEnd?: () => void,
+): Promise<boolean> {
+  return speakChefText(text, token, guia, onEnd);
 }
 
 // ------------------------- Platillos ya vistos -------------------------

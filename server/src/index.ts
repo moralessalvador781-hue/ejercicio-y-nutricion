@@ -38,12 +38,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Stripe from "stripe";
 import { actions, type Handler } from "./actions.js";
+import { requireAccount } from "./core.js";
 import { db, schema } from "./db.js";
 import { runPaymentSweep, startPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep, startPushSweep } from "./push-sweep.js";
 import { activateStripePayment } from "./services/detection.js";
 import { storageConfigured, presignedMediaUrl } from "./services/media.js";
 import { markStripePaymentPaid, stripe } from "./services/stripe.js";
+import {
+  synthesizeSpeech,
+  TtsNotConfiguredError,
+  TtsRateLimitedError,
+  type TtsVoice,
+} from "./services/tts.js";
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 8080);
@@ -189,6 +196,62 @@ app.post("/actions", async (req, res) => {
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, app: "ejercicio-y-nutricion" });
+});
+
+/* ------------------------- Voz natural (Gemini TTS) ------------------------- */
+// POST /api/tts — genera el audio de un texto corto con la voz natural
+// de Gemini (Valeria: mujer; Marco: hombre) y lo devuelve como WAV.
+// La voz del teléfono (speechSynthesis) quedó fuera por orden de
+// Salvador: sonaba robotizada. Sin internet, sin clave en el servidor
+// o si Gemini falla (429 incluido), el cliente se queda solo con el
+// texto: nunca se vuelve a la voz robotizada.
+// Protección de cuota: exige sesión válida (token), textos cortos y
+// una sola voz por lectura; el servicio además espacía las llamadas.
+app.post("/api/tts", async (req, res) => {
+  const body = (req.body ?? {}) as {
+    token?: unknown;
+    text?: unknown;
+    voice?: unknown;
+  };
+  const token = typeof body.token === "string" ? body.token : "";
+  try {
+    await requireAccount(token);
+  } catch {
+    res.status(401).json({ error: "Sesión no válida." });
+    return;
+  }
+  const voice: TtsVoice | null =
+    body.voice === "valeria"
+      ? "valeria"
+      : body.voice === "marco"
+        ? "marco"
+        : null;
+  if (!voice) {
+    res.status(400).json({ error: "Voz no válida." });
+    return;
+  }
+  const text = typeof body.text === "string" ? body.text : "";
+  try {
+    const wav = await synthesizeSpeech({ text, voice });
+    res.setHeader("content-type", "audio/wav");
+    res.setHeader("cache-control", "no-store");
+    res.send(wav);
+  } catch (err) {
+    if (err instanceof TtsNotConfiguredError) {
+      res.status(503).json({
+        error: "La voz no está configurada en el servidor.",
+      });
+    } else if (err instanceof TtsRateLimitedError) {
+      res.status(429).json({ error: err.message });
+    } else {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : "No se pudo generar la voz.",
+      });
+    }
+  }
 });
 
 /* ---------------- Revisión de pagos por pinger externo ---------------- */

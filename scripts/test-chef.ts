@@ -22,7 +22,6 @@ import {
   loadChefSeenIds,
   markChefDishSeen,
   mealForHour,
-  pickSpanishVoice,
   recommendChefDish,
   saveChefGuide,
   speakChefRecommendation,
@@ -315,30 +314,6 @@ check(
   speech.slice(0, 120),
 );
 check(
-  "la voz prefiere la de México, luego la de España, luego otra en español",
-  pickSpanishVoice([
-    { lang: "en-US", name: "English" },
-    { lang: "es-ES", name: "Español" },
-    { lang: "es-MX", name: "Español (México)" },
-  ])?.lang === "es-MX" &&
-    pickSpanishVoice([
-      { lang: "en-US", name: "English" },
-      { lang: "es-ES", name: "Español" },
-    ])?.lang === "es-ES" &&
-    pickSpanishVoice([{ lang: "en-US", name: "English" }]) === null,
-);
-check(
-  "la voz prefiere una neuronal antes que una robótica, aunque la robótica sea de México",
-  pickSpanishVoice([
-    { lang: "es-MX", name: "Pico TTS" },
-    { lang: "es-ES", name: "Microsoft Helena Online (Natural)" },
-  ])?.name.includes("Natural") === true &&
-    pickSpanishVoice([
-      { lang: "es-MX", name: "Google español" },
-      { lang: "es-MX", name: "Español (México)" },
-    ])?.name === "Google español",
-);
-check(
   "sin navegador, la voz queda prendida por defecto",
   chefVoiceEnabled() === true,
 );
@@ -559,7 +534,8 @@ check(
 );
 check(
   "sin navegador, escuchar la recomendación devuelve false",
-  speakChefRecommendation("Hola, te recomiendo el caldo de pollo.") === false,
+  (await speakChefRecommendation("Hola, te recomiendo el caldo de pollo.")) ===
+    false,
 );
 
 console.log("\nEjemplos de recomendación:");

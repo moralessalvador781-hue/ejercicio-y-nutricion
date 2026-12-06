@@ -1,18 +1,16 @@
 // Prueba de la voz del nutriólogo virtual.
 // Uso: npx tsx scripts/test-nutriologo-voz.ts
 // Pruebas puras, sin base de datos y sin llamar al modelo: la
-// elección de la voz (la más parecida a su instructor: Valeria, voz
-// de mujer, para mujeres; Marco, voz de hombre, para la general), la
 // limpieza del texto para leerlo y la presentación viven en
-// client/src/nutriologoVoice.ts. Sin navegador, hablar devuelve false
-// (igual que la voz del chef). La voz real en un teléfono se verifica
-// en vivo tras el deploy.
+// client/src/nutriologoVoice.ts. La voz ya no es la del teléfono
+// (speechSynthesis, que sonaba robotizada): es la voz natural de
+// Gemini del servidor (POST /api/tts), y sin navegador o sin sesión
+// hablar devuelve false y solo queda el texto. La voz real en un
+// teléfono se verifica en vivo tras el deploy.
 import {
   cleanSpeechText,
-  isNaturalVoice,
   nutriologoGreeting,
   nutriologoVoiceEnabled,
-  pickInstructorVoice,
   speakNutriologoGreeting,
   speakNutriologoText,
   splitSpeechSentences,
@@ -29,133 +27,6 @@ function check(name: string, cond: boolean, extra?: string) {
     console.log(`  FAIL ${name}${extra ? ` — ${extra}` : ""}`);
   }
 }
-
-/* ------------------------- Elección de la voz ------------------------- */
-
-check(
-  "Valeria elige la voz de mujer en español de México",
-  pickInstructorVoice(
-    [
-      { lang: "en-US", name: "English" },
-      { lang: "es-MX", name: "Jorge" },
-      { lang: "es-MX", name: "Paulina" },
-    ],
-    "valeria",
-  )?.name === "Paulina",
-);
-
-check(
-  "Marco elige la voz de hombre en español de México",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Paulina" },
-      { lang: "es-MX", name: "Jorge" },
-    ],
-    "marco",
-  )?.name === "Jorge",
-);
-
-check(
-  "el sexo de la voz pesa más que la región: Valeria prefiere mujer de España antes que hombre de México",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Jorge" },
-      { lang: "es-ES", name: "Mónica" },
-    ],
-    "valeria",
-  )?.name === "Mónica",
-);
-
-check(
-  "sin voz del sexo del instructor, usa la voz en español disponible (la de México primero)",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Jorge" },
-      { lang: "es-ES", name: "Juan" },
-    ],
-    "valeria",
-  )?.name === "Jorge",
-);
-
-check(
-  "sin voces en español no hay voz para elegir",
-  pickInstructorVoice(
-    [
-      { lang: "en-US", name: "English" },
-      { lang: "fr-FR", name: "Thomas" },
-    ],
-    "marco",
-  ) === null,
-);
-
-check(
-  "las marcas Female/Male del sistema también cuentan",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Microsoft Online - Spanish (Mexico) Female" },
-      { lang: "es-MX", name: "Microsoft Online - Spanish (Mexico) Male" },
-    ],
-    "valeria",
-  )?.name.includes("Female") === true &&
-    pickInstructorVoice(
-      [
-        { lang: "es-MX", name: "Microsoft Online - Spanish (Mexico) Female" },
-        { lang: "es-MX", name: "Microsoft Online - Spanish (Mexico) Male" },
-      ],
-      "marco",
-    )?.name.includes("Male") === true,
-);
-
-check(
-  "Luisa no se confunde con Luis: la comparación es por palabra completa",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Luisa" },
-      { lang: "es-MX", name: "Jorge" },
-    ],
-    "marco",
-  )?.name === "Jorge",
-);
-
-check(
-  "Valeria prefiere la voz neuronal de mujer antes que la básica de México",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Paulina" },
-      { lang: "es-MX", name: "Microsoft Sabina Online (Natural)" },
-    ],
-    "valeria",
-  )?.name.includes("Natural") === true,
-);
-
-check(
-  "una voz neuronal de España suena mejor que una básica de México",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Microsoft Jorge" },
-      { lang: "es-ES", name: "Microsoft Jorge Online (Natural)" },
-    ],
-    "marco",
-  )?.name.includes("Natural") === true,
-);
-
-check(
-  "sin voz del sexo del instructor, el respaldo toma la más natural (Google antes que un hombre)",
-  pickInstructorVoice(
-    [
-      { lang: "es-MX", name: "Jorge" },
-      { lang: "es-MX", name: "Google español" },
-    ],
-    "valeria",
-  )?.name === "Google español",
-);
-
-check(
-  "isNaturalVoice marca las neuronales y no las básicas ni las robóticas",
-  isNaturalVoice({ lang: "es-MX", name: "Microsoft Sabina Online (Natural)" }) === true &&
-    isNaturalVoice({ lang: "es-MX", name: "Paulina" }) === false &&
-    isNaturalVoice({ lang: "es-MX", name: "Pico TTS" }) === false,
-);
 
 /* ------------------------- Texto para leer ------------------------- */
 
@@ -229,13 +100,20 @@ check(
 
 check(
   "sin navegador, leer una respuesta devuelve false",
-  speakNutriologoText("Hola, te recomiendo el caldo de pollo.", "marco") ===
-    false,
+  (await speakNutriologoText(
+    "Hola, te recomiendo el caldo de pollo.",
+    "marco",
+  )) === false,
 );
 
 check(
   "sin navegador, leer la presentación devuelve false",
-  speakNutriologoGreeting("valeria") === false,
+  (await speakNutriologoGreeting("valeria")) === false,
+);
+
+check(
+  "sin sesión, leer devuelve false aunque haya texto",
+  (await speakNutriologoText("Hola.", "marco", undefined, "")) === false,
 );
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
