@@ -325,15 +325,17 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   timezone: text("timezone").notNull().default("America/Cancun"),
   waterOn: integer("water_on").notNull().default(1),
   waterStart: text("water_start").notNull().default("08:00"),
-  waterEnd: text("water_end").notNull().default("20:00"),
+  waterEnd: text("water_end").notNull().default("21:00"),
   waterEveryH: integer("water_every_h").notNull().default(2),
   exerciseOn: integer("exercise_on").notNull().default(1),
   exerciseTime: text("exercise_time").notNull().default("07:00"),
   // Horarios de comida aprendidos de la hora en que registra cada
   // comida; colación de su dieta para cada hueco (ver 0008_push.sql).
-  breakfastTime: text("breakfast_time"),
-  lunchTime: text("lunch_time"),
-  dinnerTime: text("dinner_time"),
+  // Por defecto desayuno 9, comida 15, cena 20 (migración 0018):
+  // sin ellos no hay aviso de colación hasta registrar comidas.
+  breakfastTime: text("breakfast_time").default("09:00"),
+  lunchTime: text("lunch_time").default("15:00"),
+  dinnerTime: text("dinner_time").default("20:00"),
   snackMorning: text("snack_morning"),
   snackAfternoon: text("snack_afternoon"),
   createdAt: timestamp("created_at", { withTimezone: true })

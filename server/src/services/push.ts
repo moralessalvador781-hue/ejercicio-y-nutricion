@@ -6,15 +6,163 @@
 // cada minuto qué aviso toca y lo manda aunque la app esté cerrada;
 // el service worker (client/public/sw.js) lo muestra.
 //
-// Claves: VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY son variables de
-// entorno en Render (se generan con `npm run vapid:keys`). Sin ellas,
-// el servidor no manda nada y lo dice en el log, sin romperse.
-//
-// Un solo aviso por evento: el barrido no manda el push si la app
-// está abierta y visible (el vigilante dentro de la app ya muestra
-// la franja); y tanto el push como la franja marcan el aviso como
-// entregado en push_sent, así no sale dos veces el mismo día.
-import { sendNotification, setVapidDetails } from "web-push";
+// Claves: las variables de entorno mandan si existen
+// (VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY + VAPID_SUBJECT, generadas
+// con `npm run vapid:keys`). Si NO están, el servidor genera un par
+// P-256 una sola vez y lo guarda en la tabla settings (clave
+// "vapid_keys", un solo renglón JSON) para que sobreviva a los
+// reinicios y a los despliegues: sin ese guardado, un reinicio
+// generaría otras claves y las suscripciones hechas con las viejas
+// dejarían de servir. La clave privada NUNCA se escribe en logs,
+// chat ni archivos del repo.
+import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
+import { eq } from "drizzle-orm";
+
+export interface VapidKeyPair {
+  publicKey: string;
+  privateKey: string;
+}
+
+// Horas de comida por defecto (desayuno 9, comida 15, cena 20):
+// sin ellas no hay aviso de colación hasta registrar comidas 14
+// días; con ellas la colación funciona desde el primer día.
+export const DEFAULT_MEAL_TIMES = {
+  breakfast: "09:00",
+  lunch: "15:00",
+  dinner: "20:00",
+} as const;
+
+const VAPID_SETTINGS_KEY = "vapid_keys";
+const VAPID_SUBJECT_FALLBACK = "mailto:moralessalvador781@gmail.com";
+
+let cachedVapid: {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+} | null = null;
+let vapidDetailsSet = false;
+
+function readEnvVapidKeys(): VapidKeyPair | null {
+  const pub = (process.env.VAPID_PUBLIC_KEY ?? "").trim();
+  const priv = (process.env.VAPID_PRIVATE_KEY ?? "").trim();
+  // Las dos o ninguna: mezclar la pública de un lado con la privada
+  // de otro rompería todas las suscripciones.
+  if (!pub || !priv) return null;
+  return { publicKey: pub, privateKey: priv };
+}
+
+function vapidSubject(): string {
+  return (process.env.VAPID_SUBJECT ?? "").trim() || VAPID_SUBJECT_FALLBACK;
+}
+
+// Decisión pura (probable en tests): variables de entorno primero,
+// luego las guardadas; si no hay ninguna, hay que generar.
+export function resolveVapidKeys(
+  env: VapidKeyPair | null,
+  stored: VapidKeyPair | null,
+): { pair: VapidKeyPair; source: "env" | "stored" } | null {
+  // Un par vale solo con las dos claves: un entorno a medias (o un
+  // renglón guardado corrupto) no vale y se pasa al siguiente.
+  if (env?.publicKey && env?.privateKey) return { pair: env, source: "env" };
+  if (stored?.publicKey && stored?.privateKey)
+    return { pair: stored, source: "stored" };
+  return null;
+}
+
+async function loadStoredVapidKeys(): Promise<VapidKeyPair | null> {
+  try {
+    // Importación dinámica: importar este módulo no exige base de
+    // datos (las pruebas puras corren sin ella); solo el arranque
+    // de claves toca la base.
+    const { db, schema } = await import("../db.js");
+    const rows = await db
+      .select()
+      .from(schema.settings)
+      .where(eq(schema.settings.key, VAPID_SETTINGS_KEY))
+      .limit(1);
+    const raw = rows[0]?.value ?? "";
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<VapidKeyPair>;
+    if (
+      typeof parsed.publicKey !== "string" ||
+      typeof parsed.privateKey !== "string" ||
+      !parsed.publicKey ||
+      !parsed.privateKey
+    ) {
+      return null;
+    }
+    return { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
+  } catch {
+    // Sin tabla settings (migración 0010 sin aplicar) o sin base:
+    // no hay claves guardadas; no se rompe nada.
+    return null;
+  }
+}
+
+async function storeVapidKeys(pair: VapidKeyPair): Promise<boolean> {
+  try {
+    const { db, schema } = await import("../db.js");
+    // Un solo renglón JSON: el par entra (o no) entero, nunca
+    // mezclado con el de otro proceso que guardara a la vez.
+    await db
+      .insert(schema.settings)
+      .values({ key: VAPID_SETTINGS_KEY, value: JSON.stringify(pair) })
+      .onConflictDoNothing();
+    // Si otro proceso guardó primero, quedan las suyas: se leen.
+    return (await loadStoredVapidKeys()) !== null;
+  } catch (err) {
+    console.error("[push] No se pudieron guardar las claves VAPID:", err);
+    return false;
+  }
+}
+
+// Claves VAPID efectivas: entorno, guardadas o generadas una vez y
+// guardadas. Devuelve null solo si no hay claves ni se pudieron
+// guardar (entonces no se manda ningún aviso y se dice en el log).
+export async function getVapidKeys(): Promise<{
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+} | null> {
+  if (cachedVapid) return cachedVapid;
+  const env = readEnvVapidKeys();
+  const stored = env ? null : await loadStoredVapidKeys();
+  const resolved = resolveVapidKeys(env, stored);
+  let pair: VapidKeyPair | null = resolved?.pair ?? null;
+  if (!pair) {
+    // Generar una sola vez y guardar ANTES de usar: si el guardado
+    // falla, NO se usan las claves nuevas (un reinicio generaría
+    // otras y las suscripciones hechas con estas dejarían de servir).
+    const fresh = generateVAPIDKeys();
+    const saved = await storeVapidKeys(fresh);
+    if (!saved) {
+      console.error("[push] Sin claves VAPID guardadas: no se mandan avisos.");
+      return null;
+    }
+    pair = (await loadStoredVapidKeys()) ?? fresh;
+  }
+  const keys = { ...pair, subject: vapidSubject() };
+  if (!vapidDetailsSet) {
+    try {
+      setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
+      vapidDetailsSet = true;
+    } catch (err) {
+      console.error("[push] Claves VAPID no válidas:", err);
+      return null;
+    }
+  }
+  cachedVapid = keys;
+  return keys;
+}
+
+export async function getVapidPublicKey(): Promise<string | null> {
+  const keys = await getVapidKeys();
+  return keys ? keys.publicKey : null;
+}
+
+async function ensureVapid(): Promise<boolean> {
+  return (await getVapidKeys()) !== null;
+}
 
 export interface PushSubscriptionRow {
   id: number;
@@ -47,29 +195,6 @@ export interface DueReminder {
 // de su hora). push_sent evita que salga dos veces el mismo día.
 export const PUSH_GRACE_MINUTES = 10;
 
-let vapidConfigured = false;
-
-export function getVapidPublicKey(): string | null {
-  const pub = (process.env.VAPID_PUBLIC_KEY ?? "").trim();
-  return pub ? pub : null;
-}
-
-function ensureVapid(): boolean {
-  if (vapidConfigured) return true;
-  const pub = (process.env.VAPID_PUBLIC_KEY ?? "").trim();
-  const priv = (process.env.VAPID_PRIVATE_KEY ?? "").trim();
-  const subject = (process.env.VAPID_SUBJECT ?? "").trim();
-  if (!pub || !priv || !subject) return false;
-  try {
-    setVapidDetails(subject, pub, priv);
-    vapidConfigured = true;
-    return true;
-  } catch (err) {
-    console.error("[push] Claves VAPID no válidas:", err);
-    return false;
-  }
-}
-
 // Manda un aviso a una suscripción. Devuelve "sent" si llegó al
 // servicio push, "gone" si el navegador ya no acepta esa suscripción
 // (404/410: hay que borrarla) y "error" en cualquier otro fallo
@@ -78,7 +203,7 @@ export async function sendPushToSubscription(
   sub: Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth">,
   payload: { title: string; body: string; url?: string },
 ): Promise<"sent" | "gone" | "error"> {
-  if (!ensureVapid()) {
+  if (!(await ensureVapid())) {
     console.warn("[push] Sin claves VAPID: no se manda el aviso.");
     return "error";
   }
@@ -248,6 +373,22 @@ export function duePushReminders(
     });
   }
   return due;
+}
+
+// Fusión pura (probable en tests): lo aprendido solo sustituye lo
+// que ya se sabía cuando trae valor; un hueco sin registros en los
+// últimos 14 días NO borra la hora que ya se tenía (ni la de por
+// defecto). Antes, un periodo sin registrar comidas ponía las tres
+// horas en NULL y la colación dejaba de salir.
+export function mergeLearnedMealTimes(
+  current: { breakfast: string | null; lunch: string | null; dinner: string | null },
+  learned: { breakfast: string | null; lunch: string | null; dinner: string | null },
+): { breakfast: string | null; lunch: string | null; dinner: string | null } {
+  return {
+    breakfast: learned.breakfast ?? current.breakfast,
+    lunch: learned.lunch ?? current.lunch,
+    dinner: learned.dinner ?? current.dinner,
+  };
 }
 
 // Aprende los horarios de comida de la hora en que la persona

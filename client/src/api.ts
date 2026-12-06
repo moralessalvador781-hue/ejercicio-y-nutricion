@@ -203,6 +203,11 @@ export interface ActionResults {
   joinGym: { guest: AnyResult };
   linkGymCode: { membership: AnyResult };
   getVapidPublicKey: { publicKey: string | null };
+  getPushMealTimes: {
+    breakfastTime: string;
+    lunchTime: string;
+    dinnerTime: string;
+  };
   savePushSubscription: { ok: boolean };
   syncPushSubscription: { ok: boolean };
   deletePushSubscription: { ok: boolean };

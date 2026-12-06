@@ -2263,7 +2263,7 @@ export interface ReminderSettings {
 const REMINDER_DEFAULTS: ReminderSettings = {
   waterOn: true,
   waterStart: "08:00",
-  waterEnd: "20:00",
+  waterEnd: "21:00",
   waterEveryH: 2,
   exerciseOn: true,
   exerciseTime: "07:00",
@@ -2507,7 +2507,7 @@ function RemindersPanel({ username, token }: { username: string; token: string }
         Recordatorios
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        La app te avisa para tomar agua y te recuerda tu ejercicio. Ajusta los horarios o apágalos; quedan guardados en este dispositivo. Los avisos llegan con la app abierta; con el botón de abajo también llegan con la app cerrada.
+        La app te avisa para tomar agua, te recuerda tu ejercicio y te avisa tu colación entre comidas. Ajusta los horarios o apágalos; quedan guardados en este dispositivo. Los avisos llegan con la app abierta; con el botón de abajo también llegan con la app cerrada.
       </p>
       <div className="mt-3 space-y-4">
         <div>
@@ -8593,6 +8593,86 @@ function AccountApp({
       window.removeEventListener("resize", check);
     };
   }, []);
+  const [initial] = useState(() => loadLocalState(session.username));
+  const [local, setLocal] = useState<LocalState>(initial.state);
+  // "hydrated": ya sabemos que el estado local es el bueno — porque ya
+  // había datos de esta cuenta en este dispositivo, porque ya se trajo lo
+  // guardado en el servidor, o porque la persona ya empezó a capturar aquí.
+  const [hydrated, setHydrated] = useState(initial.stored);
+  const online = useOnlineStatus();
+
+  const profile = local.profile;
+  const metrics = useMemo(
+    () => (profile ? computeMetrics(profile) : null),
+    [profile],
+  );
+
+  // Cada cambio se guarda al momento en este dispositivo.
+  useEffect(() => {
+    if (hydrated) persistLocalState(session.username, local);
+  }, [local, hydrated, session.username]);
+
+  // Primera vez de esta cuenta en este dispositivo: si en el servidor ya
+  // había datos suyos, se traen una sola vez y quedan guardados aquí.
+  useEffect(() => {
+    if (hydrated || !online) return;
+    let cancelled = false;
+    api
+      .getState({ token: session.token })
+      .then((remote) => {
+        if (cancelled) return;
+        if (remote.profile) setLocal(remoteToLocal(remote));
+        setHydrated(true);
+      })
+      .catch(() => {
+        // Sin respuesta: se reintenta cuando vuelva la conexión.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, online, session.token]);
+
+  // Espejo en el servidor: con conexión, una copia del estado queda
+  // guardada bajo la cuenta. Sin internet no pasa nada: el dispositivo
+  // manda y la copia se actualiza cuando vuelva la conexión.
+  useEffect(() => {
+    if (!hydrated || !online) return;
+    const t = window.setTimeout(() => {
+      void api
+        .syncOfflineState({ token: session.token, state: JSON.stringify(local) })
+        .catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [local, hydrated, online, session.token]);
+
+  // Horas de comida para la colación dentro de la app: se traen del
+  // servidor al entrar (las aprende de sus registros; si no hay, las
+  // de por defecto). Sin ellas la colación no saldría con la app
+  // abierta, porque el push del servidor no sale con la app abierta.
+  const mealTimesRef = useRef<{ breakfast: string; lunch: string; dinner: string }>({
+    breakfast: "09:00",
+    lunch: "15:00",
+    dinner: "20:00",
+  });
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .getPushMealTimes({ token: session.token })
+      .then((r) => {
+        if (!cancelled) {
+          mealTimesRef.current = {
+            breakfast: r.breakfastTime,
+            lunch: r.lunchTime,
+            dinner: r.dinnerTime,
+          };
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [session.token]);
+
   // Vigilante de recordatorios: revisa la hora cada 30 segundos y
   // avisa cuando toca agua, la hora de ejercicio (y una hora antes)
   // o la colación, una vez por aviso y día. La franja solo sale con
@@ -8646,8 +8726,63 @@ function AccountApp({
           }
         }
       };
+      // Colación entre comidas: mismo cálculo que el servidor (punto
+      // medio entre comidas, hueco de 3 h o más, redondeado a la media
+      // hora). La colación es de su dieta, con su cantidad. Si cae en
+      // el mismo minuto que el agua, sale un solo aviso (la colación,
+      // que ya incluye el agua), igual que en el servidor.
+      const snackMidpoint = (a: string, b: string): number | null => {
+        const gap = toMin(b) - toMin(a);
+        if (gap < 180) return null;
+        return Math.round((toMin(a) + toMin(b)) / 2 / 30) * 30;
+      };
+      const snackMinutes = new Set<number>();
+      const snackSlots: {
+        kind: string;
+        label: string;
+        minute: number;
+        snack: string | null;
+      }[] = [];
+      if (profile && metrics) {
+        const snacks = snackTextsFromDiet(buildDiet(profile, metrics));
+        const mt = mealTimesRef.current;
+        const slots: {
+          kind: string;
+          label: string;
+          from: string;
+          to: string;
+          snack: string | null;
+        }[] = [
+          {
+            kind: "colacion-manana",
+            label: "colación de media mañana",
+            from: mt.breakfast,
+            to: mt.lunch,
+            snack: snacks.snackMorning,
+          },
+          {
+            kind: "colacion-tarde",
+            label: "colación de la tarde",
+            from: mt.lunch,
+            to: mt.dinner,
+            snack: snacks.snackAfternoon,
+          },
+        ];
+        for (const slot of slots) {
+          const mid = snackMidpoint(slot.from, slot.to);
+          if (mid === null) continue;
+          snackMinutes.add(mid);
+          snackSlots.push({
+            kind: slot.kind,
+            label: slot.label,
+            minute: mid,
+            snack: slot.snack,
+          });
+        }
+      }
       if (s.waterOn) {
         for (const t of waterMinutes(s)) {
+          if (snackMinutes.has(t)) continue;
           if (inWindow(t)) {
             void fire(
               `agua-${t}`,
@@ -8671,62 +8806,20 @@ function AccountApp({
           );
         }
       }
+      for (const slot of snackSlots) {
+        if (!inWindow(slot.minute)) continue;
+        void fire(
+          slot.kind,
+          slot.snack
+            ? `Tómate un vaso de agua. Para tu ${slot.label}: ${slot.snack}.`
+            : "Tómate un vaso de agua: un vaso ahora te ayuda a rendir mejor en el día.",
+        );
+      }
     };
     check();
     const id = window.setInterval(check, 30_000);
     return () => window.clearInterval(id);
   }, [session.username, session.token]);
-  const [initial] = useState(() => loadLocalState(session.username));
-  const [local, setLocal] = useState<LocalState>(initial.state);
-  // "hydrated": ya sabemos que el estado local es el bueno — porque ya
-  // había datos de esta cuenta en este dispositivo, porque ya se trajo lo
-  // guardado en el servidor, o porque la persona ya empezó a capturar aquí.
-  const [hydrated, setHydrated] = useState(initial.stored);
-  const online = useOnlineStatus();
-
-  const profile = local.profile;
-  const metrics = useMemo(
-    () => (profile ? computeMetrics(profile) : null),
-    [profile],
-  );
-
-  // Cada cambio se guarda al momento en este dispositivo.
-  useEffect(() => {
-    if (hydrated) persistLocalState(session.username, local);
-  }, [local, hydrated, session.username]);
-
-  // Primera vez de esta cuenta en este dispositivo: si en el servidor ya
-  // había datos suyos, se traen una sola vez y quedan guardados aquí.
-  useEffect(() => {
-    if (hydrated || !online) return;
-    let cancelled = false;
-    api
-      .getState({ token: session.token })
-      .then((remote) => {
-        if (cancelled) return;
-        if (remote.profile) setLocal(remoteToLocal(remote));
-        setHydrated(true);
-      })
-      .catch(() => {
-        // Sin respuesta: se reintenta cuando vuelva la conexión.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [hydrated, online, session.token]);
-
-  // Espejo en el servidor: con conexión, una copia del estado queda
-  // guardada bajo la cuenta. Sin internet no pasa nada: el dispositivo
-  // manda y la copia se actualiza cuando vuelva la conexión.
-  useEffect(() => {
-    if (!hydrated || !online) return;
-    const t = window.setTimeout(() => {
-      void api
-        .syncOfflineState({ token: session.token, state: JSON.stringify(local) })
-        .catch(() => {});
-    }, 600);
-    return () => window.clearTimeout(t);
-  }, [local, hydrated, online, session.token]);
 
   // Colaciones de la dieta al servidor: cuando cambia la dieta (peso,
   // meta, comidas al día), se mandan las colaciones nuevas para los

@@ -1,17 +1,22 @@
 // Pruebas de los avisos push (con la app cerrada y con la app abierta).
 // Uso: npx tsx scripts/test-push.ts
-// Parte A (sin base de datos): claves VAPID, hora local por zona,
-// avisos que tocan (agua, pre-ejercicio, ejercicio, colación y la
-// fusión agua+colación) y aprendizaje de horarios de comida.
+// Parte A (sin base de datos): claves VAPID, resolución entorno/
+// guardadas/generar, hora local por zona, avisos que tocan (agua,
+// pre-ejercicio, ejercicio, colación y la fusión agua+colación),
+// valores por defecto (agua 08:00–21:00, ejercicio 07:00, comidas
+// 09:00/15:00/20:00) y aprendizaje de horarios de comida (sin borrar
+// lo que ya se sabía).
 // Parte B (con Neon, lee .env.local, por Data API porque la VM
 // bloquea el puerto 5432): suscripción guardada, reclamo único (el
 // mismo SQL que usan la franja y el barrido: la primera vez marca,
 // la segunda ya está entregado), puerta de app abierta (el mismo SQL
-// del barrido: latido reciente = app visible), sincronizar horarios
-// y borrado en cascada. Todo lo que inserta en la base se borra al
-// final (cuenta 2, endpoint falso). El barrido completo (runPushSweep
-// con envío real) no se puede correr en esta VM porque usa pg
-// directo; queda pendiente verificarlo en Render tras el despliegue.
+// del barrido: latido reciente = app visible), sincronizar horarios,
+// guardado de claves VAPID (el mismo renglón JSON que usa el
+// auto-arranque) y borrado en cascada. Todo lo que inserta en la
+// base se borra al final (cuenta 2, endpoint falso). El barrido
+// completo (runPushSweep con envío real) no se puede correr en esta
+// VM porque usa pg directo; queda pendiente verificarlo en Render
+// tras el despliegue.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,8 +48,39 @@ console.log("A. Funciones puras");
 }
 
 const push = await import("../server/src/services/push.js");
-const { duePushReminders, learnMealTimesFromLogs, localPartsInTimezone } =
-  push;
+const {
+  duePushReminders,
+  learnMealTimesFromLogs,
+  localPartsInTimezone,
+  mergeLearnedMealTimes,
+  resolveVapidKeys,
+} = push;
+
+{
+  // Resolución de claves VAPID: entorno manda, luego guardadas,
+  // si no hay ninguna hay que generar.
+  const env = { publicKey: "env-pub", privateKey: "env-priv" };
+  const stored = { publicKey: "stored-pub", privateKey: "stored-priv" };
+  const r1 = resolveVapidKeys(env, stored);
+  check(
+    "VAPID: las variables de entorno mandan sobre las guardadas",
+    r1?.source === "env" && r1?.pair.publicKey === "env-pub",
+  );
+  const r2 = resolveVapidKeys(null, stored);
+  check(
+    "VAPID: sin entorno, se usan las guardadas",
+    r2?.source === "stored" && r2?.pair.publicKey === "stored-pub",
+  );
+  check(
+    "VAPID: sin entorno ni guardadas, hay que generar",
+    resolveVapidKeys(null, null) === null,
+  );
+  check(
+    "VAPID: entorno a medias (solo pública) no vale",
+    resolveVapidKeys({ publicKey: "solo-pub", privateKey: "" }, stored)?.source ===
+      "stored",
+  );
+}
 
 // 2026-12-05 14:30 UTC = 09:30 en Cancún (UTC-5).
 const at0930 = new Date("2026-12-05T14:30:00Z");
@@ -146,6 +182,95 @@ const baseSub = {
   check(
     "Todo apagado: nada toca",
     duePushReminders(off, new Date("2026-12-05T17:05:00Z")).length === 0,
+  );
+}
+{
+  // Valores por defecto de un suscriptor nuevo (agua 08:00–21:00
+  // cada 2 h, ejercicio 07:00, comidas 09:00/15:00/20:00): recibe
+  // avisos desde el primer día, sin configurar nada.
+  const defaults = {
+    ...baseSub,
+    waterStart: "08:00",
+    waterEnd: "21:00",
+    waterEveryH: 2,
+    exerciseTime: "07:00",
+    breakfastTime: "09:00",
+    lunchTime: "15:00",
+    dinnerTime: "20:00",
+  };
+  // 21:05 Cancún = 02:05 UTC del día siguiente; con cada 1 h la
+  // última agua es a las 21:00.
+  const d1 = { ...defaults, waterEveryH: 1 };
+  const late = duePushReminders(d1, new Date("2026-12-06T02:05:00Z"));
+  check(
+    "Por defecto: agua 21:05 toca agua-1260",
+    late.some((d) => d.kind === "agua-1260"),
+    JSON.stringify(late.map((d) => d.kind)),
+  );
+  // Con cada 2 h la última es 20:00; a las 21:05 ya no toca agua.
+  const late2 = duePushReminders(defaults, new Date("2026-12-06T02:05:00Z"));
+  check(
+    "Por defecto cada 2 h: a las 21:05 ya no toca agua",
+    !late2.some((d) => d.kind.startsWith("agua-")),
+  );
+  // Ejercicio 07:00 por defecto.
+  const ex = duePushReminders(defaults, new Date("2026-12-05T12:05:00Z"));
+  check(
+    "Por defecto: ejercicio 07:05 toca ejercicio",
+    ex.some((d) => d.kind === "ejercicio"),
+  );
+  // Colación con las horas de comida por defecto (9/15/20):
+  // mañana 12:00, tarde 17:30.
+  const sn = duePushReminders(defaults, new Date("2026-12-05T17:05:00Z"));
+  check(
+    "Por defecto: colación mañana 12:05",
+    sn.some((d) => d.kind === "colacion-manana"),
+  );
+  const sn2 = duePushReminders(defaults, new Date("2026-12-05T22:35:00Z"));
+  check(
+    "Por defecto: colación tarde 17:35",
+    sn2.some((d) => d.kind === "colacion-tarde"),
+  );
+  // Primera agua del día: 08:05 toca agua-480.
+  const first = duePushReminders(defaults, new Date("2026-12-05T13:05:00Z"));
+  check(
+    "Por defecto: agua 08:05 toca agua-480",
+    first.some((d) => d.kind === "agua-480"),
+  );
+}
+{
+  // Fusión de horarios aprendidos: lo aprendido solo sustituye lo
+  // que trae valor; un hueco sin registros no borra la hora que ya
+  // se sabía (ni la de por defecto).
+  const cur = { breakfast: "09:00", lunch: "15:00", dinner: "20:00" };
+  const none = mergeLearnedMealTimes(cur, {
+    breakfast: null,
+    lunch: null,
+    dinner: null,
+  });
+  check(
+    "Aprender: sin registros no borra las horas",
+    JSON.stringify(none) === JSON.stringify(cur),
+    JSON.stringify(none),
+  );
+  const some = mergeLearnedMealTimes(cur, {
+    breakfast: "08:30",
+    lunch: null,
+    dinner: "19:30",
+  });
+  check(
+    "Aprender: solo sustituye lo que trae valor",
+    some.breakfast === "08:30" && some.lunch === "15:00" && some.dinner === "19:30",
+    JSON.stringify(some),
+  );
+  const fresh = mergeLearnedMealTimes(
+    { breakfast: null, lunch: null, dinner: null },
+    { breakfast: "09:00", lunch: null, dinner: null },
+  );
+  check(
+    "Aprender: sin horas previas, toma las aprendidas",
+    fresh.breakfast === "09:00" && fresh.lunch === null,
+    JSON.stringify(fresh),
   );
 }
 {
@@ -297,6 +422,54 @@ if (dbOk) {
       [subId],
     );
     check("Borrar: las marcas se borran en cascada", marks.length === 0);
+
+    // Claves VAPID guardadas (el mismo renglón JSON que usa el
+    // auto-arranque del servidor): se guardan una vez y se leen
+    // iguales; el segundo intento no pisa el primero. La privada
+    // nunca se imprime en el log.
+    const { generateVAPIDKeys: genKeys } = await import("web-push");
+    const vapidRow = `vapid_keys_prueba_${Date.now()}`;
+    const vapidPair = genKeys();
+    await sql(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [
+      vapidRow,
+      JSON.stringify(vapidPair),
+    ]);
+    const storedVapid = await sql<[string][]>(`SELECT value FROM settings WHERE key = $1`, [
+      vapidRow,
+    ]);
+    const parsedVapid = JSON.parse(storedVapid[0][0]) as {
+      publicKey: string;
+      privateKey: string;
+    };
+    check(
+      "VAPID guardado: se lee el mismo par que se guardó",
+      parsedVapid.publicKey === vapidPair.publicKey &&
+        parsedVapid.privateKey === vapidPair.privateKey,
+    );
+    check(
+      "VAPID guardado: la pública decodifica a 65 bytes",
+      Buffer.from(parsedVapid.publicKey, "base64url").length === 65,
+    );
+    check(
+      "VAPID guardado: la privada decodifica a 32 bytes",
+      Buffer.from(parsedVapid.privateKey, "base64url").length === 32,
+    );
+    const otherPair = genKeys();
+    await sql(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [
+      vapidRow,
+      JSON.stringify(otherPair),
+    ]);
+    const storedVapid2 = await sql<[string][]>(`SELECT value FROM settings WHERE key = $1`, [
+      vapidRow,
+    ]);
+    check(
+      "VAPID guardado: el segundo intento no pisa el primero",
+      (JSON.parse(storedVapid2[0][0]) as { publicKey: string }).publicKey ===
+        vapidPair.publicKey,
+    );
+    await sql(`DELETE FROM settings WHERE key = $1`, [vapidRow]);
+    const vapidGone = await sql(`SELECT key FROM settings WHERE key = $1`, [vapidRow]);
+    check("VAPID guardado: la fila de prueba se borra", vapidGone.length === 0);
     subId = 0;
   } finally {
     // Limpieza: todo lo de prueba (suscripción, marcas y sesión de

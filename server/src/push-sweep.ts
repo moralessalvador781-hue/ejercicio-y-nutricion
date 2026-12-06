@@ -10,9 +10,10 @@
 //    se le insiste.
 //  - Un solo aviso por evento: si la app está abierta y visible, el
 //    vigilante dentro de la app ya muestra la franja y el push NO se
-//    manda (se marca como entregado para que no salga tarde). Tanto
-//    el push como la franja marcan el aviso en push_sent: un aviso
-//    sale una sola vez por día y horario.
+//    manda (y NO se marca como entregado: la franja lo marca cuando
+//    se muestra; si cierra la app sin verla, el push sale dentro de
+//    la ventana de gracia). Tanto el push como la franja marcan el
+//    aviso en push_sent: un aviso sale una sola vez por día y horario.
 //  - Si el navegador rechaza la suscripción (404/410), se borra:
 //    ese dispositivo ya no recibe avisos.
 //  - Sin claves VAPID, no se manda nada (el log lo dice, sin romper
@@ -26,9 +27,10 @@ import { db, schema } from "./db.js";
 import { membershipOutFor } from "./core.js";
 import {
   duePushReminders,
-  getVapidPublicKey,
+  getVapidKeys,
   learnMealTimesFromLogs,
   localPartsInTimezone,
+  mergeLearnedMealTimes,
   sendPushToSubscription,
   type PushSubscriptionRow,
 } from "./services/push.js";
@@ -74,7 +76,7 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
     skippedAppOpen: 0,
     gone: 0,
     skippedNoAccess: 0,
-    vapidConfigured: getVapidPublicKey() !== null,
+    vapidConfigured: (await getVapidKeys()) !== null,
     chefDue: 0,
     chefSent: 0,
     chefSkipped: 0,
@@ -115,23 +117,34 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
         logs.map((l) => ({ createdAt: l.createdAt })),
         row.timezone,
       );
+      // Lo aprendido solo sustituye lo que trae valor: un hueco sin
+      // registros no borra la hora que ya se sabía (ni la de por
+      // defecto), o la colación dejaría de salir.
+      const merged = mergeLearnedMealTimes(
+        {
+          breakfast: row.breakfastTime,
+          lunch: row.lunchTime,
+          dinner: row.dinnerTime,
+        },
+        learned,
+      );
       if (
-        learned.breakfast !== row.breakfastTime ||
-        learned.lunch !== row.lunchTime ||
-        learned.dinner !== row.dinnerTime
+        merged.breakfast !== row.breakfastTime ||
+        merged.lunch !== row.lunchTime ||
+        merged.dinner !== row.dinnerTime
       ) {
         await db
           .update(schema.pushSubscriptions)
           .set({
-            breakfastTime: learned.breakfast,
-            lunchTime: learned.lunch,
-            dinnerTime: learned.dinner,
+            breakfastTime: merged.breakfast,
+            lunchTime: merged.lunch,
+            dinnerTime: merged.dinner,
             updatedAt: now,
           })
           .where(eq(schema.pushSubscriptions.id, row.id));
-        row.breakfastTime = learned.breakfast;
-        row.lunchTime = learned.lunch;
-        row.dinnerTime = learned.dinner;
+        row.breakfastTime = merged.breakfast;
+        row.lunchTime = merged.lunch;
+        row.dinnerTime = merged.dinner;
       }
     } catch (err) {
       console.error("[push-sweep] No se pudieron aprender los horarios:", err);
@@ -159,14 +172,22 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
     const due = duePushReminders(sub, now);
     if (due.length === 0) continue;
     result.due += due.length;
-    // App abierta y visible: la franja dentro de la app ya avisa;
-    // el push no se manda. Se marca como entregado para que no salga
-    // tarde si cierra la app dentro de la ventana de gracia.
+    // App abierta y visible: la franja dentro de la app ya avisa (o
+    // avisará en segundos: el vigilante revisa cada 30 s). NO se
+    // marca como entregado aquí: antes el barrido reclamaba el aviso
+    // y la franja ya no salía si el tick del barrido ganaba la
+    // carrera, así que el aviso se perdía sin franja ni push. La
+    // franja marca el aviso cuando se muestra; si cierra la app sin
+    // verla, el push sale dentro de la ventana de gracia.
     let appOpen = false;
     try {
       appOpen = await isAppOpen(row.accountId, now);
     } catch (err) {
       console.error("[push-sweep] No se pudo revisar si la app está abierta:", err);
+    }
+    if (appOpen) {
+      result.skippedAppOpen += due.length;
+      continue;
     }
     for (const reminder of due) {
       const claimed = await db
@@ -175,10 +196,6 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
         .onConflictDoNothing()
         .returning({ id: schema.pushSent.id });
       if (claimed.length === 0) continue;
-      if (appOpen) {
-        result.skippedAppOpen++;
-        continue;
-      }
       const status = await sendPushToSubscription(sub, {
         title: reminder.title,
         body: reminder.body,

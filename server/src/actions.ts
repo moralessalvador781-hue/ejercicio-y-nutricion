@@ -66,7 +66,7 @@ import { cardTotalMajorFor, createPaymentLink } from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
 import { runPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep } from "./push-sweep.js";
-import { getVapidPublicKey } from "./services/push.js";
+import { DEFAULT_MEAL_TIMES, getVapidPublicKey } from "./services/push.js";
 import { attemptCedulaVerification } from "./services/sep.js";
 
 export interface ActionMeta {
@@ -4591,13 +4591,38 @@ export const actions: Record<string, Handler> = {
   // El cliente suscribe el dispositivo al activar "Avisos con la app
   // cerrada" y guarda aquí sus horarios y su zona horaria. El
   // barrido de cada minuto manda el aviso aunque la app esté cerrada
-  // y el service worker lo muestra. Sin claves VAPID en el servidor,
-  // getVapidPublicKey devuelve null y el cliente lo dice claro, sin
-  // romperse. Solo recordatorios de agua y ejercicio: nada de pagos
-  // ni códigos por push.
+  // y el service worker lo muestra. La clave pública VAPID sale de
+  // las variables de entorno o, si no están, del par que el servidor
+  // genera una sola vez y guarda en la base (ver services/push.ts):
+  // sin claves no hay suscripción posible. Solo recordatorios de
+  // agua, ejercicio y colación: nada de pagos ni códigos por push.
 
   getVapidPublicKey: async () => {
-    return { publicKey: getVapidPublicKey() };
+    return { publicKey: await getVapidPublicKey() };
+  },
+
+  // Horas de comida para el vigilante dentro de la app: con ellas
+  // muestra la colación aunque la app esté abierta (el push del
+  // servidor no sale con la app abierta). Sin suscripción, las de
+  // por defecto.
+  getPushMealTimes: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const rows = await db
+      .select({
+        breakfastTime: schema.pushSubscriptions.breakfastTime,
+        lunchTime: schema.pushSubscriptions.lunchTime,
+        dinnerTime: schema.pushSubscriptions.dinnerTime,
+      })
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.accountId, account.id))
+      .limit(1);
+    const row = rows[0];
+    return {
+      breakfastTime: row?.breakfastTime ?? DEFAULT_MEAL_TIMES.breakfast,
+      lunchTime: row?.lunchTime ?? DEFAULT_MEAL_TIMES.lunch,
+      dinnerTime: row?.dinnerTime ?? DEFAULT_MEAL_TIMES.dinner,
+    };
   },
 
   savePushSubscription: async (raw) => {
@@ -4646,6 +4671,35 @@ export const actions: Record<string, Handler> = {
         target: schema.pushSubscriptions.endpoint,
         set: values,
       });
+    // Horas de comida por defecto (desayuno 9, comida 15, cena 20):
+    // sin ellas no hay aviso de colación hasta registrar comidas 14
+    // días. No toca las que ya se saben o se aprendieron, ni las que
+    // trae la base por defecto (migración 0018).
+    const [existing] = await db
+      .select({
+        breakfastTime: schema.pushSubscriptions.breakfastTime,
+        lunchTime: schema.pushSubscriptions.lunchTime,
+        dinnerTime: schema.pushSubscriptions.dinnerTime,
+      })
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.endpoint, args.subscription.endpoint))
+      .limit(1);
+    const mealSet: {
+      breakfastTime?: string | null;
+      lunchTime?: string | null;
+      dinnerTime?: string | null;
+    } = {};
+    if (existing) {
+      if (existing.breakfastTime == null) mealSet.breakfastTime = DEFAULT_MEAL_TIMES.breakfast;
+      if (existing.lunchTime == null) mealSet.lunchTime = DEFAULT_MEAL_TIMES.lunch;
+      if (existing.dinnerTime == null) mealSet.dinnerTime = DEFAULT_MEAL_TIMES.dinner;
+      if (Object.keys(mealSet).length > 0) {
+        await db
+          .update(schema.pushSubscriptions)
+          .set(mealSet)
+          .where(eq(schema.pushSubscriptions.endpoint, args.subscription.endpoint));
+      }
+    }
     return ok;
   },
 
