@@ -37,6 +37,7 @@ import {
   persistGuestSession,
   persistLocalState,
   persistSession,
+  profileToSaveArgs,
   useOnlineStatus,
   waterGoalForProfile,
   type DietAdjustment,
@@ -78,6 +79,13 @@ type MuscleGroup,
 type Purpose,
 type RoutineDay,
 } from "./catalog";
+import {
+  LEVELS,
+  LEVEL_DESCRIPTIONS,
+  LEVEL_LABELS,
+  LEVEL_ROUTINE_SUMMARY,
+  normalizeLevel,
+} from "./levels";
 import { ExerciseTimer } from "./ExerciseTimer";
 import { WarmupView } from "./WarmupView";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
@@ -204,11 +212,18 @@ const GOAL_LABELS: Record<Profile["goal"], string> = {
   diabetes: "Controlar mi diabetes",
   gastrointestinal: "Cuidar mi digestión",
 };
-const LEVEL_LABELS: Record<Profile["level"], string> = {
-  principiante: "Principiante",
-  intermedio: "Intermedio",
-  avanzado: "Avanzado",
-};
+// Opciones de «Tu nivel» con su frase sencilla: el valor guardado es
+// el de siempre; lo que cambia es el nombre que ve la persona
+// (Moderado / Experto) y la frase que explica cada nivel.
+const LEVEL_OPTIONS: {
+  value: Profile["level"];
+  label: string;
+  desc: string;
+}[] = LEVELS.map((value) => ({
+  value,
+  label: LEVEL_LABELS[value],
+  desc: LEVEL_DESCRIPTIONS[value],
+}));
 const PLACE_LABELS: Record<Profile["place"], string> = {
   gym: "En el gym",
   casa: "En casa",
@@ -8584,6 +8599,19 @@ function AccountApp({
   };
   const handleSaveProfile = (args: SaveProfileArgs) =>
     update((prev) => applySaveProfile(prev, args));
+  // Cambio de nivel desde MI RUTINA: guarda el perfil completo con el
+  // nivel nuevo (servidor y local, igual que la evaluación) sin tocar
+  // nada más y sin agregar otra evaluación si las medidas no cambiaron.
+  const handleChangeLevel = (level: Profile["level"]) => {
+    if (!profile) return;
+    handleSaveProfile({
+      ...profileToSaveArgs(profile, localDateKey(new Date())),
+      level,
+    });
+  };
+  // ¿El perfil guardado venía sin nivel? Se le pide elegirlo en la
+  // evaluación y en la rutina; mientras tanto usa Moderado.
+  const needsLevel = profile != null && local.levelMissing === true;
   const handleDeleteProfile = () => update((prev) => applyDeleteProfile(prev));
   // Ajuste en tiempo real desde la tarjeta "Tu ajuste": cambia solo
   // lo tocado (complicación, meta o preferencias) y la dieta y el
@@ -8878,6 +8906,8 @@ function AccountApp({
           profile={profile}
           goEval={() => setTab("evaluacion")}
           token={session.token}
+          onChangeLevel={handleChangeLevel}
+          needsLevel={needsLevel}
         />
       )}
       {tab === "metas" && (
@@ -8968,6 +8998,7 @@ function AccountApp({
           doctorActive={doctorDietState?.dietSource === "doctor"}
           goDieta={() => setTab("dieta")}
           onAdjust={handleQuickAdjust}
+          needsLevel={needsLevel}
         />
       )}
       {tab === "ejercicios" && <EjerciciosView token={session.token} />}
@@ -8998,8 +9029,10 @@ function AccountApp({
           logs={local.workoutLogs}
           badges={local.badges ?? []}
           hasProfile={profile != null}
+          level={profile ? normalizeLevel(profile.level) : null}
           onDeleteEvaluation={handleDeleteEvaluation}
           goEval={() => setTab("evaluacion")}
+          goRutina={() => setTab("rutina")}
         />
       )}
     </div>
@@ -9036,8 +9069,9 @@ function MetasView({
   // Sin evaluación todavía no hay lugar ni equipo conocidos: los
   // ejercicios de cada meta se muestran con un perfil general (gym y
   // casa) y la guía invita a hacer la evaluación para personalizar.
+  // Sin nivel guardado, Moderado (ver client/src/levels.ts).
   const baseProfile = {
-    level: profile?.level ?? ("principiante" as const),
+    level: normalizeLevel(profile?.level),
     place: profile?.place ?? ("ambos" as const),
     homeEquipment: profile?.homeEquipment ?? null,
     daysPerWeek: profile?.daysPerWeek ?? 3,
@@ -9791,11 +9825,16 @@ function RutinaView({
   profile,
   goEval,
   token,
+  onChangeLevel,
+  needsLevel,
 }: {
   profile: Profile | null;
   goEval: () => void;
   token?: string;
+  onChangeLevel: (level: Profile["level"]) => void;
+  needsLevel: boolean;
 }) {
+  const [levelSaved, setLevelSaved] = useState(false);
   if (!profile) {
     return (
       <div className="space-y-4 pt-6">
@@ -9827,6 +9866,46 @@ function RutinaView({
           puedes, muévelo: lo importante es completar la semana.
         </p>
       </div>
+      {/* Tu nivel, cambiable aquí mismo: se guarda en tu cuenta (y en
+      este dispositivo) y la rutina se rearma sola con el nivel nuevo:
+      Principiante más suave, Moderado la estándar, Experto más duro. */}
+      <section
+        aria-label="Tu nivel"
+        className="rounded-xl bg-[var(--surface)] p-5"
+      >
+        {needsLevel && (
+          <p className="mb-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
+            Elige tu nivel para que tu rutina se ajuste a ti. Mientras tanto
+            tu rutina usa el nivel Moderado.
+          </p>
+        )}
+        <Field label="Tu nivel">
+          <select
+            className={inputCls}
+            value={profile.level}
+            onChange={(e) => {
+              onChangeLevel(e.target.value as Profile["level"]);
+              setLevelSaved(true);
+              window.setTimeout(() => setLevelSaved(false), 3000);
+            }}
+          >
+            {LEVEL_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label} — {o.desc}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Con tu nivel {LEVEL_LABELS[profile.level]}:{" "}
+          {LEVEL_ROUTINE_SUMMARY[profile.level]}
+          {levelSaved && (
+            <span className="ml-2 font-semibold text-[var(--accent-ink)]">
+              Nivel guardado.
+            </span>
+          )}
+        </p>
+      </section>
       {routine.map((day) => (
         <RoutineDayBlock
           key={day.weekday}
@@ -10672,6 +10751,7 @@ function EvaluacionView({
   doctorActive,
   goDieta,
   onAdjust,
+  needsLevel,
 }: {
   profile: Profile | null;
   metrics: Metrics | null;
@@ -10681,6 +10761,7 @@ function EvaluacionView({
   doctorActive: boolean;
   goDieta: () => void;
   onAdjust: (patch: QuickAdjustPatch) => void;
+  needsLevel: boolean;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -10838,6 +10919,42 @@ function EvaluacionView({
         </p>
       </section>
 
+      {/* Si el perfil guardado venía sin nivel (evaluación hecha
+      antes de que el nivel existiera), se pide aquí mismo al entrar,
+      sin borrar nada: un toque lo guarda y la rutina se ajusta.
+      Mientras tanto la rutina usa el nivel Moderado. */}
+      {needsLevel && profile && (
+        <section
+          aria-label="Elige tu nivel"
+          className="rounded-xl border border-[var(--accent-ink)] bg-[var(--surface)] p-5"
+        >
+          <h3 className="font-display text-2xl font-semibold tracking-wide uppercase">
+            Elige tu nivel
+          </h3>
+          <p className="mt-1 max-w-prose">
+            Tu evaluación ya está guardada; solo falta tu nivel para que tu
+            rutina se ajuste a ti. Toca uno y queda guardado:
+          </p>
+          <div className="mt-3 flex flex-col gap-2">
+            {LEVEL_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() =>
+                  onSaveProfile({
+                    ...profileToSaveArgs(profile, localDateKey(new Date())),
+                    level: o.value,
+                  })
+                }
+                className="rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-left font-semibold"
+              >
+                {o.label} — {o.desc}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <ProfileForm
         key={profile ? `${profile.id}-${profile.updatedAt}` : "nuevo"}
         profile={profile}
@@ -10940,7 +11057,7 @@ function ProfileForm({
   const [neck, setNeck] = useState(profile?.neckCm != null ? String(profile.neckCm) : "");
   const [hip, setHip] = useState(profile?.hipCm != null ? String(profile.hipCm) : "");
   const [goal, setGoal] = useState<Profile["goal"]>(profile?.goal ?? "bajar_grasa");
-  const [level, setLevel] = useState<Profile["level"]>(profile?.level ?? "principiante");
+  const [level, setLevel] = useState<Profile["level"]>(normalizeLevel(profile?.level));
   const [place, setPlace] = useState<Profile["place"]>(profile?.place ?? "gym");
   const [homeEq, setHomeEq] = useState<NonNullable<Profile["homeEquipment"]>>(
     profile?.homeEquipment ?? "ninguno",
@@ -11118,9 +11235,11 @@ function ProfileForm({
             value={level}
             onChange={(e) => setLevel(e.target.value as Profile["level"])}
           >
-            <option value="principiante">Principiante (menos de 6 meses)</option>
-            <option value="intermedio">Intermedio (6 meses a 2 años)</option>
-            <option value="avanzado">Avanzado (más de 2 años)</option>
+            {LEVEL_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label} — {o.desc}
+              </option>
+            ))}
           </select>
         </Field>
         <Field label="¿Dónde vas a entrenar?">
@@ -11417,15 +11536,19 @@ function ProgresoView({
   logs,
   badges,
   hasProfile,
+  level,
   onDeleteEvaluation,
   goEval,
+  goRutina,
 }: {
   evaluations: LocalState["evaluations"];
   logs: LocalWorkoutLog[];
   badges: Badge[];
   hasProfile: boolean;
+  level: Profile["level"] | null;
   onDeleteEvaluation: (id: number) => void;
   goEval: () => void;
+  goRutina: () => void;
 }) {
 
   if (!hasProfile) {
@@ -11458,6 +11581,18 @@ function ProgresoView({
       <section aria-label="Gráfica de progreso">
         <SectionTitle>Tu progreso</SectionTitle>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          {level && (
+            <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+              Tu nivel: <strong>{LEVEL_LABELS[level]}</strong>{" "}
+              <button
+                type="button"
+                onClick={goRutina}
+                className="font-semibold underline"
+              >
+                Cambiar
+              </button>
+            </span>
+          )}
           <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
             Entrenamientos completados: <strong>{logs.length}</strong>
           </span>

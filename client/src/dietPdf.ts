@@ -9,6 +9,7 @@ import { buildPdf, dataUrlToJpegBytes, jpegDimensions, wrapText, type PdfBlock }
 import { qrLoginUrl, qrModules } from "./qr";
 import { buildDiet, conditionKeys, CONDITION_LABELS, type DietPlan } from "./diet";
 import type { LocalProfile, Metrics } from "./offline";
+import { LEVEL_LABELS } from "./levels";
 
 const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -17,11 +18,6 @@ const GOAL_LABELS: Record<LocalProfile["goal"], string> = {
   mantenerse: "Mantenerme en forma",
   diabetes: "Controlar mi diabetes",
   gastrointestinal: "Cuidar mi digestión",
-};
-const LEVEL_LABELS: Record<LocalProfile["level"], string> = {
-  principiante: "Principiante",
-  intermedio: "Intermedio",
-  avanzado: "Avanzado",
 };
 const PLACE_LABELS: Record<LocalProfile["place"], string> = {
   gym: "En el gym",

@@ -22,6 +22,7 @@ import {
   type Badge,
   type BadgeKind,
 } from "./badges";
+import { isValidLevel, normalizeLevel } from "./levels";
 
 export interface LocalProfile {
   id: number;
@@ -114,6 +115,11 @@ export interface LocalState {
   // Vasos de agua por día (los últimos 90 días). Los estados viejos
   // no los tienen: se tratan como [].
   waterLogs: LocalWaterLog[];
+  // ¿El perfil guardado venía sin nivel? (Evaluaciones hechas antes
+  // de que el nivel existiera.) La app pide elegirlo la primera vez
+  // que se entra; mientras tanto la rutina usa el nivel Moderado.
+  // Se apaga sola al guardar la evaluación con un nivel elegido.
+  levelMissing?: boolean;
   seq: number;
 }
 
@@ -293,6 +299,23 @@ function parseWaterLogs(raw: unknown): LocalWaterLog[] {
   );
 }
 
+// Perfil guardado en este dispositivo: si viene sin nivel válido
+// (evaluación hecha antes de que el nivel existiera, o datos viejos),
+// el nivel queda en Moderado y se marca que falta elegirlo, para que
+// la app lo pida la primera vez que se entra. No se borra nada: solo
+// se completa el campo que faltaba.
+export function normalizeStoredProfile(profile: LocalProfile | null): {
+  profile: LocalProfile | null;
+  levelMissing: boolean;
+} {
+  if (!profile) return { profile, levelMissing: false };
+  if (isValidLevel(profile.level)) return { profile, levelMissing: false };
+  return {
+    profile: { ...profile, level: normalizeLevel(profile.level) },
+    levelMissing: true,
+  };
+}
+
 function parseState(raw: string): LocalState | null {
   try {
     const parsed = JSON.parse(raw) as Partial<LocalState>;
@@ -305,14 +328,16 @@ function parseState(raw: string): LocalState | null {
             typeof a.calories === "number",
         )
       : [];
+    const stored = normalizeStoredProfile(parsed.profile ?? null);
     return {
-      profile: parsed.profile ?? null,
+      profile: stored.profile,
       evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
       workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
       dietAdjustments,
       badges: parseBadges(parsed.badges),
       waterLogs: parseWaterLogs(parsed.waterLogs),
       seq: typeof parsed.seq === "number" && parsed.seq > 0 ? parsed.seq : 1,
+      levelMissing: stored.levelMissing,
     };
   } catch {
     return null;
@@ -609,6 +634,42 @@ export function applySaveProfile(prev: LocalState, args: SaveProfileArgs): Local
     badges: prev.badges ?? [],
     waterLogs: prev.waterLogs ?? [],
     seq,
+    // Al guardar la evaluación el nivel ya quedó elegido: no hay
+    // nada pendiente de elegir.
+    levelMissing: false,
+  };
+}
+
+// Los datos del perfil ya guardado, listos para volver a guardarse
+// (servidor y local) cambiando solo lo que se indique — así el
+// cambio de nivel desde MI RUTINA o el aviso de «elige tu nivel»
+// guardan el perfil completo sin tocar nada más, y sin agregar otra
+// evaluación si las medidas no cambiaron.
+export function profileToSaveArgs(
+  profile: LocalProfile,
+  today: string,
+): SaveProfileArgs {
+  return {
+    name: profile.name,
+    sex: profile.sex,
+    age: profile.age,
+    weightKg: profile.weightKg,
+    heightCm: profile.heightCm,
+    waistCm: profile.waistCm,
+    neckCm: profile.neckCm,
+    hipCm: profile.hipCm,
+    goal: profile.goal,
+    level: normalizeLevel(profile.level),
+    place: profile.place,
+    homeEquipment: profile.homeEquipment,
+    daysPerWeek: profile.daysPerWeek,
+    allergies: profile.allergies ?? null,
+    conditions: profile.conditions ?? null,
+    medications: profile.medications ?? null,
+    dislikes: profile.dislikes ?? null,
+    budget: profile.budget ?? "normal",
+    mealsPerDay: profile.mealsPerDay ?? 5,
+    today,
   };
 }
 
@@ -649,6 +710,7 @@ export function applyDeleteProfile(prev: LocalState): LocalState {
     dietAdjustments: [],
     badges: [],
     waterLogs: [],
+    levelMissing: false,
   };
 }
 

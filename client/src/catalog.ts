@@ -20,6 +20,14 @@
 //   o piso de casa), nunca en gimnasio, al aire libre ni en estudio.
 // Ningún video de la app es una animación.
 import vSentadillaBarra from "./assets/videos/sentadilla-barra.mp4";
+import {
+  LEVEL_HOLD_SECONDS,
+  LEVEL_SERIES,
+  levelPrescription,
+  normalizeLevel,
+  type Level,
+  type RoutineGoal,
+} from "./levels";
 import gSentadillaBarra from "./gifs/sentadilla-barra.gif";
 import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
 import gPesoMuerto from "./gifs/peso-muerto.gif";
@@ -1214,14 +1222,8 @@ export function purposesOf(ex: Exercise): Purpose[] {
 export type HomeEquipment = "ninguno" | "mancuernas" | "bandas" | "mancuernas_bandas";
 
 export interface RoutineProfile {
-  goal:
-    | "bajar_grasa"
-    | "subir_peso"
-    | "ganar_musculo"
-    | "mantenerse"
-    | "diabetes"
-    | "gastrointestinal";
-  level: "principiante" | "intermedio" | "avanzado";
+  goal: RoutineGoal;
+  level: Level;
   place: Place;
   homeEquipment: HomeEquipment | null;
   daysPerWeek: number;
@@ -1354,39 +1356,43 @@ function availableFor(ex: Exercise, p: RoutineProfile): boolean {
   });
 }
 
-function prescription(p: RoutineProfile, ex: Exercise, slot: number): string {
+// Series, repeticiones y descanso de cada ejercicio según la meta y
+// el NIVEL (client/src/levels.ts, levelPrescription). Moderado es la
+// rutina estándar de hoy, sin cambios; Principiante baja un escalón
+// (menos series y repeticiones, más descanso) y Experto sube uno
+// (más series y repeticiones, menos descanso). El temporizador se
+// deriva de este texto (timerSpecFor), así que sigue al nivel solo.
+export function prescription(p: RoutineProfile, ex: Exercise, slot: number): string {
+  // Sin nivel guardado el nivel es Moderado (lo normaliza el
+  // catálogo mismo, para que ningún perfil viejo se quede sin rutina).
+  const level = normalizeLevel(p.level);
   // Las variantes del reel «Build it at home» no traen series en el video:
-  // se usa el formato habitual del espacio, 3 series de 10 a 15 repeticiones.
+  // se usa el formato habitual del espacio, ajustado al nivel.
   if (
     ex.id === "lagartijas-diamante" ||
     ex.id === "lagartijas-hombros" ||
     ex.id === "subidas-plancha" ||
     ex.id === "lagartijas-abiertas"
   ) {
-    return "3 series × 10–15 repeticiones · 60 s de descanso";
+    const perLevel: Record<Level, string> = {
+      principiante: "2 series × 8–10 repeticiones · 90 s de descanso",
+      intermedio: "3 series × 10–15 repeticiones · 60 s de descanso",
+      avanzado: "4 series × 12–15 repeticiones · 45 s de descanso",
+    };
+    return perLevel[level];
   }
   if (ex.id === "plancha" || ex.id === "plancha-lateral") {
-    const secs = p.level === "principiante" ? 30 : p.level === "intermedio" ? 45 : 60;
+    const series = LEVEL_SERIES[level];
+    const secs = LEVEL_HOLD_SECONDS[level];
     return ex.id === "plancha-lateral"
-      ? `3 series de ${secs} segundos por lado`
-      : `3 series de ${secs} segundos`;
+      ? `${series} series de ${secs} segundos por lado`
+      : `${series} series de ${secs} segundos`;
   }
   // Subir de peso entrena como ganar músculo: fuerza progresiva con
   // el primer ejercicio pesado. Diabetes y digestión usan el formato
   // general: actividad regular y moderada, 10 a 12 repeticiones.
-  const strengthGoal = p.goal === "ganar_musculo" || p.goal === "subir_peso";
-  const series = strengthGoal && p.level !== "principiante" ? 4 : 3;
-  const reps =
-    p.goal === "bajar_grasa"
-      ? "12–15 repeticiones"
-      : strengthGoal
-        ? slot === 0
-          ? "6–8 repeticiones"
-          : "8–12 repeticiones"
-        : "10–12 repeticiones";
-  const rest =
-    p.goal === "bajar_grasa" ? "45 s de descanso" : "60–90 s de descanso";
-  return `${series} series × ${reps} · ${rest}`;
+  const pr = levelPrescription(p.goal, level, slot);
+  return `${pr.series} series × ${pr.reps} · ${pr.rest}`;
 }
 
 export type Goal = RoutineProfile["goal"];
