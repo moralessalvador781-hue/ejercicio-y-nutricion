@@ -29,7 +29,23 @@ export const EXERCISE_TTS_CLIPS: Record<string, string> = {
   "peso-muerto-una-pierna|valeria": "/guia-tts/peso-muerto-una-pierna-valeria.mp3",
   "pilates-cien|marco": "/guia-tts/pilates-cien-marco.mp3",
   "pilates-crisscross|marco": "/guia-tts/pilates-crisscross-marco.mp3",
-  "pilates-plancha|marco": "/guia-tts/pilates-plancha-marco.mp3"
+  "pilates-plancha|marco": "/guia-tts/pilates-plancha-marco.mp3",
+  "pilates-plancha-lateral|marco": "/guia-tts/pilates-plancha-lateral-marco.mp3",
+  "pilates-puente|marco": "/guia-tts/pilates-puente-marco.mp3",
+  "pilates-rollup|marco": "/guia-tts/pilates-rollup-marco.mp3",
+  "plancha-lateral|marco": "/guia-tts/plancha-lateral-marco.mp3",
+  "plancha-lateral|valeria": "/guia-tts/plancha-lateral-valeria.mp3",
+  "puente-gluteo|valeria": "/guia-tts/puente-gluteo-valeria.mp3",
+  "sentadilla-bulgara|marco": "/guia-tts/sentadilla-bulgara-marco.mp3",
+  "sentadilla-bulgara|valeria": "/guia-tts/sentadilla-bulgara-valeria.mp3",
+  "sentadilla-frontal-pesa-rusa|marco": "/guia-tts/sentadilla-frontal-pesa-rusa-marco.mp3",
+  "sentadilla-frontal-pesa-rusa|valeria": "/guia-tts/sentadilla-frontal-pesa-rusa-valeria.mp3",
+  "spinning-cadencia|marco": "/guia-tts/spinning-cadencia-marco.mp3",
+  "spinning-depie|marco": "/guia-tts/spinning-depie-marco.mp3",
+  "spinning-intervalos|marco": "/guia-tts/spinning-intervalos-marco.mp3",
+  "spinning-recuperacion|marco": "/guia-tts/spinning-recuperacion-marco.mp3",
+  "spinning-sentado|marco": "/guia-tts/spinning-sentado-marco.mp3",
+  "spinning-sprint|marco": "/guia-tts/spinning-sprint-marco.mp3"
 };
 
 // Saludo pregrabado del nutriólogo, por guía.
