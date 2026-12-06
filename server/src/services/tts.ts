@@ -16,8 +16,16 @@
 //   preview anteriores devolvían PCM crudo (audio/l16), que aquí se
 //   envuelve en WAV.
 // Modelos: INFERENCE_TTS_MODEL (por defecto gemini-3.8-flash-tts);
-//   si ese modelo no existe en el proyecto, se reintenta con
-//   gemini-3.1-flash-tts-preview (misma forma de llamada).
+//   si ese modelo no existe en el proyecto o la clave no lo puede
+//   usar (404), se prueba con los siguientes de la cadena, en orden:
+//   gemini-3.8-flash-lite-tts y gemini-2.5-flash-preview-tts (este
+//   último es el que la documentación de la Interactions API cita
+//   como compatible con clave de AI Studio). El respaldo viejo
+//   gemini-3.1-flash-tts-preview se retiró el 18-dic-2026, por eso
+//   ya no está en la cadena. Un 500 se reintenta una vez (Google
+//   documenta que a veces el modelo responde en texto y no en audio).
+//   Cada fallo se registra en el log del servidor (modelo y código),
+//   para que se pueda ver por qué no sonó la voz sin adivinar.
 // Voces predefinidas de Gemini (30, multilingües: el idioma sale del
 // texto, en español suenan en español): Valeria -> Kore (mujer),
 // Marco -> Fenrir (hombre). Se pueden cambiar con TTS_VOICE_FEMALE /
@@ -66,7 +74,13 @@ function minIntervalMs(): number {
 }
 const TTS_TIMEOUT_MS = 30_000;
 const DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts";
-const FALLBACK_TTS_MODEL = "gemini-3.1-flash-tts-preview";
+// Cadena de respaldo si el modelo principal no existe para esta
+// clave o proyecto (404): se prueban en orden. El 3.1-preview se
+// retiró el 18-dic-2026 y ya no se usa.
+const FALLBACK_TTS_MODELS = [
+  "gemini-3.8-flash-lite-tts",
+  "gemini-2.5-flash-preview-tts",
+] as const;
 const DEFAULT_NATIVE_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 // Estilo fijo y corto: una voz cálida y cercana, a ritmo natural.
@@ -253,9 +267,10 @@ async function callTtsModel(args: {
 
 // Genera el audio (WAV) de un texto corto en español, con la voz del
 // instructor. Una sola llamada por lectura. Si el modelo principal no
-// existe en el proyecto (404), se reintenta con el modelo de respaldo.
-// Cualquier fallo (sin clave, 429, error de red) se propaga como error
-// y el cliente se queda en texto: jamás se usa la voz del teléfono.
+// existe para la clave o el proyecto (404), se prueban los modelos de
+// la cadena de respaldo; un 500 se reintenta una vez. Cualquier fallo
+// (sin clave, 429, error de red) se propaga como error y el cliente
+// se queda en texto: jamás se usa la voz del teléfono.
 export async function synthesizeSpeech(args: {
   text: string;
   voice: TtsVoice;
@@ -272,20 +287,49 @@ export async function synthesizeSpeech(args: {
     const wait = minIntervalMs() - (now - lastCallAt);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastCallAt = Date.now();
-    try {
-      return await callTtsModel({ model, text, voiceName, apiKey });
-    } catch (err) {
-      const status = (err as { status?: number }).status;
-      if (status === 404 && model !== FALLBACK_TTS_MODEL) {
-        return await callTtsModel({
-          model: FALLBACK_TTS_MODEL,
-          text,
-          voiceName,
-          apiKey,
-        });
+    // Se prueba cada modelo de la cadena hasta que uno devuelva
+    // audio: el principal puede no existir para esta clave o
+    // proyecto (404). Un 500 se reintenta una vez con el mismo
+    // modelo (a veces el modelo responde en texto y no en audio).
+    // Cada fallo queda en el log del servidor con modelo y código:
+    // sin ese registro, una voz que no suena es imposible de
+    // diagnosticar en vivo.
+    const models = [model, ...FALLBACK_TTS_MODELS];
+    let lastErr: unknown = null;
+    for (const tryModel of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          return await callTtsModel({
+            model: tryModel,
+            text,
+            voiceName,
+            apiKey,
+          });
+        } catch (err) {
+          lastErr = err;
+          const status = (err as { status?: number }).status;
+          console.error(
+            `[tts] falló el modelo ${tryModel} (intento ${attempt + 1}/2, estado ${status ?? "?"}):`,
+            err instanceof Error ? err.message : err,
+          );
+          // 404: este modelo no existe para la clave/proyecto,
+          // probar el siguiente de la cadena.
+          if (status === 404) break;
+          // 429: límite de cuota, no gastar más intentos.
+          if (err instanceof TtsRateLimitedError) throw err;
+          // 500: un reintento con el mismo modelo; si vuelve a
+          // fallar, probar el siguiente de la cadena.
+          if (status === 500 && attempt === 0) continue;
+          if (status === 500) break;
+          // Cualquier otro fallo (red, 400, sin audio): no es del
+          // modelo, no gastar intentos con los demás.
+          throw err;
+        }
       }
-      throw err;
     }
+    throw lastErr instanceof Error
+      ? lastErr
+      : new TtsError("No se pudo generar la voz.");
   });
   // La cadena no se rompe si esta llamada falla: la siguiente espera
   // su turno igual.

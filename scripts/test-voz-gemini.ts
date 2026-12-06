@@ -14,6 +14,7 @@ import {
   speakGeminiText,
   splitTtsChunks,
   stopGeminiVoice,
+  unlockGeminiAudio,
 } from "../client/src/geminiVoice.ts";
 
 let pass = 0;
@@ -55,7 +56,10 @@ class FakeAudio {
   }
   play(): Promise<void> {
     this.played = true;
-    setTimeout(() => this.onended?.(), 0);
+    // El audio falso dura 10 ms: así el test que corta a los 5 ms
+    // lo pilla siempre a mitad (con 0 ms era una carrera: 3 trozos
+    // podían terminar antes del corte y el test fallaba a veces).
+    setTimeout(() => this.onended?.(), 10);
     return Promise.resolve();
   }
   pause(): void {
@@ -161,19 +165,75 @@ function mockTts(status: number): TtsCall[] {
 {
   // Sin sesión no se pide nada: sin voz, solo texto.
   const calls = mockTts(200);
-  const ok = await speakGeminiText("Hola.", "marco", "");
+  let reason: string | null = null;
+  const ok = await speakGeminiText("Hola.", "marco", "", undefined, {
+    onError: (r) => {
+      reason = r;
+    },
+  });
   check(
-    "sin sesión no se pide audio ni suena nada",
-    ok === false && calls.length === 0,
+    "sin sesión no se pide audio ni suena nada, y se avisa el motivo",
+    ok === false && calls.length === 0 && reason === "sin-sesion",
+    `reason=${reason}`,
   );
   globalThis.fetch = realFetch;
 }
 
 {
-  // El servidor falla (500): sin voz, solo texto.
+  // El servidor falla (500): sin voz, solo texto, y se avisa el motivo.
   mockTts(500);
+  let reason: string | null = null;
+  const ok = await speakGeminiText("Hola.", "marco", "sesion-123", undefined, {
+    onError: (r) => {
+      reason = r;
+    },
+  });
+  check(
+    "si el servidor falla, no suena nada y se avisa que fue el servidor",
+    ok === false && reason === "servidor",
+    `reason=${reason}`,
+  );
+  globalThis.fetch = realFetch;
+}
+
+{
+  // onStart avisa cuando el audio empezó a sonar de verdad.
+  const calls = mockTts(200);
+  let started = false;
+  let ended = false;
+  const ok = await speakGeminiText(
+    "Hola, soy tu nutriólogo.",
+    "valeria",
+    "sesion-123",
+    () => {
+      ended = true;
+    },
+    {
+      onStart: () => {
+        started = true;
+      },
+    },
+  );
+  await new Promise((r) => setTimeout(r, 10));
+  check(
+    "onStart se llama cuando el audio empieza y onEnd cuando termina",
+    ok === true && started === true && ended === true,
+    `started=${started} ended=${ended}`,
+  );
+  void calls;
+  globalThis.fetch = realFetch;
+}
+
+{
+  // El desbloqueo de audio no rompe nada y la voz sigue sonando.
+  unlockGeminiAudio();
+  const calls = mockTts(200);
   const ok = await speakGeminiText("Hola.", "marco", "sesion-123");
-  check("si el servidor falla, no suena nada", ok === false);
+  await new Promise((r) => setTimeout(r, 10));
+  check(
+    "tras desbloquear el audio, la voz suena igual",
+    ok === true && calls.length === 1,
+  );
   globalThis.fetch = realFetch;
 }
 

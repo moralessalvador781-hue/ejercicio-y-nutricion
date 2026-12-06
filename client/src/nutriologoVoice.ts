@@ -14,12 +14,35 @@ import {
   geminiVoiceSupported,
   speakGeminiText,
   stopGeminiVoice,
+  unlockGeminiAudio,
+  type GeminiVoiceFailure,
   type GeminiVoiceGuia,
+  type GeminiVoiceOptions,
 } from "./geminiVoice";
 
 const NUTRIOLOGO_VOICE_KEY = "eyn:nutriologo:voz";
 
 export type InstructorGuia = "valeria" | "marco";
+
+export type { GeminiVoiceFailure };
+
+// El avatar del nutriólogo: mismo estilo que los guías Marco y
+// Valeria (ilustración plana, fondo teal, camisa verde), pero otra
+// persona (bata blanca de nutriólogo) para no confundirlo con ellos.
+// La versión que se ve es la de la voz que suena: mujer si la guía
+// es Valeria, hombre si es Marco. Las imágenes viajan dentro de la
+// app (client/public), así que se ven también sin internet.
+export function nutriologoAvatar(guia: InstructorGuia): string {
+  return guia === "valeria"
+    ? "/nutriologo-mujer.webp"
+    : "/nutriologo-hombre.webp";
+}
+
+// Desbloqueo de audio (ver geminiVoice.ts): se llama desde un toque
+// real para que los audios que vienen después no los bloquee el
+// navegador. Reexportado para que la vista lo use sin importar el
+// módulo de voz directamente.
+export { unlockGeminiAudio };
 
 export function nutriologoVoiceSupported(): boolean {
   return geminiVoiceSupported();
@@ -123,21 +146,25 @@ export function nutriologoGreeting(): string {
 }
 
 // Lee un texto en voz alta con la voz natural de Gemini del
-// instructor. Devuelve una promesa: true cuando el audio empezó a
+// instructor. Devuelve una promesa: true cuando el audio terminó de
 // sonar, false si la persona apagó la voz, no hay sesión, no hay
 // internet, el servidor falló o el texto está vacío. En esos casos
 // solo queda el texto. Antes de hablar, corta cualquier lectura
-// anterior. onEnd se llama cuando la voz termina.
+// anterior. onEnd se llama cuando la voz termina; opts.onStart
+// cuando el audio empezó a sonar de verdad, y opts.onError con el
+// motivo cuando no suena nada (la vista lo muestra: jamás falla en
+// silencio).
 export function speakNutriologoText(
   text: string,
   guia: InstructorGuia,
   onEnd?: () => void,
   token?: string,
+  opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
   if (!nutriologoVoiceEnabled()) return Promise.resolve(false);
   const clean = cleanSpeechText(text);
   if (!clean) return Promise.resolve(false);
-  return speakGeminiText(clean, guia as GeminiVoiceGuia, token ?? "", onEnd);
+  return speakGeminiText(clean, guia as GeminiVoiceGuia, token ?? "", onEnd, opts);
 }
 
 // Lee la presentación del nutriólogo en voz alta.
@@ -145,6 +172,7 @@ export function speakNutriologoGreeting(
   guia: InstructorGuia,
   onEnd?: () => void,
   token?: string,
+  opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
-  return speakNutriologoText(nutriologoGreeting(), guia, onEnd, token);
+  return speakNutriologoText(nutriologoGreeting(), guia, onEnd, token, opts);
 }

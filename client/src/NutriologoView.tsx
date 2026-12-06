@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { buildDiet } from "./diet";
 import {
+  nutriologoAvatar,
   nutriologoGreeting,
   nutriologoVoiceEnabled,
   nutriologoVoiceSupported,
@@ -15,6 +16,8 @@ import {
   speakNutriologoGreeting,
   speakNutriologoText,
   stopNutriologoVoice,
+  unlockGeminiAudio,
+  type GeminiVoiceFailure,
   type InstructorGuia,
 } from "./nutriologoVoice";
 import type { LocalProfile, Metrics } from "./offline";
@@ -67,6 +70,16 @@ function buildContext(profile: LocalProfile, metrics: Metrics) {
   };
 }
 
+function voiceErrorText(reason: GeminiVoiceFailure): string {
+  if (reason === "sin-sesion")
+    return "La voz no sonó: tu sesión ya no es válida. Vuelve a entrar.";
+  if (reason === "sin-red")
+    return "La voz no sonó: revisa tu internet y toca Escuchar para intentarlo de nuevo.";
+  if (reason === "reproduccion")
+    return "La voz no sonó: el teléfono bloqueó el audio. Toca Escuchar para intentarlo de nuevo.";
+  return "La voz no sonó: el servidor no devolvió audio. Toca Escuchar para intentarlo de nuevo.";
+}
+
 export function NutriologoView({
   token,
   profile,
@@ -86,6 +99,10 @@ export function NutriologoView({
   const [voiceOn, setVoiceOn] = useState(nutriologoVoiceEnabled());
   // Qué respuesta se está escuchando (-1 = la presentación). null = ninguna.
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  // Por qué no sonó la voz, en palabras sencillas: antes fallaba en
+  // silencio y nadie sabía si era la sesión, el internet, el
+  // servidor o el teléfono bloqueando el audio.
+  const [voiceError, setVoiceError] = useState("");
   const greetedRef = useRef(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -96,9 +113,13 @@ export function NutriologoView({
     profile?.sex === "femenino" ? "valeria" : "marco";
 
   // Al abrir la pestaña el nutriólogo se presenta con voz natural de
-  // Gemini: quién es y qué puede hacer. Solo una vez por apertura;
-  // abrir la pestaña ya es el toque que el navegador exige para el
-  // audio.
+  // Gemini: quién es y qué puede hacer. Solo una vez por apertura.
+  // La presentación se pide al servidor y tarda segundos: si el
+  // navegador bloquea el audio (el toque ya caducó), no falla en
+  // silencio — queda el aviso y el botón "Escuchar presentación".
+  // El estado "hablando" se marca cuando el audio EMPEZÓ a sonar
+  // (onStart), no al terminar: antes se marcaba al final y el botón
+  // decía "Parar" cuando ya no sonaba nada.
   useEffect(() => {
     if (configured !== true || greetedRef.current) return;
     greetedRef.current = true;
@@ -107,12 +128,30 @@ export function NutriologoView({
       guia,
       () => setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
       token,
-    ).then((ok) => {
-      if (ok) setSpeakingIdx(-1);
-    });
+      {
+        onStart: () => {
+          setVoiceError("");
+          setSpeakingIdx(-1);
+        },
+        onError: (reason) => {
+          setSpeakingIdx(null);
+          setVoiceError(voiceErrorText(reason));
+        },
+      },
+    );
     // La guía no cambia mientras la pestaña está abierta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configured]);
+
+  // Desbloqueo de audio: al tocar la pestaña, el navegador permite
+  // los audios que vienen después (ver geminiVoice.ts). Sin este
+  // toque, la presentación que se pide al servidor tarda segundos y
+  // el teléfono la bloquea porque el gesto ya caducó.
+  useEffect(() => {
+    const unlock = () => unlockGeminiAudio();
+    window.addEventListener("pointerdown", unlock);
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
 
   // Al salir de la pestaña la voz se corta.
   useEffect(() => {
@@ -136,14 +175,23 @@ export function NutriologoView({
       return;
     }
     if (!voiceOn) return;
+    unlockGeminiAudio();
     void speakNutriologoText(
       text,
       guia,
       () => setSpeakingIdx((cur) => (cur === idx ? null : cur)),
       token,
-    ).then((ok) => {
-      if (ok) setSpeakingIdx(idx);
-    });
+      {
+        onStart: () => {
+          setVoiceError("");
+          setSpeakingIdx(idx);
+        },
+        onError: (reason) => {
+          setSpeakingIdx(null);
+          setVoiceError(voiceErrorText(reason));
+        },
+      },
+    );
   }
 
   function listenGreeting() {
@@ -153,13 +201,22 @@ export function NutriologoView({
       return;
     }
     if (!voiceOn) return;
+    unlockGeminiAudio();
     void speakNutriologoGreeting(
       guia,
       () => setSpeakingIdx((cur) => (cur === -1 ? null : cur)),
       token,
-    ).then((ok) => {
-      if (ok) setSpeakingIdx(-1);
-    });
+      {
+        onStart: () => {
+          setVoiceError("");
+          setSpeakingIdx(-1);
+        },
+        onError: (reason) => {
+          setSpeakingIdx(null);
+          setVoiceError(voiceErrorText(reason));
+        },
+      },
+    );
   }
 
   useEffect(() => {
@@ -227,16 +284,26 @@ export function NutriologoView({
       setMessages((prev) => [...prev, { role: "assistant", text: answer }]);
       // La respuesta también se escucha con la voz natural de Gemini:
       // el toque en "Preguntar" ya es el permiso del navegador para
-      // el audio.
+      // el audio (y el desbloqueo lo asegura). Si no suena, queda el
+      // aviso con el motivo y el botón Escuchar de la respuesta.
       if (voiceOn) {
+        unlockGeminiAudio();
         void speakNutriologoText(
           answer,
           guia,
           () => setSpeakingIdx((cur) => (cur === assistantIdx ? null : cur)),
           token,
-        ).then((ok) => {
-          if (ok) setSpeakingIdx(assistantIdx);
-        });
+          {
+            onStart: () => {
+              setVoiceError("");
+              setSpeakingIdx(assistantIdx);
+            },
+            onError: (reason) => {
+              setSpeakingIdx(null);
+              setVoiceError(voiceErrorText(reason));
+            },
+          },
+        );
       }
     } catch {
       setError(
@@ -268,7 +335,7 @@ export function NutriologoView({
           role="status"
           className="max-w-prose rounded-lg bg-[var(--surface)] p-4"
         >
-          <strong>Tu nutriólogo se activa pronto.</strong> Falta conectar la clave de Groq en el servidor. Mientras tanto, tu dieta, tus recetas y tu foto de comida siguen igual.
+          <strong>Tu nutriólogo se activa pronto.</strong> Falta conectar la clave en el servidor. Mientras tanto, tu dieta, tus recetas y tu foto de comida siguen igual.
         </p>
       )}
 
@@ -292,16 +359,34 @@ export function NutriologoView({
             </p>
           ) : null}
 
-          <div
-            aria-live="polite"
-            className="space-y-3 rounded-xl bg-[var(--surface)] p-4"
+          {/* La tarjeta del nutriólogo: se ve como los guías Marco y
+              Valeria (avatar redondo, nombre y saludo), con la
+              versión que corresponde a la voz que suena (mujer si la
+              guía es Valeria, hombre si es Marco). El avatar pulsa
+              con un aro mientras habla. */}
+          <section
+            aria-label="Tu nutriólogo"
+            className="flex items-center gap-3 rounded-xl bg-[var(--surface)] p-4"
           >
-            {messages.length === 0 && (
-              <>
-                <p className="text-[var(--dim)]">
-                  {nutriologoGreeting()} Por ejemplo: “¿qué colación me toca
-                  hoy?” o “¿qué como antes de entrenar?”.
-                </p>
+            <img
+              src={nutriologoAvatar(guia)}
+              alt={`Tu nutriólogo, con voz de ${guia === "valeria" ? "mujer" : "hombre"}`}
+              className={`h-16 w-16 shrink-0 rounded-full object-cover ${
+                speakingIdx !== null
+                  ? "animate-pulse ring-2 ring-[var(--accent)]"
+                  : ""
+              }`}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+                Tu nutriólogo
+              </p>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                {speakingIdx !== null
+                  ? "Hablando…"
+                  : `${nutriologoGreeting()} Por ejemplo: “¿qué colación me toca hoy?” o “¿qué como antes de entrenar?”.`}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={listenGreeting}
@@ -312,7 +397,24 @@ export function NutriologoView({
                     ? "Parar presentación"
                     : "Escuchar presentación"}
                 </button>
-              </>
+              </div>
+            </div>
+          </section>
+          {voiceError && (
+            <p role="status" className="text-sm font-semibold text-red-600">
+              {voiceError}
+            </p>
+          )}
+
+          <div
+            aria-live="polite"
+            className="space-y-3 rounded-xl bg-[var(--surface)] p-4"
+          >
+            {messages.length === 0 && (
+              <p className="text-[var(--dim)]">
+                Pregúntale de comida: por ejemplo, “¿qué colación me toca
+                hoy?” o “¿qué como antes de entrenar?”.
+              </p>
             )}
             {messages.map((m, i) => (
               <div

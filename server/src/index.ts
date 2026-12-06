@@ -237,6 +237,14 @@ app.post("/api/tts", async (req, res) => {
     res.setHeader("cache-control", "no-store");
     res.send(wav);
   } catch (err) {
+    // Cada fallo queda en el log del servidor (motivo y código):
+    // sin ese registro, una voz que no suena es imposible de
+    // diagnosticar en vivo. El cliente muestra el motivo en
+    // palabras sencillas, nunca este texto técnico.
+    console.error(
+      "[tts] no se pudo generar la voz:",
+      err instanceof Error ? err.message : err,
+    );
     if (err instanceof TtsNotConfiguredError) {
       res.status(503).json({
         error: "La voz no está configurada en el servidor.",

@@ -221,9 +221,48 @@ check(
   );
   const wav = await synthesizeSpeech({ text: "Hola.", voice: "valeria" });
   check(
-    "si el modelo principal no existe, se reintenta con gemini-3.1-flash-tts-preview y llega el audio",
+    "si el modelo principal no existe, se reintenta con gemini-3.8-flash-lite-tts y llega el audio",
     calls.length === 2 &&
-      calls[1].body.model === "gemini-3.1-flash-tts-preview" &&
+      calls[1].body.model === "gemini-3.8-flash-lite-tts" &&
+      wav.toString("ascii", 0, 4) === "RIFF",
+    `calls=${calls.length}`,
+  );
+  globalThis.fetch = realFetch;
+}
+
+{
+  // 404 en toda la cadena -> error claro, sin colgarse.
+  const calls = mockFetch(() =>
+    jsonResponse(404, { error: { message: "Model not found" } }),
+  );
+  let err: unknown = null;
+  try {
+    await synthesizeSpeech({ text: "Hola.", voice: "valeria" });
+  } catch (e) {
+    err = e;
+  }
+  check(
+    "si ningún modelo de la cadena existe, es error tras probar los tres",
+    err instanceof TtsError && calls.length === 3,
+    `calls=${calls.length} err=${String(err)}`,
+  );
+  globalThis.fetch = realFetch;
+}
+
+{
+  // 500 en el principal -> un reintento con el mismo modelo y llega.
+  let n = 0;
+  const calls = mockFetch(() =>
+    n++ === 0
+      ? jsonResponse(500, { error: { message: "Model answered in text" } })
+      : audioResponse(fakeWavBytes().toString("base64")),
+  );
+  const wav = await synthesizeSpeech({ text: "Hola.", voice: "marco" });
+  check(
+    "un 500 se reintenta una vez con el mismo modelo y llega el audio",
+    calls.length === 2 &&
+      calls[0].body.model === "gemini-3.8-flash-tts" &&
+      calls[1].body.model === "gemini-3.8-flash-tts" &&
       wav.toString("ascii", 0, 4) === "RIFF",
     `calls=${calls.length}`,
   );

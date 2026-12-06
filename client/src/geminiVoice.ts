@@ -9,8 +9,35 @@
 // frase y se escuchan en orden. Cada lectura nueva corta la anterior.
 // La voz se elige por instructor: Valeria (mujer) o Marco (hombre);
 // el servidor la traduce a la voz de Gemini (Kore / Fenrir).
+//
+// Dos cosas que la primera versión no tenía y que hacían que la voz
+// no se escuchara sin que nadie supiera por qué:
+//   1. Desbloqueo de audio (unlockGeminiAudio): en el teléfono, un
+//      audio que empieza segundos después del toque (la llamada al
+//      servidor tarda) se bloquea porque el gesto ya caducó. Tocar
+//      un sonido mudo DENTRO del gesto desbloquea los audios que
+//      vienen después. Se llama desde los botones y al tocar la
+//      pestaña.
+//   2. Sin fallos en silencio: speakGeminiText avisa con onStart
+//      cuando el audio EMPEZÓ a sonar de verdad, y con onError
+//      (motivo: sin-sesion, sin-red, servidor o reproduccion)
+//      cuando no suena. La vista muestra el motivo en vez de
+//      quedarse muda.
 
 export type GeminiVoiceGuia = "valeria" | "marco";
+
+export type GeminiVoiceFailure =
+  | "sin-sesion"
+  | "sin-red"
+  | "servidor"
+  | "reproduccion";
+
+export interface GeminiVoiceOptions {
+  // Se llama cuando el audio empezó a sonar de verdad.
+  onStart?: () => void;
+  // Se llama cuando la voz no suena, con el motivo.
+  onError?: (reason: GeminiVoiceFailure) => void;
+}
 
 const MAX_CHARS_PER_CALL = 1800;
 
@@ -18,6 +45,61 @@ export function geminiVoiceSupported(): boolean {
   return (
     typeof window !== "undefined" && typeof window.Audio !== "undefined"
   );
+}
+
+// Desbloqueo de audio (ver comentario del encabezado): un sonido
+// mudo tocado dentro del gesto del usuario. Si el navegador lo
+// bloquea, no pasa nada y la voz se intenta igual. Solo hace falta
+// una vez por sesión.
+let unlockAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
+
+function silentWavUrl(): string {
+  // WAV mudo de 0,1 s (8 kHz, mono, 8 bits): 44 bytes de cabecera
+  // + 800 muestras en silencio (en 8 bits, 128 es silencio).
+  const samples = 800;
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const writeStr = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  writeStr(36, "data");
+  view.setUint32(40, samples, true);
+  bytes.fill(128, 44);
+  return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+}
+
+export function unlockGeminiAudio(): void {
+  if (audioUnlocked || !geminiVoiceSupported()) return;
+  try {
+    if (!unlockAudio) {
+      unlockAudio = new Audio(silentWavUrl());
+      unlockAudio.volume = 0;
+    }
+    const played = unlockAudio.play();
+    if (played) {
+      played
+        .then(() => {
+          audioUnlocked = true;
+        })
+        .catch(() => {
+          // Bloqueado: se reintenta en el siguiente toque.
+        });
+    }
+  } catch {
+    // Sin audio: la voz se intenta igual.
+  }
 }
 
 let activeAudio: HTMLAudioElement | null = null;
@@ -94,15 +176,25 @@ async function fetchTtsAudio(
     body: JSON.stringify({ token, text, voice: guia }),
   });
   if (!res.ok) {
-    throw new Error(`La voz respondió ${res.status}.`);
+    const err = new Error(`La voz respondió ${res.status}.`) as Error & {
+      status?: number;
+    };
+    err.status = res.status;
+    throw err;
   }
   return await res.blob();
 }
 
 // Reproduce un audio y resuelve true al terminar, false si se cortó
 // (pausa) o falló. La pausa también resuelve: al cortar la voz con
-// stopGeminiVoice la espera no se queda colgada.
-function playAudioBlob(blob: Blob, playId: number): Promise<boolean> {
+// stopGeminiVoice la espera no se queda colgada. onStarted se llama
+// cuando el audio EMPEZÓ a sonar de verdad (la promesa de play se
+// cumplió): ahí es donde la vista marca "hablando".
+function playAudioBlob(
+  blob: Blob,
+  playId: number,
+  onStarted?: () => void,
+): Promise<boolean> {
   return new Promise((resolve) => {
     let done = false;
     const finish = (ok: boolean) => {
@@ -136,7 +228,7 @@ function playAudioBlob(blob: Blob, playId: number): Promise<boolean> {
       };
       const played = audio.play();
       if (played) {
-        played.catch(() => finish(false));
+        played.then(() => onStarted?.()).catch(() => finish(false));
       }
     } catch {
       finish(false);
@@ -145,18 +237,27 @@ function playAudioBlob(blob: Blob, playId: number): Promise<boolean> {
 }
 
 // Lee un texto con la voz natural de Gemini. Devuelve true cuando el
-// audio EMPEZÓ a sonar (onEnd se llama al terminar todos los trozos)
-// y false si no hay voz (sin sesión, sin internet, el servidor falló
-// o el texto está vacío). Antes de hablar, corta cualquier lectura
-// anterior. Si el servidor no responde, solo queda el texto: jamás
-// suena la voz robotizada del teléfono.
+// audio terminó de sonar (onEnd se llama al terminar todos los
+// trozos) y false si no hay voz (sin sesión, sin internet, el
+// servidor falló o el texto está vacío). Antes de hablar, corta
+// cualquier lectura anterior. Si el servidor no responde, solo queda
+// el texto: jamás suena la voz robotizada del teléfono.
+// opts.onStart se llama cuando el audio EMPEZÓ a sonar de verdad
+// (ahí la vista marca "hablando"); opts.onError, con el motivo,
+// cuando no suena nada. Sin estos avisos la voz fallaba en silencio
+// y nadie sabía si era la sesión, la red, el servidor o el
+// navegador bloqueando la reproducción.
 export async function speakGeminiText(
   text: string,
   guia: GeminiVoiceGuia,
   token: string,
   onEnd?: () => void,
+  opts?: GeminiVoiceOptions,
 ): Promise<boolean> {
-  if (!token || !text.trim() || !geminiVoiceSupported()) return false;
+  if (!token || !text.trim() || !geminiVoiceSupported()) {
+    if (!token) opts?.onError?.("sin-sesion");
+    return false;
+  }
   stopGeminiVoice();
   const myId = ++activePlayId;
   const chunks = splitTtsChunks(text);
@@ -166,14 +267,29 @@ export async function speakGeminiText(
     blobs = await Promise.all(
       chunks.map((c) => fetchTtsAudio(c, guia, token)),
     );
-  } catch {
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status === 401) opts?.onError?.("sin-sesion");
+    else if (status) opts?.onError?.("servidor");
+    else opts?.onError?.("sin-red");
     return false;
   }
   if (myId !== activePlayId) return false;
+  let started = false;
   for (const blob of blobs) {
     if (myId !== activePlayId) return false;
-    const ok = await playAudioBlob(blob, myId);
-    if (!ok) return false;
+    const ok = await playAudioBlob(blob, myId, () => {
+      if (!started) {
+        started = true;
+        opts?.onStart?.();
+      }
+    });
+    if (!ok) {
+      // Si nunca empezó a sonar, el navegador bloqueó la
+      // reproducción (el gesto ya caducó) o el audio falló.
+      if (!started) opts?.onError?.("reproduccion");
+      return false;
+    }
   }
   if (myId === activePlayId) {
     activeAudio = null;

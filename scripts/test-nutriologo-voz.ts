@@ -7,8 +7,11 @@
 // Gemini del servidor (POST /api/tts), y sin navegador o sin sesión
 // hablar devuelve false y solo queda el texto. La voz real en un
 // teléfono se verifica en vivo tras el deploy.
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   cleanSpeechText,
+  nutriologoAvatar,
   nutriologoGreeting,
   nutriologoVoiceEnabled,
   speakNutriologoGreeting,
@@ -114,6 +117,25 @@ check(
 check(
   "sin sesión, leer devuelve false aunque haya texto",
   (await speakNutriologoText("Hola.", "marco", undefined, "")) === false,
+);
+
+/* ------------------------- Avatar ------------------------- */
+
+check(
+  "el avatar es mujer si la guía es Valeria y hombre si es Marco (la versión que se ve es la de la voz que suena)",
+  nutriologoAvatar("valeria") === "/nutriologo-mujer.webp" &&
+    nutriologoAvatar("marco") === "/nutriologo-hombre.webp",
+);
+
+check(
+  "las imágenes del avatar existen dentro de la app",
+  (() => {
+    return ["nutriologo-mujer.webp", "nutriologo-hombre.webp"].every((f) =>
+      existsSync(
+        fileURLToPath(new URL(`../client/public/${f}`, import.meta.url)),
+      ),
+    );
+  })(),
 );
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
