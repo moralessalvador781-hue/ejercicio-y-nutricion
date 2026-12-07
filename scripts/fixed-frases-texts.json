@@ -1,0 +1,834 @@
+{
+  "version": 1,
+  "note": "Manifiesto de frases del guía, generado por scripts/build-frases-manifest.mjs desde client/src/guiaExigente.ts y client/src/warmup.ts. Lo genera scripts/gen-fixed-tts-direct.mjs con --manifest y --kind frase.",
+  "frases": [
+    {
+      "key": "descanso|marco|1|0",
+      "guia": "marco",
+      "file": "frase-descanso-marco-1-0.mp3",
+      "text": "¡Ya basta de descansar, flojo! ¡Que esto no es un spa!"
+    },
+    {
+      "key": "descanso|marco|1|1",
+      "guia": "marco",
+      "file": "frase-descanso-marco-1-1.mp3",
+      "text": "¡Muévete, que el descanso se acabó y tú sigues ahí parado!"
+    },
+    {
+      "key": "descanso|marco|1|2",
+      "guia": "marco",
+      "file": "frase-descanso-marco-1-2.mp3",
+      "text": "¿Te cansaste? ¡Qué vergüenza! ¡Otra serie, ahora mismo!"
+    },
+    {
+      "key": "descanso|marco|1|3",
+      "guia": "marco",
+      "file": "frase-descanso-marco-1-3.mp3",
+      "text": "¡Deja de respirar como si hubieras corrido un maratón y dale!"
+    },
+    {
+      "key": "descanso|marco|1|4",
+      "guia": "marco",
+      "file": "frase-descanso-marco-1-4.mp3",
+      "text": "¡Vamos, tortuga! ¡El descanso terminó, a trabajar!"
+    },
+    {
+      "key": "descanso|marco|1|5",
+      "guia": "marco",
+      "file": "frase-descanso-marco-1-5.mp3",
+      "text": "¿Vas a llorar o vas a entrenar? ¡Siguiente ejercicio!"
+    },
+    {
+      "key": "descanso|marco|2|0",
+      "guia": "marco",
+      "file": "frase-descanso-marco-2-0.mp3",
+      "text": "¡Puerco marrano! ¡El descanso se acabó, a trabajar!"
+    },
+    {
+      "key": "descanso|marco|2|1",
+      "guia": "marco",
+      "file": "frase-descanso-marco-2-1.mp3",
+      "text": "¡Cerdo! ¿Descansando otra vez? ¡Que no hiciste nada!"
+    },
+    {
+      "key": "descanso|marco|2|2",
+      "guia": "marco",
+      "file": "frase-descanso-marco-2-2.mp3",
+      "text": "¡Por eso estás como estás, cerdo! ¡Muévete!"
+    },
+    {
+      "key": "descanso|marco|2|3",
+      "guia": "marco",
+      "file": "frase-descanso-marco-2-3.mp3",
+      "text": "¡Quieres verte bien pero no vales verga para entrenar!"
+    },
+    {
+      "key": "descanso|marco|2|4",
+      "guia": "marco",
+      "file": "frase-descanso-marco-2-4.mp3",
+      "text": "¡Deja de jadear como marrano y dale!"
+    },
+    {
+      "key": "descanso|marco|3|0",
+      "guia": "marco",
+      "file": "frase-descanso-marco-3-0.mp3",
+      "text": "¡Calienta y haz ejercicio, puto obeso de mierda!"
+    },
+    {
+      "key": "descanso|marco|3|1",
+      "guia": "marco",
+      "file": "frase-descanso-marco-3-1.mp3",
+      "text": "¡Puto obeso de mierda! ¿Descansando? ¡Si ni empezaste!"
+    },
+    {
+      "key": "descanso|marco|3|2",
+      "guia": "marco",
+      "file": "frase-descanso-marco-3-2.mp3",
+      "text": "¡Maldito cerdo! ¡El descanso se acabó y tú sigues ahí echado!"
+    },
+    {
+      "key": "descanso|marco|3|3",
+      "guia": "marco",
+      "file": "frase-descanso-marco-3-3.mp3",
+      "text": "¡Obeso de mierda! ¡Muévete o te quedas así para siempre!"
+    },
+    {
+      "key": "descanso|valeria|1|0",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-0.mp3",
+      "text": "¡Ya basta de descansar, floja! ¡Que esto no es un spa!"
+    },
+    {
+      "key": "descanso|valeria|1|1",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-1.mp3",
+      "text": "¡Muévete, que el descanso se acabó y tú sigues ahí parada!"
+    },
+    {
+      "key": "descanso|valeria|1|2",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-2.mp3",
+      "text": "¿Te cansaste? ¡Qué vergüenza! ¡Otra serie, ahora mismo!"
+    },
+    {
+      "key": "descanso|valeria|1|3",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-3.mp3",
+      "text": "¡Deja de respirar como si hubieras corrido un maratón y dale!"
+    },
+    {
+      "key": "descanso|valeria|1|4",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-4.mp3",
+      "text": "¡Vamos, tortuga! ¡El descanso terminó, a trabajar!"
+    },
+    {
+      "key": "descanso|valeria|1|5",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-5.mp3",
+      "text": "¿Vas a llorar o vas a entrenar? ¡Siguiente ejercicio!"
+    },
+    {
+      "key": "descanso|valeria|1|6",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-1-6.mp3",
+      "text": "¡Ay, pobrecita, se cansó! ¿Quieres una almohada o vas a entrenar?"
+    },
+    {
+      "key": "descanso|valeria|2|0",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-2-0.mp3",
+      "text": "¡Puerca marrana! ¡El descanso se acabó, a trabajar!"
+    },
+    {
+      "key": "descanso|valeria|2|1",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-2-1.mp3",
+      "text": "¡Cerda! ¿Descansando otra vez? ¡Que no hiciste nada!"
+    },
+    {
+      "key": "descanso|valeria|2|2",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-2-2.mp3",
+      "text": "¡Por eso estás como estás, cerda! ¡Muévete!"
+    },
+    {
+      "key": "descanso|valeria|2|3",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-2-3.mp3",
+      "text": "¡Quieres verte bien pero no vales verga para entrenar!"
+    },
+    {
+      "key": "descanso|valeria|2|4",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-2-4.mp3",
+      "text": "¡Maldita aguada! ¿Descansando? ¡Si ni empezaste!"
+    },
+    {
+      "key": "descanso|valeria|3|0",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-3-0.mp3",
+      "text": "¡Mírate, eres una puerca asquerosa, por eso no consigues novio y nadie te quiere coger por puerca!"
+    },
+    {
+      "key": "descanso|valeria|3|1",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-3-1.mp3",
+      "text": "¡Puerca asquerosa! ¡Muévete o te quedas así para siempre!"
+    },
+    {
+      "key": "descanso|valeria|3|2",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-3-2.mp3",
+      "text": "¿Y así quieres estar bien? ¡Maldita aguada!"
+    },
+    {
+      "key": "descanso|valeria|3|3",
+      "guia": "valeria",
+      "file": "frase-descanso-valeria-3-3.mp3",
+      "text": "¡Puerca! ¡Nadie te va a querer así, muévete!"
+    },
+    {
+      "key": "comenzamos|marco|1|0",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-1-0.mp3",
+      "text": "¿Listo? ¡Claro que no estás listo, flojo! ¡Pero comenzamos igual!"
+    },
+    {
+      "key": "comenzamos|marco|1|1",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-1-1.mp3",
+      "text": "¡Comenzamos! ¡Y no me vengas con que no puedes!"
+    },
+    {
+      "key": "comenzamos|marco|1|2",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-1-2.mp3",
+      "text": "¿Listo? ¡Ni modo! ¡Comenzamos, a sufrir!"
+    },
+    {
+      "key": "comenzamos|marco|1|3",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-1-3.mp3",
+      "text": "¡Vamos! ¡Que llorar no quema calorías!"
+    },
+    {
+      "key": "comenzamos|marco|2|0",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-2-0.mp3",
+      "text": "¡Comenzamos! ¡Y no me vengas con que no puedes, que ni empezaste!"
+    },
+    {
+      "key": "comenzamos|marco|2|1",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-2-1.mp3",
+      "text": "¡Vamos, cerdo! ¡Que llorar no quema calorías!"
+    },
+    {
+      "key": "comenzamos|marco|2|2",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-2-2.mp3",
+      "text": "¡Comenzamos, puto flojo! ¡A sufrir!"
+    },
+    {
+      "key": "comenzamos|marco|2|3",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-2-3.mp3",
+      "text": "¡Vamos, que si no sudas, no sirve! ¡Y tú estás más seco que el desierto!"
+    },
+    {
+      "key": "comenzamos|marco|3|0",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-3-0.mp3",
+      "text": "¡Comenzamos, puto obeso de mierda! ¡A ver si hoy sí te sale algo!"
+    },
+    {
+      "key": "comenzamos|marco|3|1",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-3-1.mp3",
+      "text": "¡Vamos, cerdo! ¡Que el espejo no se va a burlar solo de ti!"
+    },
+    {
+      "key": "comenzamos|marco|3|2",
+      "guia": "marco",
+      "file": "frase-comenzamos-marco-3-2.mp3",
+      "text": "¡Comenzamos, obeso de mierda! ¡Que el descanso no te va a adelgazar!"
+    },
+    {
+      "key": "comenzamos|valeria|1|0",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-1-0.mp3",
+      "text": "¿Lista? ¡Claro que no estás lista, floja! ¡Pero comenzamos igual!"
+    },
+    {
+      "key": "comenzamos|valeria|1|1",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-1-1.mp3",
+      "text": "¡Comenzamos! ¡Y no me vengas con que no puedes!"
+    },
+    {
+      "key": "comenzamos|valeria|1|2",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-1-2.mp3",
+      "text": "¿Lista? ¡Ni modo! ¡Comenzamos, a sufrir!"
+    },
+    {
+      "key": "comenzamos|valeria|1|3",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-1-3.mp3",
+      "text": "¡Vamos! ¡Que llorar no quema calorías!"
+    },
+    {
+      "key": "comenzamos|valeria|2|0",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-2-0.mp3",
+      "text": "¡Comenzamos! ¡Y no me vengas con que no puedes, que ni empezaste!"
+    },
+    {
+      "key": "comenzamos|valeria|2|1",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-2-1.mp3",
+      "text": "¡Vamos, puerca! ¡Que llorar no quema calorías!"
+    },
+    {
+      "key": "comenzamos|valeria|2|2",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-2-2.mp3",
+      "text": "¡Vamos, que si no sudas, no sirve! ¡Y tú estás más seca que el desierto!"
+    },
+    {
+      "key": "comenzamos|valeria|3|0",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-3-0.mp3",
+      "text": "¡Comenzamos, puerca asquerosa! ¡A ver si hoy sí te sale algo!"
+    },
+    {
+      "key": "comenzamos|valeria|3|1",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-3-1.mp3",
+      "text": "¡Vamos, maldita aguada! ¡Que así no llegas a ningún lado!"
+    },
+    {
+      "key": "comenzamos|valeria|3|2",
+      "guia": "valeria",
+      "file": "frase-comenzamos-valeria-3-2.mp3",
+      "text": "¡Comenzamos, puerca! ¡Que el descanso no te va a adelgazar!"
+    },
+    {
+      "key": "calentamiento|marco|1|0",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-1-0.mp3",
+      "text": "¡Párate derecho, flojo, que el calentamiento no se hace sentado!"
+    },
+    {
+      "key": "calentamiento|marco|1|1",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-1-1.mp3",
+      "text": "¡Muévete! ¡Que si calientas flojo, entrenas flojo!"
+    },
+    {
+      "key": "calentamiento|marco|1|2",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-1-2.mp3",
+      "text": "¡A calentar! ¡Y no me hagas caras, que esto apenas empieza!"
+    },
+    {
+      "key": "calentamiento|marco|1|3",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-1-3.mp3",
+      "text": "¡Muévete! ¡Que el calentamiento no se hace con la mente, se hace con el cuerpo!"
+    },
+    {
+      "key": "calentamiento|marco|2|0",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-2-0.mp3",
+      "text": "¡Calienta, puerco! ¡Que vienes más frío que el refri!"
+    },
+    {
+      "key": "calentamiento|marco|2|1",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-2-1.mp3",
+      "text": "¡A calentar, cerdo! ¡Que así te vas a lastimar, flojo!"
+    },
+    {
+      "key": "calentamiento|marco|2|2",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-2-2.mp3",
+      "text": "¡Muévete, marrano! ¡Que el calentamiento no se hace solo!"
+    },
+    {
+      "key": "calentamiento|marco|3|0",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-3-0.mp3",
+      "text": "¡Calienta y haz ejercicio, puto obeso de mierda!"
+    },
+    {
+      "key": "calentamiento|marco|3|1",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-3-1.mp3",
+      "text": "¡A calentar, obeso de mierda! ¡Que pareces momia!"
+    },
+    {
+      "key": "calentamiento|marco|3|2",
+      "guia": "marco",
+      "file": "frase-calentamiento-marco-3-2.mp3",
+      "text": "¡Calienta, cerdo! ¡Por eso estás como estás!"
+    },
+    {
+      "key": "calentamiento|valeria|1|0",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-1-0.mp3",
+      "text": "¡Párate derecha, floja, que el calentamiento no se hace sentada!"
+    },
+    {
+      "key": "calentamiento|valeria|1|1",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-1-1.mp3",
+      "text": "¡Muévete! ¡Que si calientas floja, entrenas floja!"
+    },
+    {
+      "key": "calentamiento|valeria|1|2",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-1-2.mp3",
+      "text": "¡A calentar! ¡Y no me hagas caras, que esto apenas empieza!"
+    },
+    {
+      "key": "calentamiento|valeria|1|3",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-1-3.mp3",
+      "text": "¡Muévete! ¡Que el calentamiento no se hace con la mente, se hace con el cuerpo!"
+    },
+    {
+      "key": "calentamiento|valeria|2|0",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-2-0.mp3",
+      "text": "¡Calienta, puerca! ¡Que vienes más fría que el refri!"
+    },
+    {
+      "key": "calentamiento|valeria|2|1",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-2-1.mp3",
+      "text": "¡A calentar, cerda! ¡Que así te vas a lastimar, floja!"
+    },
+    {
+      "key": "calentamiento|valeria|2|2",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-2-2.mp3",
+      "text": "¡Muévete, marrana! ¡Que el calentamiento no se hace solo!"
+    },
+    {
+      "key": "calentamiento|valeria|3|0",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-3-0.mp3",
+      "text": "¡Calienta y haz ejercicio, puerca asquerosa!"
+    },
+    {
+      "key": "calentamiento|valeria|3|1",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-3-1.mp3",
+      "text": "¡A calentar, maldita aguada! ¡Que pareces momia!"
+    },
+    {
+      "key": "calentamiento|valeria|3|2",
+      "guia": "valeria",
+      "file": "frase-calentamiento-valeria-3-2.mp3",
+      "text": "¡Calienta, puerca! ¡Por eso estás como estás!"
+    },
+    {
+      "key": "tecnica|marco|1|0",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-1-0.mp3",
+      "text": "Escucha bien, porque lo estás haciendo todo mal:"
+    },
+    {
+      "key": "tecnica|marco|1|1",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-1-1.mp3",
+      "text": "¡Pon atención, que así no se hace!"
+    },
+    {
+      "key": "tecnica|marco|1|2",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-1-2.mp3",
+      "text": "¡Abre las orejas, que esto sí importa!"
+    },
+    {
+      "key": "tecnica|marco|2|0",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-2-0.mp3",
+      "text": "¡Escucha bien, cerdo, que lo haces todo mal!"
+    },
+    {
+      "key": "tecnica|marco|2|1",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-2-1.mp3",
+      "text": "¡Pon atención, puerco, que así no se hace!"
+    },
+    {
+      "key": "tecnica|marco|2|2",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-2-2.mp3",
+      "text": "¡Abre las orejas, marrano, que esto sí importa!"
+    },
+    {
+      "key": "tecnica|marco|3|0",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-3-0.mp3",
+      "text": "¡Escucha bien, puto obeso de mierda, que lo haces todo mal!"
+    },
+    {
+      "key": "tecnica|marco|3|1",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-3-1.mp3",
+      "text": "¡Abre las orejas, cerdo, que esto sí importa!"
+    },
+    {
+      "key": "tecnica|marco|3|2",
+      "guia": "marco",
+      "file": "frase-tecnica-marco-3-2.mp3",
+      "text": "¡Pon atención, obeso de mierda, que así no se hace!"
+    },
+    {
+      "key": "tecnica|valeria|1|0",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-1-0.mp3",
+      "text": "Escucha bien, porque lo estás haciendo todo mal:"
+    },
+    {
+      "key": "tecnica|valeria|1|1",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-1-1.mp3",
+      "text": "¡Pon atención, que así no se hace!"
+    },
+    {
+      "key": "tecnica|valeria|1|2",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-1-2.mp3",
+      "text": "¡Abre las orejas, que esto sí importa!"
+    },
+    {
+      "key": "tecnica|valeria|2|0",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-2-0.mp3",
+      "text": "¡Escucha bien, puerca, que lo haces todo mal!"
+    },
+    {
+      "key": "tecnica|valeria|2|1",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-2-1.mp3",
+      "text": "¡Pon atención, cerda, que así no se hace!"
+    },
+    {
+      "key": "tecnica|valeria|2|2",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-2-2.mp3",
+      "text": "¡Abre las orejas, marrana, que esto sí importa!"
+    },
+    {
+      "key": "tecnica|valeria|3|0",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-3-0.mp3",
+      "text": "¡Escucha bien, puerca asquerosa, que lo haces todo mal!"
+    },
+    {
+      "key": "tecnica|valeria|3|1",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-3-1.mp3",
+      "text": "¡Abre las orejas, puerca, que esto sí importa!"
+    },
+    {
+      "key": "tecnica|valeria|3|2",
+      "guia": "valeria",
+      "file": "frase-tecnica-valeria-3-2.mp3",
+      "text": "¡Pon atención, maldita aguada, que así no se hace!"
+    },
+    {
+      "key": "presentacion|marco|1|0",
+      "guia": "marco",
+      "file": "frase-presentacion-marco-1-0.mp3",
+      "text": "¿Qué haces aquí parado, flojo? ¡Yo soy Marco exigente: calienta y haz ejercicio o lárgate!"
+    },
+    {
+      "key": "presentacion|marco|2|0",
+      "guia": "marco",
+      "file": "frase-presentacion-marco-2-0.mp3",
+      "text": "¿Qué haces aquí parado, cerdo? ¡Yo soy Marco exigente y no te voy a dejar flojear!"
+    },
+    {
+      "key": "presentacion|marco|3|0",
+      "guia": "marco",
+      "file": "frase-presentacion-marco-3-0.mp3",
+      "text": "Calienta y haz ejercicio, puto obeso de mierda. Yo soy Marco exigente: por eso estás como estás, cerdo."
+    },
+    {
+      "key": "presentacion|valeria|1|0",
+      "guia": "valeria",
+      "file": "frase-presentacion-valeria-1-0.mp3",
+      "text": "¿Qué haces aquí parada, floja? ¡Yo soy Valeria exigente: calienta y haz ejercicio o lárgate!"
+    },
+    {
+      "key": "presentacion|valeria|2|0",
+      "guia": "valeria",
+      "file": "frase-presentacion-valeria-2-0.mp3",
+      "text": "¿Qué haces aquí parada, cerda? ¡Yo soy Valeria exigente y no te voy a dejar flojear!"
+    },
+    {
+      "key": "presentacion|valeria|3|0",
+      "guia": "valeria",
+      "file": "frase-presentacion-valeria-3-0.mp3",
+      "text": "Mírate, eres una puerca asquerosa. Yo soy Valeria exigente: ¿y así quieres estar bien? ¡Maldita aguada! ¡A entrenar!"
+    },
+    {
+      "key": "descanso-normal|marco|0|0",
+      "guia": "marco",
+      "file": "frase-descanso-normal-marco.mp3",
+      "text": "Terminó el descanso, siguiente ejercicio."
+    },
+    {
+      "key": "comenzamos-normal|marco|0|0",
+      "guia": "marco",
+      "file": "frase-comenzamos-normal-marco.mp3",
+      "text": "¿Listo? Comenzamos."
+    },
+    {
+      "key": "descanso-normal|valeria|0|0",
+      "guia": "valeria",
+      "file": "frase-descanso-normal-valeria.mp3",
+      "text": "Terminó el descanso, siguiente ejercicio."
+    },
+    {
+      "key": "comenzamos-normal|valeria|0|0",
+      "guia": "valeria",
+      "file": "frase-comenzamos-normal-valeria.mp3",
+      "text": "¿Listo? Comenzamos."
+    },
+    {
+      "key": "calentamiento-item|marco|0|marcha-sitio",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-marcha-sitio.mp3",
+      "text": "Marcha en el sitio\nPárate derecho, con los pies al ancho de los hombros y los brazos sueltos a los lados.\nLevanta una rodilla y luego la otra, como si caminaras sin avanzar, a un ritmo tranquilo.\nMueve los brazos al mismo tiempo, adelante y atrás, sin forzar.\nRespira normal, sin aguantar el aire, hasta que termine el minuto."
+    },
+    {
+      "key": "calentamiento-item|marco|0|cuadriceps-pie",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-cuadriceps-pie.mp3",
+      "text": "Cuádriceps de pie\nPárate junto a una pared o una silla y apóyate con una mano para no perder el equilibrio.\nDobla una rodilla y agárrate ese pie por detrás con la mano del mismo lado.\nAcerca el talón al glúteo con las rodillas juntas, sin doblar la espalda hacia atrás.\nQuédate ahí respirando tranquilo y luego cambia de pierna."
+    },
+    {
+      "key": "calentamiento-item|marco|0|isquiotibiales-gemelos-pared",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-isquiotibiales-gemelos-pared.mp3",
+      "text": "Isquiotibiales y gemelos en la pared\nPárate frente a una pared, con las manos apoyadas en ella y un pie adelante doblado.\nEl pie de atrás queda estirado, con el talón pegado al suelo.\nEmpuja la cadera despacio hacia la pared hasta sentir el estirón detrás del muslo y en la pantorrilla.\nQuédate ahí respirando tranquilo y luego cambia de pierna."
+    },
+    {
+      "key": "calentamiento-item|marco|0|figura-4-acostado",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-figura-4-acostado.mp3",
+      "text": "Figura 4 acostado\nAcuéstate boca arriba con las rodillas dobladas y los pies en el suelo.\nCruza un tobillo sobre la rodilla contraria, como un número 4.\nPasa las manos por detrás del muslo de la pierna de abajo y jálala despacio hacia tu pecho.\nQuédate ahí respirando tranquilo y luego cambia de pierna."
+    },
+    {
+      "key": "calentamiento-item|marco|0|mariposa-sentado",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-mariposa-sentado.mp3",
+      "text": "Mariposa sentado\nSiéntate en el suelo con la espalda derecha.\nJunta las plantas de los pies y deja caer las rodillas hacia los lados, como las alas de una mariposa.\nAgárrate los pies con las manos y empuja las rodillas despacio hacia el suelo, sin rebotar.\nQuédate ahí respirando tranquilo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|pecho-pared",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-pecho-pared.mp3",
+      "text": "Apertura de pecho en la pared\nPárate junto a una pared, de lado, y apoya la mano en la pared con el codo a la altura del hombro.\nGira el cuerpo despacio hacia el lado contrario hasta sentir el estirón en el pecho.\nNo muevas el brazo de la pared: solo gira el cuerpo.\nQuédate ahí respirando tranquilo y luego cambia de lado."
+    },
+    {
+      "key": "calentamiento-item|marco|0|pecho-manos-atras",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-pecho-manos-atras.mp3",
+      "text": "Pecho con manos entrelazadas atrás\nPárate derecho con los pies al ancho de los hombros.\nEntrelaza las manos detrás de la espalda, con las palmas juntas.\nLevanta las manos despacio hacia arriba, sin doblar la espalda, y abre el pecho.\nQuédate ahí respirando tranquilo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|gato-vaca",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-gato-vaca.mp3",
+      "text": "Gato-vaca a cuatro patas\nPonte a cuatro patas, con las manos debajo de los hombros y las rodillas debajo de la cadera.\nAl soltar el aire, redondea la espalda hacia arriba como un gato asustado y mete la cabeza.\nAl tomar aire, baja la panza despacio y levanta la cabeza, sin forzar.\nRepite despacio, siguiendo tu respiración."
+    },
+    {
+      "key": "calentamiento-item|marco|0|dorsales-lateral-pie",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-dorsales-lateral-pie.mp3",
+      "text": "Dorsales de pie, de lado a lado\nPárate derecho y entrelaza las manos arriba de la cabeza, con las palmas hacia arriba.\nInclínate despacio hacia un lado hasta sentir el estirón en el costado de la espalda.\nVuelve al centro y luego inclínate hacia el otro lado.\nCambia de lado despacio, sin rebotar."
+    },
+    {
+      "key": "calentamiento-item|marco|0|hombro-cruzado",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-hombro-cruzado.mp3",
+      "text": "Brazo cruzado al frente\nPárate derecho y estira un brazo frente a ti, cruzándolo sobre el pecho.\nCon la otra mano, jala el brazo despacio hacia tu cuerpo, agarrándolo por el codo o el antebrazo.\nMantén el hombro del brazo estirado abajo, lejos de la oreja.\nQuédate ahí respirando tranquilo y luego cambia de brazo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|oreja-hombro",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-oreja-hombro.mp3",
+      "text": "Oreja al hombro\nSiéntate o párate derecho, con los brazos sueltos a los lados.\nBaja una oreja despacio hacia el hombro de ese lado, sin levantar el hombro.\nDeja caer el brazo de ese lado, como si pesara, para sentir el estirón en el cuello.\nQuédate ahí respirando tranquilo y luego cambia de lado."
+    },
+    {
+      "key": "calentamiento-item|marco|0|triceps-cabeza",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-triceps-cabeza.mp3",
+      "text": "Tríceps detrás de la cabeza\nPárate derecho y sube un brazo, doblándolo por detrás de la cabeza.\nCon la otra mano, empuja el codo despacio hacia abajo y hacia atrás.\nMantén la cabeza derecha y no dobles la espalda hacia atrás.\nQuédate ahí respirando tranquilo y luego cambia de brazo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|biceps-antebrazo-pared",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-biceps-antebrazo-pared.mp3",
+      "text": "Bíceps y antebrazo en la pared\nPárate junto a una pared, de lado, y apoya la palma en la pared con los dedos hacia atrás.\nCon el brazo estirado, gira el cuerpo despacio hacia el lado contrario.\nPara cuando sientas el estirón en la parte de adelante del brazo y en el antebrazo.\nQuédate ahí respirando tranquilo y luego cambia de brazo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|cobra-suave",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-cobra-suave.mp3",
+      "text": "Cobra suave\nAcuéstate boca abajo con las manos a los lados del pecho y los codos pegados al cuerpo.\nLevanta el pecho despacio empujando el suelo con las manos, sin estirar los brazos del todo.\nMantén la cadera pegada al suelo y no fuerces el cuello hacia atrás.\nQuédate ahí respirando tranquilo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|oblicuos-pie",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-oblicuos-pie.mp3",
+      "text": "Oblicuos de pie\nPárate derecho con los pies al ancho de los hombros y los brazos arriba de la cabeza.\nInclínate despacio hacia un lado hasta sentir el estirón en el costado.\nNo te dobles hacia adelante: el movimiento es solo hacia el lado.\nVuelve al centro y cambia de lado."
+    },
+    {
+      "key": "calentamiento-item|marco|0|circulos-brazos",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-circulos-brazos.mp3",
+      "text": "Círculos de brazos suaves\nPárate derecho y abre los brazos a los lados, como una T.\nHaz círculos pequeños hacia adelante, despacio, 10 veces.\nLuego haz 10 círculos hacia atrás, igual de despacio.\nSi te cansas, baja los brazos un momento y sigue."
+    },
+    {
+      "key": "calentamiento-item|marco|0|circulos-cadera",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-circulos-cadera.mp3",
+      "text": "Círculos de cadera\nPárate con las manos en la cintura y los pies al ancho de los hombros.\nMueve la cadera en círculos despacio, 10 veces hacia un lado.\nCambia de sentido y haz 10 círculos hacia el otro lado.\nNo muevas los pies: solo gira la cadera, suave."
+    },
+    {
+      "key": "calentamiento-item|marco|0|respiracion-brazos-arriba",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-respiracion-brazos-arriba.mp3",
+      "text": "Respiración con brazos arriba\nPárate derecho y deja los brazos sueltos a los lados.\nAl tomar aire, sube los brazos por los lados hasta arriba de la cabeza.\nAl soltar el aire, baja los brazos despacio hasta los lados.\nRepite despacio, sin prisa, hasta que termine el tiempo."
+    },
+    {
+      "key": "calentamiento-item|marco|0|circulos-tobillos",
+      "guia": "marco",
+      "file": "frase-calentamiento-item-marco-circulos-tobillos.mp3",
+      "text": "Círculos de tobillos\nSiéntate en una silla con un pie levantado del suelo.\nHaz círculos despacio con el tobillo, 10 veces hacia un lado.\nCambia de sentido y haz 10 círculos hacia el otro lado.\nLuego cambia de pie y repite lo mismo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|marcha-sitio",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-marcha-sitio.mp3",
+      "text": "Marcha en el sitio\nPárate derecho, con los pies al ancho de los hombros y los brazos sueltos a los lados.\nLevanta una rodilla y luego la otra, como si caminaras sin avanzar, a un ritmo tranquilo.\nMueve los brazos al mismo tiempo, adelante y atrás, sin forzar.\nRespira normal, sin aguantar el aire, hasta que termine el minuto."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|cuadriceps-pie",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-cuadriceps-pie.mp3",
+      "text": "Cuádriceps de pie\nPárate junto a una pared o una silla y apóyate con una mano para no perder el equilibrio.\nDobla una rodilla y agárrate ese pie por detrás con la mano del mismo lado.\nAcerca el talón al glúteo con las rodillas juntas, sin doblar la espalda hacia atrás.\nQuédate ahí respirando tranquilo y luego cambia de pierna."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|isquiotibiales-gemelos-pared",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-isquiotibiales-gemelos-pared.mp3",
+      "text": "Isquiotibiales y gemelos en la pared\nPárate frente a una pared, con las manos apoyadas en ella y un pie adelante doblado.\nEl pie de atrás queda estirado, con el talón pegado al suelo.\nEmpuja la cadera despacio hacia la pared hasta sentir el estirón detrás del muslo y en la pantorrilla.\nQuédate ahí respirando tranquilo y luego cambia de pierna."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|figura-4-acostado",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-figura-4-acostado.mp3",
+      "text": "Figura 4 acostado\nAcuéstate boca arriba con las rodillas dobladas y los pies en el suelo.\nCruza un tobillo sobre la rodilla contraria, como un número 4.\nPasa las manos por detrás del muslo de la pierna de abajo y jálala despacio hacia tu pecho.\nQuédate ahí respirando tranquilo y luego cambia de pierna."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|mariposa-sentado",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-mariposa-sentado.mp3",
+      "text": "Mariposa sentado\nSiéntate en el suelo con la espalda derecha.\nJunta las plantas de los pies y deja caer las rodillas hacia los lados, como las alas de una mariposa.\nAgárrate los pies con las manos y empuja las rodillas despacio hacia el suelo, sin rebotar.\nQuédate ahí respirando tranquilo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|pecho-pared",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-pecho-pared.mp3",
+      "text": "Apertura de pecho en la pared\nPárate junto a una pared, de lado, y apoya la mano en la pared con el codo a la altura del hombro.\nGira el cuerpo despacio hacia el lado contrario hasta sentir el estirón en el pecho.\nNo muevas el brazo de la pared: solo gira el cuerpo.\nQuédate ahí respirando tranquilo y luego cambia de lado."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|pecho-manos-atras",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-pecho-manos-atras.mp3",
+      "text": "Pecho con manos entrelazadas atrás\nPárate derecho con los pies al ancho de los hombros.\nEntrelaza las manos detrás de la espalda, con las palmas juntas.\nLevanta las manos despacio hacia arriba, sin doblar la espalda, y abre el pecho.\nQuédate ahí respirando tranquilo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|gato-vaca",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-gato-vaca.mp3",
+      "text": "Gato-vaca a cuatro patas\nPonte a cuatro patas, con las manos debajo de los hombros y las rodillas debajo de la cadera.\nAl soltar el aire, redondea la espalda hacia arriba como un gato asustado y mete la cabeza.\nAl tomar aire, baja la panza despacio y levanta la cabeza, sin forzar.\nRepite despacio, siguiendo tu respiración."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|dorsales-lateral-pie",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-dorsales-lateral-pie.mp3",
+      "text": "Dorsales de pie, de lado a lado\nPárate derecho y entrelaza las manos arriba de la cabeza, con las palmas hacia arriba.\nInclínate despacio hacia un lado hasta sentir el estirón en el costado de la espalda.\nVuelve al centro y luego inclínate hacia el otro lado.\nCambia de lado despacio, sin rebotar."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|hombro-cruzado",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-hombro-cruzado.mp3",
+      "text": "Brazo cruzado al frente\nPárate derecho y estira un brazo frente a ti, cruzándolo sobre el pecho.\nCon la otra mano, jala el brazo despacio hacia tu cuerpo, agarrándolo por el codo o el antebrazo.\nMantén el hombro del brazo estirado abajo, lejos de la oreja.\nQuédate ahí respirando tranquilo y luego cambia de brazo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|oreja-hombro",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-oreja-hombro.mp3",
+      "text": "Oreja al hombro\nSiéntate o párate derecho, con los brazos sueltos a los lados.\nBaja una oreja despacio hacia el hombro de ese lado, sin levantar el hombro.\nDeja caer el brazo de ese lado, como si pesara, para sentir el estirón en el cuello.\nQuédate ahí respirando tranquilo y luego cambia de lado."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|triceps-cabeza",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-triceps-cabeza.mp3",
+      "text": "Tríceps detrás de la cabeza\nPárate derecho y sube un brazo, doblándolo por detrás de la cabeza.\nCon la otra mano, empuja el codo despacio hacia abajo y hacia atrás.\nMantén la cabeza derecha y no dobles la espalda hacia atrás.\nQuédate ahí respirando tranquilo y luego cambia de brazo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|biceps-antebrazo-pared",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-biceps-antebrazo-pared.mp3",
+      "text": "Bíceps y antebrazo en la pared\nPárate junto a una pared, de lado, y apoya la palma en la pared con los dedos hacia atrás.\nCon el brazo estirado, gira el cuerpo despacio hacia el lado contrario.\nPara cuando sientas el estirón en la parte de adelante del brazo y en el antebrazo.\nQuédate ahí respirando tranquilo y luego cambia de brazo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|cobra-suave",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-cobra-suave.mp3",
+      "text": "Cobra suave\nAcuéstate boca abajo con las manos a los lados del pecho y los codos pegados al cuerpo.\nLevanta el pecho despacio empujando el suelo con las manos, sin estirar los brazos del todo.\nMantén la cadera pegada al suelo y no fuerces el cuello hacia atrás.\nQuédate ahí respirando tranquilo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|oblicuos-pie",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-oblicuos-pie.mp3",
+      "text": "Oblicuos de pie\nPárate derecho con los pies al ancho de los hombros y los brazos arriba de la cabeza.\nInclínate despacio hacia un lado hasta sentir el estirón en el costado.\nNo te dobles hacia adelante: el movimiento es solo hacia el lado.\nVuelve al centro y cambia de lado."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|circulos-brazos",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-circulos-brazos.mp3",
+      "text": "Círculos de brazos suaves\nPárate derecho y abre los brazos a los lados, como una T.\nHaz círculos pequeños hacia adelante, despacio, 10 veces.\nLuego haz 10 círculos hacia atrás, igual de despacio.\nSi te cansas, baja los brazos un momento y sigue."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|circulos-cadera",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-circulos-cadera.mp3",
+      "text": "Círculos de cadera\nPárate con las manos en la cintura y los pies al ancho de los hombros.\nMueve la cadera en círculos despacio, 10 veces hacia un lado.\nCambia de sentido y haz 10 círculos hacia el otro lado.\nNo muevas los pies: solo gira la cadera, suave."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|respiracion-brazos-arriba",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-respiracion-brazos-arriba.mp3",
+      "text": "Respiración con brazos arriba\nPárate derecho y deja los brazos sueltos a los lados.\nAl tomar aire, sube los brazos por los lados hasta arriba de la cabeza.\nAl soltar el aire, baja los brazos despacio hasta los lados.\nRepite despacio, sin prisa, hasta que termine el tiempo."
+    },
+    {
+      "key": "calentamiento-item|valeria|0|circulos-tobillos",
+      "guia": "valeria",
+      "file": "frase-calentamiento-item-valeria-circulos-tobillos.mp3",
+      "text": "Círculos de tobillos\nSiéntate en una silla con un pie levantado del suelo.\nHaz círculos despacio con el tobillo, 10 veces hacia un lado.\nCambia de sentido y haz 10 círculos hacia el otro lado.\nLuego cambia de pie y repite lo mismo."
+    }
+  ]
+}

@@ -15,14 +15,23 @@
 // serie (además del pitido y la vibración de cada cambio).
 import { useEffect, useRef, useState } from "react";
 import type { TimerSpec } from "./catalog";
-import { speakGeminiText } from "./geminiVoice";
-import { cleanSpeechText } from "./nutriologoVoice";
 import {
+  NORMAL_COMENZAMOS_TEXT,
+  NORMAL_DESCANSO_TEXT,
   exigenteComenzamos,
   exigenteDescanso,
   exigenteTecnica,
   isGuiaExigente,
+  normalComenzamosClipKey,
+  normalDescansoClipKey,
 } from "./guiaExigente";
+import { guiaFraseClip } from "./guiaFrasesClips";
+import {
+  speakGuiaPart,
+  speakGuiaParts,
+  stopGuiaSpeech,
+  type GuiaPart,
+} from "./guiaClipPlayer";
 
 // Descanso máximo entre series: 3 minutos.
 const MAX_REST_SECONDS = 180;
@@ -125,7 +134,8 @@ function fmtClock(totalSeconds: number): string {
 // el descanso y cuando empieza la siguiente serie; sin sesión no hay
 // voz, solo los pitidos, la campana y la vibración. techniqueText es
 // la técnica del ejercicio que el guía lee antes de la cuenta
-// regresiva, para hacer la siguiente serie perfecta.
+// regresiva, para hacer la siguiente serie perfecta; techniqueClip
+// es su clip grabado (si existe, suena sin internet).
 export function ExerciseTimer({
   spec,
   onComplete,
@@ -133,6 +143,7 @@ export function ExerciseTimer({
   guia = "marco",
   token,
   techniqueText,
+  techniqueClip,
 }: {
   spec: TimerSpec;
   onComplete?: () => void;
@@ -140,6 +151,7 @@ export function ExerciseTimer({
   guia?: "marco" | "valeria";
   token?: string;
   techniqueText?: string;
+  techniqueClip?: string | null;
 }) {
   // El descanso nunca pasa de 3 minutos, aunque la prescripción diga
   // más: lo que recomienda el ejercicio, con tope de 3 min.
@@ -215,47 +227,62 @@ export function ExerciseTimer({
       // Se acabó el descanso: el guía avisa y lee la técnica del
       // ejercicio; cuando termina de hablar, empieza la cuenta
       // regresiva de 5 segundos. En modo exigente, el aviso es
-      // grosero y burlón, para motivar.
+      // grosero y burlón, para motivar, y los insultos suben de
+      // nivel. Cada parte suena de su clip grabado si existe (sin
+      // internet) o se lee en línea si no.
       setCountdownLeft(COUNTDOWN_SECONDS);
       setCountdownReady(false);
       setPhase("cuenta");
       const exigente = isGuiaExigente();
-      const announce = exigente
-        ? techniqueText
-          ? `${exigenteDescanso()} ${exigenteTecnica()} ${techniqueText}`
-          : exigenteDescanso()
-        : techniqueText
-          ? `Terminó el descanso, siguiente ejercicio. ${techniqueText}`
-          : "Terminó el descanso, siguiente ejercicio.";
-      if (token) {
-        const myRequest = ++speechRequest.current;
-        void speakGeminiText(cleanSpeechText(announce), guia, token, () => {
-          if (speechRequest.current === myRequest) setCountdownReady(true);
-        }).then((ok) => {
-          if (speechRequest.current !== myRequest) return;
-          if (!ok) setCountdownReady(true);
-        });
+      const parts: GuiaPart[] = [];
+      if (exigente) {
+        const frase = exigenteDescanso(guia);
+        parts.push({ text: frase.text, clip: guiaFraseClip(frase.clipKey) });
+        if (techniqueText) {
+          const tecnica = exigenteTecnica(guia);
+          parts.push({
+            text: tecnica.text,
+            clip: guiaFraseClip(tecnica.clipKey),
+          });
+          parts.push({ text: techniqueText, clip: techniqueClip ?? null });
+        }
       } else {
-        setCountdownReady(true);
+        parts.push({
+          text: NORMAL_DESCANSO_TEXT,
+          clip: guiaFraseClip(normalDescansoClipKey(guia)),
+        });
+        if (techniqueText) {
+          parts.push({ text: techniqueText, clip: techniqueClip ?? null });
+        }
+      }
+      {
+        const myRequest = ++speechRequest.current;
+        const isCurrent = () => speechRequest.current === myRequest;
+        void speakGuiaParts(parts, guia, token, isCurrent).then(() => {
+          if (isCurrent()) setCountdownReady(true);
+        });
       }
     }
-  }, [secondsLeft, phase, set, spec, restSeconds, guia, token, techniqueText]);
+  }, [secondsLeft, phase, set, spec, restSeconds, guia, token, techniqueText, techniqueClip]);
 
   // Al llegar a cero la cuenta regresiva: campana tipo box, el guía
-  // dice "¿Listo? Comenzamos." (grosero y burlón en modo exigente)
-  // y empieza sola la siguiente serie.
+  // dice "¿Listo? Comenzamos." (grosero y burlón en modo exigente,
+  // con los insultos subiendo de nivel) y empieza sola la siguiente
+  // serie. La frase suena de su clip grabado si existe (sin
+  // internet) o se lee en línea si no.
   useEffect(() => {
     if (phase !== "cuenta" || countdownLeft > 0) return;
     ringBell();
-    if (token) {
-      void speakGeminiText(
-        cleanSpeechText(
-          isGuiaExigente() ? exigenteComenzamos() : "¿Listo? Comenzamos.",
-        ),
-        guia,
-        token,
-      );
-    }
+    const part: GuiaPart = isGuiaExigente()
+      ? (() => {
+          const frase = exigenteComenzamos(guia);
+          return { text: frase.text, clip: guiaFraseClip(frase.clipKey) };
+        })()
+      : {
+          text: NORMAL_COMENZAMOS_TEXT,
+          clip: guiaFraseClip(normalComenzamosClipKey(guia)),
+        };
+    void speakGuiaPart(part, guia, token, () => true);
     setSet((v) => v + 1);
     setPhase("trabajo");
     setSecondsLeft(spec.workSeconds);
@@ -274,6 +301,7 @@ export function ExerciseTimer({
   };
   const reset = () => {
     speechRequest.current++;
+    stopGuiaSpeech();
     setPhase("listo");
     setSet(1);
     setSecondsLeft(spec.workSeconds);

@@ -97,12 +97,17 @@ import { ExerciseTimer } from "./ExerciseTimer";
 import { WarmupView } from "./WarmupView";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
 import {
+  exigentePresentacion,
   exigenteTecnica,
   isGuiaExigente,
   setGuiaExigente,
+  type ExigenteFrase,
 } from "./guiaExigente";
+import { guiaFraseClip } from "./guiaFrasesClips";
+import { speakGuiaPart, stopGuiaSpeech } from "./guiaClipPlayer";
 import { exerciseSpeechText } from "./exerciseSpeech";
 import { exerciseTtsClip } from "./exerciseTtsClips";
+import { exerciseTtsClipExigente } from "./exerciseTtsClipsExigente";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
 import {
   PLAYLISTS,
@@ -702,7 +707,7 @@ function GeminiGuideAudioButton({
     // y sarcástico, siempre (se decide al tocar, así aplica en
     // cuanto se prende el modo, sin recargar).
     const spokenText = isGuiaExigente()
-      ? `${exigenteTecnica()} ${text}`
+      ? `${exigenteTecnica(guia).text} ${text}`
       : text;
     void speakGeminiText(spokenText, guia, token, () => {
       if (requestRef.current === myRequest) setSpeaking(false);
@@ -737,20 +742,74 @@ function GeminiGuideAudioButton({
   );
 }
 
+// El botón que escucha la presentación del guía en modo exigente:
+// grosera desde el saludo. Suena de su clip grabado si existe (sin
+// internet) o se lee en línea si no. Sin sesión y sin clip, no hay
+// nada que escuchar y no se muestra.
+function PresentacionButton({
+  guia,
+  guiaId,
+  token,
+  presentacion,
+}: {
+  guia: Guia;
+  guiaId: "marco" | "valeria";
+  token?: string;
+  presentacion: ExigenteFrase;
+}) {
+  const [speaking, setSpeaking] = useState(false);
+  const requestRef = useRef(0);
+  const clip = guiaFraseClip(presentacion.clipKey);
+  if (!token && !clip) return null;
+  const toggle = () => {
+    const myRequest = ++requestRef.current;
+    if (speaking) {
+      stopGuiaSpeech();
+      setSpeaking(false);
+      return;
+    }
+    stopExclusiveAudio();
+    setSpeaking(true);
+    const isCurrent = () => requestRef.current === myRequest;
+    void speakGuiaPart(
+      { text: presentacion.text, clip },
+      guiaId,
+      token,
+      isCurrent,
+    ).then(() => {
+      if (isCurrent()) setSpeaking(false);
+    });
+  };
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={speaking}
+      className="font-display rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-base font-bold tracking-wide uppercase"
+    >
+      {speaking ? "❚❚ Parar" : `▶ Escuchar a ${guia.nombre} exigente`}
+    </button>
+  );
+}
+
 // La tarjeta del avatar guía va COLAPSADA: solo el avatar, el nombre
 // y un botón "Escuchar a Marco/Valeria" que reproduce el saludo, como
 // antes. El resto (bienvenida, consejo y ánimo) sigue ahí, detrás de
 // "Ver más": no se quita nada, solo ocupa menos espacio. Marco guía
 // la parte general con voz de hombre; Valeria guía la sección de
-// mujeres con voz de mujer.
+// mujeres con voz de mujer. En modo exigente, la presentación también
+// es grosera: el saludo cambia a la presentación exigente y el botón
+// la escucha con ese tono.
 function GuideCard({
   guia,
   textoBienvenida,
   mostrarAnimo,
+  token,
 }: {
   guia: Guia;
   textoBienvenida: string;
   mostrarAnimo?: boolean;
+  token?: string;
 }) {
   const { lang } = useUi();
   const [open, setOpen] = useState(false);
@@ -763,6 +822,13 @@ function GuideCard({
     setGuiaExigente(v);
     setExigenteState(v);
   };
+  const guiaId = guia.nombre === "Valeria" ? "valeria" : "marco";
+  // La presentación exigente se elige una vez por cada vez que se
+  // prende el modo (los insultos suben de nivel al hablar).
+  const presentacion = useMemo(
+    () => (exigente ? exigentePresentacion(guiaId) : null),
+    [exigente, guiaId],
+  );
   const shown = guiaEnIdioma(
     guia,
     guia.nombre === "Valeria" ? "valeria" : "marco",
@@ -785,10 +851,19 @@ function GuideCard({
             {exigente ? " exigente" : ""}, tu guía
           </p>
           <div className="mt-2">
-            <GuideAudioButton
-              src={shown.bienvenida}
-              label={`Escuchar a ${guia.nombre}`}
-            />
+            {exigente && presentacion ? (
+              <PresentacionButton
+                guia={guia}
+                guiaId={guiaId}
+                token={token}
+                presentacion={presentacion}
+              />
+            ) : (
+              <GuideAudioButton
+                src={shown.bienvenida}
+                label={`Escuchar a ${guia.nombre}`}
+              />
+            )}
           </div>
         </div>
         <button
@@ -836,11 +911,24 @@ function GuideCard({
       )}
       {open && (
         <div className="mt-3">
-          <p className="text-sm text-[var(--dim)]">{textoBienvenida}</p>
+          <p className="text-sm text-[var(--dim)]">
+            {exigente && presentacion ? presentacion.text : textoBienvenida}
+          </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <GuideAudioButton src={shown.consejo} label="Un consejo" />
-            {mostrarAnimo && (
-              <GuideAudioButton src={shown.animo} label="¡Ánimo!" />
+            {exigente && presentacion ? (
+              <PresentacionButton
+                guia={guia}
+                guiaId={guiaId}
+                token={token}
+                presentacion={presentacion}
+              />
+            ) : (
+              <>
+                <GuideAudioButton src={shown.consejo} label="Un consejo" />
+                {mostrarAnimo && (
+                  <GuideAudioButton src={shown.animo} label="¡Ánimo!" />
+                )}
+              </>
             )}
           </div>
         </div>
@@ -871,14 +959,21 @@ function ExerciseDetail({
   // Clip pregrabado con la voz Gemini del guía (Kore/Fenrir): solo
   // en español, que es el idioma en el que se grabó. En otro idioma
   // la técnica se sigue leyendo en línea con el texto traducido.
-  // Con el modo exigente prendido, los clips grabados no se usan:
-  // el guía siempre lee la técnica en vivo con su tono grosero y
-  // sarcástico, en TODOS los ejercicios, sin excepción.
+  // Con el modo exigente prendido, los clips grabados normales no se
+  // usan: el guía lee la técnica con su tono grosero y sarcástico,
+  // con su clip exigente si ya está grabado o en línea si no.
   const exigente = isGuiaExigente();
   const fixedTtsClip =
     !exigente && !guideClip && lang === "es"
       ? exerciseTtsClip(exercise.id, guia)
       : null;
+  const exigenteClip =
+    exigente && lang === "es"
+      ? exerciseTtsClipExigente(exercise.id, guia)
+      : null;
+  // El clip que el temporizador usa para leer la técnica al terminar
+  // el descanso: el exigente en modo exigente, el normal si no.
+  const techniqueClip = exigente ? exigenteClip : fixedTtsClip;
   const purposeLabels = purposesOf(exercise).map((p) => PURPOSE_LABELS[p]);
   const texts = useTranslated([
     exercise.name,
@@ -938,7 +1033,12 @@ function ExerciseDetail({
         </figure>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {exigente ? (
+        {exigente && exigenteClip ? (
+          <GuideAudioButton
+            src={exigenteClip}
+            label={`${uiText(lang, "escucharGuia")}: ${guide.nombre} exigente`}
+          />
+        ) : exigente ? (
           <GeminiGuideAudioButton
             text={geminiText}
             token={token}
@@ -971,6 +1071,7 @@ function ExerciseDetail({
         spec={timerSpecFor(exercise, prescription)}
         guia={guia}
         token={token}
+        techniqueClip={techniqueClip}
         techniqueText={exerciseSpeechText({
           name: tName,
           steps: tSteps,
@@ -7955,6 +8056,7 @@ function MujeresView({
         guia={GUIA_VALERIA}
         textoBienvenida="Este es tu espacio. Escucha mi saludo y dale play a cualquier ejercicio: te explico cómo se hace con mi voz."
         mostrarAnimo
+        token={token}
       />
 
       <WarmupView
@@ -10093,6 +10195,7 @@ function AccountApp({
             guia={GUIA_MARCO}
             textoBienvenida="Te recibo en tu entrenamiento. Escucha mi saludo y en cada ejercicio dale play: te explico cómo se hace con mi voz, sin que tengas que leer."
             mostrarAnimo={tab === "progreso"}
+            token={token}
           />
         </div>
       )}

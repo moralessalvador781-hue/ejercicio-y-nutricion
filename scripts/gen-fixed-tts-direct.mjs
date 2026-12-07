@@ -36,19 +36,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const manifestPath = join(repoRoot, "scripts", "fixed-tts-texts.json");
 const outDir = join(repoRoot, "client", "public", "guia-tts");
-const mapPath = join(repoRoot, "client", "src", "exerciseTtsClips.ts");
-
-const TTS_MAX_CHARS = 2000;
-const TTS_TIMEOUT_MS = 30_000;
-const TTS_STYLE = "warm and friendly, speaking at a natural pace";
-const MODELS = [
-  "gemini-3.8-flash-tts",
-  "gemini-3.8-flash-lite-tts",
-  "gemini-2.5-flash-preview-tts",
-];
-const NATIVE_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -60,6 +48,122 @@ const force = flag("--force");
 const dryRun = flag("--dry-run");
 const limit = Number(opt("--limit", "0")) || 0;
 const delayMs = Number(opt("--delay-ms", "1000")) || 1000;
+const kind = opt("--kind", "ejercicio");
+if (!["ejercicio", "exigente", "frase"].includes(kind)) {
+  console.error(`--kind debe ser ejercicio, exigente o frase (vino: ${kind}).`);
+  process.exit(1);
+}
+const manifestPath = resolve(
+  repoRoot,
+  opt("--manifest", "scripts/fixed-tts-texts.json"),
+);
+const mapPath = resolve(
+  repoRoot,
+  opt("--out-map", "client/src/exerciseTtsClips.ts"),
+);
+
+const TTS_MAX_CHARS = 2000;
+const TTS_TIMEOUT_MS = 30_000;
+const TTS_STYLE = "warm and friendly, speaking at a natural pace";
+const MODELS = [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts",
+  "gemini-2.5-flash-preview-tts",
+];
+const NATIVE_BASE = "https://generativelanguage.googleapis.com/v1beta";
+
+// Qué mapa se reescribe según --kind. El de ejercicio es el de
+// siempre (con el saludo del nutriólogo); el exigente y el de frases
+// no llevan saludo.
+const MAP_CONFIG = {
+  ejercicio: {
+    constName: "EXERCISE_TTS_CLIPS",
+    fnName: "exerciseTtsClip",
+    withGreeting: true,
+    keyOf: (e) => `${e.id}|${e.guia}`,
+    header: [
+      "// Clips pregrabados con la voz Gemini del guía (Valeria: Kore,",
+      "// Marco: Fenrir) para los ejercicios SIN clip grabado y el saludo",
+      "// del nutriólogo. Suenan también sin internet: son archivos de la",
+      "// app (client/public/guia-tts/).",
+      "//",
+      "// GENERADO por scripts/gen-fixed-tts-direct.mjs — no editar a mano: al",
+      "// terminar, ese script reescribe este mapa con SOLO las entradas",
+      "// cuyo mp3 existe de verdad en disco. Mientras no haya ningún",
+      "// mp3, el mapa está vacío y la app sigue usando la voz Gemini en",
+      "// línea, sin romperse.",
+    ],
+    fnBody: [
+      "// Ruta del clip pregrabado de un ejercicio, o null si aún no",
+      "// existe (entonces la app usa la voz Gemini en línea).",
+      "export function exerciseTtsClip(",
+      "  id: string,",
+      '  guia: FixedTtsGuia,',
+      "): string | null {",
+      "  return EXERCISE_TTS_CLIPS[`${id}|${guia}`] ?? null;",
+      "}",
+    ],
+  },
+  exigente: {
+    constName: "EXERCISE_TTS_CLIPS_EXIGENTE",
+    fnName: "exerciseTtsClipExigente",
+    withGreeting: false,
+    keyOf: (e) => `${e.id}|${e.guia}`,
+    header: [
+      "// Clips pregrabados de la técnica de cada ejercicio en modo",
+      "// EXIGENTE (Marco exigente / Valeria exigente): la misma técnica",
+      "// que en el modo normal, pero leída con el tono grosero y",
+      "// sarcástico. Suenan también sin internet: son archivos de la app",
+      "// (client/public/guia-tts/*-exigente.mp3).",
+      "//",
+      "// GENERADO por scripts/gen-fixed-tts-direct.mjs con",
+      "// --manifest scripts/fixed-tts-texts-exigente.json — no editar a",
+      "// mano: al terminar, ese script reescribe este mapa con SOLO las",
+      "// entradas cuyo mp3 existe de verdad en disco. Mientras no haya",
+      "// ningún mp3, el mapa está vacío y la app lee la técnica en línea",
+      "// con la voz Gemini, sin romperse.",
+    ],
+    fnBody: [
+      "// Ruta del clip exigente de un ejercicio, o null si aún no existe",
+      "// (entonces la app lee la técnica en línea).",
+      "export function exerciseTtsClipExigente(",
+      "  id: string,",
+      '  guia: "marco" | "valeria",',
+      "): string | null {",
+      "  return EXERCISE_TTS_CLIPS_EXIGENTE[`${id}|${guia}`] ?? null;",
+      "}",
+    ],
+  },
+  frase: {
+    constName: "GUIA_FRASES_CLIPS",
+    fnName: "guiaFraseClip",
+    withGreeting: false,
+    keyOf: (e) => e.key,
+    header: [
+      "// Clips pregrabados de las FRASES del guía (Marco y Valeria):",
+      "// los avisos groseros del modo exigente, la presentación exigente,",
+      "// los estiramientos del calentamiento y las frases fijas del modo",
+      "// normal. Suenan también sin internet: son archivos de la",
+      "// app (client/public/guia-tts/).",
+      "//",
+      "// GENERADO por scripts/gen-fixed-tts-direct.mjs con",
+      "// --manifest scripts/fixed-frases-texts.json — no editar a mano: al",
+      "// terminar, ese script reescribe este mapa con SOLO las entradas",
+      "// cuyo mp3 existe de verdad en disco. Mientras no haya ningún mp3,",
+      "// el mapa está vacío y la app lee las frases en línea con la voz",
+      "// Gemini, sin romperse.",
+      "//",
+      '// Clave "<momento>|<guia>|<nivel>|<índice>" -> ruta del clip.',
+    ],
+    fnBody: [
+      "// Ruta del clip grabado de una frase, o null si aún no existe",
+      "// (entonces la app lee la frase en línea).",
+      "export function guiaFraseClip(key: string): string | null {",
+      "  return GUIA_FRASES_CLIPS[key] ?? null;",
+      "}",
+    ],
+  },
+}[kind];
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
 if (!dryRun && !apiKey) {
@@ -70,22 +174,39 @@ if (!dryRun && !apiKey) {
 }
 
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const entries = [
-  ...manifest.exercises.map((e) => ({
+const allEntries = [
+  ...(manifest.exercises ?? []).map((e) => ({
     kind: "ejercicio",
     id: e.id,
     guia: e.guia,
     file: e.file,
     text: e.text,
   })),
-  ...manifest.greeting.map((g) => ({
+  ...(manifest.greeting ?? []).map((g) => ({
     kind: "saludo",
     id: "nutriologo-saludo",
     guia: g.guia,
     file: g.file,
     text: g.text,
   })),
+  ...(manifest.frases ?? []).map((f) => ({
+    kind: "frase",
+    key: f.key,
+    guia: f.guia,
+    file: f.file,
+    text: f.text,
+  })),
 ];
+// Solo las entradas del mapa que se está generando: el ejercicio
+// normal genera ejercicios + saludo; el exigente, ejercicios; el
+// de frases, solo frases.
+const entries = allEntries.filter((e) =>
+  kind === "ejercicio"
+    ? e.kind === "ejercicio" || e.kind === "saludo"
+    : kind === "exigente"
+      ? e.kind === "ejercicio"
+      : e.kind === "frase",
+);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const voiceName = (guia) => (guia === "valeria" ? "Kore" : "Fenrir");
@@ -249,45 +370,34 @@ function rewriteMap() {
   for (const e of entries) {
     if (!onDisk.has(e.file)) continue;
     const route = `/guia-tts/${e.file}`;
-    if (e.kind === "ejercicio") byKey[`${e.id}|${e.guia}`] = route;
+    if (e.kind === "ejercicio" || e.kind === "frase")
+      byKey[MAP_CONFIG.keyOf(e)] = route;
     else greeting[e.guia] = route;
   }
   const lines = [
-    "// Clips pregrabados con la voz Gemini del guía (Valeria: Kore,",
-    "// Marco: Fenrir) para los ejercicios SIN clip grabado y el saludo",
-    "// del nutriólogo. Suenan también sin internet: son archivos de la",
-    "// app (client/public/guia-tts/).",
-    "//",
-    "// GENERADO por scripts/gen-fixed-tts-direct.mjs — no editar a mano: al",
-    "// terminar, ese script reescribe este mapa con SOLO las entradas",
-    "// cuyo mp3 existe de verdad en disco. Mientras no haya ningún",
-    "// mp3, el mapa está vacío y la app sigue usando la voz Gemini en",
-    "// línea, sin romperse.",
+    ...MAP_CONFIG.header,
     "",
-    'export type FixedTtsGuia = "marco" | "valeria";',
+    ...(kind === "ejercicio"
+      ? ['export type FixedTtsGuia = "marco" | "valeria";', ""]
+      : []),
+    `export const ${MAP_CONFIG.constName}: Record<string, string> = ${JSON.stringify(byKey, null, 2)};`,
     "",
-    "// Clave \"<id-ejercicio>|<guia>\" -> ruta del clip.",
-    `export const EXERCISE_TTS_CLIPS: Record<string, string> = ${JSON.stringify(byKey, null, 2)};`,
-    "",
-    "// Saludo pregrabado del nutriólogo, por guía.",
-    `export const NUTRIOLOGO_GREETING_CLIPS: Partial<Record<FixedTtsGuia, string>> = ${JSON.stringify(greeting, null, 2)};`,
-    "",
-    "// Ruta del clip pregrabado de un ejercicio, o null si aún no",
-    "// existe (entonces la app usa la voz Gemini en línea).",
-    "export function exerciseTtsClip(",
-    "  id: string,",
-    "  guia: FixedTtsGuia,",
-    "): string | null {",
-    "  return EXERCISE_TTS_CLIPS[`${id}|${guia}`] ?? null;",
-    "}",
-    "",
-    "// Ruta del saludo pregrabado del nutriólogo, o null si aún no",
-    "// existe (entonces la app usa la voz Gemini en línea).",
-    "export function nutriologoGreetingClipPath(",
-    "  guia: FixedTtsGuia,",
-    "): string | null {",
-    "  return NUTRIOLOGO_GREETING_CLIPS[guia] ?? null;",
-    "}",
+    ...(MAP_CONFIG.withGreeting
+      ? [
+          "// Saludo pregrabado del nutriólogo, por guía.",
+          `export const NUTRIOLOGO_GREETING_CLIPS: Partial<Record<FixedTtsGuia, string>> = ${JSON.stringify(greeting, null, 2)};`,
+          "",
+          "// Ruta del saludo pregrabado del nutriólogo, o null si aún no",
+          "// existe (entonces la app usa la voz Gemini en línea).",
+          "export function nutriologoGreetingClipPath(",
+          "  guia: FixedTtsGuia,",
+          "): string | null {",
+          "  return NUTRIOLOGO_GREETING_CLIPS[guia] ?? null;",
+          "}",
+          "",
+        ]
+      : []),
+    ...MAP_CONFIG.fnBody,
     "",
   ];
   writeFileSync(mapPath, `${lines.join("\n")}`);

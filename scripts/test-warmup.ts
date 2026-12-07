@@ -168,7 +168,7 @@ check(
 );
 check(
   "WarmupView: el guía lee las indicaciones en automático",
-  warmupView.includes("speakGeminiText(warmupSpeechText"),
+  warmupView.includes("speakGuiaParts(warmupSpeechParts"),
 );
 check(
   "WarmupView: botón para empezar el calentamiento",
@@ -239,7 +239,7 @@ check(
 );
 check(
   "ExerciseTimer.tsx: al terminar el descanso el guía avisa",
-  exerciseTimer.includes("Terminó el descanso, siguiente ejercicio."),
+  exerciseTimer.includes("NORMAL_DESCANSO_TEXT"),
 );
 check(
   "ExerciseTimer.tsx: el guía lee la técnica antes de la siguiente serie",

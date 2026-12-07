@@ -22,8 +22,12 @@ import {
   type WarmupItem,
 } from "./warmup";
 import type { TimerSpec } from "./catalog";
-import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
-import { cleanSpeechText } from "./nutriologoVoice";
+import { guiaFraseClip } from "./guiaFrasesClips";
+import {
+  speakGuiaParts,
+  stopGuiaSpeech,
+  type GuiaPart,
+} from "./guiaClipPlayer";
 import { exigenteCalentamiento, isGuiaExigente } from "./guiaExigente";
 
 function warmupTimerSpec(item: WarmupItem): TimerSpec {
@@ -32,14 +36,25 @@ function warmupTimerSpec(item: WarmupItem): TimerSpec {
   return { sets: item.stretch.sides, workSeconds: perSide, restSeconds: 0 };
 }
 
-// Lo que el guía lee en voz alta para un estiramiento: su nombre y
-// los pasos, en el mismo texto que se ve en pantalla. En modo
-// exigente, abre con una frase grosera y burlona para motivar.
-function warmupSpeechText(item: WarmupItem): string {
-  const base = [item.stretch.name, ...item.stretch.steps].join("\n");
-  return cleanSpeechText(
-    isGuiaExigente() ? `${exigenteCalentamiento()} ${base}` : base,
-  );
+// Lo que el guía lee en voz alta para un estiramiento, por partes:
+// en modo exigente abre con una frase grosera y burlona para
+// motivar (con su clip grabado si existe), y luego el nombre y los
+// pasos del estiramiento (con su clip grabado si existe). En modo
+// normal, solo el nombre y los pasos. Cada parte suena de su clip
+// si existe (sin internet) o se lee en línea si no.
+function warmupSpeechParts(item: WarmupItem, guia: "marco" | "valeria"): GuiaPart[] {
+  const parts: GuiaPart[] = [];
+  if (isGuiaExigente()) {
+    const frase = exigenteCalentamiento(guia);
+    parts.push({ text: frase.text, clip: guiaFraseClip(frase.clipKey) });
+  }
+  parts.push({
+    text: [item.stretch.name, ...item.stretch.steps].join("\n"),
+    clip: guiaFraseClip(
+      `calentamiento-item|${guia}|0|${item.stretch.id}`,
+    ),
+  });
+  return parts;
 }
 
 export function WarmupView({
@@ -61,26 +76,23 @@ export function WarmupView({
   const item = plan.items[index] ?? plan.items[0]!;
 
   const speak = (it: WarmupItem) => {
-    if (!token) return;
     const myRequest = ++speakRequest.current;
-    stopGeminiVoice();
+    stopGuiaSpeech();
     setSpeaking(true);
-    void speakGeminiText(warmupSpeechText(it), guia, token, () => {
-      if (speakRequest.current === myRequest) setSpeaking(false);
-    }).then((ok) => {
-      if (speakRequest.current !== myRequest) return;
-      if (!ok) setSpeaking(false);
+    const isCurrent = () => speakRequest.current === myRequest;
+    void speakGuiaParts(warmupSpeechParts(it, guia), guia, token, isCurrent).then(() => {
+      if (isCurrent()) setSpeaking(false);
     });
   };
   const stopSpeaking = () => {
     speakRequest.current++;
-    stopGeminiVoice();
+    stopGuiaSpeech();
     setSpeaking(false);
   };
 
   // Al salir del calentamiento, la voz se calla.
   useEffect(() => () => {
-    stopGeminiVoice();
+    stopGuiaSpeech();
   }, []);
 
   const goTo = (next: number) => {
@@ -220,7 +232,12 @@ export function WarmupView({
             >
               Siguiente →
             </button>
-            {token && (
+            {/* Escuchar: con sesión lee en línea; sin sesión suena
+                si el estiramiento ya está grabado en clip. */}
+            {(token ||
+              guiaFraseClip(
+                `calentamiento-item|${guia}|0|${item.stretch.id}`,
+              )) && (
               <button
                 type="button"
                 onClick={() => (speaking ? stopSpeaking() : speak(item))}
