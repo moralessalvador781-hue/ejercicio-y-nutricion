@@ -4,8 +4,8 @@
 // texto que se escucha vive en client/src/exerciseSpeech.ts y el
 // catálogo y las guías se leen como texto (sus imports de mp3/mp4/
 // gif solo los resuelve el plugin de medios de vite, no tsx).
-// Verifica que los 101 ejercicios tienen vía de voz para Marco:
-// 19 con clip grabado (suenan sin internet) y 82 leídos con la voz
+// Verifica que los 103 ejercicios tienen vía de voz para Marco:
+// 19 con clip grabado (suenan sin internet) y 84 leídos con la voz
 // natural de Gemini (Fenrir), y que los 40 ejercicios de Mujeres
 // tienen vía de voz para Valeria: 11 con clip grabado y 29 leídos con
 // Gemini (Kore). En ambos casos, el texto hablado de cada ejercicio
@@ -86,7 +86,7 @@ function guiaExerciseIds(guiaName: "GUIA_MARCO" | "GUIA_VALERIA"): string[] {
 }
 
 const ids = [...catalog.matchAll(/^    id: "([^"]+)",$/gm)].map((m) => m[1]);
-check("101 ejercicios en el catálogo", ids.length === 101, `son ${ids.length}`);
+check("103 ejercicios en el catálogo", ids.length === 103, `son ${ids.length}`);
 check("sin ids duplicados", new Set(ids).size === ids.length);
 
 const marcoClips = guiaExerciseIds("GUIA_MARCO");
@@ -174,6 +174,8 @@ const esperados26 = [
   "abdominales-en-v",
   "giros-rusos",
   "elevacion-piernas-colgado",
+  "elevacion-rodillas-colgado-banda",
+  "elevacion-rodillas-colgado-giro",
   "plancha-toque-hombro",
   "dead-bug",
   "bird-dog",
@@ -188,19 +190,19 @@ const esperados26 = [
   "thruster-mancuernas",
 ];
 check(
-  "82 ejercicios de Marco sin clip grabado (101 − 19)",
-  sinClip.length === 82,
+  "84 ejercicios de Marco sin clip grabado (103 − 19)",
+  sinClip.length === 84,
   `son ${sinClip.length}`,
 );
 check(
-  "los 82 sin clip son los esperados",
+  "los 84 sin clip son los esperados",
   esperados26.length === sinClip.length &&
     esperados26.every((id) => sinClip.includes(id)),
   `faltan: ${esperados26.filter((id) => !sinClip.includes(id)).join(", ")}; sobran: ${sinClip.filter((id) => !esperados26.includes(id)).join(", ")}`,
 );
 check(
-  "19 con clip + 82 con Gemini cubren los 101 ejercicios de Marco",
-  new Set([...marcoClips, ...sinClip]).size === 101,
+  "19 con clip + 84 con Gemini cubren los 103 ejercicios de Marco",
+  new Set([...marcoClips, ...sinClip]).size === 103,
 );
 
 /* ------------------------- Texto que se escucha ------------------------- */

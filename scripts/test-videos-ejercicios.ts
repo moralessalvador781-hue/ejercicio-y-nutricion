@@ -39,7 +39,7 @@ function exerciseBlock(id: string): string | null {
 }
 
 const ids = [...src.matchAll(/^    id: "([^"]+)",$/gm)].map((m) => m[1]);
-check("101 ejercicios en el catálogo", ids.length === 101, `son ${ids.length}`);
+check("103 ejercicios en el catálogo", ids.length === 103, `son ${ids.length}`);
 check("sin ids duplicados", new Set(ids).size === ids.length);
 
 for (const id of ids) {
@@ -202,6 +202,13 @@ for (const [id, file, credit] of [
   ["remo-sentado-polea", "/videos/remo-sentado-polea.mp4", "Your Move"],
   ["jalon-triceps-polea-cuerda", "/videos/jalon-triceps-polea-cuerda.mp4", "Your Move"],
   ["extension-piernas-maquina", "/videos/extension-piernas-maquina.mp4", "Your Move"],
+  // Anatoly 2026-12-07 (Instagram, finisher de abdomen): videos
+  // descargados del carrusel DgnKir-CLBD, sin marca de agua, guardados
+  // en client/public/videos/ (se ven sin internet).
+  ["elevacion-rodillas-colgado-banda", "/videos/elevacion-rodillas-colgado-banda.mp4", "Anatoly"],
+  ["elevacion-rodillas-colgado-giro", "/videos/elevacion-rodillas-colgado-giro.mp4", "Anatoly"],
+  ["elevacion-piernas-colgado", "/videos/elevacion-piernas-colgado.mp4", "Anatoly"],
+  ["giros-rusos", "/videos/giros-rusos-anatoly.mp4", "Anatoly"],
 ] as Array<[string, string, string]>) {
   const block = exerciseBlock(id)!;
   check(`local-libre ${id}: video ${file}`, block.includes(`video: "${file}"`));

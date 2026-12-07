@@ -2117,17 +2117,25 @@ export const EXERCISES: Exercise[] = [
     group: "Abdomen",
     place: "ambos",
     equipment: ["ninguno"],
-    video: "/videos/giros-rusos.mp4",
-    videoCredit: "Video: shaand jiafitness (Pexels) · Licencia libre",
-    videoNote: "En el video usa un balón medicinal ligero; también se puede hacer sin peso, girando el torso igual.",
+    // Video de Anatoly (Instagram, finisher de abdomen): gira el torso
+    // con un disco en las manos y las piernas estiradas. La sección de
+    // Mujeres sigue con /videos/giros-rusos.mp4 (Pexels).
+    video: "/videos/giros-rusos-anatoly.mp4",
+    videoCredit: "Video: Anatoly · Instagram",
+    videoNote: "En el video las piernas van estiradas y gira con un disco en las manos; también se puede hacer con las rodillas dobladas y los pies levantados, o sin peso.",
     muscles: "Oblicuos y abdomen",
     steps: [
       "Siéntate en el suelo, rodillas dobladas y pies levantados, con la espalda inclinada hacia atrás en diagonal.",
       "Junta las manos frente al pecho y gira el torso hacia la derecha.",
       "Gira hacia la izquierda sin mover las caderas.",
       "Sigue alternando de lado a lado, respirando parejo.",
+      "Haz 3 series de 15 repeticiones, descansando 45 segundos entre cada serie.",
     ],
     commonError: "Girar solo los brazos; el giro sale del torso, con el pecho apuntando a cada lado.",
+    source: {
+      label: "Finisher de abdomen de Anatoly (Instagram)",
+      url: "https://www.instagram.com/p/DgnKir-CLBD/",
+    },
   },
   {
     id: "elevacion-piernas-colgado",
@@ -2135,21 +2143,73 @@ export const EXERCISES: Exercise[] = [
     group: "Abdomen",
     place: "gym",
     equipment: ["barra_dominadas"],
-    video: null,
-    youtube: {
-      id: "Iz3pQJ19NVA",
-      title: "Hanging Straight Leg Raise",
-      credit: "Video de YouTube · Climb Strong — un hombre hace la elevación de piernas colgado. Se ve desde YouTube, no está descargado.",
-    },
-    videoCredit: "",
+    // Video de Anatoly (Instagram, finisher de abdomen): mismo
+    // movimiento con un disco de 20 kg colgado de un cinturón.
+    video: "/videos/elevacion-piernas-colgado.mp4",
+    videoCredit: "Video: Anatoly · Instagram",
+    videoNote: "En el video lleva un disco de 20 kg colgado de un cinturón en la cintura; el movimiento es el mismo sin peso.",
     muscles: "Abdomen bajo, flexores de cadera y antebrazos",
     steps: [
       "Cuélgate de la barra con las manos al ancho de los hombros y el cuerpo quieto, sin balancearte.",
       "Aprieta el abdomen y sube las piernas estiradas hasta que queden en horizontal.",
       "Baja las piernas despacio, sin dejarlas caer ni balancearte.",
       "Repite manteniendo los hombros abajo, lejos de las orejas.",
+      "Haz 3 series de 15 repeticiones, descansando 45 segundos entre cada serie.",
+      "Variante con más fuerza: cuando ya subas y bajes sin balancearte, cuelga un disco de un cinturón en la cintura y haz el mismo movimiento.",
     ],
     commonError: "Balancear el cuerpo para subir las piernas; si te balanceas, baja más despacio y sube menos alto.",
+    source: {
+      label: "Finisher de abdomen de Anatoly (Instagram)",
+      url: "https://www.instagram.com/p/DgnKir-CLBD/",
+    },
+  },
+  {
+    id: "elevacion-rodillas-colgado-banda",
+    name: "Elevación de rodillas colgado con banda",
+    group: "Abdomen",
+    place: "gym",
+    equipment: ["barra_dominadas", "bandas"],
+    // Video de Anatoly (Instagram, finisher de abdomen): rodillas muy
+    // dobladas hacia el pecho, con banda de resistencia en los pies.
+    video: "/videos/elevacion-rodillas-colgado-banda.mp4",
+    videoCredit: "Video: Anatoly · Instagram",
+    muscles: "Abdomen bajo y flexores de cadera",
+    steps: [
+      "Cuélgate de la barra con las manos al ancho de los hombros y el cuerpo quieto, sin balancearte.",
+      "Pon la banda de resistencia en los pies, anclada abajo, para que te cueste más subir las rodillas.",
+      "Aprieta el abdomen y sube las rodillas muy dobladas hacia el pecho.",
+      "Baja las piernas despacio, sin dejarlas caer ni balancearte.",
+      "Haz 3 series de 15 repeticiones, descansando 45 segundos entre cada serie.",
+    ],
+    commonError: "Balancear el cuerpo para subir las rodillas; si te balanceas, baja más despacio y sube menos alto.",
+    source: {
+      label: "Finisher de abdomen de Anatoly (Instagram)",
+      url: "https://www.instagram.com/p/DgnKir-CLBD/",
+    },
+  },
+  {
+    id: "elevacion-rodillas-colgado-giro",
+    name: "Elevación de rodillas colgado con giro",
+    group: "Abdomen",
+    place: "gym",
+    equipment: ["barra_dominadas"],
+    // Video de Anatoly (Instagram, finisher de abdomen): rodillas
+    // dobladas subiendo giradas hacia un lado, para los oblicuos.
+    video: "/videos/elevacion-rodillas-colgado-giro.mp4",
+    videoCredit: "Video: Anatoly · Instagram",
+    muscles: "Oblicuos, abdomen y flexores de cadera",
+    steps: [
+      "Cuélgate de la barra con las manos al ancho de los hombros y el cuerpo quieto, sin balancearte.",
+      "Aprieta el abdomen y sube las rodillas dobladas girándolas hacia un lado.",
+      "Baja las piernas despacio y sube las rodillas girando hacia el otro lado.",
+      "Sigue alternando de lado a lado, sin balancear el cuerpo.",
+      "Haz 3 series de 15 repeticiones, descansando 45 segundos entre cada serie.",
+    ],
+    commonError: "Subir las rodillas rectas al frente sin girar; el giro sale del abdomen y los oblicuos, no de balancear las piernas.",
+    source: {
+      label: "Finisher de abdomen de Anatoly (Instagram)",
+      url: "https://www.instagram.com/p/DgnKir-CLBD/",
+    },
   },
   {
     id: "plancha-toque-hombro",
@@ -2515,6 +2575,8 @@ const EXERCISE_PURPOSES: Record<string, Purpose[]> = {
   "abdominales-en-v": ["bajar_peso"],
   "giros-rusos": ["bajar_peso"],
   "elevacion-piernas-colgado": ["bajar_peso", "masa_muscular"],
+  "elevacion-rodillas-colgado-banda": ["bajar_peso", "masa_muscular"],
+  "elevacion-rodillas-colgado-giro": ["bajar_peso", "masa_muscular"],
   "plancha-toque-hombro": ["bajar_peso"],
   "dead-bug": ["bajar_peso"],
   "bird-dog": ["bajar_peso"],
