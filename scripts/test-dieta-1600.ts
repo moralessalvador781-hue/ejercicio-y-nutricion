@@ -2,14 +2,20 @@
 // Uso: npx tsx scripts/test-dieta-1600.ts
 // Verifica: calorías objetivo = máx(1200, mín(1600 mujeres / 1900
 // hombres, TDEE−400)), ajustado a cada paciente; proteína 2.0 g/kg y
-// menú con la proteína COMBINADA por comida (varios alimentos en
-// porciones normales, cada uno con su tope: claras 4 pzas, jamón 4
-// reb, yogur 6 cdas, leche 1 taza, pollo/res/tilapia 150 g, atún
-// 1 lata) para acercarse a su meta diaria; el encabezado de cada
+// menú con UNA sola proteína por opción (la principal en su tope:
+// claras 4 pzas, jamón 4 reb, yogur 6 cdas, leche 1 taza, pollo/res/
+// tilapia 150 g, atún 1 lata), nunca varias combinadas en la misma
+// opción — así lo pidió la nutrióloga: tres proteínas juntas en un
+// plato no se comen así, y el atún con leche y yogur no va; el
+// yogur siempre va con fruta para acompañar; el encabezado de cada
 // comida dice lo que sus opciones realmente aportan; "Arma tu plato"
 // sigue con las porciones base exactas de Fernanda; filtros de
 // alergias/condiciones; nota de IMC y tip; otros objetivos SIN cambio;
 // el espejo del servidor dice los mismos números que el cliente.
+// Con una sola proteína por opción, el menú da menos que la meta de
+// 2.0 g/kg (la mujer da 98 g de 140 g de meta): el resumen dice lo
+// real, y si la nutrióloga quiere más proteína tiene que subir las
+// porciones por alimento, no combinar varias en una opción.
 // Tope realista: la meta diaria de proteína PARA ARMAR EL MENÚ se
 // topa en 200 g (mín(meta, 200), también en los demás objetivos si
 // su meta lo supera) y el resumen del plan dice la proteína REAL que
@@ -125,17 +131,20 @@ const mujerSubir = profile({ goal: "subir_peso" });
 const ms = clientMetrics(mujerSubir);
 check("mujer subir: SIN CAMBIO (TDEE+300)", ms.targetCalories === Math.round(ms.tdee + 300), `fue ${ms.targetCalories}`);
 
-// --- Menú de Fernanda (proteína combinada con topes por alimento) ---
-// Cada opción combina los alimentos del grupo en porciones normales
-// (cada uno con su tope: claras 4 pzas, jamón 4 reb, yogur 6 cdas,
-// leche 1 taza, pollo/res/tilapia 150 g, atún 1 lata) y el encabezado
-// de cada comida dice lo que sus opciones realmente aportan.
+// --- Menú de Fernanda (UNA sola proteína por opción) ---
+// Cada opción lleva un solo alimento proteico, la principal en su
+// tope (claras 4 pzas, jamón 4 reb, yogur 6 cdas, leche 1 taza,
+// pollo/res/tilapia 150 g, atún 1 lata), y el encabezado de cada
+// comida dice lo que sus opciones realmente aportan.
 const diet = buildDiet(mujerBajar, m);
 const allOptions = diet.meals.flatMap((x) => x.options).join(" | ");
 console.log("Menú mujer bajar:", JSON.stringify(diet.meals.map((x) => x.options[0]), null, 0));
 check("menú: 5 comidas", diet.meals.length === 5);
 check("menú: 3 opciones por comida", diet.meals.every((x) => x.options.length === 3));
-nearGoal("menú mujer: proteína cerca de su meta (140 g)", menuProtein(diet), 140);
+// Una sola proteína por opción: con los topes de Fernanda, la mujer
+// da 109 g (primeras opciones) de 140 g de meta; el resumen dice lo
+// real (98 g, promedio de las opciones).
+nearGoal("menú mujer: proteína con una proteína por opción (109 g)", menuProtein(diet), 109);
 
 // Topes: ninguna porción de proteína del menú pasa de aquí.
 function qtyPortions(text: string, unit: "tercios" | "medios"): number {
@@ -191,7 +200,22 @@ function checkCaps(name: string, text: string) {
 }
 checkCaps("menú mujer", allOptions);
 // El encabezado de cada comida coincide con lo que sus opciones
-// realmente aportan (promedio) y ninguna opción se aleja de él.
+// realmente aportan (promedio). Las opciones de una comida pueden
+// dar proteínas distintas (una sola proteína por opción, cada una en
+// su tope: el atún da 27 g y la leche 8 g), así que ya no se exige
+// que todas estén cerca del encabezado. Lo que sí se exige: cada
+// opción lleva UNA sola proteína, nunca atún con leche o yogur, y el
+// yogur siempre va con fruta para acompañar.
+const PROTEIN_LABELS = [
+  "Claras de huevo",
+  "Jamón de pavo",
+  "Yogur griego natural",
+  "Leche descremada",
+  "Filete de pollo sin piel",
+  "Filete de res",
+  "Pescado de tilapia",
+  "Atún enlatado en agua",
+];
 function checkHeaders(name: string, dd: ReturnType<typeof buildDiet>) {
   for (const meal of dd.meals) {
     const prots = meal.options.map((o) => estimateFernandaOptionProtein(o));
@@ -201,12 +225,22 @@ function checkHeaders(name: string, dd: ReturnType<typeof buildDiet>) {
       Math.abs(meal.proteinG - Math.round(avg)) <= 1,
       `header ${meal.proteinG} g, promedio ${avg.toFixed(1)} g`,
     );
-    const maxDev = Math.max(...prots.map((p) => Math.abs(p - meal.proteinG)));
-    check(
-      `${name}: opciones ${meal.name} cerca del encabezado`,
-      maxDev <= 5,
-      `desviación máx ${maxDev.toFixed(1)} g`,
-    );
+    for (const o of meal.options) {
+      const n = PROTEIN_LABELS.filter((l) => o.includes(`${l} (`)).length;
+      check(`${name}: una sola proteína en ${meal.name}`, n === 1, o);
+      check(
+        `${name}: sin atún con leche o yogur en ${meal.name}`,
+        !(o.includes("Atún enlatado en agua") && (o.includes("Leche descremada") || o.includes("Yogur griego natural"))),
+        o,
+      );
+      if (o.includes("Yogur griego natural")) {
+        check(
+          `${name}: yogur con fruta en ${meal.name}`,
+          /fresas|naranja|manzana/i.test(o),
+          o,
+        );
+      }
+    }
   }
 }
 checkHeaders("menú mujer", diet);
@@ -240,11 +274,13 @@ for (const p of [
 ]) {
   check(`menú: porción exacta "${p}"`, menuLower.includes(p));
 }
-// Proteína del menú en los demás casos.
-nearGoal("menú hombre: proteína cerca de su meta (180 g)", menuProtein(buildDiet(hombreBajar, h)), 180);
-nearGoal("menú mujer chica: proteína cerca de su meta (110 g)", menuProtein(buildDiet(mujerChica, mc)), 110);
-nearGoal("menú mujer piso: proteína cerca de su meta (100 g)", menuProtein(buildDiet(mujerPiso, mp)), 100);
-nearGoal("menú hombre chico: proteína cerca de su meta (120 g)", menuProtein(buildDiet(hombreChico, hc)), 120);
+// Proteína del menú en los demás casos: con una sola proteína por
+// opción y los topes de Fernanda, el menú da menos que la meta de
+// 2.0 g/kg y el resumen dice lo real.
+nearGoal("menú hombre: proteína con una proteína por opción (109 g)", menuProtein(buildDiet(hombreBajar, h)), 109);
+nearGoal("menú mujer chica: proteína con una proteína por opción (96 g)", menuProtein(buildDiet(mujerChica, mc)), 96);
+nearGoal("menú mujer piso: proteína con una proteína por opción (91 g)", menuProtein(buildDiet(mujerPiso, mp)), 91);
+nearGoal("menú hombre chico: proteína con una proteína por opción (97 g)", menuProtein(buildDiet(hombreChico, hc)), 97);
 checkCaps("menú hombre", hombreText);
 checkHeaders("menú hombre", buildDiet(hombreBajar, h));
 const dietChica = buildDiet(mujerChica, mc);
@@ -254,7 +290,7 @@ checkHeaders("menú mujer chica", dietChica);
 // pero siempre dentro de los topes.
 const diet3 = buildDiet(profile({ mealsPerDay: 3 }), m);
 check("menú 3 comidas: 3 comidas", diet3.meals.length === 3);
-nearGoal("menú 3 comidas: proteína cerca de su meta (140 g)", menuProtein(diet3), 140);
+nearGoal("menú 3 comidas: proteína con una proteína por opción (73 g)", menuProtein(diet3), 73);
 checkCaps("menú 3 comidas", diet3.meals.flatMap((x) => x.options).join(" | "));
 checkHeaders("menú 3 comidas", diet3);
 
@@ -291,10 +327,11 @@ checkCaps("Salvador Comida", comidaSalvador.options.join(" | "));
 console.log(
   `Salvador: proteína del día (primeras opciones): ${menuProtein(dietSalvador)} g de ${sm2.proteinG} g de meta`,
 );
-// Tope realista: la evaluación sigue diciendo 248 g, pero el menú se
-// arma con mín(248, 200) = 200 g y el resumen dice lo real: 200 g
-// (Desayuno 35 + Comida 103 + Cena 62), con la tilapia de la comida
-// en su tope de 150 g y la de la cena en 145 g.
+// Con una sola proteína por opción, la evaluación sigue diciendo
+// 248 g, pero el menú da lo real: 74 g (Desayuno 12 + Comida 41 +
+// Cena 21), con el pollo de la comida en su tope de 150 g y la
+// tilapia de la cena en su tope de 150 g. Si la nutrióloga quiere
+// más proteína, tiene que subir las porciones por alimento.
 const cenaSalvador = dietSalvador.meals.find((x) => x.name === "Cena")!;
 check(
   "Salvador: resumen = proteína real del menú",
@@ -302,16 +339,16 @@ check(
   `resumen ${dietSalvador.proteinG} g, encabezados ${headerTotal(dietSalvador)} g`,
 );
 check(
-  "Salvador: menú llega a la meta topada (200 g)",
-  dietSalvador.proteinG >= 192 && dietSalvador.proteinG <= 200,
+  "Salvador: menú con una proteína por opción (74 g)",
+  dietSalvador.proteinG >= 70 && dietSalvador.proteinG <= 78,
   `fue ${dietSalvador.proteinG} g`,
 );
-check("Salvador: Desayuno 35 g (su tope)", dietSalvador.meals[0].proteinG === 35, `fue ${dietSalvador.meals[0].proteinG} g`);
-check("Salvador: Comida 103 g", dietSalvador.meals[1].proteinG === 103, `fue ${dietSalvador.meals[1].proteinG} g`);
-check("Salvador: Cena 62 g", dietSalvador.meals[2].proteinG === 62, `fue ${dietSalvador.meals[2].proteinG} g`);
+check("Salvador: Desayuno 12 g", dietSalvador.meals[0].proteinG === 12, `fue ${dietSalvador.meals[0].proteinG} g`);
+check("Salvador: Comida 41 g", dietSalvador.meals[1].proteinG === 41, `fue ${dietSalvador.meals[1].proteinG} g`);
+check("Salvador: Cena 21 g", dietSalvador.meals[2].proteinG === 21, `fue ${dietSalvador.meals[2].proteinG} g`);
 check(
-  "Salvador: tilapia de la comida en su tope (150 g)",
-  comidaSalvador.options[0].includes("Pescado de tilapia (150 g)"),
+  "Salvador: pollo de la comida en su tope (150 g)",
+  comidaSalvador.options[0].includes("Filete de pollo sin piel (150 g)"),
   comidaSalvador.options[0],
 );
 check(
@@ -323,13 +360,16 @@ check(
 // --- Tope de 200 g para armar el menú ---
 // La evaluación sigue calculando 2.0 g/kg (2.2 g/kg en ganar
 // músculo), pero el menú se arma con mín(meta, 200 g) y el resumen
-// dice la proteína real del menú. Pacientes de 100 kg o menos no
-// cambian: su meta ya está por debajo del tope.
+// dice la proteína real del menú. En el plan de Fernanda (bajar de
+// peso), con una sola proteína por opción, los topes por alimento
+// mandan antes que el tope de 200 g: el menú da 98 g con 5 comidas
+// y 74 g con 3 comidas, sin importar el peso. En otros objetivos el
+// menú genérico sí llega al tope de 200 g.
 const hombre100 = profile({ sex: "masculino", weightKg: 100, heightCm: 178, age: 35, daysPerWeek: 5 });
 const h100 = clientMetrics(hombre100);
 check("tope: hombre 100 kg, meta de evaluación 200 g", h100.proteinG === 200, `fue ${h100.proteinG} g`);
 const diet100 = buildDiet(hombre100, h100);
-check("tope: hombre 100 kg, menú cerca de 200 g", diet100.proteinG >= 190 && diet100.proteinG <= 200, `fue ${diet100.proteinG} g`);
+check("tope: hombre 100 kg, menú 98 g (topes por alimento)", diet100.proteinG >= 94 && diet100.proteinG <= 102, `fue ${diet100.proteinG} g`);
 check(
   "tope: hombre 100 kg, resumen = menú",
   diet100.proteinG === headerTotal(diet100),
@@ -341,11 +381,11 @@ const hombre110 = profile({ sex: "masculino", weightKg: 110, heightCm: 180, age:
 const h110 = clientMetrics(hombre110);
 check("tope: hombre 110 kg, meta de evaluación 220 g", h110.proteinG === 220, `fue ${h110.proteinG} g`);
 const diet110 = buildDiet(hombre110, h110);
-check("tope: hombre 110 kg, menú topado cerca de 200 g", diet110.proteinG >= 190 && diet110.proteinG <= 200, `fue ${diet110.proteinG} g`);
+check("tope: hombre 110 kg, menú 98 g (topes por alimento)", diet110.proteinG >= 94 && diet110.proteinG <= 102, `fue ${diet110.proteinG} g`);
 checkCaps("tope hombre 110", diet110.meals.flatMap((x) => x.options).join(" | "));
 checkHeaders("tope hombre 110", diet110);
 const diet110_3 = buildDiet(profile({ sex: "masculino", weightKg: 110, heightCm: 180, age: 35, daysPerWeek: 5, mealsPerDay: 3 }), h110);
-check("tope: hombre 110 kg con 3 comidas, menú 200 g", diet110_3.proteinG >= 195 && diet110_3.proteinG <= 200, `fue ${diet110_3.proteinG} g`);
+check("tope: hombre 110 kg con 3 comidas, menú 74 g", diet110_3.proteinG >= 70 && diet110_3.proteinG <= 78, `fue ${diet110_3.proteinG} g`);
 checkCaps("tope hombre 110 (3 comidas)", diet110_3.meals.flatMap((x) => x.options).join(" | "));
 checkHeaders("tope hombre 110 (3 comidas)", diet110_3);
 const hombre124ganar = profile({ sex: "masculino", weightKg: 124, heightCm: 186, age: 33, daysPerWeek: 6, goal: "ganar_musculo", mealsPerDay: 3 });
@@ -355,8 +395,8 @@ const diet124g = buildDiet(hombre124ganar, h124g);
 check("tope: 124 kg ganar músculo, menú topado en 200 g", diet124g.proteinG === 200, `fue ${diet124g.proteinG} g`);
 const diet90 = buildDiet(hombreBajar, h);
 check(
-  "tope: hombre 90 kg sin cambio relevante (menú ~176 de 180)",
-  Math.abs(diet90.proteinG - 180) <= 5,
+  "tope: hombre 90 kg, menú 98 g (topes por alimento)",
+  Math.abs(diet90.proteinG - 98) <= 5,
   `fue ${diet90.proteinG} g`,
 );
 check(
@@ -381,14 +421,14 @@ for (const g of genericLeftovers) {
 }
 check("dieta: 1600 kcal en el resumen", diet.calories === 1600, `fue ${diet.calories}`);
 // El resumen dice la proteína REAL que el menú reparte (suma de los
-// encabezados), no la meta de la evaluación: la mujer da 145 g de
+// encabezados), no la meta de la evaluación: la mujer da 98 g de
 // 140 g de meta. Y los macros del resumen suman sus calorías.
 check(
   "dieta: resumen = proteína real del menú",
   diet.proteinG === headerTotal(diet),
   `resumen ${diet.proteinG} g, encabezados ${headerTotal(diet)} g`,
 );
-nearGoal("dieta: resumen cerca de la meta (140 g)", diet.proteinG, 140);
+nearGoal("dieta: resumen con una proteína por opción (98 g)", diet.proteinG, 98);
 check(
   "dieta: macros del resumen suman las calorías",
   Math.abs(diet.proteinG * 4 + diet.carbsG * 4 + diet.fatG * 9 - diet.calories) <= 5,

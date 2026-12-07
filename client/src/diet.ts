@@ -386,13 +386,15 @@ function isFernandaPlan(profile: LocalProfile): boolean {
 }
 
 // Menú de Fernanda: solo sus alimentos, con la proteína primero en
-// cada comida. Cada opción es un alimento proteico principal y su
-// acompañamiento; la proteína se COMPLETA combinando los alimentos
-// del grupo de esa comida (varios en porciones normales), nunca
-// multiplicando un solo alimento. La naranja de la colación va con
-// yogur, para que ninguna opción se quede sin proteína. Se filtran
-// igual que el menú general (alergias, lo que no come, condiciones)
-// en buildDiet.
+// cada comida. Cada opción lleva UNA sola proteína, la principal,
+// subida hasta su tope: nunca se combinan varias proteínas en una
+// misma opción (tres carnes juntas en un plato no se comen así, y el
+// atún con leche y yogur no va). El yogur siempre va con fruta para
+// acompañar, para que ninguna opción se quede sin acompañamiento. Se
+// filtran igual que el menú general (alergias, lo que no come,
+// condiciones) en buildDiet. Si la proteína sola no llega a la meta
+// de la comida, la opción da lo que da y el encabezado dice lo que
+// realmente aporta, nunca más.
 type FernandaMealOption = { protein: string; tail: string };
 const FERNANDA_MEALS: Record<string, FernandaMealOption[]> = {
   Desayuno: [
@@ -518,64 +520,29 @@ function fernandaMealProteinPool(
 }
 
 // Proteína máxima que puede dar una comida del plan de Fernanda sin
-// romper los topes por alimento: la suma de cada alimento de su grupo
-// en su tope. Sirve para repartir el faltante del día entre las
-// comidas que aún tienen margen.
+// romper los topes por alimento: la mayor que da UNA sola proteína de
+// su grupo en su tope (cada opción lleva una sola proteína). Sirve
+// para repartir el faltante del día entre las comidas que aún tienen
+// margen.
 function fernandaMealProteinMax(mealName: string, blocked: string[]): number {
   return fernandaMealProteinPool(mealName, blocked).reduce(
-    (s, f) => s + f.capPortions * f.proteinG,
+    (s, f) => Math.max(s, f.capPortions * f.proteinG),
     0,
   );
 }
 
-// Arma una opción del menú de Fernanda combinando alimentos con
-// proteína de su grupo hasta acercarse a la proteína de la comida:
-// la principal primero y luego las demás, cada una en su porción base.
-// Si ni todas juntas a su porción base llegan a la meta, se suben las
-// porciones en conjunto, sin pasar el tope de cada alimento. Si el
+// Arma una opción del menú de Fernanda con UNA sola proteína: la
+// principal, subida hasta su tope para acercarse a la proteína de la
+// comida. Nunca se agregan otras proteínas a la misma opción. Si el
 // tope no deja llegar, se queda lo que dé: el encabezado de la comida
 // dice lo que la opción realmente aporta, nunca más.
 function buildFernandaOption(
   primary: (typeof FERNANDA_PROTEIN_FOODS)[number],
   tail: string,
-  pool: (typeof FERNANDA_PROTEIN_FOODS)[number][],
   targetProteinG: number,
 ): string {
-  const foods: (typeof FERNANDA_PROTEIN_FOODS)[number][] = [primary];
-  let base = primary.proteinG;
-  for (const f of pool) {
-    if (base >= targetProteinG) break;
-    if (f.word === primary.word) continue;
-    foods.push(f);
-    base += f.proteinG;
-  }
-  let portions = foods.map(() => 1);
-  if (base < targetProteinG) {
-    const f = targetProteinG / base;
-    portions = foods.map((food) => Math.min(f, food.capPortions));
-  }
-  // Si el escalado proporcional se quedó corto porque algunos
-  // alimentos ya llegaron a su tope (p. ej. las claras ya están en
-  // 4 pzas pero la tilapia no llegó a 150 g), se suben los alimentos
-  // que aún tienen margen, en el orden del grupo, hasta llegar a la
-  // meta o agotar los topes. Así la opción da lo más cerca posible
-  // de su meta sin romper ningún tope.
-  let achieved = portions.reduce((s, p, i) => s + p * foods[i].proteinG, 0);
-  for (let i = 0; i < foods.length && achieved < targetProteinG; i++) {
-    const room = foods[i].capPortions - portions[i];
-    if (room <= 0) continue;
-    const add = Math.min(room, (targetProteinG - achieved) / foods[i].proteinG);
-    portions[i] += add;
-    achieved += add * foods[i].proteinG;
-  }
-  const parts = foods.map(
-    (food, i) => `${food.label} (${formatScaledQty(food, portions[i])})`,
-  );
-  const proteinText =
-    parts.length === 1
-      ? parts[0]
-      : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`;
-  return `${proteinText} ${tail}`;
+  const portions = Math.min(primary.capPortions, targetProteinG / primary.proteinG);
+  return `${primary.label} (${formatScaledQty(primary, portions)}) ${tail}`;
 }
 
 // Porciones que dice una cantidad entre paréntesis para un alimento:
@@ -616,10 +583,10 @@ function fernandaPortionsFromQty(
 }
 
 // Estima la proteína de una opción del menú de Fernanda leyendo
-// cuántas porciones dice el texto de CADA alimento proteico que lleva
-// (ahora las opciones combinan varios). Sirve para comprobar que el
-// menú del día se acerca a la meta diaria de proteína y para que el
-// encabezado de cada comida diga lo que sus opciones realmente aportan.
+// cuántas porciones dice el texto de su alimento proteico (cada
+// opción lleva uno solo). Sirve para comprobar que el menú del día se
+// acerca a la meta diaria de proteína y para que el encabezado de cada
+// comida diga lo que sus opciones realmente aportan.
 export function estimateFernandaOptionProtein(option: string): number {
   let total = 0;
   for (const food of FERNANDA_PROTEIN_FOODS) {
@@ -1107,13 +1074,11 @@ function mealOptions(
   proteinG: number,
   profile: LocalProfile,
 ): string[] {
-  // Plan de Fernanda: menú fijo con sus alimentos; la proteína de
-  // cada comida se alcanza combinando los alimentos del grupo en
-  // porciones normales (cada uno con su tope), nunca multiplicando un
-  // solo alimento.
+  // Plan de Fernanda: menú fijo con sus alimentos; cada opción lleva
+  // UNA sola proteína, la principal en su tope, nunca varias
+  // combinadas en la misma opción.
   if (isFernandaPlan(profile)) {
     const blocked = blockedKeywords(profile);
-    const pool = fernandaMealProteinPool(mealName, blocked);
     return (FERNANDA_MEALS[mealName] ?? [])
       .filter((o) => {
         const food = fernandaFoodByWord(o.protein);
@@ -1121,7 +1086,7 @@ function mealOptions(
       })
       .map((o) => {
         const primary = fernandaFoodByWord(o.protein)!;
-        return buildFernandaOption(primary, o.tail, pool, proteinG);
+        return buildFernandaOption(primary, o.tail, proteinG);
       });
   }
   const prot = proteinGrams(proteinG);
