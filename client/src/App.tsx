@@ -8625,6 +8625,11 @@ function AccountApp({
   // se abre con el botón «Calendario» de Hoy o de Progreso y vuelve
   // con «Volver», sin cambiar de pestaña.
   const [showCalendar, setShowCalendar] = useState(false);
+  // Menú hamburguesa (☰): lista TODAS las secciones del arreglo
+  // `tabs`, con los mismos nombres y en el mismo orden que la barra
+  // de pestañas. La barra se queda como está: el menú es un atajo
+  // más para llegar a cada sección, no la reemplaza.
+  const [menuOpen, setMenuOpen] = useState(false);
   // Nutriología: estado de mi registro como nutriólogo (si lo tengo) y
   // la dieta que me dejó mi doctor, si compartí mi avance con uno.
   // La dieta del doctor solo se activa con su código y con mi sí; sin
@@ -9324,6 +9329,17 @@ function AccountApp({
         className="sticky top-0 z-20 -mx-4 overflow-x-auto bg-[var(--bg)]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
       >
         <div className="flex gap-2">
+          {/* Botón del menú hamburguesa: abre el panel con todas las
+          secciones. Va primero en la barra, siempre a la vista. */}
+          <button
+            type="button"
+            aria-label={uiText(lang, "menu")}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+            className="font-display shrink-0 rounded-full bg-[var(--surface-alt)] px-4 py-1.5 text-lg font-semibold tracking-wide text-[var(--text)] uppercase"
+          >
+            ☰
+          </button>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -9341,6 +9357,60 @@ function AccountApp({
           ))}
         </div>
       </nav>
+
+      {/* Panel del menú hamburguesa: las mismas secciones de `tabs`,
+      en el mismo orden. Al picar una se navega a ella y el menú se
+      cierra; también se cierra con la X o al picar fuera del panel. */}
+      {menuOpen && (
+        <div
+          role="dialog"
+          aria-label={uiText(lang, "menu")}
+          className="fixed inset-0 z-40"
+        >
+          <button
+            type="button"
+            aria-label={uiText(lang, "cerrarMenu")}
+            onClick={() => setMenuOpen(false)}
+            className="absolute inset-0 bg-black/50"
+          />
+          <aside className="absolute top-0 left-0 h-full w-72 max-w-[85vw] overflow-y-auto bg-[var(--bg)] p-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl leading-none font-bold tracking-wide uppercase">
+                {uiText(lang, "secciones")}
+              </h2>
+              <button
+                type="button"
+                aria-label={uiText(lang, "cerrarMenu")}
+                onClick={() => setMenuOpen(false)}
+                className="font-display shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1 text-lg font-bold text-[var(--text)]"
+              >
+                ✕
+              </button>
+            </div>
+            <ul className="mt-3 space-y-1">
+              {tabs.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    aria-pressed={tab === t.id}
+                    onClick={() => {
+                      setTab(t.id);
+                      setMenuOpen(false);
+                    }}
+                    className={`font-display block w-full rounded-full px-4 py-2 text-left text-lg font-semibold tracking-wide uppercase ${
+                      tab === t.id
+                        ? "bg-[var(--text)] text-[var(--bg)]"
+                        : "bg-[var(--surface-alt)] text-[var(--text)]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      )}
 
       {panelCheckFailed && (
         <p

@@ -190,6 +190,7 @@ const UI = {
     miDoctor: "Mi doctor", preguntaNutriologo: "Pregunta al nutriólogo",
     pais: "País", idioma: "Idioma", colorFavorito: "Tu color favorito",
     temporadas: "Temáticas de temporada", secciones: "Secciones",
+    menu: "Menú", cerrarMenu: "Cerrar el menú",
   },
   en: {
     hoy: "Today", rutina: "My routine", metas: "Goals", dieta: "My diet",
@@ -200,6 +201,7 @@ const UI = {
     miDoctor: "My doctor", preguntaNutriologo: "Ask the nutritionist",
     pais: "Country", idioma: "Language", colorFavorito: "Your favorite color",
     temporadas: "Seasonal themes", secciones: "Sections",
+    menu: "Menu", cerrarMenu: "Close menu",
   },
   pt: {
     hoy: "Hoje", rutina: "Minha rotina", metas: "Metas", dieta: "Minha dieta",
@@ -210,6 +212,7 @@ const UI = {
     miDoctor: "Meu médico", preguntaNutriologo: "Pergunte ao nutricionista",
     pais: "País", idioma: "Idioma", colorFavorito: "Sua cor favorita",
     temporadas: "Temas de temporada", secciones: "Seções",
+    menu: "Menu", cerrarMenu: "Fechar o menu",
   },
   fr: {
     hoy: "Aujourd'hui", rutina: "Ma routine", metas: "Objectifs", dieta: "Mon régime",
@@ -220,6 +223,7 @@ const UI = {
     miDoctor: "Mon médecin", preguntaNutriologo: "Demander au nutritionniste",
     pais: "Pays", idioma: "Langue", colorFavorito: "Ta couleur préférée",
     temporadas: "Thèmes de saison", secciones: "Sections",
+    menu: "Menu", cerrarMenu: "Fermer le menu",
   },
   de: {
     hoy: "Heute", rutina: "Mein Plan", metas: "Ziele", dieta: "Meine Ernährung",
@@ -230,6 +234,7 @@ const UI = {
     miDoctor: "Mein Arzt", preguntaNutriologo: "Frag den Ernährungsberater",
     pais: "Land", idioma: "Sprache", colorFavorito: "Deine Lieblingsfarbe",
     temporadas: "Saisonale Themen", secciones: "Bereiche",
+    menu: "Menü", cerrarMenu: "Menü schließen",
   },
 } as const;
 
