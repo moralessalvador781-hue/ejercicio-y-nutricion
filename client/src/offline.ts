@@ -673,6 +673,88 @@ export function profileToSaveArgs(
   };
 }
 
+// Formulario de evaluación en 2 pasos. El paso 1 trae lo
+// indispensable para armar la rutina y la dieta (nombre, sexo, edad,
+// peso, estatura, meta, nivel, lugar y días); el paso 2 afina la
+// dieta (medidas con cinta, alergias, condiciones, medicamentos,
+// gustos, presupuesto y comidas al día). Ningún campo se elimina:
+// solo van en dos formularios separados, y cada guardado conserva
+// lo del otro paso.
+export interface Step1Fields {
+  name: string;
+  sex: LocalProfile["sex"];
+  age: number;
+  weightKg: number;
+  heightCm: number;
+  goal: LocalProfile["goal"];
+  level: LocalProfile["level"];
+  place: LocalProfile["place"];
+  homeEquipment: LocalProfile["homeEquipment"];
+  daysPerWeek: number;
+}
+
+export interface Step2Fields {
+  waistCm: number | null;
+  neckCm: number | null;
+  hipCm: number | null;
+  allergies: string | null;
+  conditions: string | null;
+  medications: string | null;
+  dislikes: string | null;
+  budget: "economico" | "normal" | "sin_limite";
+  mealsPerDay: number;
+}
+
+// Guardar el paso 1: conserva lo que el perfil ya tenga del paso 2
+// (si es perfil nuevo, esos campos quedan vacíos o en su valor por
+// defecto: la dieta y la rutina se arman igual, con los valores por
+// defecto que el código ya usa para lo que falte).
+export function step1SaveArgs(
+  profile: LocalProfile | null,
+  step1: Step1Fields,
+  today: string,
+): SaveProfileArgs {
+  return {
+    ...step1,
+    waistCm: profile?.waistCm ?? null,
+    neckCm: profile?.neckCm ?? null,
+    hipCm: profile?.hipCm ?? null,
+    allergies: profile?.allergies ?? null,
+    conditions: profile?.conditions ?? null,
+    medications: profile?.medications ?? null,
+    dislikes: profile?.dislikes ?? null,
+    budget: profile?.budget ?? "normal",
+    mealsPerDay: profile?.mealsPerDay ?? 5,
+    today,
+  };
+}
+
+// Guardar el paso 2: conserva todo lo del paso 1 y aplica solo lo
+// del paso 2, sin perder nada.
+export function step2SaveArgs(
+  profile: LocalProfile,
+  step2: Step2Fields,
+  today: string,
+): SaveProfileArgs {
+  return {
+    ...profileToSaveArgs(profile, today),
+    ...step2,
+  };
+}
+
+// ¿El paso 2 está completo? Solo las medidas con cinta pueden
+// "faltar": alergias, condiciones, medicamentos y gustos en blanco
+// significan "ninguno", y presupuesto y comidas al día siempre
+// tienen valor por defecto. Sin cintura y cuello no se estima el %
+// de grasa, así que el aviso se quita cuando ya están (y la cadera
+// en mujeres, que sí se usa para su % de grasa).
+export function isDietStepComplete(profile: LocalProfile | null): boolean {
+  if (!profile) return false;
+  if (profile.waistCm == null || profile.neckCm == null) return false;
+  if (profile.sex === "femenino" && profile.hipCm == null) return false;
+  return true;
+}
+
 export function applyToggleWorkout(
   prev: LocalState,
   args: { date: string; dayLabel: string; focus: string },

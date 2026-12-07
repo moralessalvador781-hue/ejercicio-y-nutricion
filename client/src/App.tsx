@@ -37,7 +37,10 @@ import {
   persistGuestSession,
   persistLocalState,
   persistSession,
+  isDietStepComplete,
   profileToSaveArgs,
+  step1SaveArgs,
+  step2SaveArgs,
   useOnlineStatus,
   waterGoalForProfile,
   type DietAdjustment,
@@ -9971,6 +9974,31 @@ function HoyView({
         onAdjust={onQuickAdjust}
       />
 
+      {/* Si el paso 2 sigue sin completarse, se avisa aquí también y
+      el botón lleva a la evaluación, al paso 2. Se quita solo cuando
+      ya están las medidas con cinta. */}
+      {!isDietStepComplete(profile) && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--accent-ink)] bg-[var(--surface)] p-5"
+        >
+          <p className="font-display text-2xl font-semibold tracking-wide uppercase">
+            Te falta completar tu dieta
+          </p>
+          <p className="mt-1 max-w-prose">
+            Con tus medidas con cinta, tu % de grasa se calcula exacto y
+            tu dieta se afina. Es rápido y opcional.
+          </p>
+          <button
+            type="button"
+            onClick={goEval}
+            className="mt-3 rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]"
+          >
+            Completar mi dieta
+          </button>
+        </div>
+      )}
+
       <header>
         <p className="text-[var(--dim)]">
           {new Date().toLocaleDateString("es-MX", {
@@ -11143,6 +11171,29 @@ function EvaluacionView({
 
   return (
     <div className="space-y-10 pt-2">
+      {/* Si el paso 2 sigue sin completarse, se avisa aquí mismo y
+      el botón baja directo a "Completa tu dieta". El aviso se quita
+      solo cuando ya están las medidas con cinta. */}
+      {profile && !isDietStepComplete(profile) && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--accent-ink)] bg-[var(--surface)] p-5"
+        >
+          <p className="font-display text-2xl font-semibold tracking-wide uppercase">
+            Te falta completar tu dieta
+          </p>
+          <p className="mt-1 max-w-prose">
+            Con tus medidas con cinta, tu % de grasa se calcula exacto y
+            tu dieta se afina. Es rápido y opcional.
+          </p>
+          <a
+            href="#paso-2-dieta"
+            className="mt-3 inline-block rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]"
+          >
+            Completar mi dieta
+          </a>
+        </div>
+      )}
       {/* El formulario va primero, ANTES de los artículos de "Así
       evalúa un nutriólogo": al entrar a la evaluación se llenan o se
       revisan los datos, y abajo queda la explicación. */}
@@ -11385,6 +11436,7 @@ function ProfileForm({
   );
   const [days, setDays] = useState(profile?.daysPerWeek ?? 3);
   const [error, setError] = useState<string | null>(null);
+  const [error2, setError2] = useState<string | null>(null);
   // Datos que completan la dieta (opcionales).
   const parsedCond = parseConditions(profile?.conditions);
   const [allergies, setAllergies] = useState(profile?.allergies ?? "");
@@ -11397,7 +11449,10 @@ function ProfileForm({
   );
   const [mealsPerDay, setMealsPerDay] = useState(profile?.mealsPerDay ?? 5);
 
-  function submit(e: FormEvent) {
+  // Paso 1: solo lo indispensable. Al guardar, la rutina y la
+  // dieta ya se arman; lo del paso 2 que ya tenga guardado se
+  // conserva tal cual.
+  function submitStep1(e: FormEvent) {
     e.preventDefault();
     const ageN = parseNum(age);
     const weightN = parseNum(weight);
@@ -11409,40 +11464,63 @@ function ProfileForm({
       return setError("El peso debe estar entre 25 y 350 kg.");
     if (heightN == null || heightN < 100 || heightN > 250)
       return setError("La estatura debe estar entre 100 y 250 cm.");
+    setError(null);
+    onSave(
+      step1SaveArgs(
+        profile,
+        {
+          name: name.trim(),
+          sex,
+          age: Math.round(ageN),
+          weightKg: weightN,
+          heightCm: heightN,
+          goal,
+          level,
+          place,
+          homeEquipment: place === "gym" ? null : homeEq,
+          daysPerWeek: days,
+        },
+        localDateKey(new Date()),
+      ),
+    );
+    onSaved();
+  }
+
+  // Paso 2: afina la dieta. Solo se valida el rango de las medidas
+  // con cinta cuando se escriben; todo lo demás es opcional. Guarda
+  // sobre el perfil sin tocar nada del paso 1.
+  function submitStep2(e: FormEvent) {
+    e.preventDefault();
+    if (!profile) return;
     const waistN = parseNum(waist);
     const neckN = parseNum(neck);
     const hipN = parseNum(hip);
     if (waistN != null && (waistN < 40 || waistN > 250))
-      return setError("La cintura debe estar entre 40 y 250 cm.");
+      return setError2("La cintura debe estar entre 40 y 250 cm.");
     if (neckN != null && (neckN < 20 || neckN > 80))
-      return setError("El cuello debe estar entre 20 y 80 cm.");
+      return setError2("El cuello debe estar entre 20 y 80 cm.");
     if (hipN != null && (hipN < 50 || hipN > 250))
-      return setError("La cadera debe estar entre 50 y 250 cm.");
-    setError(null);
+      return setError2("La cadera debe estar entre 50 y 250 cm.");
+    setError2(null);
     const textOrNull = (v: string) =>
       v.trim() === "" ? null : v.trim().slice(0, 200);
-    onSave({
-      name: name.trim(),
-      sex,
-      age: Math.round(ageN),
-      weightKg: weightN,
-      heightCm: heightN,
-      waistCm: waistN,
-      neckCm: neckN,
-      hipCm: hipN,
-      goal,
-      level,
-      place,
-      homeEquipment: place === "gym" ? null : homeEq,
-      daysPerWeek: days,
-      allergies: textOrNull(allergies),
-      conditions: joinConditions(condKeys, condOther),
-      medications: textOrNull(medications),
-      dislikes: textOrNull(dislikes),
-      budget,
-      mealsPerDay,
-      today: localDateKey(new Date()),
-    });
+    onSave(
+      step2SaveArgs(
+        profile,
+        {
+          waistCm: waistN,
+          neckCm: neckN,
+          hipCm: hipN,
+          allergies: textOrNull(allergies),
+          conditions: joinConditions(condKeys, condOther),
+          medications: textOrNull(medications),
+          dislikes: textOrNull(dislikes),
+          budget,
+          mealsPerDay,
+        },
+        localDateKey(new Date()),
+      ),
+    );
     onSaved();
   }
 
@@ -11450,9 +11528,12 @@ function ProfileForm({
     <section aria-label="Formulario de evaluación">
       <SectionTitle>{profile ? "Actualizar mi evaluación" : "Tu evaluación"}</SectionTitle>
       <p className="mt-1 max-w-prose text-[var(--dim)]">
-        Con estos datos se calcula tu IMC, tu grasa corporal y tus calorías, y se arman tu rutina y tu dieta. Las medidas con cinta son opcionales, pero sin ellas no se estima tu % de grasa. Tus datos se guardan en tu cuenta, en el servidor, y también en este dispositivo para usar la app aunque no tengas internet.
+        Paso 1: lo básico para empezar. Con estos datos se calcula tu
+        IMC y tus calorías, y se arman tu rutina y tu dieta. Tus datos
+        se guardan en tu cuenta, en el servidor, y también en este
+        dispositivo para usar la app aunque no tengas internet.
       </p>
-      <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submitStep1} className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Nombre">
           <input
             {...FIELDS.saveProfile.name}
@@ -11501,39 +11582,6 @@ function ProfileForm({
             value={height}
             onChange={(e) => setHeight(e.target.value)}
             placeholder="175"
-          />
-        </Field>
-        <Field label="Cintura (cm, opcional)" hint="A la altura del ombligo, sin apretar la cinta.">
-          <input
-            {...FIELDS.saveProfile.waistCm}
-            className={inputCls}
-            inputMode="decimal"
-            value={waist}
-            onChange={(e) => setWaist(e.target.value)}
-            placeholder="90"
-          />
-        </Field>
-        <Field label="Cuello (cm, opcional)" hint="Justo debajo de la nuez de Adán.">
-          <input
-            {...FIELDS.saveProfile.neckCm}
-            className={inputCls}
-            inputMode="decimal"
-            value={neck}
-            onChange={(e) => setNeck(e.target.value)}
-            placeholder="38"
-          />
-        </Field>
-        <Field
-          label="Cadera (cm, opcional)"
-          hint={sex === "femenino" ? "Para estimar tu % de grasa: mídela en la parte más ancha." : "En hombres no se usa para el % de grasa."}
-        >
-          <input
-            {...FIELDS.saveProfile.hipCm}
-            className={inputCls}
-            inputMode="decimal"
-            value={hip}
-            onChange={(e) => setHip(e.target.value)}
-            placeholder="100"
           />
         </Field>
         <Field label="¿Cuál es tu objetivo?">
@@ -11604,14 +11652,69 @@ function ProfileForm({
             ))}
           </select>
         </Field>
+        {error && (
+          <p role="alert" className="font-semibold text-[var(--accent-2)] sm:col-span-2">
+            {error}
+          </p>
+        )}
         <div className="sm:col-span-2">
+          <button
+            type="submit"
+            className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+          >
+            {profile ? "Guardar y recalcular" : "Calcular y crear mi rutina"}
+          </button>
+        </div>
+      </form>
+      {/* Paso 2 (opcional): afina la dieta. Solo se muestra cuando ya
+      hay perfil (después de guardar el paso 1): el paso 2 guarda
+      sobre ese perfil sin tocar nada del paso 1. */}
+      {profile && (
+        <div id="paso-2-dieta" className="mt-8">
           <p className="font-display text-xl font-semibold tracking-wide uppercase">
-            Para que tu dieta sea completa (opcional)
+            Completa tu dieta (opcional)
           </p>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            Con esto la dieta quita lo que no puedes o no quieres comer, te da consejos según tu salud y se ajusta a tu presupuesto y a tus comidas al día. Si lo dejas en blanco, la dieta se arma igual que antes.
+            Con esto la dieta quita lo que no puedes o no quieres comer,
+            te da consejos según tu salud y se ajusta a tu presupuesto y
+            a tus comidas al día. Las medidas con cinta son opcionales,
+            pero sin ellas no se estima tu % de grasa. Si lo dejas en
+            blanco, la dieta se arma igual que antes.
           </p>
-        </div>
+          <form onSubmit={submitStep2} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Cintura (cm, opcional)" hint="A la altura del ombligo, sin apretar la cinta.">
+          <input
+            {...FIELDS.saveProfile.waistCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={waist}
+            onChange={(e) => setWaist(e.target.value)}
+            placeholder="90"
+          />
+        </Field>
+        <Field label="Cuello (cm, opcional)" hint="Justo debajo de la nuez de Adán.">
+          <input
+            {...FIELDS.saveProfile.neckCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={neck}
+            onChange={(e) => setNeck(e.target.value)}
+            placeholder="38"
+          />
+        </Field>
+        <Field
+          label="Cadera (cm, opcional)"
+          hint={sex === "femenino" ? "Para estimar tu % de grasa: mídela en la parte más ancha." : "En hombres no se usa para el % de grasa."}
+        >
+          <input
+            {...FIELDS.saveProfile.hipCm}
+            className={inputCls}
+            inputMode="decimal"
+            value={hip}
+            onChange={(e) => setHip(e.target.value)}
+            placeholder="100"
+          />
+        </Field>
         <Field
           label="Alergias o intolerancias (opcional)"
           hint="La dieta quita del menú los alimentos que las contengan."
@@ -11699,9 +11802,9 @@ function ProfileForm({
             <option value={3}>3 comidas (sin colaciones)</option>
           </select>
         </Field>
-        {error && (
+        {error2 && (
           <p role="alert" className="font-semibold text-[var(--accent-2)] sm:col-span-2">
-            {error}
+            {error2}
           </p>
         )}
         <div className="sm:col-span-2">
@@ -11709,10 +11812,12 @@ function ProfileForm({
             type="submit"
             className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
           >
-            {profile ? "Guardar y recalcular" : "Calcular y crear mi rutina"}
+            Guardar y afinar mi dieta
           </button>
         </div>
-      </form>
+          </form>
+        </div>
+      )}
     </section>
   );
 }
