@@ -184,7 +184,7 @@ const UI = {
   es: {
     hoy: "Hoy", rutina: "Mi rutina", metas: "Metas", dieta: "Mi dieta",
     recetas: "Recetas", evaluacion: "Evaluación", ejercicios: "Ejercicios", progreso: "Progreso",
-    casa: "En casa", mujeres: "Mujeres", hombres: "Hombres", musica: "Música", comida: "Comida", personalizar: "Personaliza tu app",
+    casa: "En casa", mujeres: "Mujeres", hombres: "Hombres", musica: "Música", comida: "Comida", personalizar: "Personalizar",
     cuenta: "Cuenta", cerrarSesion: "Cerrar sesión", verVideo: "Ver video",
     cerrarVideo: "Cerrar video", escucharGuia: "Escuchar a tu guía",
     miDoctor: "Mi doctor", preguntaNutriologo: "Pregunta al nutriólogo",
