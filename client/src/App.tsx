@@ -1917,8 +1917,7 @@ function MembershipView({
               </strong>
             </p>
             <p className="font-semibold">
-              Al pagar, escribe en el concepto de la transferencia la palabra ejercicio o nutrición junto con tu
-              nombre de usuario ({session.username}). Así el servidor detecta tu pago solo, sin que reportes nada.
+              Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
             </p>
           </div>
         ) : (
@@ -2830,7 +2829,7 @@ function IntlPaymentPanel({
           Ojo: la transferencia internacional tarda varios días, tu banco puede cobrar comisión (ya va incluida en el precio que ves) y el monto en pesos cambia con el tipo de cambio del día. Esa variación se acepta al confirmar tu monto.
         </p>
         <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
-          No tienes que reportar nada: en el concepto de la transferencia escribe la palabra ejercicio o nutrición junto con tu correo. El servidor detecta tu pago solo, desde el aviso real del banco. Tú solo ves tu estado: esperando pago, pago detectado, código enviado e ingreso listo.
+          No tienes que reportar nada: en el concepto de la transferencia escribe solo la palabra ejercicio o nutrición. El servidor detecta tu pago solo, desde el aviso real del banco. Tú solo ves tu estado: esperando pago, pago detectado, código enviado e ingreso listo.
         </p>
       </div>
     </div>
@@ -7729,8 +7728,7 @@ function GuestPaymentForms({
               <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
             </p>
           <p className="font-semibold">
-            Al pagar, escribe en el concepto de la transferencia la palabra ejercicio o nutrición junto con tu
-            correo ({guestSession.email}). Así el servidor detecta tu pago solo, sin que reportes nada.
+            Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
           </p>
         </div>
       ) : (

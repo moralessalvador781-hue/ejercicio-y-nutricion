@@ -6,13 +6,16 @@
 //  2. Avisos de banco que llegan FIRMADOS al webhook
 //     /webhooks/bank-notification y quedan en bank_notifications;
 //     aquí se cruzan por monto (el precio que le toca a ESA persona,
-//     con tolerancia de tipo de cambio) y por atribución: el correo
-//     (invitado) o el usuario (miembro) en el concepto/referencia, que
-//     es lo que la app pide poner al pagar. Además el concepto tiene
-//     que traer la palabra "ejercicio" o "nutrición": a esta misma
-//     cuenta llegan otros SPEI (café, personales) y esa palabra es lo
-//     que distingue un pago de la app. Un abono sin seña atribuible
-//     o sin la palabra NO se asigna a nadie: podría ser de otra persona.
+//     con tolerancia de tipo de cambio) y por atribución: el concepto
+//     solo tiene que traer la palabra "ejercicio" o "nutrición" (lo
+//     que la app pide poner al pagar); si además trae el correo del
+//     invitado o el usuario del miembro, se le atribuye directo. Si
+//     el concepto trae solo la palabra, se atribuye solo cuando UNA
+//     sola persona esperando pago tiene un monto que cuadra: con cero
+//     o con más de una, no se adivina y queda sin asignar. A esta
+//     misma cuenta llegan otros SPEI (café, personales) y la palabra
+//     es lo que distingue un pago de la app. Un abono sin la palabra
+//     NO se asigna a nadie: podría ser de otra persona.
 // La palabra del cliente nunca confirma un pago.
 //
 // Precio que se espera: $119 al mes, pero con la oferta para nuevos
@@ -26,6 +29,7 @@ import {
   MEMBERSHIP_PRICE_MXN,
   NEW_USER_MONTHS,
   NEW_USER_PRICE_MXN,
+  OWNER_USERNAME,
   activateGuestAccess,
   activateMembership,
   countPaidMonthsForGuest,
@@ -34,6 +38,7 @@ import {
   getNewUserOffer,
   issueIngresoCode,
   loadAccessByEmail,
+  loadMembership,
 } from "../core.js";
 
 // Tolerancia asimétrica: hacia arriba +25% por tipo de cambio (un giro
@@ -80,11 +85,10 @@ function amountMatchesAny(amountMxn: number): boolean {
 }
 
 // La palabra que distingue un pago de la app de otros SPEI que llegan
-// a la misma cuenta (café, personales): el cliente escribe "ejercicio"
-// o "nutrición" en el concepto de la transferencia, junto con su correo
-// o usuario. Sin importar mayúsculas ni acentos: "nutricion" también
-// vale. Un aviso sin esa palabra en el concepto NO se activa aunque el
-// monto y el correo o usuario coincidan.
+// a la misma cuenta (café, personales): el cliente escribe solo
+// "ejercicio" o "nutrición" en el concepto de la transferencia. Sin
+// importar mayúsculas ni acentos: "nutricion" también vale. Un aviso
+// sin esa palabra en el concepto NO se activa aunque el monto cuadre.
 export function conceptHasAppWord(concept: string): boolean {
   const normalized = concept
     .toLowerCase()
@@ -164,11 +168,110 @@ export function matchNoticeToPerson<G extends GuestLike, A extends AccountLike>(
   return null;
 }
 
+// Respaldo cuando el concepto trae SOLO la palabra, sin correo ni
+// usuario: decide a quién le corresponde el aviso por descarte, sin
+// tocar la base. Los candidatos ya vienen filtrados (personas que
+// pagan por su cuenta y están esperando pago) con sus meses pagados.
+// Solo se atribuye si EXACTAMENTE UNA persona tiene un monto que
+// cuadra con el aviso; con cero o con más de una no se adivina y se
+// devuelve null para que el aviso quede sin asignar y el creador lo
+// resuelva a mano. El monto ($99/$119 según mes y oferta) y la palabra
+// en el concepto siguen siendo obligatorios, igual que en el flujo
+// normal.
+export function matchNoticeByWordOnly<G extends GuestLike, A extends AccountLike>(
+  notice: NoticeLike,
+  guests: { guest: G; paidMonths: number }[],
+  members: { account: A; paidMonths: number }[],
+  offerOn: boolean,
+): { kind: "guest"; guest: G } | { kind: "member"; account: A } | null {
+  if (!amountMatchesAny(notice.amountMxn)) return null;
+  if (!conceptHasAppWord(notice.concept)) return null;
+  const g = guests.filter(({ paidMonths }) =>
+    amountMatchesForUser(notice.amountMxn, paidMonths, offerOn),
+  );
+  const m = members.filter(({ paidMonths }) =>
+    amountMatchesForUser(notice.amountMxn, paidMonths, offerOn),
+  );
+  if (g.length + m.length !== 1) return null;
+  const onlyGuest = g[0];
+  if (onlyGuest) return { kind: "guest", guest: onlyGuest.guest };
+  const onlyMember = m[0];
+  if (onlyMember) return { kind: "member", account: onlyMember.account };
+  return null;
+}
+
+// Busca a quién atribuir un aviso con solo la palabra en el concepto:
+// invitados y miembros que pagan por su cuenta y están esperando pago.
+// Quedan fuera los que nunca pagan por su cuenta: gratis de por vida,
+// el creador, socios de gym y pacientes de nutriólogo (su acceso lo
+// paga otro). Sin estos filtros, esas cuentas serían candidatas siempre
+// y el respaldo nunca podría atribuir a nadie.
+async function findWordOnlyMatch(
+  notice: NoticeLike,
+  guests: (typeof schema.accessCodes.$inferSelect)[],
+  accounts: (typeof schema.accounts.$inferSelect)[],
+  offerOn: boolean,
+): Promise<
+  | { kind: "guest"; guest: typeof schema.accessCodes.$inferSelect }
+  | { kind: "member"; account: typeof schema.accounts.$inferSelect }
+  | null
+> {
+  if (!amountMatchesAny(notice.amountMxn)) return null;
+  if (!conceptHasAppWord(notice.concept)) return null;
+  const now = new Date();
+  const guestCandidates: {
+    guest: typeof schema.accessCodes.$inferSelect;
+    paidMonths: number;
+  }[] = [];
+  for (const g of guests) {
+    if (g.accountId != null) continue;
+    if (g.freeForever === 1) continue;
+    if (g.gymId != null || g.nutritionistId != null) continue;
+    if (
+      g.paymentStatus === "confirmado" &&
+      g.activeUntil &&
+      g.activeUntil.getTime() > now.getTime()
+    ) {
+      continue;
+    }
+    guestCandidates.push({
+      guest: g,
+      paidMonths: await countPaidMonthsForGuest(g.email),
+    });
+  }
+  const memberCandidates: {
+    account: typeof schema.accounts.$inferSelect;
+    paidMonths: number;
+  }[] = [];
+  for (const a of accounts) {
+    if (a.username === OWNER_USERNAME) continue;
+    const m = await loadMembership(a.id);
+    if (m) {
+      if (m.freeForever === 1) continue;
+      if (m.gymId != null) continue;
+      if (
+        m.paymentStatus === "confirmado" &&
+        m.activeUntil &&
+        m.activeUntil.getTime() > now.getTime()
+      ) {
+        continue;
+      }
+    }
+    memberCandidates.push({
+      account: a,
+      paidMonths: await countPaidMonthsForMember(a.id, a.username),
+    });
+  }
+  return matchNoticeByWordOnly(notice, guestCandidates, memberCandidates, offerOn);
+}
+
 // Cruza los avisos de banco sin asignar contra miembros e invitados
 // que están esperando pago. Solo se activa un aviso si su concepto
 // trae la palabra "ejercicio" o "nutrición" (sin acentos vale): sin
-// ella, el aviso se ignora aunque monto y correo/usuario coincidan.
-// Devuelve cuántos pagos confirmó.
+// ella, el aviso se ignora aunque el monto cuadre. Si el concepto
+// trae además el correo o el usuario, se atribuye directo; si trae
+// solo la palabra, solo se atribuye cuando UNA sola persona esperando
+// pago tiene un monto que cuadra. Devuelve cuántos pagos confirmó.
 export async function matchBankNotifications(): Promise<number> {
   const pending = await db
     .select()
@@ -182,7 +285,11 @@ export async function matchBankNotifications(): Promise<number> {
     // y no lo vuelve a activar con otro aviso.
     const guests = await db.select().from(schema.accessCodes);
     const accounts = await db.select().from(schema.accounts);
-    const match = matchNoticeToPerson(notice, guests, accounts);
+    let match = matchNoticeToPerson(notice, guests, accounts);
+    // Respaldo: concepto con solo la palabra, sin correo ni usuario.
+    if (!match) {
+      match = await findWordOnlyMatch(notice, guests, accounts, offerOn);
+    }
     if (!match) continue;
     if (match.kind === "guest") {
       const guest = match.guest;

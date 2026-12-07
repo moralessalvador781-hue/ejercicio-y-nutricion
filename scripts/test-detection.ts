@@ -4,6 +4,9 @@
 // pagos de la app de otros SPEI que llegan a la misma cuenta (café,
 // personales). Sin la palabra, el aviso se ignora aunque monto y
 // correo/usuario coincidan.
+// El respaldo (matchNoticeByWordOnly) se prueba en la sección 7: con
+// solo la palabra en el concepto, el aviso se atribuye solo cuando UNA
+// sola persona esperando pago tiene un monto que cuadra.
 // Uso: npx tsx scripts/test-detection.ts
 // Pruebas puras, sin base de datos: la atribución vive en
 // matchNoticeToPerson (server/src/services/detection.ts), que es la
@@ -15,6 +18,7 @@
 // la Data API por HTTPS, por eso este archivo no toca la base.)
 import {
   conceptHasAppWord,
+  matchNoticeByWordOnly,
   matchNoticeToPerson,
 } from "../server/src/services/detection.js";
 
@@ -117,6 +121,56 @@ function main() {
   check("aviso con la palabra pero sin correo ni usuario no se atribuye", m8 === null);
   const m9 = matchNoticeToPerson(notice(`EJERCICIO ${guestEmail.toUpperCase()}`), [guestWaiting], [member]);
   check("aviso en mayúsculas se atribuye igual", m9?.kind === "guest");
+
+  // --- 7. Respaldo: concepto con SOLO la palabra, sin correo ni usuario. ---
+  // Se atribuye solo cuando UNA sola persona esperando pago tiene un
+  // monto que cuadra; con cero o con más de una, no se adivina.
+  const w1 = matchNoticeByWordOnly(notice("ejercicio"), [{ guest: guestWaiting, paidMonths: 0 }], [], true);
+  check(
+    'respaldo: palabra sola + un invitado esperando con $99 se atribuye',
+    w1?.kind === "guest" && w1.guest.email === guestEmail,
+  );
+  const w2 = matchNoticeByWordOnly(notice("nutrición", 119), [], [{ account: member, paidMonths: 0 }], true);
+  check(
+    'respaldo: palabra sola + un miembro esperando con $119 se atribuye',
+    w2?.kind === "member" && w2.account.username === memberUsername,
+  );
+  const guestWaiting2 = { ...guestWaiting, email: "otro@example.com" };
+  const w3 = matchNoticeByWordOnly(
+    notice("ejercicio"),
+    [
+      { guest: guestWaiting, paidMonths: 0 },
+      { guest: guestWaiting2, paidMonths: 0 },
+    ],
+    [],
+    true,
+  );
+  check("respaldo: palabra sola + dos invitados esperando no se atribuye", w3 === null);
+  const w4 = matchNoticeByWordOnly(
+    notice("ejercicio"),
+    [{ guest: guestWaiting, paidMonths: 0 }],
+    [{ account: member, paidMonths: 0 }],
+    true,
+  );
+  check("respaldo: palabra sola + invitado y miembro esperando no se atribuye", w4 === null);
+  const w5 = matchNoticeByWordOnly(notice("ejercicio"), [], [], true);
+  check("respaldo: palabra sola + nadie esperando no se atribuye", w5 === null);
+  const w6 = matchNoticeByWordOnly(notice("ejercicio", 50), [{ guest: guestWaiting, paidMonths: 0 }], [], true);
+  check("respaldo: palabra sola + monto $50 no se atribuye", w6 === null);
+  const w7 = matchNoticeByWordOnly(notice("pago mensual"), [{ guest: guestWaiting, paidMonths: 0 }], [], true);
+  check("respaldo: sin la palabra no se atribuye aunque haya un solo esperando", w7 === null);
+  const w8 = matchNoticeByWordOnly(notice("ejercicio", 99), [{ guest: guestWaiting, paidMonths: 2 }], [], true);
+  check("respaldo: $99 no se atribuye al que ya va en mes 3", w8 === null);
+  const w9 = matchNoticeByWordOnly(notice("ejercicio", 119), [{ guest: guestWaiting, paidMonths: 2 }], [], true);
+  check(
+    "respaldo: $119 sí se atribuye al que ya va en mes 3",
+    w9?.kind === "guest" && w9.guest.email === guestEmail,
+  );
+  const w10 = matchNoticeByWordOnly(notice("ejercicio", 119), [{ guest: guestWaiting, paidMonths: 0 }], [], true);
+  check(
+    "respaldo: $119 se atribuye al nuevo (puede pagar el precio regular directo)",
+    w10?.kind === "guest",
+  );
 }
 
 main();
