@@ -67,6 +67,7 @@ import {
 import {
   cancelStripeSubscriptionById,
   cardTotalMajorFor,
+  createCardSubscription,
   createPaymentLink,
   findActiveSubscriptionForGuest,
   findActiveSubscriptionForMember,
@@ -1161,16 +1162,16 @@ export const actions: Record<string, Handler> = {
     const pricing = await expectedPriceForMember(account.id);
     const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
     const total = cardTotalMajorFor(args.currency, isNewUser);
-    const link = await createPaymentLink({
-      kind: "tarjeta",
+    const sub = await createCardSubscription({
       email: args.email,
       accountId: account.id,
       currencyCode: args.currency,
       newUser: isNewUser,
     });
     // Sin correo con enlace: el formulario de tarjeta va incrustado
-    // DENTRO de la app (Embedded Checkout). El cliente escribe su
-    // tarjeta ahí mismo, sin salir a otra página ni al correo.
+    // DENTRO de la app, con el diseño propio de la app (Stripe
+    // Elements). El cliente escribe su tarjeta ahí mismo, sin salir
+    // a otra página ni al correo.
     const m = await ensureMembership(account.id);
     await db
       .update(schema.memberships)
@@ -1186,7 +1187,7 @@ export const actions: Record<string, Handler> = {
       .where(eq(schema.memberships.id, m.id));
     return {
       membership: await membershipOutFor(account.id),
-      clientSecret: link.clientSecret,
+      clientSecret: sub.clientSecret,
     };
   },
 
@@ -1207,15 +1208,15 @@ export const actions: Record<string, Handler> = {
     const pricing = await expectedPriceForGuest(args.email);
     const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
     const total = cardTotalMajorFor(args.currency, isNewUser);
-    const link = await createPaymentLink({
-      kind: "tarjeta",
+    const sub = await createCardSubscription({
       email: args.email,
       currencyCode: args.currency,
       newUser: isNewUser,
     });
     // Sin correo con enlace: el formulario de tarjeta va incrustado
-    // DENTRO de la app (Embedded Checkout). El cliente escribe su
-    // tarjeta ahí mismo, sin salir a otra página ni al correo.
+    // DENTRO de la app, con el diseño propio de la app (Stripe
+    // Elements). El cliente escribe su tarjeta ahí mismo, sin salir
+    // a otra página ni al correo.
     await db
       .update(schema.accessCodes)
       .set({
@@ -1230,7 +1231,7 @@ export const actions: Record<string, Handler> = {
     const after = await loadAccessByEmail(args.email);
     return {
       guest: await toGuestOut(after ?? row),
-      clientSecret: link.clientSecret,
+      clientSecret: sub.clientSecret,
     };
   },
 

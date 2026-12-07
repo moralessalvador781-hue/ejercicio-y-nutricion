@@ -285,6 +285,83 @@ export async function createPaymentLink(args: {
   return { clientSecret: session.client_secret, sessionId: session.id };
 }
 
+// Suscripción con tarjeta con formulario de diseño PROPIO de la
+// app (Stripe Elements): el cliente escribe su tarjeta en un
+// formulario con el estilo de la app (panel con el monto, campos de
+// tarjeta y botón PAGAR), sin salir de la app. La tarjeta nunca
+// pasa por nuestro servidor: Stripe la recibe directo y nos devuelve
+// el secreto del pago (clientSecret) para montar el formulario.
+// El cobro mensual automático y el cambio de precio a los 2 meses
+// funcionan igual que con el Checkout: el primer pago lo activa el
+// webhook payment_intent.succeeded y el barrido de cada 1 minuto
+// crea el schedule si faltara.
+export async function createCardSubscription(args: {
+  email: string;
+  accountId?: number;
+  currencyCode?: string;
+  newUser?: boolean;
+}): Promise<{
+  clientSecret: string;
+  subscriptionId: string;
+  paymentIntentId: string;
+}> {
+  if (!stripe) {
+    throw new Error("El pago con tarjeta no está configurado todavía.");
+  }
+  const currency = (args.currencyCode ?? "MXN").toLowerCase();
+  const total = cardTotalFor(args.currencyCode ?? "MXN", args.newUser ?? false);
+  const priceId = await getOrCreateRecurringPrice({
+    currencyCode: currency,
+    amountMinor: total.amount,
+    nickname: args.newUser ? "Nuevo usuario" : "Regular",
+  });
+  // Reutilizar el cliente de Stripe de este correo si ya existe,
+  // para no duplicarlo en cada pago.
+  const found = await stripe.customers.list({
+    email: args.email,
+    limit: 1,
+  });
+  const customer =
+    found.data[0] ??
+    (await stripe.customers.create({ email: args.email || undefined }));
+  const sub = await stripe.subscriptions.create({
+    customer: customer.id,
+    items: [{ price: priceId }],
+    payment_behavior: "default_incomplete",
+    payment_settings: { save_default_payment_method: "on_subscription" },
+    expand: ["latest_invoice.payment_intent"],
+    metadata: {
+      app: "ejercicio-y-nutricion",
+      kind: "tarjeta",
+      email: args.email,
+      accountId: args.accountId ? String(args.accountId) : "",
+      newUser: args.newUser ? "1" : "0",
+      currencyCode: currency,
+    },
+  });
+  const invoice =
+    typeof sub.latest_invoice === "object" ? sub.latest_invoice : null;
+  const pi =
+    invoice && typeof invoice.payment_intent === "object"
+      ? invoice.payment_intent
+      : null;
+  const clientSecret = pi?.client_secret;
+  if (!clientSecret || !pi) {
+    throw new Error("Stripe no devolvió el formulario de pago.");
+  }
+  await db.insert(schema.stripePayments).values({
+    accountId: args.accountId ?? null,
+    guestEmail: args.accountId ? null : args.email || null,
+    kind: "tarjeta",
+    stripeSessionId: "",
+    stripePaymentIntentId: pi.id,
+    stripeSubscriptionId: sub.id,
+    stripeCustomerId: customer.id,
+    status: "pendiente",
+  });
+  return { clientSecret, subscriptionId: sub.id, paymentIntentId: pi.id };
+}
+
 // Marca una fila de stripe_payments como pagada por su session id o
 // payment intent. Devuelve la fila si era pendiente (para activar una
 // sola vez) o null si no aplica / ya estaba pagada.

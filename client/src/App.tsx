@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { loadStripe } from "@stripe/stripe-js";
+import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { actionFields } from "./fields";
 import {
   currentWatermarkIdentity,
@@ -2877,22 +2878,32 @@ function PaymentStatusBlock({
 // dice tal cual en vez de inventar uno, y ofrece la tarjeta como vía.
 /* ----------------- Tarjeta DENTRO de la app ----------------- */
 
-// Formulario de tarjeta INCRUSTADO dentro de la app (Embedded
-// Checkout de Stripe): el cliente escribe su tarjeta sin salir de
-// la app, sin página de Stripe y sin enlace por correo. El
-// formulario lo sirve Stripe dentro de un marco en esta misma
-// página; la app nunca ve ni guarda la tarjeta. Al pagar, Stripe
-// regresa al cliente a la misma app (return_url ?pago=confirmado)
-// y el acceso se activa solo por webhook/barrido.
-function EmbeddedCardCheckout({ clientSecret }: { clientSecret: string }) {
+// Formulario de tarjeta con diseño PROPIO de la app (Stripe
+// Elements): panel con el monto como una tarjeta, campos de tarjeta
+// con el estilo oscuro y verde de la app, y botón PAGAR. El cliente
+// escribe su tarjeta sin salir de la app, sin página de Stripe y sin
+// enlace por correo. La tarjeta la recibe Stripe directo: la app
+// nunca la ve ni la guarda. Al pagar, si su banco no pide nada más,
+// el pago queda confirmado aquí mismo; si pide verificación (3-D
+// Secure), Stripe lo regresa a la misma app (?pago=confirmado) y el
+// acceso se activa solo por webhook/barrido.
+function CustomCardCheckout({
+  clientSecret,
+  amountLabel,
+}: {
+  clientSecret: string;
+  amountLabel: string;
+}) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [status, setStatus] = useState<"cargando" | "listo" | "error">(
-    "cargando",
-  );
+  const [status, setStatus] = useState<
+    "cargando" | "listo" | "pagando" | "pagado" | "error"
+  >("cargando");
   const [error, setError] = useState<string | null>(null);
+  const stripeRef = useRef<Stripe | null>(null);
+  const elementsRef = useRef<StripeElements | null>(null);
   useEffect(() => {
     let alive = true;
-    let checkout: {
+    let element: {
       mount: (el: HTMLElement) => void;
       destroy: () => void;
     } | null = null;
@@ -2908,13 +2919,29 @@ function EmbeddedCardCheckout({ clientSecret }: { clientSecret: string }) {
             "No se pudo cargar el formulario de pago. Revisa tu internet e inténtalo de nuevo.",
           );
         }
-        checkout = await stripe.initEmbeddedCheckout({ clientSecret });
+        const elements = stripe.elements({
+          clientSecret,
+          appearance: {
+            theme: "night",
+            variables: {
+              colorPrimary: "#b7e01e",
+              colorBackground: "#1e2027",
+              colorText: "#ffffff",
+              colorDanger: "#e4572e",
+              fontFamily: "inherit",
+              borderRadius: "8px",
+            },
+          },
+        });
+        element = elements.create("payment", { layout: "tabs" });
+        stripeRef.current = stripe;
+        elementsRef.current = elements;
         if (!alive) {
-          checkout.destroy();
+          element.destroy();
           return;
         }
         if (mountRef.current) {
-          checkout.mount(mountRef.current);
+          element.mount(mountRef.current);
           setStatus("listo");
         }
       } catch (err) {
@@ -2930,9 +2957,36 @@ function EmbeddedCardCheckout({ clientSecret }: { clientSecret: string }) {
     })();
     return () => {
       alive = false;
-      checkout?.destroy();
+      element?.destroy();
     };
   }, [clientSecret]);
+  const pay = async () => {
+    const stripe = stripeRef.current;
+    const elements = elementsRef.current;
+    if (!stripe || !elements) return;
+    setStatus("pagando");
+    setError(null);
+    const res = await stripe.confirmPayment({
+      elements,
+      clientSecret,
+      confirmParams: {
+        return_url: `${window.location.origin}/?pago=confirmado`,
+      },
+      redirect: "if_required",
+    });
+    if (res.error) {
+      setError(
+        res.error.message ??
+          "No se pudo completar el pago. Revisa tu tarjeta e inténtalo de nuevo.",
+      );
+      setStatus("listo");
+      return;
+    }
+    setStatus("pagado");
+    window.setTimeout(() => {
+      window.location.href = "/?pago=confirmado";
+    }, 5000);
+  };
   if (status === "error") {
     return (
       <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
@@ -2940,14 +2994,69 @@ function EmbeddedCardCheckout({ clientSecret }: { clientSecret: string }) {
       </p>
     );
   }
+  if (status === "pagado") {
+    return (
+      <div className="mt-3 rounded-xl bg-[var(--surface-alt)] px-4 py-3">
+        <p className="font-display text-xl font-bold tracking-wide uppercase">
+          ¡Pago confirmado!
+        </p>
+        <p className="mt-1 text-sm">
+          Tu acceso se está activando, en unos segundos entras.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            window.location.href = "/?pago=confirmado";
+          }}
+          className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Ver mi acceso
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="mt-3">
+      {/* Panel con el monto, como una tarjeta: lo que paga hoy. */}
+      <div className="flex items-center gap-3 rounded-xl bg-[var(--accent)] px-4 py-3 text-[#16181d]">
+        <div>
+          <p className="text-sm font-semibold">
+            Membresía Ejercicio y Nutrición · 1 mes
+          </p>
+          <p className="font-display text-3xl leading-none font-bold">
+            {amountLabel}
+          </p>
+        </div>
+      </div>
+      <h4 className="font-display mt-4 text-lg font-bold tracking-wide uppercase">
+        Datos de tu tarjeta
+      </h4>
       {status === "cargando" && (
         <p className="mb-2 text-sm text-[var(--dim)]">
           Abriendo el formulario de pago…
         </p>
       )}
-      <div ref={mountRef} />
+      <div ref={mountRef} className="mt-2" />
+      {error && (
+        <p
+          role="alert"
+          className="mt-2 text-sm font-semibold text-[var(--accent-2)]"
+        >
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={status !== "listo"}
+        onClick={() => void pay()}
+        className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+      >
+        {status === "pagando" ? "Pagando…" : `Pagar ${amountLabel}`}
+      </button>
+      <p className="mt-2 text-sm text-[var(--dim)]">
+        Se cobra solo cada mes con esta tarjeta. Puedes cancelarlo cuando
+        quieras.
+      </p>
     </div>
   );
 }
@@ -3048,7 +3157,10 @@ function IntlPaymentPanel({
         </p>
         {embeddedClientSecret ? (
           <>
-            <EmbeddedCardCheckout clientSecret={embeddedClientSecret} />
+            <CustomCardCheckout
+              clientSecret={embeddedClientSecret}
+              amountLabel={payLabel ?? country.priceLabel}
+            />
             <button
               type="button"
               onClick={onEmbeddedClose}
@@ -3175,7 +3287,10 @@ function MxCardBox({
       </p>
       {embeddedClientSecret ? (
         <>
-          <EmbeddedCardCheckout clientSecret={embeddedClientSecret} />
+          <CustomCardCheckout
+            clientSecret={embeddedClientSecret}
+            amountLabel={`$${isNewUserPrice === true ? MX_CARD_NEW_USER_MXN : MX_CARD_REGULAR_MXN}`}
+          />
           <button
             type="button"
             onClick={onEmbeddedClose}

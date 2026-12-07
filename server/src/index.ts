@@ -188,6 +188,36 @@ app.post(
         const row = await markStripePaymentPaid({ paymentIntentId: pi.id });
         if (row) {
           await activateStripePayment(row, "Pago confirmado en Stripe (webhook).");
+          // Suscripción con formulario propio (sin Checkout): guardar
+          // sus ids y crear el schedule de cambio de precio a los 2
+          // meses. Si esto falla, el barrido de cada 1 minuto lo
+          // reintenta. Las filas del Checkout no entran aquí: su
+          // payment intent no está guardado en la fila.
+          if (row.stripeSubscriptionId) {
+            try {
+              const sub = await stripe.subscriptions.retrieve(
+                row.stripeSubscriptionId,
+              );
+              const md = (sub.metadata ?? {}) as Record<string, string>;
+              await attachSubscriptionToPaymentRow({
+                rowId: row.id,
+                subscriptionId: row.stripeSubscriptionId,
+                customerId:
+                  row.stripeCustomerId ??
+                  (typeof sub.customer === "string" ? sub.customer : ""),
+                accountId: row.accountId,
+                guestEmail: row.guestEmail,
+                currencyCode: md.currencyCode ?? "MXN",
+                isNewUser: md.newUser === "1",
+                currentPeriodEnd: sub.current_period_end
+                  ? new Date(sub.current_period_end * 1000)
+                  : null,
+              });
+              await ensureSubscriptionSchedule(row.stripeSubscriptionId);
+            } catch (err) {
+              console.error("[stripe webhook] suscripción:", err);
+            }
+          }
         }
       } else if (event.type === "invoice.payment_succeeded") {
         // Renovación mensual automática: la factura del ciclo se
