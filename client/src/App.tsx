@@ -13,6 +13,7 @@ import {
 import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+import { applyFixedTable, itemIsExact, type FoodItem } from "./foodTable";
 import {
   applyAddWaterGlass,
   applyAwardBadge,
@@ -6001,10 +6002,11 @@ function fileToJpeg(
 }
 
 // La sección de foto de comida: la persona le toma una foto a su
-// comida y la app calcula las calorías (el análisis es con internet).
-// También puede escribir con detalle qué comió — platillo,
-// ingredientes, porciones y cómo está preparado — para que el cálculo
-// sea lo más exacto posible. Cada resultado se guarda en su registro
+// comida y la app calcula las calorías por porción (el análisis es
+// con internet). También puede escribir con detalle qué comió —
+// platillo, ingredientes, porciones y cómo está preparado — para
+// que el cálculo salga lo más acertado posible. Cada resultado se
+// revisa porción por porción antes de guardarse en su registro
 // diario de calorías, con el total del día frente a su meta.
 function ComidaView({ token }: { token: string }) {
   const online = useOnlineStatus();
@@ -6022,6 +6024,17 @@ function ComidaView({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Desglose por porción sin guardar todavía: lo que devolvió la
+  // estimación, y la copia que la persona corrige (gramos y
+  // calorías por porción) antes de guardar en su registro.
+  const [estimate, setEstimate] = useState<{
+    dish: string;
+    items: FoodItem[];
+    calories: number;
+    notes: string;
+    cached: boolean;
+  } | null>(null);
+  const [items, setItems] = useState<FoodItem[]>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
 
@@ -6061,28 +6074,50 @@ function ComidaView({ token }: { token: string }) {
     setBusy(true);
     setError(null);
     setNote(null);
+    if (manualCalories.trim() !== "" && Number(manualCalories) > 0) {
+      // Entrada manual: se guarda directo, como antes.
+      api
+        .analyzeFood({
+          token,
+          date: today,
+          detail: detail.trim(),
+          manualCalories: Math.round(Number(manualCalories)),
+        })
+        .then((res) => {
+          setEntries((prev) => [...prev, res.entry]);
+          setDayCalories(res.dayCalories);
+          setNote(res.note);
+          setImage(null);
+          setDetail("");
+          setManualCalories("");
+          if (fileRef.current) fileRef.current.value = "";
+          if (cameraRef.current) cameraRef.current.value = "";
+        })
+        .catch((err: unknown) =>
+          setError(
+            err instanceof Error
+              ? err.message
+              : "No se pudo calcular. Inténtalo de nuevo.",
+          ),
+        )
+        .finally(() => setBusy(false));
+      return;
+    }
+    // Foto o detalle: primero se estima por porción, SIN guardar.
+    // La persona revisa el desglose y escribe los gramos exactos
+    // antes de guardarlo en su registro.
     api
-      .analyzeFood({
+      .estimateFood({
         token,
-        date: today,
         detail: detail.trim(),
         ...(image
           ? { image: { dataBase64: image.dataBase64, mimeType: image.mimeType } }
           : {}),
-        ...(manualCalories.trim() !== "" &&
-        Number(manualCalories) > 0
-          ? { manualCalories: Math.round(Number(manualCalories)) }
-          : {}),
       })
       .then((res) => {
-        setEntries((prev) => [...prev, res.entry]);
-        setDayCalories(res.dayCalories);
-        setNote(res.note);
-        setImage(null);
-        setDetail("");
-        setManualCalories("");
-        if (fileRef.current) fileRef.current.value = "";
-        if (cameraRef.current) cameraRef.current.value = "";
+        setEstimate(res.estimate);
+        setItems(res.estimate.items);
+        setNote(res.estimate.notes || null);
       })
       .catch((err: unknown) =>
         setError(
@@ -6093,6 +6128,75 @@ function ComidaView({ token }: { token: string }) {
       )
       .finally(() => setBusy(false));
   };
+
+  // Guarda el desglose ya revisado: el servidor vuelve a calcular
+  // las kcal con la tabla fija, así que lo que se guarda es exacto
+  // cuando la persona puso los gramos.
+  const saveEstimate = () => {
+    if (!estimate) return;
+    setBusy(true);
+    setError(null);
+    api
+      .analyzeFood({
+        token,
+        date: today,
+        detail: detail.trim(),
+        dish: estimate.dish,
+        items,
+      })
+      .then((res) => {
+        setEntries((prev) => [...prev, res.entry]);
+        setDayCalories(res.dayCalories);
+        setNote(res.note);
+        setEstimate(null);
+        setItems([]);
+        setImage(null);
+        setDetail("");
+        setManualCalories("");
+        if (fileRef.current) fileRef.current.value = "";
+        if (cameraRef.current) cameraRef.current.value = "";
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo guardar. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  // La persona escribe los gramos exactos de una porción: sus kcal
+  // se recalculan exactas con la tabla fija. Si el alimento no
+  // está en la tabla, las kcal se ajustan en proporción al peso y
+  // la porción sigue marcada como aproximado.
+  const changeGrams = (index: number, grams: number) => {
+    const next = items.map((it, i) => {
+      if (i !== index) return it;
+      const updated: FoodItem = { ...it, grams, gramsByUser: true };
+      if (it.estimated && it.grams > 0 && grams > 0) {
+        const scale = grams / it.grams;
+        updated.kcal = Math.max(0, Math.round(it.kcal * scale));
+        updated.proteinG =
+          it.proteinG == null ? null : Math.max(0, Math.round(it.proteinG * scale));
+        updated.carbsG =
+          it.carbsG == null ? null : Math.max(0, Math.round(it.carbsG * scale));
+        updated.fatG =
+          it.fatG == null ? null : Math.max(0, Math.round(it.fatG * scale));
+      }
+      return updated;
+    });
+    setItems(applyFixedTable(next).items);
+  };
+
+  // Solo para porciones fuera de la tabla (aproximado): la persona
+  // corrige las calorías a mano. En las porciones de la tabla las
+  // kcal salen solas de los gramos y no se escriben.
+  const changeKcal = (index: number, kcal: number) => {
+    setItems(items.map((it, i) => (i === index ? { ...it, kcal } : it)));
+  };
+
+  const estimateTotal = items.reduce((acc, it) => acc + it.kcal, 0);
 
   const remove = (id: number) => {
     api
@@ -6114,7 +6218,7 @@ function ComidaView({ token }: { token: string }) {
       <div>
         <SectionTitle>Foto de comida y calorías</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Tómale una foto a tu comida y la app calcula sus calorías. Si además escribes qué es — platillo, ingredientes, porciones y cómo está preparado — el cálculo sale más exacto. Cada comida se guarda en tu registro diario.
+          Tómale una foto a tu comida y la app calcula sus calorías por porción. Revisa las porciones, escribe los gramos exactos si los sabes, y guárdala en tu registro diario.
         </p>
       </div>
 
@@ -6168,7 +6272,7 @@ function ComidaView({ token }: { token: string }) {
         <div className="mt-3">
           <Field
             label="¿Qué comiste? (opcional, mejora el cálculo)"
-            hint="Platillo, ingredientes, porciones y cómo está preparado. Ejemplo: «2 tacos de pollo con tortilla de maíz, cebolla y cilantro, y 1 cucharada de crema»."
+            hint="Platillo, ingredientes, porciones y cómo está preparado. Ejemplo: «2 tacos de pollo con tortilla de maíz, cebolla y cilantro, y 1 cucharada de crema». Mientras más detalle escribas, más acertado sale el cálculo."
           >
             <textarea
               {...FIELDS.analyzeFood.detail}
@@ -6210,6 +6314,114 @@ function ComidaView({ token }: { token: string }) {
         >
           {busy ? "Calculando…" : "Calcular calorías"}
         </button>
+        {estimate && (
+          <div
+            aria-label="Porciones de tu comida, revísalas antes de guardar"
+            className="mt-4 rounded-xl border border-[var(--border)] p-3"
+          >
+            <h3 className="font-display text-xl leading-none font-bold tracking-wide uppercase">
+              {estimate.dish}
+            </h3>
+            <p className="mt-2 text-sm">
+              Es un estimado: la foto no pesa la comida. Si sabes el
+              peso exacto de una porción, escríbelo en gramos y sus
+              calorías salen exactas. Con el peso que estimó la foto,
+              es un aproximado.
+            </p>
+            {estimate.cached && (
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Esta foto ya se había calculado antes: es el mismo
+                resultado de la vez anterior.
+              </p>
+            )}
+            <ul className="mt-3 space-y-3">
+              {items.map((it, i) => (
+                <li
+                  key={`${it.name}-${i}`}
+                  className="border-t border-[var(--border)] pt-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold">
+                      {it.name}
+                      {it.measure ? ` · ${it.measure}` : ""}
+                    </span>
+                    <span className="shrink-0 text-sm font-semibold">
+                      {itemIsExact(it) ? "Exacto" : "Aproximado"}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-end gap-3">
+                    <label className="block text-sm">
+                      Gramos
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={2000}
+                        className={inputCls}
+                        value={it.grams}
+                        onChange={(e) =>
+                          changeGrams(i, Math.max(0, Number(e.target.value) || 0))
+                        }
+                        aria-label={`Gramos de ${it.name}`}
+                      />
+                    </label>
+                    {it.estimated ? (
+                      <label className="block text-sm">
+                        Calorías
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={6000}
+                          className={inputCls}
+                          value={it.kcal}
+                          onChange={(e) =>
+                            changeKcal(i, Math.max(0, Number(e.target.value) || 0))
+                          }
+                          aria-label={`Calorías de ${it.name}`}
+                        />
+                      </label>
+                    ) : (
+                      <span className="pb-2 text-lg font-bold">
+                        {it.kcal} kcal
+                      </span>
+                    )}
+                  </div>
+                  {it.estimated && (
+                    <p className="mt-1 text-xs text-[var(--dim)]">
+                      Este alimento no está en la tabla: sus calorías
+                      son un aproximado.
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="font-display mt-3 text-2xl leading-none font-bold tracking-wide uppercase">
+              Total: {estimateTotal} kcal
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={saveEstimate}
+                className="font-display flex-1 rounded-lg bg-[var(--accent)] py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+              >
+                {busy ? "Guardando…" : "Guardar en mi registro"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setEstimate(null);
+                  setItems([]);
+                }}
+                className="rounded-lg border border-[var(--border)] px-4 py-2.5 text-sm font-semibold"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
         {note && (
           <p role="status" className="mt-3 text-sm font-semibold">
             {note}

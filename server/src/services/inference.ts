@@ -163,31 +163,51 @@ export async function completeText(args: {
   });
 }
 
-export interface FoodEstimate {
-  dish: string;
-  calories: number;
-  proteinG: number | null;
-  carbsG: number | null;
-  fatG: number | null;
-  notes: string;
-}
+export type { FoodEstimate, FoodItem, RawFoodItem } from "./foodEstimate.js";
+import {
+  applyFixedTable,
+  foodEstimateCacheKey,
+  serverFoodEstimateStore,
+  type FoodEstimate,
+  type FoodEstimateStore,
+  type RawFoodItem,
+} from "./foodEstimate.js";
 
 // Misma tarea que hacía ctx.inference.complete con visión en Muse:
 // estima el platillo y sus calorías/macros desde la foto y/o el detalle.
+//
+// El resultado es un desglose por porción, no un total adivinado:
+// la IA solo estima QUÉ hay y CUÁNTO (gramos por alimento); el
+// servidor calcula las kcal de cada porción con su tabla fija y el
+// total es la suma. La llamada va con temperatura 0 y el análisis
+// queda guardado por foto (hash de la imagen + detalle): la misma
+// foto da siempre el mismo resultado sin volver a llamar a la IA.
 export async function analyzeFoodImage(args: {
   imageDataBase64?: string;
   mimeType?: string;
   detail?: string;
+  store?: FoodEstimateStore | null;
 }): Promise<FoodEstimate> {
+  const detail = (args.detail ?? "").trim();
+  const cacheKey = foodEstimateCacheKey(args.imageDataBase64, detail);
+  const store =
+    args.store !== undefined
+      ? args.store
+      : await serverFoodEstimateStore().catch(() => null);
+  if (store && (args.imageDataBase64 || detail !== "")) {
+    const cached = await store.get(cacheKey).catch(() => null);
+    if (cached) return { ...cached, cached: true };
+  }
   const model = resolveProvider().visionModel;
   const parts: unknown[] = [
     {
       type: "text",
       text: [
         "Eres el estimador de calorías de la app Ejercicio y Nutrición.",
-        "Analiza la comida (foto si viene, y/o la descripción escrita con platillo, ingredientes, porciones y preparación) y estima el total.",
-        "Responde SOLO un objeto JSON con las claves: dish (nombre del platillo), calories (entero, kcal totales), proteinG, carbsG, fatG (gramos, enteros o null si no se puede estimar), notes (una frase breve con la base de la estimación).",
-        args.detail ? `Descripción de la persona: ${args.detail}` : "",
+        "Analiza la comida (foto si viene, y/o la descripción escrita con platillo, ingredientes, porciones y preparación) y desglósala por porción: cada alimento que se ve en la foto o que la persona describió, con su cantidad en gramos y su medida casera (ej. 1 taza, 1 pieza, 2 cucharadas).",
+        "Responde SOLO un objeto JSON con las claves: dish (nombre del platillo), items (lista de objetos con name, grams, measure, kcal, proteinG, carbsG, fatG — kcal y macros por porción según tu mejor estimación; el servidor los recalcula con su tabla fija cuando conoce el alimento), notes (una frase breve con la base de la estimación).",
+        "No des un total aparte: el total es la suma de las porciones. Si algo no se distingue en la foto, no lo inventes: pon solo lo que se ve o lo que la persona describió.",
+        detail ? `Descripción de la persona: ${detail}` : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -204,16 +224,58 @@ export async function analyzeFoodImage(args: {
   const text = await chat({
     model,
     messages: [{ role: "user", content: parts }],
+    temperature: 0,
   });
-  const parsed = JSON.parse(text) as Partial<FoodEstimate>;
-  return {
-    dish: String(parsed.dish ?? args.detail ?? "Comida"),
-    calories: Math.max(0, Math.round(Number(parsed.calories ?? 0))),
-    proteinG: parsed.proteinG == null ? null : Math.round(Number(parsed.proteinG)),
-    carbsG: parsed.carbsG == null ? null : Math.round(Number(parsed.carbsG)),
-    fatG: parsed.fatG == null ? null : Math.round(Number(parsed.fatG)),
-    notes: String(parsed.notes ?? ""),
+  const parsed = JSON.parse(text) as {
+    dish?: unknown;
+    items?: RawFoodItem[];
+    calories?: unknown;
+    proteinG?: unknown;
+    carbsG?: unknown;
+    fatG?: unknown;
+    notes?: unknown;
   };
+  // Respaldo: si el modelo devuelve el formato viejo (total sin
+  // ítems), se guarda como una sola porción marcada como estimada.
+  let rawItems: RawFoodItem[] = Array.isArray(parsed.items)
+    ? parsed.items
+    : [];
+  if (rawItems.length === 0 && parsed.calories != null) {
+    rawItems = [
+      {
+        name: String(parsed.dish ?? detail ?? "Comida"),
+        grams: 0,
+        measure: "1 porción",
+        kcal: Number(parsed.calories) || 0,
+        proteinG:
+          parsed.proteinG == null ? null : Number(parsed.proteinG),
+        carbsG: parsed.carbsG == null ? null : Number(parsed.carbsG),
+        fatG: parsed.fatG == null ? null : Number(parsed.fatG),
+      },
+    ];
+  }
+  if (rawItems.length === 0) {
+    throw new Error(
+      "No se distinguió ningún alimento en la foto. Escribe qué comiste para calcularlo.",
+    );
+  }
+  const computed = applyFixedTable(rawItems);
+  const result: FoodEstimate = {
+    dish: String(parsed.dish ?? detail ?? "Comida"),
+    items: computed.items,
+    calories: computed.calories,
+    proteinG: computed.proteinG,
+    carbsG: computed.carbsG,
+    fatG: computed.fatG,
+    notes: String(parsed.notes ?? ""),
+    cached: false,
+  };
+  if (store && (args.imageDataBase64 || detail !== "")) {
+    await store.put(cacheKey, result).catch((err) => {
+      console.error("[food-estimate] no se pudo guardar el análisis:", err);
+    });
+  }
+  return result;
 }
 
 // Traducción por lotes en el orden pedido: recibe la lista de textos

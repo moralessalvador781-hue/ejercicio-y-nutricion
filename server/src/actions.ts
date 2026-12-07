@@ -53,7 +53,9 @@ import {
   inferenceConfigured,
   translateArray,
   InferenceNotConfiguredError,
+  type FoodItem,
 } from "./services/inference.js";
+import { applyFixedTable } from "./services/foodEstimate.js";
 import {
   askNutritionist as askNutritionistService,
   sanitizeNutritionistContext,
@@ -3683,6 +3685,54 @@ export const actions: Record<string, Handler> = {
 
   /* ------------------------------ Comida ------------------------------ */
 
+  // Estima las calorías de una comida por porción SIN guardarla:
+  // la persona revisa el desglose, escribe los gramos exactos de
+  // cada porción si los sabe y luego guarda con analyzeFood. La
+  // misma foto da siempre el mismo resultado (caché por foto en
+  // analyzeFoodImage), así que estimar dos veces no cambia nada.
+  estimateFood: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        detail: z.string().trim().max(1200).default(""),
+        image: z
+          .object({ dataBase64: z.string().min(1).max(9_000_000), mimeType: z.string().max(60) })
+          .optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!args.image && args.detail.trim() === "") {
+      throw new Error(
+        "Tómale foto a tu comida o escribe qué comiste (platillo, ingredientes y porciones) para calcular las calorías por porción.",
+      );
+    }
+    if (
+      args.image &&
+      args.image.mimeType !== "image/jpeg" &&
+      args.image.mimeType !== "image/png"
+    ) {
+      throw new Error("La foto debe ser una imagen JPG o PNG.");
+    }
+    try {
+      const est = await analyzeFoodImage({
+        imageDataBase64: args.image?.dataBase64,
+        mimeType: args.image?.mimeType,
+        detail: args.detail || undefined,
+      });
+      return { estimate: est, cached: est.cached };
+    } catch (err) {
+      if (err instanceof InferenceNotConfiguredError) {
+        throw new Error(
+          "La estimación automática de calorías todavía no está configurada en el servidor. Escribe qué comiste y anota las calorías a mano (las ves en la etiqueta del producto o en una tabla de calorías) para guardarla.",
+        );
+      }
+      throw new Error(
+        "No se pudo calcular las calorías automáticamente. Anota las calorías a mano o inténtalo de nuevo en un momento.",
+      );
+    }
+  },
+
   analyzeFood: async (raw) => {
     const args = parse(
       z.object({
@@ -3700,6 +3750,31 @@ export const actions: Record<string, Handler> = {
         manualProteinG: z.number().int().min(0).max(2000).optional(),
         manualCarbsG: z.number().int().min(0).max(2000).optional(),
         manualFatG: z.number().int().min(0).max(2000).optional(),
+        // Porciones ya revisadas por la persona (vienen de
+        // estimateFood): cada una con su nombre, sus gramos y su
+        // medida. Las kcal NO se creen tal cual: el servidor las
+        // vuelve a calcular con la tabla fija (gramos × kcal por
+        // 100 g), así que si la persona escribió los gramos
+        // exactos, las kcal guardadas son exactas. Solo los
+        // alimentos fuera de la tabla guardan las kcal que trae
+        // el ítem (estimadas o corregidas por la persona).
+        dish: z.string().trim().max(200).optional(),
+        items: z
+          .array(
+            z.object({
+              name: z.string().trim().min(1).max(120),
+              grams: z.number().min(0).max(2000),
+              measure: z.string().trim().max(60).default(""),
+              kcal: z.number().int().min(0).max(6000),
+              proteinG: z.number().int().min(0).max(2000).nullable().optional(),
+              carbsG: z.number().int().min(0).max(2000).nullable().optional(),
+              fatG: z.number().int().min(0).max(2000).nullable().optional(),
+              estimated: z.boolean().optional().default(false),
+              gramsByUser: z.boolean().optional().default(false),
+            }),
+          )
+          .max(30)
+          .optional(),
       }),
       raw,
     );
@@ -3707,7 +3782,8 @@ export const actions: Record<string, Handler> = {
     if (
       !args.image &&
       args.detail.trim() === "" &&
-      args.manualCalories == null
+      args.manualCalories == null &&
+      (args.items == null || args.items.length === 0)
     ) {
       throw new Error(
         "Toma una foto de tu comida o escribe qué comiste (platillo, ingredientes y porciones) para calcular las calorías, o anota las calorías a mano si ya las sabes.",
@@ -3727,9 +3803,26 @@ export const actions: Record<string, Handler> = {
       carbsG: number | null;
       fatG: number | null;
       notes: string;
+      items: FoodItem[];
     };
     let source: string;
-    if (args.manualCalories != null) {
+    if (args.items != null && args.items.length > 0) {
+      // Porciones revisadas por la persona: no se vuelve a llamar
+      // a la IA y el total es la suma de lo que la persona dejó.
+      // Las kcal se recalculan con la tabla fija, así que lo que
+      // se guarda es exacto cuando la persona puso los gramos.
+      const computed = applyFixedTable(args.items);
+      est = {
+        dish: args.dish ?? args.detail.trim() ?? "Comida",
+        calories: computed.calories,
+        proteinG: computed.proteinG,
+        carbsG: computed.carbsG,
+        fatG: computed.fatG,
+        notes: "Guardada con las porciones que revisaste.",
+        items: computed.items,
+      };
+      source = "foto_corregida";
+    } else if (args.manualCalories != null) {
       // Entrada manual: no se llama a la inferencia.
       est = {
         dish: args.detail.trim() || "Comida registrada a mano",
@@ -3738,6 +3831,7 @@ export const actions: Record<string, Handler> = {
         carbsG: args.manualCarbsG ?? null,
         fatG: args.manualFatG ?? null,
         notes: "Guardada con las calorías que anotaste.",
+        items: [],
       };
       source = "manual";
     } else {
@@ -3799,6 +3893,7 @@ export const actions: Record<string, Handler> = {
       },
       note: est.notes,
       dayCalories,
+      items: est.items,
     };
   },
 

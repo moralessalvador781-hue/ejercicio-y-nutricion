@@ -581,6 +581,21 @@ export const ttsCache = pgTable(
   (t) => [index("idx_tts_cache_last_used").on(t.lastUsedAt)],
 );
 
+// Caché de análisis de comida por foto (migración 0019): una fila
+// por foto analizada. La clave es el hash SHA-256 de los bytes de
+// la imagen + el detalle escrito; el resultado es el desglose por
+// porción con el total como suma. Así la misma foto da siempre el
+// mismo resultado sin volver a llamar a Gemini. Solo se guardan
+// análisis exitosos. Los resultados son JSON pequeños (~1 KB), sin
+// tope de borrado por ahora.
+export const foodEstimatesCache = pgTable("food_estimates_cache", {
+  key: text("key").primaryKey(),
+  result: jsonb("result").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 // Tabla NUEVA del standalone (migración 0012): clientes agregados a
 // mano por el dueño de su gym. El dueño escribe nombre y apellido y
 // la página le genera al cliente su usuario y su contraseña (la

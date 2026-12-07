@@ -33,6 +33,45 @@ export interface ActionResults {
     dayCalories: number;
     targetCalories: number | null;
   };
+  estimateFood: {
+    estimate: {
+      dish: string;
+      items: {
+        name: string;
+        grams: number;
+        measure: string;
+        kcal: number;
+        proteinG: number | null;
+        carbsG: number | null;
+        fatG: number | null;
+        estimated: boolean;
+        gramsByUser: boolean;
+      }[];
+      calories: number;
+      proteinG: number | null;
+      carbsG: number | null;
+      fatG: number | null;
+      notes: string;
+      cached: boolean;
+    };
+    cached: boolean;
+  };
+  analyzeFood: {
+    entry: AnyResult;
+    note: string;
+    dayCalories: number;
+    items?: {
+      name: string;
+      grams: number;
+      measure: string;
+      kcal: number;
+      proteinG: number | null;
+      carbsG: number | null;
+      fatG: number | null;
+      estimated: boolean;
+      gramsByUser: boolean;
+    }[];
+  };
   getMySuggestions: { suggestions: AnyResult[] };
   listPendingSuggestions: { pending: AnyResult[] };
   heartbeat: { ok: boolean };
