@@ -228,6 +228,8 @@ export interface ActionResults {
   savePushSubscription: { ok: boolean };
   syncPushSubscription: { ok: boolean };
   deletePushSubscription: { ok: boolean };
+  getRoutineEmailOpt: { hasEmail: boolean; optedOut: boolean };
+  setRoutineEmailOpt: { ok: boolean };
   markReminderShown: { claimed: boolean };
   nutritionistStatus: { configured: boolean };
   askNutritionist: {

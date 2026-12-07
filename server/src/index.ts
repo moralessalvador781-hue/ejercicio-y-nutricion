@@ -50,6 +50,7 @@ import { runPushSweep, startPushSweep } from "./push-sweep.js";
 import { runDailyEmailSweepJob, startDailyEmailSweep } from "./daily-email-sweep.js";
 import {
   findEmailByUnsubscribeToken,
+  ORPHAN_GIF_FILES,
   setRoutineEmailOptedOut,
 } from "./services/dailyEmail.js";
 import { activateStripePayment } from "./services/detection.js";
@@ -566,4 +567,24 @@ app.get("/api/correo/activar", async (req, res) => {
     "Cada mañana, a las 7, te llega tu rutina del día.",
     base || "/",
   ));
+});
+
+/* ------------- GIFs del correo diario (huérfanos del catálogo) ------------- */
+// GET /api/correo/img/<archivo.gif> — sirve los GIFs de ejercicios
+// que no están cableados en el catálogo (client/src/gifs) para que se
+// vean dentro del correo. Solo los archivos de la lista blanca; nada
+// más se puede pedir por aquí.
+app.get("/api/correo/img/:file", (req, res) => {
+  const file = req.params.file ?? "";
+  if (!ORPHAN_GIF_FILES.has(file)) {
+    res.status(404).send("No existe.");
+    return;
+  }
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  res.sendFile(path.join(root, "client", "src", "gifs", file), {
+    headers: {
+      "Content-Type": "image/gif",
+      "Cache-Control": "public, max-age=86400",
+    },
+  });
 });

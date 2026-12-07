@@ -52,6 +52,10 @@ export default defineConfig(({ mode }) => {
       outDir: "dist",
       emptyOutDir: true,
       chunkSizeWarningLimit: 4096,
+      // Manifiesto con el nombre final (con hash) de cada archivo
+      // empaquetado: el servidor lo lee para armar la URL pública de
+      // cada GIF de ejercicio en el correo diario de la rutina.
+      manifest: true,
     },
     server: {
       port: 5173,
