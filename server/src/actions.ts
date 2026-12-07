@@ -1098,7 +1098,7 @@ export const actions: Record<string, Handler> = {
         updatedAt: new Date(),
       })
       .where(eq(schema.memberships.id, m.id));
-    return { membership: await membershipOutFor(account.id) };
+    return { membership: await membershipOutFor(account.id), paymentUrl: link.url };
   },
 
   requestGuestCardPayment: async (raw) => {
@@ -1142,7 +1142,7 @@ export const actions: Record<string, Handler> = {
       })
       .where(eq(schema.accessCodes.id, row.id));
     const after = await loadAccessByEmail(args.email);
-    return { guest: await toGuestOut(after ?? row) };
+    return { guest: await toGuestOut(after ?? row), paymentUrl: link.url };
   },
 
   requestOxxoPayment: async (raw) => {

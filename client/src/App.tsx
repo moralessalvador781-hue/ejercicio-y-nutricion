@@ -1739,6 +1739,13 @@ function MembershipView({
         amount: payPrice.price,
       });
       onMembership(res.membership);
+      if (typeof res.paymentUrl === "string" && res.paymentUrl !== "") {
+        setNotice(
+          "Abriendo la página segura de pago… Si no abre, el enlace también te llegó al correo.",
+        );
+        window.location.href = res.paymentUrl;
+        return;
+      }
       setNotice(
         "El enlace de pago va a tu correo: paga con tu tarjeta. Cuando Stripe confirme el pago, tu membresía se activa sola por 30 días. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
       );
@@ -2908,11 +2915,11 @@ function IntlPaymentPanel({
           Tarjeta, por Stripe
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Te mandamos a tu correo el enlace seguro para pagar con tarjeta. En cuanto Stripe confirme tu pago, tu acceso se activa solo.
+          Al tocar el botón te llevamos directo a la página segura de Stripe para pagar con tu tarjeta. El enlace también te llega al correo por si la página no abre. En cuanto Stripe confirme tu pago, tu acceso se activa solo.
         </p>
         {emailEditable ? (
           <div className="mt-3">
-            <Field label="Correo para el enlace de pago">
+            <Field label="Correo para tu pago">
               <input
                 type="email"
                 className={inputCls}
@@ -2925,7 +2932,7 @@ function IntlPaymentPanel({
           </div>
         ) : (
           <p className="mt-2 text-sm">
-            El enlace llega a tu correo: <strong>{initialEmail}</strong>
+            El enlace de respaldo llega a tu correo: <strong>{initialEmail}</strong>
           </p>
         )}
         <button
@@ -3013,11 +3020,11 @@ function MxCardBox({
         </strong>
       </p>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Te mandamos a tu correo el enlace seguro para pagar con tarjeta. En cuanto Stripe confirme tu pago, tu acceso se activa solo. Después se cobra solo cada mes con tu tarjeta, no tienes que escribirla otra vez. Puedes cancelarlo cuando quieras.
+        Al tocar el botón te llevamos directo a la página segura de Stripe para pagar con tu tarjeta. El enlace también te llega al correo por si la página no abre. En cuanto Stripe confirme tu pago, tu acceso se activa solo. Después se cobra solo cada mes con tu tarjeta, no tienes que escribirla otra vez. Puedes cancelarlo cuando quieras.
       </p>
       {emailEditable ? (
         <div className="mt-3">
-          <Field label="Correo para el enlace de pago">
+          <Field label="Correo para tu pago">
             <input
               type="email"
               className={inputCls}
@@ -3030,7 +3037,7 @@ function MxCardBox({
         </div>
       ) : (
         <p className="mt-2 text-sm">
-          El enlace llega a tu correo: <strong>{initialEmail}</strong>
+          El enlace de respaldo llega a tu correo: <strong>{initialEmail}</strong>
         </p>
       )}
       <button
@@ -7779,6 +7786,13 @@ function GuestPaymentForms({
         amount: payPrice.price,
       });
       onGuest(res.guest);
+      if (typeof res.paymentUrl === "string" && res.paymentUrl !== "") {
+        setNotice(
+          "Abriendo la página segura de pago… Si no abre, el enlace también te llegó al correo.",
+        );
+        window.location.href = res.paymentUrl;
+        return;
+      }
       setNotice(
         "El enlace de pago va a tu correo: paga con tu tarjeta. En cuanto Stripe confirme el pago, se detecta solo y te llega tu código para crear tu usuario. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
       );
