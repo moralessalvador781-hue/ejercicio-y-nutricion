@@ -158,6 +158,7 @@ import {
 } from "./qr";
 import { NutriologoView } from "./NutriologoView";
 import { ProgressChart } from "./ProgressChart";
+import { CalendarView } from "./CalendarView";
 import gymImg from "./assets/gym.jpg";
 import casaImg from "./assets/casa.jpg";
 import nutriImg from "./assets/nutri.jpg";
@@ -8426,6 +8427,10 @@ function AccountApp({
 }) {
   const { lang } = useUi();
   const [tab, setTab] = useState<Tab>("hoy");
+  // Calendario mensual: no es una pestaña más (la barra ya tiene 20);
+  // se abre con el botón «Calendario» de Hoy o de Progreso y vuelve
+  // con «Volver», sin cambiar de pestaña.
+  const [showCalendar, setShowCalendar] = useState(false);
   // Nutriología: estado de mi registro como nutriólogo (si lo tengo) y
   // la dieta que me dejó mi doctor, si compartí mi avance con uno.
   // La dieta del doctor solo se activa con su código y con mi sí; sin
@@ -9160,6 +9165,14 @@ function AccountApp({
         </p>
       )}
 
+      {showCalendar ? (
+        <CalendarView
+          profile={profile}
+          logs={local.workoutLogs}
+          onBack={() => setShowCalendar(false)}
+        />
+      ) : (
+        <>
       {tab === "hoy" && (
         <HoyView
           profile={profile}
@@ -9175,6 +9188,7 @@ function AccountApp({
           onRemoveWaterGlass={handleRemoveWaterGlass}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
+          goCalendario={() => setShowCalendar(true)}
           doctorActive={doctorDietState?.dietSource === "doctor"}
           goDieta={() => setTab("dieta")}
           onQuickAdjust={handleQuickAdjust}
@@ -9315,11 +9329,15 @@ function AccountApp({
           logs={local.workoutLogs}
           badges={local.badges ?? []}
           hasProfile={profile != null}
+          profile={profile}
           level={profile ? normalizeLevel(profile.level) : null}
           onDeleteEvaluation={handleDeleteEvaluation}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
+          goCalendario={() => setShowCalendar(true)}
         />
+      )}
+        </>
       )}
     </div>
   );
@@ -9855,6 +9873,7 @@ function HoyView({
   onRemoveWaterGlass,
   goEval,
   goRutina,
+  goCalendario,
   doctorActive,
   goDieta,
   onQuickAdjust,
@@ -9873,6 +9892,7 @@ function HoyView({
   onRemoveWaterGlass: () => void;
   goEval: () => void;
   goRutina: () => void;
+  goCalendario: () => void;
   doctorActive: boolean;
   goDieta: () => void;
   onQuickAdjust: (patch: QuickAdjustPatch) => void;
@@ -10070,6 +10090,16 @@ function HoyView({
           </button>
         </section>
       )}
+
+      {/* Calendario del mes: qué días toca entrenar, cuáles ya se
+      hicieron (✓) y cuáles son descanso. Se abre sin salir de Hoy. */}
+      <button
+        type="button"
+        onClick={goCalendario}
+        className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-3 text-2xl font-bold tracking-wide uppercase"
+      >
+        Calendario
+      </button>
 
       {/* Agua de hoy: cada vaso suma uno. Al llegar a la meta del día
       se gana la insignia de agua. */}
@@ -11831,19 +11861,23 @@ function ProgresoView({
   logs,
   badges,
   hasProfile,
+  profile,
   level,
   onDeleteEvaluation,
   goEval,
   goRutina,
+  goCalendario,
 }: {
   evaluations: LocalState["evaluations"];
   logs: LocalWorkoutLog[];
   badges: Badge[];
   hasProfile: boolean;
+  profile: LocalProfile | null;
   level: Profile["level"] | null;
   onDeleteEvaluation: (id: number) => void;
   goEval: () => void;
   goRutina: () => void;
+  goCalendario: () => void;
 }) {
 
   if (!hasProfile) {
@@ -11908,6 +11942,13 @@ function ProgresoView({
             Insignias ganadas: <strong>{badges.length}</strong>
           </span>
         </div>
+        <button
+          type="button"
+          onClick={goCalendario}
+          className="font-display mt-3 w-full rounded-lg bg-[var(--surface-alt)] py-3 text-2xl font-bold tracking-wide uppercase"
+        >
+          Calendario
+        </button>
         {/* Gráfica de avances: línea del peso en el tiempo y barras
         de rutinas terminadas por semana, dibujadas con SVG propio.
         Se actualiza sola con cada evaluación nueva o rutina marcada,
