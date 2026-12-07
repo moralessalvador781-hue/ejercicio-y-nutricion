@@ -6375,11 +6375,19 @@ function fileToJpeg(
 // que el cálculo salga lo más acertado posible. Cada resultado se
 // revisa porción por porción antes de guardarse en su registro
 // diario de calorías, con el total del día frente a su meta.
+// Proteína del día: va de 0 a 500 g como máximo. Es una sugerencia,
+// no una obligación: lo que su nutriólogo le sugiere al día viene de
+// su evaluación, y el máximo es 500 g. Cada comida y colación que
+// registra suma aquí.
+const DAILY_PROTEIN_MAX_G = 500;
+
 function ComidaView({ token }: { token: string }) {
   const online = useOnlineStatus();
   const today = localDateKey(new Date());
   const [entries, setEntries] = useState<FoodEntry[]>([]);
   const [dayCalories, setDayCalories] = useState(0);
+  const [dayProteinG, setDayProteinG] = useState(0);
+  const [proteinTarget, setProteinTarget] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [image, setImage] = useState<{
     dataBase64: string;
@@ -6413,6 +6421,8 @@ function ComidaView({ token }: { token: string }) {
         if (cancelled) return;
         setEntries(res.entries);
         setDayCalories(res.dayCalories);
+        setDayProteinG(res.dayProteinG);
+        setProteinTarget(res.targetProteinG);
         setTarget(res.targetCalories);
       })
       .catch(() => {});
@@ -6453,6 +6463,7 @@ function ComidaView({ token }: { token: string }) {
         .then((res) => {
           setEntries((prev) => [...prev, res.entry]);
           setDayCalories(res.dayCalories);
+          setDayProteinG(res.dayProteinG);
           setNote(res.note);
           setImage(null);
           setDetail("");
@@ -6514,6 +6525,7 @@ function ComidaView({ token }: { token: string }) {
       .then((res) => {
         setEntries((prev) => [...prev, res.entry]);
         setDayCalories(res.dayCalories);
+        setDayProteinG(res.dayProteinG);
         setNote(res.note);
         setEstimate(null);
         setItems([]);
@@ -6579,6 +6591,8 @@ function ComidaView({ token }: { token: string }) {
         api.getFoodLog({ token, date: today }).then((res) => {
           setEntries(res.entries);
           setDayCalories(res.dayCalories);
+          setDayProteinG(res.dayProteinG);
+          setProteinTarget(res.targetProteinG);
           setTarget(res.targetCalories);
         }),
       )
@@ -6825,6 +6839,36 @@ function ComidaView({ token }: { token: string }) {
               : `ya la pasaste por ${Math.abs(remaining ?? 0)} kcal.`}
           </p>
         )}
+        <div className="mt-3">
+          <p className="text-sm font-semibold">
+            Proteína hoy: {dayProteinG} g de {DAILY_PROTEIN_MAX_G} g como
+            máximo
+          </p>
+          <div
+            className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-alt)]"
+            role="progressbar"
+            aria-valuenow={Math.min(dayProteinG, DAILY_PROTEIN_MAX_G)}
+            aria-valuemin={0}
+            aria-valuemax={DAILY_PROTEIN_MAX_G}
+            aria-label="Proteína de hoy"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--accent)]"
+              style={{
+                width: `${Math.min(100, (dayProteinG / DAILY_PROTEIN_MAX_G) * 100)}%`,
+              }}
+            />
+          </div>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            {proteinTarget != null
+              ? `Tu nutriólogo te sugiere ${proteinTarget} g al día. `
+              : ""}
+            El máximo es {DAILY_PROTEIN_MAX_G} g, pero no tienes que
+            llegar: si comes 120 g en el desayuno, 140 g en la comida y
+            120 g en la cena, vas bien. Cada comida y colación que
+            registras suma aquí.
+          </p>
+        </div>
         {entries.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--dim)]">
             Aún no registras comidas hoy. Calcula la primera con su foto o su descripción.

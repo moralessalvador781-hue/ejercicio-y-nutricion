@@ -3971,6 +3971,12 @@ export const actions: Record<string, Handler> = {
     const dayCalories = dayRows
       .filter((r) => r.date === args.date)
       .reduce((sum, r) => sum + r.calories, 0);
+    // Proteína del día: se suma lo que lleva registrado en cada
+    // comida y colación; el máximo del día es 500 g y no hay que
+    // llegar a él (ver ComidaView).
+    const dayProteinG = dayRows
+      .filter((r) => r.date === args.date)
+      .reduce((sum, r) => sum + (r.proteinG ?? 0), 0);
     return {
       entry: {
         id: row.id,
@@ -3985,6 +3991,7 @@ export const actions: Record<string, Handler> = {
       },
       note: est.notes,
       dayCalories,
+      dayProteinG,
       items: est.items,
     };
   },
@@ -4165,6 +4172,11 @@ export const actions: Record<string, Handler> = {
         source: r.source,
       })),
       dayCalories: day.reduce((sum, r) => sum + r.calories, 0),
+      // Proteína del día (0 a 500 g como máximo, sin obligación de
+      // llegar) y lo que su nutriólogo le sugiere al día, de su
+      // última evaluación.
+      dayProteinG: day.reduce((sum, r) => sum + (r.proteinG ?? 0), 0),
+      targetProteinG: evals[0]?.proteinG ?? null,
       targetCalories: evals[0]?.targetCalories ?? null,
     };
   },

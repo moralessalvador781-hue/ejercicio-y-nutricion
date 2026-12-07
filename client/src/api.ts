@@ -31,6 +31,8 @@ export interface ActionResults {
   getFoodLog: {
     entries: AnyResult[];
     dayCalories: number;
+    dayProteinG: number;
+    targetProteinG: number | null;
     targetCalories: number | null;
   };
   estimateFood: {
@@ -60,6 +62,7 @@ export interface ActionResults {
     entry: AnyResult;
     note: string;
     dayCalories: number;
+    dayProteinG: number;
     items?: {
       name: string;
       grams: number;
