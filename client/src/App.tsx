@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { loadStripe } from "@stripe/stripe-js";
-import type { Stripe, StripeElements } from "@stripe/stripe-js";
+import type { Stripe, StripeElements, StripePaymentElement } from "@stripe/stripe-js";
 import { actionFields } from "./fields";
 import {
   currentWatermarkIdentity,
@@ -96,6 +96,7 @@ import {
 import { ExerciseTimer } from "./ExerciseTimer";
 import { WarmupView } from "./WarmupView";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
+import { isGuiaExigente, setGuiaExigente } from "./guiaExigente";
 import { exerciseSpeechText } from "./exerciseSpeech";
 import { exerciseTtsClip } from "./exerciseTtsClips";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
@@ -743,6 +744,15 @@ function GuideCard({
 }) {
   const { lang } = useUi();
   const [open, setOpen] = useState(false);
+  // Modo exigente: el mismo guía, pero hablando grosero y burlón
+  // para motivar. Se guarda en el teléfono y aplica en cuanto se
+  // prende o se apaga, en el calentamiento, los descansos y la cuenta
+  // regresiva.
+  const [exigente, setExigenteState] = useState(isGuiaExigente());
+  const setExigente = (v: boolean) => {
+    setGuiaExigente(v);
+    setExigenteState(v);
+  };
   const shown = guiaEnIdioma(
     guia,
     guia.nombre === "Valeria" ? "valeria" : "marco",
@@ -761,7 +771,8 @@ function GuideCard({
         />
         <div className="min-w-0 flex-1">
           <p className="font-display text-xl leading-none font-bold tracking-wide uppercase">
-            {guia.nombre}, tu guía
+            {guia.nombre}
+            {exigente ? " exigente" : ""}, tu guía
           </p>
           <div className="mt-2">
             <GuideAudioButton
@@ -779,6 +790,40 @@ function GuideCard({
           {open ? "Ver menos" : "Ver más"}
         </button>
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">Modo:</span>
+        <button
+          type="button"
+          aria-pressed={!exigente}
+          onClick={() => setExigente(false)}
+          className={`font-display rounded-full px-3 py-1.5 text-sm font-bold tracking-wide uppercase ${
+            !exigente
+              ? "bg-[var(--accent)] text-[#16181d]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Normal
+        </button>
+        <button
+          type="button"
+          aria-pressed={exigente}
+          onClick={() => setExigente(true)}
+          className={`font-display rounded-full px-3 py-1.5 text-sm font-bold tracking-wide uppercase ${
+            exigente
+              ? "bg-[var(--accent)] text-[#16181d]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Exigente
+        </button>
+      </div>
+      {exigente && (
+        <p className="mt-1 text-xs text-[var(--dim)]">
+          {guia.nombre} exigente: te habla grosero y burlón para
+          motivarte, en el calentamiento, los descansos y la cuenta
+          regresiva.
+        </p>
+      )}
       {open && (
         <div className="mt-3">
           <p className="text-sm text-[var(--dim)]">{textoBienvenida}</p>
@@ -2908,14 +2953,23 @@ function CustomCardCheckout({
     "cargando" | "listo" | "pagando" | "pagado" | "error"
   >("cargando");
   const [error, setError] = useState<string | null>(null);
+  // Cada reintento vuelve a montar el formulario desde cero.
+  const [mountKey, setMountKey] = useState(0);
   const stripeRef = useRef<Stripe | null>(null);
   const elementsRef = useRef<StripeElements | null>(null);
   useEffect(() => {
     let alive = true;
-    let element: {
-      mount: (el: HTMLElement) => void;
-      destroy: () => void;
-    } | null = null;
+    let element: StripePaymentElement | null = null;
+    // Si el formulario no termina de cargar en 15 s, avisar en
+    // pantalla en vez de dejar el hueco vacío en silencio: el error
+    // de Stripe queda escrito para saber qué falló.
+    const slowTimer = window.setTimeout(() => {
+      if (!alive) return;
+      setError(
+        "El formulario de pago no terminó de cargar. Revisa tu internet y toca Reintentar.",
+      );
+      setStatus("error");
+    }, 15000);
     void (async () => {
       try {
         const keyRes = await api.getStripePublishableKey();
@@ -2949,12 +3003,28 @@ function CustomCardCheckout({
           element.destroy();
           return;
         }
+        // "listo" solo cuando Stripe dice que los campos ya cargaron;
+        // si fallan, el error se muestra en pantalla con su motivo.
+        element.on("ready", () => {
+          if (!alive) return;
+          window.clearTimeout(slowTimer);
+          setStatus("listo");
+        });
+        element.on("loaderror", (event) => {
+          if (!alive) return;
+          window.clearTimeout(slowTimer);
+          setError(
+            event.error?.message ??
+              "El formulario de pago no cargó. Revisa tu internet y toca Reintentar.",
+          );
+          setStatus("error");
+        });
         if (mountRef.current) {
           element.mount(mountRef.current);
-          setStatus("listo");
         }
       } catch (err) {
         if (alive) {
+          window.clearTimeout(slowTimer);
           setError(
             err instanceof Error
               ? err.message
@@ -2966,9 +3036,10 @@ function CustomCardCheckout({
     })();
     return () => {
       alive = false;
+      window.clearTimeout(slowTimer);
       element?.destroy();
     };
-  }, [clientSecret]);
+  }, [clientSecret, mountKey]);
   const pay = async () => {
     const stripe = stripeRef.current;
     const elements = elementsRef.current;
@@ -2998,9 +3069,22 @@ function CustomCardCheckout({
   };
   if (status === "error") {
     return (
-      <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
-        {error ?? "No se pudo abrir el formulario de pago."}
-      </p>
+      <div className="mt-3">
+        <p className="rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
+          {error ?? "No se pudo abrir el formulario de pago."}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setStatus("cargando");
+            setMountKey((v) => v + 1);
+          }}
+          className="font-display mt-2 w-full rounded-lg bg-[var(--accent)] py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Reintentar
+        </button>
+      </div>
     );
   }
   if (status === "pagado") {

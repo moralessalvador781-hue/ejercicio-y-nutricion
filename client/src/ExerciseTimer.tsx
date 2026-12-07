@@ -17,6 +17,12 @@ import { useEffect, useRef, useState } from "react";
 import type { TimerSpec } from "./catalog";
 import { speakGeminiText } from "./geminiVoice";
 import { cleanSpeechText } from "./nutriologoVoice";
+import {
+  exigenteComenzamos,
+  exigenteDescanso,
+  exigenteTecnica,
+  isGuiaExigente,
+} from "./guiaExigente";
 
 // Descanso máximo entre series: 3 minutos.
 const MAX_REST_SECONDS = 180;
@@ -208,13 +214,19 @@ export function ExerciseTimer({
       }
       // Se acabó el descanso: el guía avisa y lee la técnica del
       // ejercicio; cuando termina de hablar, empieza la cuenta
-      // regresiva de 5 segundos.
+      // regresiva de 5 segundos. En modo exigente, el aviso es
+      // grosero y burlón, para motivar.
       setCountdownLeft(COUNTDOWN_SECONDS);
       setCountdownReady(false);
       setPhase("cuenta");
-      const announce = techniqueText
-        ? `Terminó el descanso, siguiente ejercicio. ${techniqueText}`
-        : "Terminó el descanso, siguiente ejercicio.";
+      const exigente = isGuiaExigente();
+      const announce = exigente
+        ? techniqueText
+          ? `${exigenteDescanso()} ${exigenteTecnica()} ${techniqueText}`
+          : exigenteDescanso()
+        : techniqueText
+          ? `Terminó el descanso, siguiente ejercicio. ${techniqueText}`
+          : "Terminó el descanso, siguiente ejercicio.";
       if (token) {
         const myRequest = ++speechRequest.current;
         void speakGeminiText(cleanSpeechText(announce), guia, token, () => {
@@ -230,13 +242,16 @@ export function ExerciseTimer({
   }, [secondsLeft, phase, set, spec, restSeconds, guia, token, techniqueText]);
 
   // Al llegar a cero la cuenta regresiva: campana tipo box, el guía
-  // dice "¿Listo? Comenzamos." y empieza sola la siguiente serie.
+  // dice "¿Listo? Comenzamos." (grosero y burlón en modo exigente)
+  // y empieza sola la siguiente serie.
   useEffect(() => {
     if (phase !== "cuenta" || countdownLeft > 0) return;
     ringBell();
     if (token) {
       void speakGeminiText(
-        cleanSpeechText("¿Listo? Comenzamos."),
+        cleanSpeechText(
+          isGuiaExigente() ? exigenteComenzamos() : "¿Listo? Comenzamos.",
+        ),
         guia,
         token,
       );

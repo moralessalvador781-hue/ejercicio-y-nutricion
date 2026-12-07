@@ -24,6 +24,7 @@ import {
 import type { TimerSpec } from "./catalog";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
 import { cleanSpeechText } from "./nutriologoVoice";
+import { exigenteCalentamiento, isGuiaExigente } from "./guiaExigente";
 
 function warmupTimerSpec(item: WarmupItem): TimerSpec {
   const perSide =
@@ -32,10 +33,12 @@ function warmupTimerSpec(item: WarmupItem): TimerSpec {
 }
 
 // Lo que el guía lee en voz alta para un estiramiento: su nombre y
-// los pasos, en el mismo texto que se ve en pantalla.
+// los pasos, en el mismo texto que se ve en pantalla. En modo
+// exigente, abre con una frase grosera y burlona para motivar.
 function warmupSpeechText(item: WarmupItem): string {
+  const base = [item.stretch.name, ...item.stretch.steps].join("\n");
   return cleanSpeechText(
-    [item.stretch.name, ...item.stretch.steps].join("\n"),
+    isGuiaExigente() ? `${exigenteCalentamiento()} ${base}` : base,
   );
 }
 
