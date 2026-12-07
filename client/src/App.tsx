@@ -10195,7 +10195,7 @@ function AccountApp({
             guia={GUIA_MARCO}
             textoBienvenida="Te recibo en tu entrenamiento. Escucha mi saludo y en cada ejercicio dale play: te explico cómo se hace con mi voz, sin que tengas que leer."
             mostrarAnimo={tab === "progreso"}
-            token={token}
+            token={session.token}
           />
         </div>
       )}
