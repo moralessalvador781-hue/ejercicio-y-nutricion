@@ -1079,12 +1079,9 @@ export const actions: Record<string, Handler> = {
       currencyCode: args.currency,
       newUser: isNewUser,
     });
-    await sendPaymentLinkEmail({
-      email: args.email,
-      url: link.url,
-      kind: "tarjeta",
-      totalLabel: total.label,
-    });
+    // Sin correo con enlace: el formulario de tarjeta va incrustado
+    // DENTRO de la app (Embedded Checkout). El cliente escribe su
+    // tarjeta ahí mismo, sin salir a otra página ni al correo.
     const m = await ensureMembership(account.id);
     await db
       .update(schema.memberships)
@@ -1098,7 +1095,10 @@ export const actions: Record<string, Handler> = {
         updatedAt: new Date(),
       })
       .where(eq(schema.memberships.id, m.id));
-    return { membership: await membershipOutFor(account.id), paymentUrl: link.url };
+    return {
+      membership: await membershipOutFor(account.id),
+      clientSecret: link.clientSecret,
+    };
   },
 
   requestGuestCardPayment: async (raw) => {
@@ -1124,12 +1124,9 @@ export const actions: Record<string, Handler> = {
       currencyCode: args.currency,
       newUser: isNewUser,
     });
-    await sendPaymentLinkEmail({
-      email: args.email,
-      url: link.url,
-      kind: "tarjeta",
-      totalLabel: total.label,
-    });
+    // Sin correo con enlace: el formulario de tarjeta va incrustado
+    // DENTRO de la app (Embedded Checkout). El cliente escribe su
+    // tarjeta ahí mismo, sin salir a otra página ni al correo.
     await db
       .update(schema.accessCodes)
       .set({
@@ -1142,7 +1139,10 @@ export const actions: Record<string, Handler> = {
       })
       .where(eq(schema.accessCodes.id, row.id));
     const after = await loadAccessByEmail(args.email);
-    return { guest: await toGuestOut(after ?? row), paymentUrl: link.url };
+    return {
+      guest: await toGuestOut(after ?? row),
+      clientSecret: link.clientSecret,
+    };
   },
 
   requestOxxoPayment: async (raw) => {
@@ -1153,6 +1153,7 @@ export const actions: Record<string, Handler> = {
     const pricing = await expectedPriceForMember(account.id);
     const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
     const link = await createPaymentLink({ kind: "oxxo", email: args.email, accountId: account.id, newUser: isNewUser });
+    if (!link.url) throw new Error("Stripe no devolvió el vale de Oxxo.");
     await sendPaymentLinkEmail({ email: args.email, url: link.url, kind: "oxxo", totalLabel: "" });
     const m = await ensureMembership(account.id);
     await db
@@ -1181,6 +1182,7 @@ export const actions: Record<string, Handler> = {
     const pricing = await expectedPriceForGuest(args.email);
     const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
     const link = await createPaymentLink({ kind: "oxxo", email: args.email, newUser: isNewUser });
+    if (!link.url) throw new Error("Stripe no devolvió el vale de Oxxo.");
     await sendPaymentLinkEmail({ email: args.email, url: link.url, kind: "oxxo", totalLabel: "" });
     await db
       .update(schema.accessCodes)
@@ -4695,6 +4697,16 @@ export const actions: Record<string, Handler> = {
 
   getVapidPublicKey: async () => {
     return { publicKey: await getVapidPublicKey() };
+  },
+
+  // Clave PÚBLICA de Stripe (pk_live_...): no es secreta, va en el
+  // navegador del cliente para montar el formulario de tarjeta
+  // DENTRO de la app (Embedded Checkout). El cliente nunca sale de
+  // la app para pagar. La clave secreta nunca sale del servidor.
+  getStripePublishableKey: async () => {
+    return {
+      publishableKey: process.env.STRIPE_PUBLISHABLE_KEY ?? null,
+    };
   },
 
   // Horas de comida para el vigilante dentro de la app: con ellas

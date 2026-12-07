@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { loadStripe } from "@stripe/stripe-js";
 import { actionFields } from "./fields";
 import {
   currentWatermarkIdentity,
@@ -1695,6 +1696,11 @@ function MembershipView({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Sesión de pago con tarjeta creada: su clientSecret monta el
+  // formulario DENTRO de la app, sin salir a otra página.
+  const [embeddedClientSecret, setEmbeddedClientSecret] = useState<
+    string | null
+  >(null);
 
   // El botón de pedir el código de respaldo SOLO aparece cuando el
   // pago ya está confirmado y reflejado: antes de eso no se ofrece,
@@ -1727,7 +1733,7 @@ function MembershipView({
 
   const submitCardIntl = (cardEmail: string) => {
     if (cardEmail === "") {
-      setError("Escribe el correo al que llegue el enlace de pago.");
+      setError("Escribe el correo de tu pago.");
       return;
     }
     void run("card", async () => {
@@ -1739,16 +1745,15 @@ function MembershipView({
         amount: payPrice.price,
       });
       onMembership(res.membership);
-      if (typeof res.paymentUrl === "string" && res.paymentUrl !== "") {
+      if (typeof res.clientSecret === "string" && res.clientSecret !== "") {
+        // El formulario de tarjeta se abre aquí mismo, en la app.
+        setEmbeddedClientSecret(res.clientSecret);
         setNotice(
-          "Abriendo la página segura de pago… Si no abre, el enlace también te llegó al correo.",
+          "Escribe tu tarjeta aquí mismo, en la app. En cuanto Stripe confirme tu pago, tu membresía se activa sola por 30 días. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
         );
-        window.location.href = res.paymentUrl;
         return;
       }
-      setNotice(
-        "El enlace de pago va a tu correo: paga con tu tarjeta. Cuando Stripe confirme el pago, tu membresía se activa sola por 30 días. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
-      );
+      setError("No se pudo abrir el formulario de pago. Inténtalo de nuevo.");
     });
   };
 
@@ -1960,6 +1965,8 @@ function MembershipView({
               busy={busy}
               onCard={submitCardIntl}
               isNewUserPrice={isNewUserPrice}
+              embeddedClientSecret={embeddedClientSecret}
+              onEmbeddedClose={() => setEmbeddedClientSecret(null)}
             />
           </>
         ) : (
@@ -1972,6 +1979,8 @@ function MembershipView({
             payLabel={payPrice.label}
             isNewUserPrice={isNewUserPrice}
             payMxn={expectedMxn}
+            embeddedClientSecret={embeddedClientSecret}
+            onEmbeddedClose={() => setEmbeddedClientSecret(null)}
           />
         )}
 
@@ -2865,6 +2874,83 @@ function PaymentStatusBlock({
 // dueño le lleguen los $119 MXN completos. La cuenta receptora es de
 // Spin by OXXO, que no tiene un código SWIFT/BIC público: la app lo
 // dice tal cual en vez de inventar uno, y ofrece la tarjeta como vía.
+/* ----------------- Tarjeta DENTRO de la app ----------------- */
+
+// Formulario de tarjeta INCRUSTADO dentro de la app (Embedded
+// Checkout de Stripe): el cliente escribe su tarjeta sin salir de
+// la app, sin página de Stripe y sin enlace por correo. El
+// formulario lo sirve Stripe dentro de un marco en esta misma
+// página; la app nunca ve ni guarda la tarjeta. Al pagar, Stripe
+// regresa al cliente a la misma app (return_url ?pago=confirmado)
+// y el acceso se activa solo por webhook/barrido.
+function EmbeddedCardCheckout({ clientSecret }: { clientSecret: string }) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<"cargando" | "listo" | "error">(
+    "cargando",
+  );
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let checkout: {
+      mount: (el: HTMLElement) => void;
+      destroy: () => void;
+    } | null = null;
+    void (async () => {
+      try {
+        const keyRes = await api.getStripePublishableKey();
+        if (!keyRes.publishableKey) {
+          throw new Error("El pago con tarjeta no está configurado todavía.");
+        }
+        const stripe = await loadStripe(keyRes.publishableKey);
+        if (!stripe) {
+          throw new Error(
+            "No se pudo cargar el formulario de pago. Revisa tu internet e inténtalo de nuevo.",
+          );
+        }
+        checkout = await stripe.initEmbeddedCheckout({ clientSecret });
+        if (!alive) {
+          checkout.destroy();
+          return;
+        }
+        if (mountRef.current) {
+          checkout.mount(mountRef.current);
+          setStatus("listo");
+        }
+      } catch (err) {
+        if (alive) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "No se pudo abrir el formulario de pago.",
+          );
+          setStatus("error");
+        }
+      }
+    })();
+    return () => {
+      alive = false;
+      checkout?.destroy();
+    };
+  }, [clientSecret]);
+  if (status === "error") {
+    return (
+      <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
+        {error ?? "No se pudo abrir el formulario de pago."}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-3">
+      {status === "cargando" && (
+        <p className="mb-2 text-sm text-[var(--dim)]">
+          Abriendo el formulario de pago…
+        </p>
+      )}
+      <div ref={mountRef} />
+    </div>
+  );
+}
+
 function IntlPaymentPanel({
   clabe,
   initialEmail,
@@ -2874,6 +2960,8 @@ function IntlPaymentPanel({
   payLabel,
   isNewUserPrice,
   payMxn,
+  embeddedClientSecret,
+  onEmbeddedClose,
 }: {
   clabe: string;
   initialEmail: string;
@@ -2886,6 +2974,10 @@ function IntlPaymentPanel({
   payLabel?: string;
   isNewUserPrice?: boolean;
   payMxn?: number;
+  // Cuando hay sesión de pago creada, el formulario de tarjeta va
+  // incrustado aquí mismo, en la app, en vez del botón.
+  embeddedClientSecret?: string | null;
+  onEmbeddedClose?: () => void;
 }) {
   const { country } = useUi();
   const online = useOnlineStatus();
@@ -2915,34 +3007,49 @@ function IntlPaymentPanel({
           Tarjeta, por Stripe
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Al tocar el botón te llevamos directo a la página segura de Stripe para pagar con tu tarjeta. El enlace también te llega al correo por si la página no abre. En cuanto Stripe confirme tu pago, tu acceso se activa solo.
+          Tu tarjeta se escribe aquí mismo, en la app, sin salir a otra página ni al correo. En cuanto Stripe confirme tu pago, tu acceso se activa solo.
         </p>
-        {emailEditable ? (
-          <div className="mt-3">
-            <Field label="Correo para tu pago">
-              <input
-                type="email"
-                className={inputCls}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nombre@correo.com"
-                autoComplete="email"
-              />
-            </Field>
-          </div>
+        {embeddedClientSecret ? (
+          <>
+            <EmbeddedCardCheckout clientSecret={embeddedClientSecret} />
+            <button
+              type="button"
+              onClick={onEmbeddedClose}
+              className="mt-2 text-sm font-bold underline"
+            >
+              ← Volver
+            </button>
+          </>
         ) : (
-          <p className="mt-2 text-sm">
-            El enlace de respaldo llega a tu correo: <strong>{initialEmail}</strong>
-          </p>
+          <>
+            {emailEditable ? (
+              <div className="mt-3">
+                <Field label="Correo para tu pago">
+                  <input
+                    type="email"
+                    className={inputCls}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nombre@correo.com"
+                    autoComplete="email"
+                  />
+                </Field>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm">
+                El comprobante llega a tu correo: <strong>{initialEmail}</strong>
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={busy !== null || !online}
+              onClick={() => onCard(email.trim())}
+              className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+            >
+              {busy === "card" ? "Enviando…" : "Pagar con tarjeta (Stripe)"}
+            </button>
+          </>
         )}
-        <button
-          type="button"
-          disabled={busy !== null || !online}
-          onClick={() => onCard(email.trim())}
-          className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
-        >
-          {busy === "card" ? "Enviando…" : "Pagar con tarjeta (Stripe)"}
-        </button>
       </div>
 
       <div className="rounded-lg border border-[var(--border)] px-4 py-3">
@@ -2996,12 +3103,18 @@ function MxCardBox({
   busy,
   onCard,
   isNewUserPrice,
+  embeddedClientSecret,
+  onEmbeddedClose,
 }: {
   initialEmail: string;
   emailEditable: boolean;
   busy: string | null;
   onCard: (email: string) => void;
   isNewUserPrice?: boolean;
+  // Cuando hay sesión de pago creada, el formulario de tarjeta va
+  // incrustado aquí mismo, en la app, en vez del botón.
+  embeddedClientSecret?: string | null;
+  onEmbeddedClose?: () => void;
 }) {
   const online = useOnlineStatus();
   const [email, setEmail] = useState(initialEmail);
@@ -3020,34 +3133,49 @@ function MxCardBox({
         </strong>
       </p>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Al tocar el botón te llevamos directo a la página segura de Stripe para pagar con tu tarjeta. El enlace también te llega al correo por si la página no abre. En cuanto Stripe confirme tu pago, tu acceso se activa solo. Después se cobra solo cada mes con tu tarjeta, no tienes que escribirla otra vez. Puedes cancelarlo cuando quieras.
+        Tu tarjeta se escribe aquí mismo, en la app, sin salir a otra página ni al correo. En cuanto Stripe confirme tu pago, tu acceso se activa solo. Después se cobra solo cada mes con tu tarjeta, no tienes que escribirla otra vez. Puedes cancelarlo cuando quieras.
       </p>
-      {emailEditable ? (
-        <div className="mt-3">
-          <Field label="Correo para tu pago">
-            <input
-              type="email"
-              className={inputCls}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nombre@correo.com"
-              autoComplete="email"
-            />
-          </Field>
-        </div>
+      {embeddedClientSecret ? (
+        <>
+          <EmbeddedCardCheckout clientSecret={embeddedClientSecret} />
+          <button
+            type="button"
+            onClick={onEmbeddedClose}
+            className="mt-2 text-sm font-bold underline"
+          >
+            ← Volver
+          </button>
+        </>
       ) : (
-        <p className="mt-2 text-sm">
-          El enlace de respaldo llega a tu correo: <strong>{initialEmail}</strong>
-        </p>
+        <>
+          {emailEditable ? (
+            <div className="mt-3">
+              <Field label="Correo para tu pago">
+                <input
+                  type="email"
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nombre@correo.com"
+                  autoComplete="email"
+                />
+              </Field>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm">
+              El comprobante llega a tu correo: <strong>{initialEmail}</strong>
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={busy !== null || !online || (emailEditable && email.trim() === "")}
+            onClick={() => onCard(email.trim())}
+            className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+          >
+            {busy === "card" ? "Enviando…" : "Pagar con tarjeta (Stripe)"}
+          </button>
+        </>
       )}
-      <button
-        type="button"
-        disabled={busy !== null || !online || (emailEditable && email.trim() === "")}
-        onClick={() => onCard(email.trim())}
-        className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
-      >
-        {busy === "card" ? "Enviando…" : "Pagar con tarjeta (Stripe)"}
-      </button>
     </div>
   );
 }
@@ -7747,6 +7875,11 @@ function GuestPaymentForms({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Sesión de pago con tarjeta creada: su clientSecret monta el
+  // formulario DENTRO de la app, sin salir a otra página.
+  const [embeddedClientSecret, setEmbeddedClientSecret] = useState<
+    string | null
+  >(null);
 
   // El botón de pedir el código de respaldo SOLO aparece cuando el
   // pago ya está confirmado y reflejado: antes de eso no se ofrece,
@@ -7786,16 +7919,15 @@ function GuestPaymentForms({
         amount: payPrice.price,
       });
       onGuest(res.guest);
-      if (typeof res.paymentUrl === "string" && res.paymentUrl !== "") {
+      if (typeof res.clientSecret === "string" && res.clientSecret !== "") {
+        // El formulario de tarjeta se abre aquí mismo, en la app.
+        setEmbeddedClientSecret(res.clientSecret);
         setNotice(
-          "Abriendo la página segura de pago… Si no abre, el enlace también te llegó al correo.",
+          "Escribe tu tarjeta aquí mismo, en la app. En cuanto Stripe confirme tu pago, se detecta solo y te llega tu código para crear tu usuario. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
         );
-        window.location.href = res.paymentUrl;
         return;
       }
-      setNotice(
-        "El enlace de pago va a tu correo: paga con tu tarjeta. En cuanto Stripe confirme el pago, se detecta solo y te llega tu código para crear tu usuario. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
-      );
+      setError("No se pudo abrir el formulario de pago. Inténtalo de nuevo.");
     });
 
   const submitCancelSubscription = () =>
@@ -7945,6 +8077,8 @@ function GuestPaymentForms({
             busy={busy}
             onCard={() => submitCardIntl()}
             isNewUserPrice={isNewUserPrice}
+            embeddedClientSecret={embeddedClientSecret}
+            onEmbeddedClose={() => setEmbeddedClientSecret(null)}
           />
         </>
       ) : (
@@ -7957,6 +8091,8 @@ function GuestPaymentForms({
           payLabel={payPrice.label}
           isNewUserPrice={isNewUserPrice}
           payMxn={expectedMxn}
+          embeddedClientSecret={embeddedClientSecret}
+          onEmbeddedClose={() => setEmbeddedClientSecret(null)}
         />
       )}
 

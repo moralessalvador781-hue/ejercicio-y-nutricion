@@ -219,8 +219,9 @@ export interface ActionResults {
   };
   joinGym: { guest: AnyResult };
   linkGymCode: { membership: AnyResult };
-  requestCardPayment: { membership: AnyResult; paymentUrl?: string };
-  requestGuestCardPayment: { guest: AnyResult; paymentUrl?: string };
+  requestCardPayment: { membership: AnyResult; clientSecret?: string };
+  requestGuestCardPayment: { guest: AnyResult; clientSecret?: string };
+  getStripePublishableKey: { publishableKey: string | null };
   getVapidPublicKey: { publicKey: string | null };
   getPushMealTimes: {
     breakfastTime: string;

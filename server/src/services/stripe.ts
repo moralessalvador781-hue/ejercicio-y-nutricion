@@ -170,7 +170,13 @@ export async function createPaymentLink(args: {
   // monto que manda el cliente nunca decide el cobro.
   currencyCode?: string;
   newUser?: boolean;
-}): Promise<{ url: string; sessionId: string }> {
+  // Tarjeta: el formulario va INCRUSTADO dentro de la app (Embedded
+  // Checkout de Stripe): el cliente escribe su tarjeta sin salir de
+  // la app, sin página de Stripe y sin enlace por correo. Por eso la
+  // sesión devuelve clientSecret (para montar el formulario) y no
+  // url. Oxxo sigue con enlace (vale en efectivo), por eso url
+  // existe para ese caso.
+}): Promise<{ url?: string; clientSecret?: string; sessionId: string }> {
   if (!stripe) {
     // Sin claves de Stripe el servidor sigue arriba: la creación del
     // enlace responde "pago con tarjeta no configurado" en vez de
@@ -242,6 +248,7 @@ export async function createPaymentLink(args: {
   });
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
+    ui_mode: "embedded",
     payment_method_types: ["card"],
     customer_email: args.email || undefined,
     line_items: [{ price: priceId, quantity: 1 }],
@@ -255,8 +262,9 @@ export async function createPaymentLink(args: {
         currencyCode: currency,
       },
     },
-    success_url: `${base}/?pago=confirmado`,
-    cancel_url: `${base}/?pago=cancelado`,
+    // Al terminar, Stripe regresa al cliente a la misma app (misma
+    // pestaña): nunca sale a otra página.
+    return_url: `${base}/?pago=confirmado`,
     metadata: {
       app: "ejercicio-y-nutricion",
       kind: args.kind,
@@ -264,7 +272,8 @@ export async function createPaymentLink(args: {
       accountId: args.accountId ? String(args.accountId) : "",
     },
   });
-  if (!session.url) throw new Error("Stripe no devolvió el enlace de pago.");
+  if (!session.client_secret)
+    throw new Error("Stripe no devolvió el formulario de pago.");
   await db.insert(schema.stripePayments).values({
     accountId: args.accountId ?? null,
     guestEmail: args.accountId ? null : args.email || null,
@@ -273,7 +282,7 @@ export async function createPaymentLink(args: {
     stripePaymentIntentId: "",
     status: "pendiente",
   });
-  return { url: session.url, sessionId: session.id };
+  return { clientSecret: session.client_secret, sessionId: session.id };
 }
 
 // Marca una fila de stripe_payments como pagada por su session id o
