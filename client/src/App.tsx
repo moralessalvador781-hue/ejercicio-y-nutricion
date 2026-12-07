@@ -96,7 +96,11 @@ import {
 import { ExerciseTimer } from "./ExerciseTimer";
 import { WarmupView } from "./WarmupView";
 import { GUIA_MARCO, GUIA_VALERIA, guiaEnIdioma, type Guia } from "./guia";
-import { isGuiaExigente, setGuiaExigente } from "./guiaExigente";
+import {
+  exigenteTecnica,
+  isGuiaExigente,
+  setGuiaExigente,
+} from "./guiaExigente";
 import { exerciseSpeechText } from "./exerciseSpeech";
 import { exerciseTtsClip } from "./exerciseTtsClips";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
@@ -694,7 +698,13 @@ function GeminiGuideAudioButton({
     setFailed(false);
     setSpeaking(true);
     stopExclusiveAudio();
-    void speakGeminiText(text, guia, token, () => {
+    // En modo exigente, el guía lee la técnica con su tono grosero
+    // y sarcástico, siempre (se decide al tocar, así aplica en
+    // cuanto se prende el modo, sin recargar).
+    const spokenText = isGuiaExigente()
+      ? `${exigenteTecnica()} ${text}`
+      : text;
+    void speakGeminiText(spokenText, guia, token, () => {
       if (requestRef.current === myRequest) setSpeaking(false);
     }).then((ok) => {
       if (requestRef.current !== myRequest) return;
@@ -819,9 +829,9 @@ function GuideCard({
       </div>
       {exigente && (
         <p className="mt-1 text-xs text-[var(--dim)]">
-          {guia.nombre} exigente: te habla grosero y burlón para
-          motivarte, en el calentamiento, los descansos y la cuenta
-          regresiva.
+          {guia.nombre} exigente: te habla grosero, sarcástico y burlón
+          para motivarte, en todos los ejercicios, en el calentamiento,
+          los descansos y la cuenta regresiva.
         </p>
       )}
       {open && (
@@ -861,8 +871,14 @@ function ExerciseDetail({
   // Clip pregrabado con la voz Gemini del guía (Kore/Fenrir): solo
   // en español, que es el idioma en el que se grabó. En otro idioma
   // la técnica se sigue leyendo en línea con el texto traducido.
+  // Con el modo exigente prendido, los clips grabados no se usan:
+  // el guía siempre lee la técnica en vivo con su tono grosero y
+  // sarcástico, en TODOS los ejercicios, sin excepción.
+  const exigente = isGuiaExigente();
   const fixedTtsClip =
-    !guideClip && lang === "es" ? exerciseTtsClip(exercise.id, guia) : null;
+    !exigente && !guideClip && lang === "es"
+      ? exerciseTtsClip(exercise.id, guia)
+      : null;
   const purposeLabels = purposesOf(exercise).map((p) => PURPOSE_LABELS[p]);
   const texts = useTranslated([
     exercise.name,
@@ -885,14 +901,17 @@ function ExerciseDetail({
     : null;
   // El texto que se escucha es el mismo que se lee en pantalla (pasos
   // y error común, en el idioma elegido): solo se usa cuando el guía
-  // no tiene clip grabado para este ejercicio.
-  const geminiText = !guideClip
-    ? exerciseSpeechText({
-        name: tName,
-        steps: tSteps,
-        commonError: tError,
-      })
-    : "";
+  // no tiene clip grabado para este ejercicio, o cuando el modo
+  // exigente está prendido (que siempre lee en vivo, en todos los
+  // ejercicios).
+  const geminiText =
+    !guideClip || exigente
+      ? exerciseSpeechText({
+          name: tName,
+          steps: tSteps,
+          commonError: tError,
+        })
+      : "";
   const shown: Exercise = { ...exercise, name: tName };
   return (
     <div className="space-y-3 pt-1">
@@ -919,7 +938,14 @@ function ExerciseDetail({
         </figure>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {guideClip ? (
+        {exigente ? (
+          <GeminiGuideAudioButton
+            text={geminiText}
+            token={token}
+            label={`${uiText(lang, "escucharGuia")}: ${guide.nombre} exigente`}
+            guia={guia}
+          />
+        ) : guideClip ? (
           <GuideAudioButton
             src={guideClip}
             label={`${uiText(lang, "escucharGuia")}: ${guide.nombre}`}

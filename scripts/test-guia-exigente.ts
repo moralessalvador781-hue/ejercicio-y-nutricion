@@ -53,6 +53,12 @@ check(
   ),
 );
 check(
+  "guiaExigente: el tono es sarcástico y con sátira",
+  /¡Qué sorpresa!|¡Bravo!|pobrecito|Todo un atleta/i.test(
+    readSrc("guiaExigente.ts"),
+  ),
+);
+check(
   "guiaExigente: al comenzar empuja sin excusas",
   /comenzamos|vamos/i.test(exigenteComenzamos()),
 );
@@ -89,6 +95,16 @@ const warmup = readSrc("WarmupView.tsx");
 check(
   "WarmupView: al hablar usa la frase exigente del calentamiento",
   warmup.includes("exigenteCalentamiento()"),
+);
+check(
+  "App.tsx: con el modo exigente, el ejercicio siempre se lee en vivo",
+  app.includes("!exigente && !guideClip") &&
+    app.includes("exigente ? ("),
+);
+check(
+  "App.tsx: el botón del guía aplica el tono exigente al tocar",
+  app.includes("isGuiaExigente()") &&
+    app.includes("exigenteTecnica()} ${text}"),
 );
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
