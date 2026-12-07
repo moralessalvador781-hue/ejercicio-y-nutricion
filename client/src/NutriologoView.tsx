@@ -40,7 +40,7 @@ const SUGGESTIONS = [
   "¿Qué colación me toca hoy?",
   "¿Puedo comer tortillas?",
   "¿Qué como antes de entrenar?",
-  "¿Con qué sustituyo el pollo?",
+  "¿Con qué cambio el pollo?",
 ];
 
 function buildContext(profile: LocalProfile, metrics: Metrics) {
@@ -75,14 +75,14 @@ function buildContext(profile: LocalProfile, metrics: Metrics) {
 
 function voiceErrorText(reason: GeminiVoiceFailure): string {
   if (reason === "sin-sesion")
-    return "La voz no sonó: tu sesión ya no es válida. Vuelve a entrar.";
+    return "La voz no sonó: tu sesión ya se acabó. Vuelve a entrar.";
   if (reason === "sin-red")
     return "La voz no sonó: revisa tu internet y toca Escuchar para intentarlo de nuevo.";
   if (reason === "cuota")
     return "La voz no sonó: se acabó la voz gratis de hoy. Vuelve mañana.";
   if (reason === "reproduccion")
-    return "La voz no sonó: el teléfono bloqueó el audio. Toca Escuchar para intentarlo de nuevo.";
-  return "La voz no sonó: el servidor no devolvió audio. Toca Escuchar para intentarlo de nuevo.";
+    return "La voz no sonó: tu teléfono no dejó sonar el audio. Toca Escuchar para intentarlo de nuevo.";
+  return "La voz no sonó: no llegó el audio. Toca Escuchar para intentarlo de nuevo.";
 }
 
 export function NutriologoView({
@@ -325,9 +325,9 @@ export function NutriologoView({
         {uiText(lang, "preguntaNutriologo")}
       </h2>
       <p className="max-w-prose text-[var(--dim)]">
-        Pregúntale de comida: responde con tu dieta, tu objetivo (
-        {GOAL_LABELS[profile.goal]}), tus alergias y tus condiciones. Si
-        es tema de salud, te dirá que lo veas con tu médico.
+        Pregúntale de comida: responde con tu dieta, tu meta (
+        {GOAL_LABELS[profile.goal]}), tus alergias y tu salud. Si es
+        un tema de salud, te dirá que lo veas con tu médico.
       </p>
 
       {configured === false && (
@@ -335,7 +335,7 @@ export function NutriologoView({
           role="status"
           className="max-w-prose rounded-lg bg-[var(--surface)] p-4"
         >
-          <strong>Tu nutriólogo se activa pronto.</strong> Falta conectar la clave en el servidor. Mientras tanto, tu dieta, tus recetas y tu foto de comida siguen igual.
+          <strong>Tu nutriólogo se activa pronto.</strong> Todavía no está listo. Mientras tanto, tu dieta, tus recetas y tu foto de comida siguen igual.
         </p>
       )}
 
@@ -394,8 +394,8 @@ export function NutriologoView({
                   className="rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
                 >
                   {speakingIdx === -1
-                    ? "Parar presentación"
-                    : "Escuchar presentación"}
+                    ? "Parar saludo"
+                    : "Escuchar saludo"}
                 </button>
               </div>
             </div>

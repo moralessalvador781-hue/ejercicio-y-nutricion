@@ -665,17 +665,17 @@ export const CONDITION_LABELS: Record<string, string> = {
 
 const CONDITION_TIPS: Record<string, string> = {
   diabetes:
-    "Tienes diabetes: evita azúcar, miel y refrescos; prefiere la fruta entera, no en jugos, y cuida las porciones de arroz, tortilla y pan.",
+    "Tienes diabetes: no comas azúcar, miel ni refrescos. Come la fruta entera, no en jugo, y cuida cuánto arroz, tortilla y pan comes.",
   hipertension:
-    "Tienes hipertensión: cocina con poca sal y evita embutidos, sopas instantáneas y alimentos muy procesados.",
+    "Tienes la presión alta: cocina con poca sal. No comas embutidos, sopas instantáneas ni comida muy procesada.",
   colesterol:
-    "Tienes colesterol alto: prefiere pollo, pescado y claras; limita frituras, embutidos y carnes grasas.",
+    "Tienes el colesterol alto: come más pollo, pescado y claras. Come menos frituras, embutidos y carnes con grasa.",
   gastritis:
-    "Tienes gastritis o reflujo: come porciones pequeñas y frecuentes; evita el picante, el café y los cítricos en ayunas.",
+    "Tienes gastritis o reflujo: come poco y varias veces al día. No comas picante, café ni cítricos con el estómago vacío.",
   gastrointestinal:
-    "Tu objetivo es cuidar tu digestión: come porciones pequeñas y frecuentes; evita el picante, el café y los cítricos en ayunas, las frituras y las grasas.",
+    "Tu objetivo es cuidar tu digestión: come poco y varias veces al día. No comas picante, café ni cítricos con el estómago vacío, ni frituras ni grasas.",
   renal:
-    "Tienes enfermedad renal: lleva esta dieta con tu médico o nutriólogo, sobre todo por la proteína y los líquidos.",
+    "Tienes enfermedad renal: lleva esta dieta con tu médico o nutriólogo, sobre todo por la proteína y el agua que tomas.",
 };
 
 // El objetivo también activa reglas de dieta, con las mismas claves de
@@ -692,7 +692,7 @@ function goalConditionKeys(profile: LocalProfile): string[] {
 // el consejo se dice como objetivo, no como condición registrada.
 const GOAL_CONDITION_TIPS: Record<string, string> = {
   diabetes:
-    "Tu objetivo es controlar tu diabetes: evita azúcar, miel y refrescos; prefiere la fruta entera, no en jugos, y cuida las porciones de arroz, tortilla y pan.",
+    "Tu objetivo es controlar tu diabetes: no comas azúcar, miel ni refrescos. Come la fruta entera, no en jugo, y cuida cuánto arroz, tortilla y pan comes.",
 };
 
 function buildConditionNotes(profile: LocalProfile): string[] {
@@ -711,22 +711,22 @@ function buildConditionNotes(profile: LocalProfile): string[] {
   }
   if (profile.goal === "diabetes") {
     notes.push(
-      `Reparte los carbohidratos en tus ${profile.mealsPerDay ?? 5} comidas en porciones parecidas, en vez de concentrarlos en una sola comida.`,
+      `Reparte los carbohidratos en tus ${profile.mealsPerDay ?? 5} comidas, en partes parecidas. No los pongas todos en una sola comida.`,
     );
   }
   if (keys.length > 0) {
     notes.push(
-      "Tienes una condición registrada: este plan es educativo, llévalo con tu médico o nutriólogo.",
+      "Tienes una condición registrada: este plan es solo una guía. Llévalo con tu médico o nutriólogo.",
     );
   }
   if (goalKeys.length > 0) {
     notes.push(
-      "Tu objetivo necesita cuidado especial: este plan es educativo, llévalo con tu médico o nutriólogo.",
+      "Tu objetivo necesita cuidado especial: este plan es solo una guía. Llévalo con tu médico o nutriólogo.",
     );
   }
   if (profile.medications) {
     notes.push(
-      "Registraste medicamentos: avisa a tu médico o nutriólogo antes de cambiar tu alimentación.",
+      "Tomas medicamentos: avisa a tu médico o nutriólogo antes de cambiar lo que comes.",
     );
   }
   return notes;
@@ -1045,8 +1045,8 @@ export function buildNutritionistAdjustment(
     });
   } else if (profile.goal === "subir_peso") {
     changes.push({
-      text: "Tus calorías van un poco por arriba de tu gasto, para subir de peso.",
-      why: "Comer un poco más de lo que gastas es lo que hace subir.",
+      text: "Tus calorías van un poco por arriba de lo que quemas, para subir de peso.",
+      why: "Comer un poco más de lo que quemas es lo que hace subir de peso.",
     });
   } else if (profile.goal === "ganar_musculo") {
     changes.push({
@@ -1055,8 +1055,8 @@ export function buildNutritionistAdjustment(
     });
   } else if (profile.goal === "mantenerse") {
     changes.push({
-      text: "Tus calorías se quedan cerca de tu gasto, para mantenerte.",
-      why: "Comer lo mismo que gastas mantiene tu peso.",
+      text: "Tus calorías se quedan cerca de lo que quemas, para mantenerte.",
+      why: "Comer lo mismo que quemas mantiene tu peso.",
     });
   }
 
@@ -1140,7 +1140,7 @@ function mealOptions(
       ];
     case "Colación de media mañana":
       return [
-        "Yogur natural sin azúcar (1 taza) con ½ taza de frutos rojos o 1 manzana en cubos.",
+        "Yogur natural sin azúcar (1 taza) con ½ taza de frutos rojos o 1 manzana en cuadritos.",
         "1 puñado de nueces o almendras (30 g) y 1 fruta mediana.",
         light
           ? "Jícama y pepino con limón y chile en polvo, más 1 huevo cocido."
@@ -1248,7 +1248,7 @@ const FERNANDA_DEFS: { name: string; blurb: string; options: string[] }[] = [
   {
     name: "Grasas buenas",
     blurb:
-      "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+      "Un poco en cada comida: dan sabor y te dejan lleno.",
     options: [
       "Aguacate (1/3 de pza)",
       "Crema (1 cda)",
@@ -1315,14 +1315,14 @@ function foodGroupOptions(
       options: [
         "1 pieza de manzana o pera",
         "1 plátano",
-        "1 taza de papaya o melón en cubos",
+        "1 taza de papaya o melón en cuadritos",
         "1 naranja o 2 mandarinas",
       ],
     },
     {
       name: "Grasas buenas",
       blurb:
-        "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+        "Un poco en cada comida: dan sabor y te dejan lleno.",
       options: [
         "1 cucharada de aceite de oliva",
         "¼ de aguacate",
@@ -1477,7 +1477,7 @@ export function plateSaveBlockedReason(
   hasPaidDoctorDiet: boolean,
 ): string | null {
   if (!hasPaidDoctorDiet) return null;
-  return "Tu nutriólogo te hizo una dieta y esa manda sobre la automática: puedes armar tu plato para practicar y ver sus calorías y proteína, pero no se guarda como tu comida.";
+  return "Tu nutriólogo te hizo una dieta y esa es la que vale. Arma tu plato para practicar y ver sus calorías y proteína, pero no se guarda como tu comida.";
 }
 
 type PlateDef = Omit<PlateBuilderOption, "group">;
@@ -1589,7 +1589,7 @@ export function plateBuilderGroups(
           {
             name: "Grasas buenas",
             blurb:
-              "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+              "Un poco en cada comida: dan sabor y te dejan lleno.",
             options: [
               { id: "grasas-aguacate", label: "Aguacate", qty: "1/3 de pza", kcal: 80, proteinG: 1, maxPortions: 2, dish: "Aguacate", short: "aguacate" },
               { id: "grasas-crema", label: "Crema", qty: "1 cda", kcal: 50, proteinG: 0.5, maxPortions: 2, dish: "Crema", short: "crema" },
@@ -1653,7 +1653,7 @@ export function plateBuilderGroups(
           {
             name: "Grasas buenas",
             blurb:
-              "Un poco en cada comida: dan sabor y te mantienen satisfecho.",
+              "Un poco en cada comida: dan sabor y te dejan lleno.",
             options: [
               { id: "grasas-aceite", label: "Aceite de oliva", qty: "1 cda", kcal: 120, proteinG: 0, maxPortions: 2, dish: "Aceite de oliva", short: "aceite de oliva" },
               { id: "grasas-aguacate", label: "Aguacate", qty: "¼ pza", kcal: 60, proteinG: 1, maxPortions: 2, dish: "Aguacate", short: "aguacate" },
@@ -1710,13 +1710,13 @@ export function plateBuilderGroups(
 
 const BMI_NOTES: Record<Metrics["bmiCategory"], string> = {
   bajo_peso:
-    "Tu IMC está en bajo peso: el plan suma un superávit moderado sobre tu gasto y reparte la comida en 5 tiempos para comer lo suficiente. Prioriza alimentos con energía y proteína en cada comida (huevo, leche, queso, aguacate, crema de cacahuate) y no te saltes las colaciones.",
+    "Tu IMC está en bajo peso: el plan te da un poco más de calorías de las que quemas y reparte la comida en 5 tiempos, para que comas lo suficiente. Come alimentos con energía y proteína en cada comida (huevo, leche, queso, aguacate, crema de cacahuate) y no te saltes las colaciones.",
   normal:
-    "Tu IMC está en el rango normal: el plan mantiene tus calorías cerca de tu gasto y cuida la proteína para conservar o ganar músculo según tu objetivo, sin subir grasa de más.",
+    "Tu IMC está normal: el plan mantiene tus calorías cerca de lo que quemas y cuida la proteína, para que conserves o ganes músculo según tu objetivo, sin subir grasa de más.",
   sobrepeso:
-    "Tu IMC está en sobrepeso: el plan usa un déficit moderado (unas 400 kcal menos que tu gasto) con proteína alta para cuidar el músculo al bajar grasa. Las verduras y la fibra de cada comida ayudan a sentirte satisfecho con menos calorías.",
+    "Tu IMC está en sobrepeso: el plan te da unas 400 kcal menos de las que quemas, con mucha proteína para cuidar el músculo al bajar grasa. Las verduras y la fibra de cada comida te ayudan a quedar satisfecho con menos calorías.",
   obesidad:
-    "Tu IMC está en obesidad: el plan usa un déficit moderado con proteína alta y comidas con mucha verdura y fibra para saciar. Bajar poco a poco y sin parar funciona mejor que las dietas extremas; si tienes presión alta, diabetes u otra condición, lleva este plan con un médico o nutriólogo.",
+    "Tu IMC está en obesidad: el plan te da menos calorías de las que quemas, con mucha proteína y comidas con mucha verdura y fibra para quedar satisfecho. Bajar poco a poco y sin parar funciona mejor que las dietas extremas. Si tienes presión alta, diabetes u otra condición, lleva este plan con un médico o nutriólogo.",
 };
 
 export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
@@ -1840,16 +1840,16 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   if (profile.goal !== "bajar_grasa") {
     bmiNote = bmiNote
       .replace(
-        "el plan usa un déficit moderado (unas 400 kcal menos que tu gasto) con proteína alta para cuidar el músculo al bajar grasa",
-        "el plan mantiene tus calorías cerca de tu gasto, con proteína suficiente para cuidar el músculo",
+        "el plan te da unas 400 kcal menos de las que quemas, con mucha proteína para cuidar el músculo al bajar grasa",
+        "el plan mantiene tus calorías cerca de lo que quemas, con proteína suficiente para cuidar el músculo",
       )
       .replace(
-        "Las verduras y la fibra de cada comida ayudan a sentirte satisfecho con menos calorías.",
-        "Las verduras y la fibra de cada comida ayudan a sentirte satisfecho con tu plan.",
+        "Las verduras y la fibra de cada comida te ayudan a quedar satisfecho con menos calorías.",
+        "Las verduras y la fibra de cada comida te ayudan a quedar satisfecho con tu plan.",
       )
       .replace(
-        "el plan usa un déficit moderado con proteína alta y comidas con mucha verdura y fibra para saciar",
-        "el plan mantiene tus calorías cerca de tu gasto, con proteína suficiente y comidas con mucha verdura y fibra para saciar",
+        "el plan te da menos calorías de las que quemas, con mucha proteína y comidas con mucha verdura y fibra para quedar satisfecho",
+        "el plan mantiene tus calorías cerca de lo que quemas, con proteína suficiente y comidas con mucha verdura y fibra para quedar satisfecho",
       );
   }
 
@@ -1860,12 +1860,12 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
     const refKcal = profile.sex === "femenino" ? 1600 : 1900;
     bmiNote = bmiNote
       .replace(
-        "el plan usa un déficit moderado (unas 400 kcal menos que tu gasto) con proteína alta para cuidar el músculo al bajar grasa",
-        `tu plan se centra en unas ${refKcal} kcal al día, ajustadas a tu gasto, con proteína alta para cuidar el músculo al bajar grasa`,
+        "el plan te da unas 400 kcal menos de las que quemas, con mucha proteína para cuidar el músculo al bajar grasa",
+        `tu plan se centra en unas ${refKcal} kcal al día, ajustadas a lo que quemas, con proteína alta para cuidar el músculo al bajar grasa`,
       )
       .replace(
-        "el plan usa un déficit moderado con proteína alta y comidas con mucha verdura y fibra para saciar",
-        `tu plan se centra en unas ${refKcal} kcal al día, ajustadas a tu gasto, con proteína suficiente y comidas con mucha verdura y fibra para saciar`,
+        "el plan te da menos calorías de las que quemas, con mucha proteína y comidas con mucha verdura y fibra para quedar satisfecho",
+        `tu plan se centra en unas ${refKcal} kcal al día, ajustadas a lo que quemas, con proteína suficiente y comidas con mucha verdura y fibra para quedar satisfecho`,
       );
   }
   // Arma tu plato: la porción de proteína es la de la comida principal
@@ -1880,21 +1880,21 @@ export function buildDiet(profile: LocalProfile, metrics: Metrics): DietPlan {
   const tips: string[] = [
     ...(isFernandaPlan(profile)
       ? [
-          `Tu plan se centra en unas ${profile.sex === "femenino" ? 1600 : 1900} kcal al día, ajustadas a tu gasto, con la proteína primero, luego los carbohidratos y después las grasas. La proteína del menú va según tu meta diaria.`,
+          `Tu plan se centra en unas ${profile.sex === "femenino" ? 1600 : 1900} kcal al día, ajustadas a lo que quemas, con la proteína primero, luego los carbohidratos y después las grasas. La proteína del menú va según tu meta del día.`,
         ]
       : []),
-    `Reparte la proteína del día entre las ${mealCount} comidas: así se aprovecha mejor para mantener y crear músculo.`,
-    "En comida y cena, llena la mitad del plato con verduras, un cuarto con proteína y un cuarto con cereales o leguminosas (el método del plato).",
+    `Reparte la proteína del día entre tus ${mealCount} comidas: así tu cuerpo la usa mejor para mantener y crear músculo.`,
+    "En comida y cena, llena la mitad del plato con verduras, un cuarto con proteína y un cuarto con arroz, tortilla, frijoles o lentejas (el método del plato).",
     profile.goal === "bajar_grasa" || profile.goal === "diabetes"
-      ? "Evita las calorías líquidas: refresco, jugos y aguas azucaradas suman sin saciar. Agua simple es la base."
-      : "Si te cuesta llegar a tus calorías, agrega una colación más o suma aguacate, aceite de oliva o frutos secos.",
+      ? "No tomes calorías líquidas: el refresco, los jugos y las aguas azucaradas suman calorías sin llenarte. Toma agua simple."
+      : "Si no llegas a tus calorías, agrega una colación más, o aguacate, aceite de oliva o frutos secos.",
     getDietCycle(profile) === "mensual"
-      ? "Pésate una vez al mes, el mismo día y a la misma hora; cuando te toque, actualiza tu dieta en Mi dieta: se recalcula con tus datos nuevos."
-      : "Pésate una vez por semana, el mismo día y a la misma hora, y actualiza tu evaluación: la dieta se recalcula sola.",
-    "Cocina con poca grasa (a la plancha, al horno, cocido) y mide el aceite: una cucharada tiene unas 120 kcal.",
+      ? "Pésate una vez al mes, el mismo día y a la misma hora. Cuando te toque, actualiza tu dieta en Mi dieta: se recalcula con tus datos nuevos."
+      : "Pésate una vez por semana, el mismo día y a la misma hora. Actualiza tu evaluación y la dieta se recalcula sola.",
+    "Cocina a la plancha, al horno o cocido, con poca grasa, y mide el aceite: una cucharada tiene unas 120 kcal.",
     ...(profile.budget === "economico"
       ? [
-          "Presupuesto económico: compra huevos, pollo, frijoles, lentejas y atún; elige frutas y verduras de temporada y compra a granel.",
+          "Presupuesto económico: compra huevo, pollo, frijoles, lentejas y atún. Elige frutas y verduras de temporada y compra a granel.",
         ]
       : []),
     ...conditionNotes,
@@ -2287,7 +2287,7 @@ const BASE_DISHES: Omit<DishRecipe, "cuisine" | "countries">[] = [
     video: "/cocina/ceviche-pescado.mp4",
     videoCredit: "Pexels (licencia libre)",
     ingredients: [
-      { label: "Pescado en cubos", amount: 120, unit: "g", kcal: 155, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pescado", short: "pescado", maxAmount: 200 },
+      { label: "Pescado en cuadritos", amount: 120, unit: "g", kcal: 155, proteinG: 31, group: "Proteínas", role: "proteina", dish: "Pescado", short: "pescado", maxAmount: 200 },
       { label: "Jitomate y cebolla", amount: 1, unit: "taza", kcal: 30, proteinG: 1, group: "Verduras", role: "verdura", dish: "Jitomate y cebolla", short: "jitomate" },
       { label: "Aguacate", amount: 0.25, unit: "pza", kcal: 60, proteinG: 1, group: "Grasas buenas", role: "grasa", dish: "Aguacate", short: "aguacate" },
       { label: "Tostadas horneadas", amount: 2, unit: "pza", kcal: 140, proteinG: 2, group: "Carbohidratos", role: "carbohidrato", dish: "Tostadas horneadas", short: "tostadas" },

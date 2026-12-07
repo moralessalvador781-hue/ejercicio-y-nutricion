@@ -54,7 +54,7 @@ export function CalendarView({
           Calendario
         </h2>
         <p className="max-w-prose text-[var(--dim)]">
-          Primero haz tu evaluación para armar tu rutina y ver tu calendario.
+          Primero haz tu evaluación: así armamos tu rutina y tu calendario.
         </p>
         <button
           type="button"
@@ -90,8 +90,8 @@ export function CalendarView({
           Calendario
         </h2>
         <p className="mt-1 text-[var(--dim)]">
-          Toca un día para ver qué toca o qué hiciste. ✓ es entrenamiento
-          hecho, «Toca» es entrenamiento planeado.
+          Toca un día para ver qué toca o qué hiciste. ✓ es lo que ya
+          hiciste y «Toca» es lo planeado.
         </p>
       </div>
 
@@ -220,8 +220,8 @@ export function CalendarView({
           </>
         ) : (
           <p className="mt-2 text-[var(--dim)]">
-            Día de descanso. El descanso también es parte del plan: el
-            músculo se repara y crece entre sesiones.
+            Día de descanso. Descansar también es parte del plan: tu
+            cuerpo se recupera.
           </p>
         )}
         {selectedRoutine && (

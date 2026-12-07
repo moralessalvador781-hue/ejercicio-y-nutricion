@@ -178,8 +178,8 @@ export function KeysStrip({ waterLiters }: { waterLiters: number }) {
   const keys = [
     "Más proteína en cada comida",
     "Más energía para entrenar",
-    "Hidratación: " + waterLiters + " L de agua al día",
-    "Fuerza + progresión + descanso",
+    "Agua: " + waterLiters + " L al día",
+    "Fuerza + subir poco a poco + descanso",
     "Duerme 7–9 horas",
   ];
   return (
@@ -510,7 +510,7 @@ export function PlateBuilder({
           ? "Vas muy bien: tu plato está cerca de la meta."
           : totals.calories < target.calories * 0.85 ||
               totals.proteinG < target.proteinG * 0.8
-            ? "Tu plato está por debajo de la meta: agrega una porción más de proteína o carbohidratos."
+            ? "A tu plato le falta para la meta: agrega una porción más de proteína o carbohidratos."
             : "Tu plato se pasa de la meta: quita una porción.";
 
   const handleSave = async () => {
@@ -955,7 +955,7 @@ export function DishBreakdown({
           ? "Vas muy bien: este platillo está cerca de la meta."
           : totals.calories < target.calories * 0.85 ||
               totals.proteinG < target.proteinG * 0.8
-            ? "Este platillo está por debajo de la meta: acompáñalo con algo más de proteína o carbohidratos."
+            ? "A este platillo le falta para la meta: acompáñalo con algo más de proteína o carbohidratos."
             : "Este platillo se pasa de la meta: come una porción menor.";
 
   const pick = (dish: DishRecipe) => {
@@ -1236,7 +1236,7 @@ export function DishBreakdown({
           </div>
           {chefVoiceOn && !chefVoiceSupported() ? (
             <p className="mt-2 text-xs text-[var(--dim)]">
-              La voz necesita internet: sin internet, la recomendación se lee en texto.
+              Sin internet no hay voz: la recomendación se lee en texto.
             </p>
           ) : null}
           {chefVoiceError && (
@@ -1246,7 +1246,7 @@ export function DishBreakdown({
           )}
           {doctorActive && !chefRecommendation.doctorRespected ? (
             <p className="mt-2 text-xs text-[var(--dim)]">
-              Tu nutriólogo te hizo una dieta y ningún platillo coincidió con esta comida: te muestro uno que sí puedes comer por tus alergias y tu condición.
+              Tu nutriólogo te hizo una dieta y ningún platillo quedó para esta comida. Te muestro uno que sí puedes comer.
             </p>
           ) : null}
         </section>
@@ -1292,7 +1292,7 @@ export function DishBreakdown({
         </div>
         {query.trim() && results.length === 0 ? (
           <p className="mt-2 text-[var(--dim)]">
-            No encontré ese platillo. Prueba otro nombre o ármalo en "Arma tu plato" con los ingredientes que quieras.
+            No encontré ese platillo. Prueba otro nombre, o ármalo en "Arma tu plato" con lo que quieras.
           </p>
         ) : null}
         {!query.trim() && results.length > shown.length ? (
@@ -1472,7 +1472,7 @@ export function DishBreakdown({
                     Chef virtual
                   </p>
                   <p className="mt-1 text-sm">
-                    Preparación: {chefGuide.prepMinutes} min · Cocción:{" "}
+                    Preparación: {chefGuide.prepMinutes} min · Cocinando:{" "}
                     {chefGuide.cookMinutes} min
                   </p>
                   <ol className="mt-2 list-decimal space-y-1 pl-5">
@@ -1514,8 +1514,7 @@ export function DishBreakdown({
                   </div>
                   {chefVoiceOn && !chefVoiceSupported() ? (
                     <p className="mt-2 text-xs text-[var(--dim)]">
-                      La voz necesita internet: sin internet, los pasos se
-                      siguen leyendo en texto.
+                      Sin internet no hay voz: los pasos se leen en texto.
                     </p>
                   ) : null}
                   {chefVoiceError && (
@@ -1530,7 +1529,7 @@ export function DishBreakdown({
                   <div className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-3">
                     <p className="text-sm font-semibold">
                       Temporizador · Preparación{" "}
-                      {chefGuide.prepMinutes} min · Cocción{" "}
+                      {chefGuide.prepMinutes} min · Cocinando{" "}
                       {chefGuide.cookMinutes} min
                     </p>
                     <p
@@ -1575,7 +1574,7 @@ export function DishBreakdown({
                   ) : null}
                   {chefBasic ? (
                     <p className="mt-2 text-xs text-[var(--dim)]">
-                      Guía básica, sin internet: usa tus ingredientes tal como están en el desglose. Con internet, el chef te la prepara con más detalle.
+                      Guía básica, sin internet: usa tus ingredientes tal como están. Con internet, el chef te la prepara con más detalle.
                     </p>
                   ) : null}
                 </div>
@@ -1747,8 +1746,7 @@ export function DietCyclePanel({
       </div>
       {cycle === "semanal" ? (
         <p className="mt-3 max-w-prose text-[var(--dim)]">
-          Tu dieta se recalcula cada vez que actualizas tu evaluación con
-          tu peso nuevo.
+          Tu dieta se recalcula sola cuando actualizas tu peso.
         </p>
       ) : (
         <div className="mt-3 space-y-2">
@@ -1783,7 +1781,7 @@ export function DietCyclePanel({
           {due ? (
             <div className="space-y-2">
               <p className="max-w-prose text-[var(--dim)]">
-                Ya pasó un mes. Tu peso más reciente registrado:{" "}
+                Ya pasó un mes. Tu peso más reciente:{" "}
                 <strong>{latestWeightKg} kg</strong>.
               </p>
               <button

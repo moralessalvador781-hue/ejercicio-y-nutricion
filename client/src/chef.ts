@@ -105,13 +105,13 @@ const METHOD_TIMES: Record<CookMethod, { prep: number; cook: number }> = {
 
 const METHOD_TIPS: Record<CookMethod, string> = {
   plancha:
-    "Calienta bien la plancha antes de poner la proteína: así se sella por fuera y queda jugosa.",
+    "Calienta bien la plancha antes de poner la proteína: así queda dorada por fuera y jugosa por dentro.",
   horno:
-    "Precalienta el horno antes de meter el platillo, para que se cueza parejo desde el principio.",
+    "Precalienta el horno antes de meter el platillo, para que se cocine parejo desde el principio.",
   hervido:
-    "Prueba el caldo antes de servir y ajusta la sal al final, no al principio.",
+    "Prueba el caldo antes de servir y ponle sal al final, no al principio.",
   frito:
-    "Calienta bien el aceite antes de freír: si está frío, la comida absorbe mucha grasa.",
+    "Calienta bien el aceite antes de freír: si está frío, la comida agarra mucha grasa.",
   crudo:
     "Arma el platillo justo antes de comerlo, para que las verduras no se aguaden.",
   general:
@@ -179,13 +179,13 @@ export function genericChefGuide(
   if (carbs.length > 0) {
     const carbText = carbs.map((c) => `${c.label} (${c.qty})`).join(", ");
     if (method === "hervido") {
-      steps.push(`Agrega ${carbText} al caldo y deja que se cueza junto con lo demás.`);
+      steps.push(`Agrega ${carbText} al caldo y deja que se cocine junto con lo demás.`);
     } else if (/tortilla/i.test(carbText)) {
       steps.push(`Calienta ${carbText} en el comal, sin aceite, hasta que estén suaves.`);
     } else if (/arroz/i.test(carbText)) {
-      steps.push(`Cuece ${carbText} en agua con un poco de sal, hasta que el grano esté suave.`);
+      steps.push(`Cocina ${carbText} en agua con un poco de sal, hasta que el grano esté suave.`);
     } else {
-      steps.push(`Prepara ${carbText} aparte, siguiendo lo de siempre.`);
+      steps.push(`Prepara ${carbText} aparte, como siempre.`);
     }
   }
   if (extras.length > 0) {
@@ -198,7 +198,7 @@ export function genericChefGuide(
   );
   if (removed.length > 0) {
     steps.push(
-      `Este platillo no lleva ${removed.join(", ")} por tus alergias o tu condición.`,
+      `Este platillo no lleva ${removed.join(", ")} por tus alergias o por tu salud.`,
     );
   }
   return {
@@ -359,7 +359,7 @@ export function chefSpeechText(guide: ChefGuide, dishName: string): string {
     .join(" ");
   return (
     `Vamos a preparar ${dishName}. ` +
-    `Preparación: ${guide.prepMinutes} minutos. Cocción: ${guide.cookMinutes} minutos. ` +
+    `Para preparar: ${guide.prepMinutes} minutos. Para cocinar: ${guide.cookMinutes} minutos. ` +
     steps +
     ` Consejo del chef: ${guide.tip}`
   );
@@ -682,7 +682,7 @@ export function chefRecommendationText(
     (keys.includes("gastritis") || keys.includes("gastrointestinal")) &&
     method !== "frito"
   ) {
-    reason = "es suave para tu estómago y fácil de digerir";
+    reason = "es suave para tu estómago y se digiere fácil";
   } else if (ctx.goal === "bajar_grasa") {
     reason =
       "te llena y tiene mucha proteína para bajar poco a poco";

@@ -156,7 +156,7 @@ export function InstallAppButton({
       )}
       {showGuide && (
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 py-3 text-left">
-          <p className="font-bold">Para tenerla como app en tu inicio:</p>
+          <p className="font-bold">Para ponerla en tu inicio:</p>
           {os === "ios" ? (
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[var(--dim)]">
               <li>
@@ -172,8 +172,8 @@ export function InstallAppButton({
               </li>
               <li>
                 Toca <strong className="text-[var(--text)]">“Agregar”</strong>{" "}
-                arriba a la derecha. Listo: la app queda en tu inicio y se abre
-                a pantalla completa, como cualquier app.
+                arriba a la derecha. Listo: queda en tu inicio y se abre
+                como cualquier app.
               </li>
             </ol>
           ) : os === "android" ? (
@@ -193,8 +193,8 @@ export function InstallAppButton({
                 .
               </li>
               <li>
-                Confirma y listo: la app queda en tu inicio y se abre a
-                pantalla completa, como cualquier app.
+                Confirma y listo: queda en tu inicio y se abre como
+                cualquier app.
               </li>
             </ol>
           ) : (
@@ -208,8 +208,8 @@ export function InstallAppButton({
                 .
               </li>
               <li>
-                Confirma y listo: la app queda en tu inicio y se abre a
-                pantalla completa, como cualquier app.
+                Confirma y listo: queda en tu inicio y se abre como
+                cualquier app.
               </li>
             </ol>
           )}

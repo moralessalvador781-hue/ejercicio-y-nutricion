@@ -239,14 +239,14 @@ export function ProgressChart({
             <WeeklyBarsChart bars={bars} />
           </div>
           <p className="mt-2 max-w-prose text-[var(--dim)]">
-            Cada barra es una semana, del lunes al domingo. El número arriba
-            de la barra dice cuántas rutinas terminaste esa semana.
+            Cada barra es una semana, del lunes al domingo. El número
+            arriba dice cuántas rutinas terminaste esa semana.
           </p>
         </div>
       ) : (
         <p className="max-w-prose text-[var(--dim)]">
-          Aún no terminas rutinas: marca tu rutina del día cuando la
-          termines y aquí verás cuántas haces por semana.
+          Aún no terminas rutinas: marca tu rutina del día al terminarla
+          y aquí verás cuántas haces por semana.
         </p>
       )}
     </div>

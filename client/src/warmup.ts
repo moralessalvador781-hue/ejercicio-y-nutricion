@@ -138,7 +138,7 @@ export const WARMUP_STRETCHES: WarmupStretch[] = [
     steps: [
       "Párate junto a una pared o una silla y apóyate con una mano para no perder el equilibrio.",
       "Dobla una rodilla y agárrate ese pie por detrás con la mano del mismo lado.",
-      "Acerca el talón al glúteo con las rodillas juntas, sin arquear la espalda.",
+      "Acerca el talón al glúteo con las rodillas juntas, sin doblar la espalda hacia atrás.",
       "Quédate ahí respirando tranquilo y luego cambia de pierna.",
     ],
   },
@@ -211,7 +211,7 @@ export const WARMUP_STRETCHES: WarmupStretch[] = [
     id: "gato-vaca",
     name: "Gato-vaca a cuatro patas",
     group: "Espalda",
-    serves: "Espalda (dorsales y lumbares) y abdomen",
+    serves: "Espalda alta, espalda baja y abdomen",
     sides: 1,
     steps: [
       "Ponte a cuatro patas, con las manos debajo de los hombros y las rodillas debajo de la cadera.",
@@ -224,7 +224,7 @@ export const WARMUP_STRETCHES: WarmupStretch[] = [
     id: "dorsales-lateral-pie",
     name: "Dorsales de pie, de lado a lado",
     group: "Espalda",
-    serves: "Dorsales y lumbares",
+    serves: "Espalda alta y espalda baja",
     sides: 2,
     steps: [
       "Párate derecho y entrelaza las manos arriba de la cabeza, con las palmas hacia arriba.",
@@ -268,7 +268,7 @@ export const WARMUP_STRETCHES: WarmupStretch[] = [
     steps: [
       "Párate derecho y sube un brazo, doblándolo por detrás de la cabeza.",
       "Con la otra mano, empuja el codo despacio hacia abajo y hacia atrás.",
-      "Mantén la cabeza derecha y no arquees la espalda.",
+      "Mantén la cabeza derecha y no dobles la espalda hacia atrás.",
       "Quédate ahí respirando tranquilo y luego cambia de brazo.",
     ],
   },
@@ -302,7 +302,7 @@ export const WARMUP_STRETCHES: WarmupStretch[] = [
     id: "oblicuos-pie",
     name: "Oblicuos de pie",
     group: "Abdomen",
-    serves: "Abdomen (oblicuos, los costados) y lumbares",
+    serves: "Abdomen (los costados) y espalda baja",
     sides: 2,
     steps: [
       "Párate derecho con los pies al ancho de los hombros y los brazos arriba de la cabeza.",

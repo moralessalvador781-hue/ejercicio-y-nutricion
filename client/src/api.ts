@@ -425,7 +425,7 @@ async function call(action: string, args: AnyArgs): Promise<AnyResult> {
     throw new Error(
       typeof data.error === "string"
         ? data.error
-        : "No se pudo completar la acción. Inténtalo de nuevo.",
+        : "No se pudo hacer. Inténtalo de nuevo.",
     );
   }
   return data;

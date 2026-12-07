@@ -1,17 +1,21 @@
 // Prueba del menú hamburguesa (☰) — orden de Salvador, 2026-12-06:
 // el botón abre un panel lateral con TODAS las secciones de la app,
 // las mismas del arreglo `tabs`, con los mismos nombres y en el mismo
-// orden que la barra de pestañas. La barra se queda como está.
+// orden. Cambio 2026-12-06: la barra de arriba ya NO muestra las
+// pestañas, solo el botón ☰; las secciones se abren desde el menú.
 // Uso: npx tsx scripts/test-menu-hamburguesa.ts
 // Prueba estructural por texto (sin importar App.tsx: los imports de
 // medios solo los resuelve el plugin de vite, no tsx). Verifica que:
 // 1) existe el botón ☰ en la barra fija, con aria-label de "menu",
+//    y la barra ya NO renderiza los botones de las pestañas (solo el ☰),
 // 2) el panel lista las secciones desde el arreglo `tabs` (no otra
 //    lista hardcodeada), en el mismo orden,
 // 3) al picar una sección se navega (setTab) y el menú se cierra,
 // 4) la sección actual se marca como activa (aria-pressed),
 // 5) el menú se cierra con la X y al picar fuera del panel,
-// 6) las claves de texto "menu" y "cerrarMenu" existen en los 5 idiomas.
+// 6) las claves de texto "menu" y "cerrarMenu" existen en los 5 idiomas,
+// 7) el arreglo `tabs` sigue con las 20 secciones (las 2 de panel
+//    —nutriólogo y gym— son aparte, solo para esas cuentas).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -32,13 +36,14 @@ function check(name: string, ok: boolean, extra = "") {
   }
 }
 
-// 1) Botón ☰ en la barra de pestañas (la barra fija sticky top-0).
+// 1) Botón ☰ en la barra fija (sticky top-0): la barra solo lleva
+// el ☰, ya NO los botones de las pestañas.
 const navMatch = src.match(
   /<nav[\s\S]*?aria-label=\{uiText\(lang, "secciones"\)\}[\s\S]*?<\/nav>/,
 );
 const nav = navMatch ? navMatch[0] : "";
 check(
-  "botón ☰ dentro de la barra fija de pestañas",
+  "botón ☰ dentro de la barra fija (solo el ☰)",
   nav.includes("☰") && nav.includes('aria-label={uiText(lang, "menu")}'),
 );
 check(
@@ -46,8 +51,26 @@ check(
   nav.includes("setMenuOpen(true)"),
 );
 check(
-  "la barra de pestañas sigue listando `tabs` como antes",
-  nav.includes("tabs.map((t) => ("),
+  "la barra sigue fija arriba (sticky top-0)",
+  nav.includes("sticky top-0"),
+);
+check(
+  "la barra ya NO lista las pestañas (sin tabs.map en el nav)",
+  !nav.includes("tabs.map"),
+);
+check(
+  "la barra ya NO muestra nombres de pestañas (sin t.label en el nav)",
+  !nav.includes("{t.label}"),
+);
+check(
+  "la barra ya NO marca pestaña activa (sin aria-pressed en el nav)",
+  !nav.includes("aria-pressed"),
+);
+const navButtons = (nav.match(/<button/g) ?? []).length;
+check(
+  "la barra solo tiene un botón (el ☰)",
+  navButtons === 1,
+  `botones en la barra: ${navButtons}`,
 );
 
 // 2) El panel del menú lista las secciones desde `tabs`.
@@ -102,6 +125,26 @@ for (const lang of ["es", "en", "pt", "fr", "de"]) {
     /cerrarMenu: "/.test(body),
   );
 }
+
+// 7) El arreglo `tabs` sigue intacto con las 20 secciones: el menú
+// las lista todas y navegar (setTab) no cambió.
+const tabsMatch = src.match(
+  /const tabs: \{ id: Tab; label: string \}\[\] = \[([\s\S]*?)\n  \];/,
+);
+const tabsBody = tabsMatch ? tabsMatch[1] : "";
+// Entradas base: líneas que empiezan con `{ id: "..." }`. Las 2 de
+// panel (nutriólogo y gym) son condicionales (`? [{ id: ... }]`) y no
+// cuentan aquí: son aparte, solo para esas cuentas.
+const baseTabs = (tabsBody.match(/^\s+\{ id: "[a-z-]+"/gm) ?? []).length;
+check(
+  "el arreglo `tabs` sigue con las 20 secciones",
+  baseTabs === 20,
+  `secciones base: ${baseTabs}`,
+);
+check(
+  "el panel usa el mismo arreglo `tabs` para navegar (setTab)",
+  panel.includes("setTab(t.id)"),
+);
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

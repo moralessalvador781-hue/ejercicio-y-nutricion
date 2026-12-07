@@ -36,12 +36,30 @@ function check(name: string, cond: boolean, extra?: string) {
 const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
 const i18n = readFileSync(path.join(root, "client/src/i18n.ts"), "utf8");
 const diet = readFileSync(path.join(root, "client/src/diet.ts"), "utf8");
+const catalog = readFileSync(path.join(root, "client/src/catalog.ts"), "utf8");
+const recipes = readFileSync(path.join(root, "client/src/recipes.ts"), "utf8");
+const warmup = readFileSync(path.join(root, "client/src/warmup.ts"), "utf8");
+const nutriologo = readFileSync(
+  path.join(root, "client/src/NutriologoView.tsx"),
+  "utf8",
+);
+const chef = readFileSync(path.join(root, "client/src/chef.ts"), "utf8");
+const dietaVisual = readFileSync(
+  path.join(root, "client/src/DietaVisual.tsx"),
+  "utf8",
+);
 // El JSX parte las frases en varias líneas: se colapsa el espacio en
 // blanco para comparar frases completas sin importar el salto.
 const flat = (s: string) => s.replace(/\s+/g, " ");
 const appFlat = flat(app);
 const i18nFlat = flat(i18n);
 const dietFlat = flat(diet);
+const catalogFlat = flat(catalog);
+const recipesFlat = flat(recipes);
+const warmupFlat = flat(warmup);
+const nutriologoFlat = flat(nutriologo);
+const chefFlat = flat(chef);
+const dietaVisualFlat = flat(dietaVisual);
 
 /* ---------- A. Frases nuevas cortas presentes ---------- */
 
@@ -260,6 +278,51 @@ for (const [name, text] of siguen) {
       ? i18nFlat
       : appFlat;
   check(name, where.includes(text), `falta: «${text}»`);
+}
+
+/* ---------- G. Áreas nuevas simplificadas (2026-12-06, 2.ª pasada) ---------- */
+
+console.log("G. Áreas nuevas simplificadas");
+const nuevasG: [string, string, string][] = [
+  ["Landing: entrar simple", "entra con tu nombre y tu contraseña", appFlat],
+  ["Landing: código simple", "Ahí empieza tu prueba gratis de 24 horas", appFlat],
+  ["Landing: nutriólogo simple", "Con tu panel sigues a tus pacientes y les haces su dieta", appFlat],
+  ["Casa: cardio suave", "Cardio suave para bajar de peso", appFlat],
+  ["Casa: Pilates simple", "Hazlo bien, no rápido", appFlat],
+  ["Casa: Jump simple", "Empieza siempre con el rebote básico y sube poco a poco", appFlat],
+  ["Recetas: fotos simples", "7 imágenes hechas con IA", appFlat],
+  ["Metas: armar rutina", "la app te arma tu rutina y tu dieta", appFlat],
+  ["Mujeres: subir peso simple", "ve subiendo el peso poco a poco", appFlat],
+  ["Mujeres: hierro simple", "para que tu cuerpo lo aproveche mejor", appFlat],
+  ["Dieta: lo que quemas", "lo que quemas", dietFlat],
+  ["Dieta: método del plato simple", "arroz, tortilla, frijoles o lentejas (el método del plato)", dietFlat],
+  ["Recetas: sal y limón", "Ponle sal y limón al pescado.", recipesFlat],
+  ["Recetas: muele", "Muele 1 minuto en la licuadora", recipesFlat],
+  ["Ejercicios: omóplatos", "omóplatos", catalogFlat],
+  ["Ejercicios: ritmo parejo", "ritmo parejo de 80 a 100 vueltas por minuto", catalogFlat],
+  ["Nutriólogo: todavía no listo", "Todavía no está listo.", nutriologoFlat],
+  ["Chef: ponle sal", "ponle sal al final, no al principio", chefFlat],
+  ["DietaVisual: cocinando", "Cocinando", dietaVisualFlat],
+  ["Warmup: espalda simple", "Espalda alta y espalda baja", warmupFlat],
+];
+for (const [name, text, where] of nuevasG) {
+  check(name, where.includes(text), `falta: «${text.slice(0, 60)}…»`);
+}
+const viejasG: [string, string, string][] = [
+  ["Landing: entrar viejo", "entra con tu nombre de usuario y contraseña. O escribe el código para ver el estado de tu acceso", appFlat],
+  ["Casa: sistema linfático", "sistema linfático", appFlat],
+  ["Casa: powerhouse", "powerhouse", appFlat],
+  ["Recetas: generadas con IA", "imágenes generadas con IA", appFlat],
+  ["Metas: genera rutina", "te genera tu rutina y tu dieta", appFlat],
+  ["Dieta: déficit moderado", "déficit moderado", dietFlat],
+  ["Recetas: sazona viejo", "Sazona el pescado", recipesFlat],
+  ["Ejercicios: retrae escápulas", "retrae las escápulas", catalogFlat],
+  ["Nutriólogo: clave viejo", "Falta conectar la clave en el servidor.", nutriologoFlat],
+  ["Chef: ajusta sal viejo", "ajusta la sal", chefFlat],
+  ["Warmup: dorsales viejo", "Dorsales y lumbares", warmupFlat],
+];
+for (const [name, text, where] of viejasG) {
+  check(name, !where.includes(text), `sigue: «${text.slice(0, 60)}…»`);
 }
 
 console.log(`\n${pass} pasaron, ${fail} fallaron.`);

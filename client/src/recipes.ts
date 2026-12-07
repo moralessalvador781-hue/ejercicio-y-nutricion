@@ -651,7 +651,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 taza de fresas en mitades encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 345,
@@ -680,7 +680,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 plátano en rodajas encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 405,
@@ -710,7 +710,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 taza de mango en cubitos encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 395,
@@ -740,7 +740,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 manzana en cubitos encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 395,
@@ -770,7 +770,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1/2 taza de frutos rojos encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 335,
@@ -800,7 +800,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 durazno en rebanadas encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 355,
@@ -830,7 +830,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 taza de papaya en cubitos encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 355,
@@ -860,7 +860,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur en un tazón.",
       "Agrega 1 pera en cubitos encima.",
-      "Añade la granola y la chía.",
+      "Agrega la granola y la chía.",
       "Endulza con la miel. Come de inmediato."
     ],
     "kcal": 400,
@@ -888,7 +888,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 455,
@@ -918,7 +918,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 255,
@@ -947,7 +947,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 395,
@@ -976,7 +976,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 320,
@@ -1004,7 +1004,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 475,
@@ -1033,7 +1033,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 380,
@@ -1063,7 +1063,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 320,
@@ -1092,7 +1092,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 390,
@@ -1122,7 +1122,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 340,
@@ -1152,7 +1152,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto hasta que quede parejo.",
+      "Muele 1 minuto en la licuadora, hasta que quede parejo.",
       "Sirve en un vaso grande y toma de inmediato."
     ],
     "kcal": 390,
@@ -1407,7 +1407,7 @@ export const RECETAS: Receta[] = [
       "1 cdita de aceite"
     ],
     "preparacion": [
-      "Licúa la harina de avena, el huevo y la leche.",
+      "Muele en la licuadora la harina de avena, el huevo y la leche.",
       "Agrega 1 plátano a la mezcla.",
       "Cocina los hotcakes en un sartén con el aceite, 2 minutos por lado.",
       "Sirve con la miel. Come de inmediato."
@@ -1438,7 +1438,7 @@ export const RECETAS: Receta[] = [
       "1 cdita de aceite"
     ],
     "preparacion": [
-      "Licúa la harina de avena, el huevo y la leche.",
+      "Muele en la licuadora la harina de avena, el huevo y la leche.",
       "Agrega 1 taza de fresas a la mezcla.",
       "Cocina los hotcakes en un sartén con el aceite, 2 minutos por lado.",
       "Sirve con la miel. Come de inmediato."
@@ -1468,7 +1468,7 @@ export const RECETAS: Receta[] = [
       "1 cdita de aceite"
     ],
     "preparacion": [
-      "Licúa la harina de avena, el huevo y la leche.",
+      "Muele en la licuadora la harina de avena, el huevo y la leche.",
       "Agrega 1 manzana en cubitos a la mezcla.",
       "Cocina los hotcakes en un sartén con el aceite, 2 minutos por lado.",
       "Sirve con la miel. Come de inmediato."
@@ -1499,7 +1499,7 @@ export const RECETAS: Receta[] = [
       "1 cdita de aceite"
     ],
     "preparacion": [
-      "Licúa la harina de avena, el huevo y la leche.",
+      "Muele en la licuadora la harina de avena, el huevo y la leche.",
       "Agrega 1 cda de cacao a la mezcla.",
       "Cocina los hotcakes en un sartén con el aceite, 2 minutos por lado.",
       "Sirve con la miel. Come de inmediato."
@@ -1530,7 +1530,7 @@ export const RECETAS: Receta[] = [
       "1 cdita de aceite"
     ],
     "preparacion": [
-      "Licúa la harina de avena, el huevo y la leche.",
+      "Muele en la licuadora la harina de avena, el huevo y la leche.",
       "Agrega 1/2 taza de arándanos a la mezcla.",
       "Cocina los hotcakes en un sartén con el aceite, 2 minutos por lado.",
       "Sirve con la miel. Come de inmediato."
@@ -1561,7 +1561,7 @@ export const RECETAS: Receta[] = [
       "1 cdita de aceite"
     ],
     "preparacion": [
-      "Licúa la harina de avena, el huevo y la leche.",
+      "Muele en la licuadora la harina de avena, el huevo y la leche.",
       "Agrega vainilla al gusto a la mezcla.",
       "Cocina los hotcakes en un sartén con el aceite, 2 minutos por lado.",
       "Sirve con la miel. Come de inmediato."
@@ -1743,7 +1743,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon la fruta en un tazón.",
       "Agrega la proteína encima.",
-      "Añade la chía y come de inmediato."
+      "Agrega la chía y come de inmediato."
     ],
     "kcal": 220,
     "proteina": 20,
@@ -1770,7 +1770,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon la fruta en un tazón.",
       "Agrega la proteína encima.",
-      "Añade la chía y come de inmediato."
+      "Agrega la chía y come de inmediato."
     ],
     "kcal": 230,
     "proteina": 17,
@@ -1797,7 +1797,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon la fruta en un tazón.",
       "Agrega la proteína encima.",
-      "Añade la chía y come de inmediato."
+      "Agrega la chía y come de inmediato."
     ],
     "kcal": 185,
     "proteina": 8,
@@ -1824,7 +1824,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon la fruta en un tazón.",
       "Agrega la proteína encima.",
-      "Añade la chía y come de inmediato."
+      "Agrega la chía y come de inmediato."
     ],
     "kcal": 270,
     "proteina": 7,
@@ -1851,7 +1851,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon la fruta en un tazón.",
       "Agrega la proteína encima.",
-      "Añade la chía y come de inmediato."
+      "Agrega la chía y come de inmediato."
     ],
     "kcal": 270,
     "proteina": 20,
@@ -1878,7 +1878,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon la fruta en un tazón.",
       "Agrega la proteína encima.",
-      "Añade la chía y come de inmediato."
+      "Agrega la chía y come de inmediato."
     ],
     "kcal": 260,
     "proteina": 17,
@@ -2258,7 +2258,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1/2 taza de arroz cocido y 1 taza de brócoli al vapor.",
       "Come de inmediato."
@@ -2289,7 +2289,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 taza de lechuga y 1 jitomate en rebanadas.",
       "Come de inmediato."
@@ -2319,7 +2319,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 calabacita en rodajas.",
       "Come de inmediato."
@@ -2349,9 +2349,9 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
-      "Sirve con 1 papa cocida en cubos.",
+      "Sirve con 1 papa cocida en cuadritos.",
       "Come de inmediato."
     ],
     "kcal": 410,
@@ -2379,9 +2379,9 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
-      "Sirve con 1 camote en cubos.",
+      "Sirve con 1 camote en cuadritos.",
       "Come de inmediato."
     ],
     "kcal": 390,
@@ -2409,7 +2409,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 elote.",
       "Come de inmediato."
@@ -2439,7 +2439,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1/2 taza de frijoles cocidos.",
       "Come de inmediato."
@@ -2469,7 +2469,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 taza de pasta cocida.",
       "Come de inmediato."
@@ -2500,7 +2500,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 zanahoria en tiras y 1 calabacita en tiras.",
       "Come de inmediato."
@@ -2530,7 +2530,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 taza de champiñones.",
       "Come de inmediato."
@@ -2560,7 +2560,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 taza de espinaca.",
       "Come de inmediato."
@@ -2590,7 +2590,7 @@ export const RECETAS: Receta[] = [
       "Sal, ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal, ajo y limón.",
+      "Ponle sal, ajo y limón al pollo.",
       "Ásalo en un sartén con el aceite, 5 minutos por lado.",
       "Sirve con 1 zanahoria en tiras.",
       "Come de inmediato."
@@ -3150,7 +3150,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3178,7 +3178,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3207,7 +3207,7 @@ export const RECETAS: Receta[] = [
       "1/3 de aguacate"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3236,7 +3236,7 @@ export const RECETAS: Receta[] = [
       "Ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3266,7 +3266,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3296,7 +3296,7 @@ export const RECETAS: Receta[] = [
       "Limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3326,7 +3326,7 @@ export const RECETAS: Receta[] = [
       "Limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3354,7 +3354,7 @@ export const RECETAS: Receta[] = [
       "1 taza de brócoli al vapor"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3384,7 +3384,7 @@ export const RECETAS: Receta[] = [
       "1 cda de crema light"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3413,7 +3413,7 @@ export const RECETAS: Receta[] = [
       "1 calabacita"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3442,7 +3442,7 @@ export const RECETAS: Receta[] = [
       "Limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -3470,7 +3470,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha, al vapor o en caldo, según la receta.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -5848,7 +5848,7 @@ export const RECETAS: Receta[] = [
       "1 zanahoria"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -5875,7 +5875,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -5904,7 +5904,7 @@ export const RECETAS: Receta[] = [
       "Limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -5933,7 +5933,7 @@ export const RECETAS: Receta[] = [
       "Ajo y limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -5963,7 +5963,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -5991,7 +5991,7 @@ export const RECETAS: Receta[] = [
       "Limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6019,7 +6019,7 @@ export const RECETAS: Receta[] = [
       "1 zanahoria"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6047,7 +6047,7 @@ export const RECETAS: Receta[] = [
       "1 cda de crema light"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6076,7 +6076,7 @@ export const RECETAS: Receta[] = [
       "Limón al gusto"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6105,7 +6105,7 @@ export const RECETAS: Receta[] = [
       "1/2 pepino"
     ],
     "preparacion": [
-      "Sazona el pescado con sal y limón.",
+      "Ponle sal y limón al pescado.",
       "Cocínalo a la plancha o al vapor.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6134,7 +6134,7 @@ export const RECETAS: Receta[] = [
       "1/2 pepino"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6163,7 +6163,7 @@ export const RECETAS: Receta[] = [
       "1/2 taza de arroz cocido"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6192,7 +6192,7 @@ export const RECETAS: Receta[] = [
       "1 tortilla de maíz"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6220,7 +6220,7 @@ export const RECETAS: Receta[] = [
       "1 zanahoria"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6248,7 +6248,7 @@ export const RECETAS: Receta[] = [
       "1 jitomate"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6276,7 +6276,7 @@ export const RECETAS: Receta[] = [
       "1 taza de champiñones"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6304,7 +6304,7 @@ export const RECETAS: Receta[] = [
       "Limón y sal al gusto"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6332,7 +6332,7 @@ export const RECETAS: Receta[] = [
       "1/4 de cebolla"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6361,7 +6361,7 @@ export const RECETAS: Receta[] = [
       "2 cdas de salsa"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6389,7 +6389,7 @@ export const RECETAS: Receta[] = [
       "1 jitomate picado"
     ],
     "preparacion": [
-      "Sazona el pollo con sal y limón.",
+      "Ponle sal y limón al pollo.",
       "Cocínalo a la plancha.",
       "Sirve con el acompañamiento y come de inmediato."
     ],
@@ -6869,7 +6869,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur o el queso cottage en un tazón.",
       "Agrega la fruta encima.",
-      "Añade el extra y come de inmediato."
+      "Agrega el extra y come de inmediato."
     ],
     "kcal": 215,
     "proteina": 20,
@@ -6896,7 +6896,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur o el queso cottage en un tazón.",
       "Agrega la fruta encima.",
-      "Añade el extra y come de inmediato."
+      "Agrega el extra y come de inmediato."
     ],
     "kcal": 265,
     "proteina": 17,
@@ -6923,7 +6923,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur o el queso cottage en un tazón.",
       "Agrega la fruta encima.",
-      "Añade el extra y come de inmediato."
+      "Agrega el extra y come de inmediato."
     ],
     "kcal": 195,
     "proteina": 18,
@@ -6950,7 +6950,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur o el queso cottage en un tazón.",
       "Agrega la fruta encima.",
-      "Añade el extra y come de inmediato."
+      "Agrega el extra y come de inmediato."
     ],
     "kcal": 235,
     "proteina": 15,
@@ -6977,7 +6977,7 @@ export const RECETAS: Receta[] = [
     "preparacion": [
       "Pon el yogur o el queso cottage en un tazón.",
       "Agrega la fruta encima.",
-      "Añade el extra y come de inmediato."
+      "Agrega el extra y come de inmediato."
     ],
     "kcal": 250,
     "proteina": 20,
@@ -7727,7 +7727,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 355,
     "proteina": 14,
@@ -7753,7 +7753,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 235,
     "proteina": 26,
@@ -7779,7 +7779,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 285,
     "proteina": 26,
@@ -7806,7 +7806,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 375,
     "proteina": 15,
@@ -7832,7 +7832,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 205,
     "proteina": 9,
@@ -7858,7 +7858,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 255,
     "proteina": 4,
@@ -7885,7 +7885,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 235,
     "proteina": 26,
@@ -7911,7 +7911,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 240,
     "proteina": 26,
@@ -7938,7 +7938,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 345,
     "proteina": 14,
@@ -7965,7 +7965,7 @@ export const RECETAS: Receta[] = [
     ],
     "preparacion": [
       "Pon todo en la licuadora.",
-      "Licúa 1 minuto y sirve de inmediato."
+      "Muele 1 minuto en la licuadora y sirve de inmediato."
     ],
     "kcal": 220,
     "proteina": 26,
