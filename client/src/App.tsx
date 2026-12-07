@@ -13,6 +13,7 @@ import {
 import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+import { CAFE_WHATSAPP_URL } from "./cafeQuetzal";
 import { applyFixedTable, itemIsExact, type FoodItem } from "./foodTable";
 import {
   applyAddWaterGlass,
@@ -1919,6 +1920,12 @@ function MembershipView({
             <p className="font-semibold">
               Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
             </p>
+            <p>
+              ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
+              <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+                998 183 8125
+              </a>
+            </p>
           </div>
         ) : (
           <IntlPaymentPanel
@@ -2830,6 +2837,12 @@ function IntlPaymentPanel({
         </p>
         <p className="mt-3 rounded-md bg-[var(--surface-alt)] px-3 py-2 text-sm font-semibold">
           No tienes que reportar nada: en el concepto de la transferencia escribe solo la palabra ejercicio o nutrición. El servidor detecta tu pago solo, desde el aviso real del banco. Tú solo ves tu estado: esperando pago, pago detectado, código enviado e ingreso listo.
+        </p>
+        <p className="mt-2 text-sm">
+          ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
+          <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+            998 183 8125
+          </a>
         </p>
       </div>
     </div>
@@ -7729,6 +7742,12 @@ function GuestPaymentForms({
             </p>
           <p className="font-semibold">
             Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
+          </p>
+          <p>
+            ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
+            <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+              998 183 8125
+            </a>
           </p>
         </div>
       ) : (
