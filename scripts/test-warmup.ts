@@ -158,8 +158,25 @@ check(
   warmupView.includes("ExerciseTimer"),
 );
 check(
-  "WarmupView: muestra la técnica paso a paso",
-  warmupView.includes("stretch.steps"),
+  "WarmupView: un solo recuadro, un estiramiento a la vez",
+  warmupView.includes("de {plan.items.length}") &&
+    warmupView.includes("const [index, setIndex]"),
+);
+check(
+  "WarmupView: al terminar el temporizador cambia solo al siguiente",
+  warmupView.includes("onComplete={handleComplete}"),
+);
+check(
+  "WarmupView: el guía lee las indicaciones en automático",
+  warmupView.includes("speakGeminiText(warmupSpeechText"),
+);
+check(
+  "WarmupView: botón para empezar el calentamiento",
+  warmupView.includes("Iniciar calentamiento"),
+);
+check(
+  "WarmupView: al terminar todo avisa que el calentamiento está listo",
+  warmupView.includes("¡Calentamiento listo!"),
 );
 check(
   "WarmupView: muestra a qué sirve cada estiramiento",
@@ -180,23 +197,25 @@ check(
 );
 check(
   "App.tsx: RoutineDayBlock muestra el calentamiento antes de los ejercicios",
-  /<WarmupView\s*\n?\s*groups=\{day\.exercises\.map\(\(re\) => re\.exercise\.group\)\}/.test(
+  /<WarmupView\s+groups=\{day\.exercises\.map\(\(re\) => re\.exercise\.group\)\}\s+token=\{token\}\s+guia=\{[^}]+\}/.test(
     app,
   ),
 );
 check(
   "App.tsx: CasaView muestra el calentamiento",
-  app.includes("<WarmupView groups={home.map((e) => e.group)} />"),
+  app.includes("<WarmupView groups={home.map((e) => e.group)} token={token} />"),
 );
 check(
   "App.tsx: EjerciciosView (Hombres) muestra el calentamiento",
-  /<WarmupView\s*\n?\s*groups=\{EXERCISES\.filter\(\(e\) => !e\.discipline\)\.map\(\(e\) => e\.group\)\}/.test(
+  /<WarmupView\s+groups=\{EXERCISES\.filter\(\(e\) => !e\.discipline\)\.map\(\(e\) => e\.group\)\}\s+token=\{token\}/.test(
     app,
   ),
 );
 check(
   "App.tsx: MujeresView muestra el calentamiento",
-  app.includes("<WarmupView groups={women.map((e) => e.group)} />"),
+  /<WarmupView\s+groups=\{women\.map\(\(e\) => e\.group\)\}\s+token=\{token\}\s+guia="valeria"/.test(
+    app,
+  ),
 );
 const exerciseTimer = readFileSync(
   path.resolve(srcDir, "../client/src/ExerciseTimer.tsx"),
@@ -205,6 +224,40 @@ const exerciseTimer = readFileSync(
 check(
   "ExerciseTimer.tsx: exporta ExerciseTimer",
   exerciseTimer.includes("export function ExerciseTimer("),
+);
+check(
+  "ExerciseTimer.tsx: avisa al terminar (onComplete)",
+  exerciseTimer.includes("onComplete"),
+);
+check(
+  "ExerciseTimer.tsx: arranca solo al aparecer (autoStart)",
+  exerciseTimer.includes("autoStart"),
+);
+check(
+  "ExerciseTimer.tsx: descanso de máximo 3 minutos entre series",
+  exerciseTimer.includes("MAX_REST_SECONDS = 180"),
+);
+check(
+  "ExerciseTimer.tsx: al terminar el descanso el guía avisa",
+  exerciseTimer.includes("Terminó el descanso, siguiente ejercicio."),
+);
+check(
+  "ExerciseTimer.tsx: el guía lee la técnica antes de la siguiente serie",
+  exerciseTimer.includes("techniqueText"),
+);
+check(
+  "ExerciseTimer.tsx: cuenta regresiva de 5 segundos antes de la siguiente serie",
+  exerciseTimer.includes("COUNTDOWN_SECONDS = 5") &&
+    exerciseTimer.includes("Cuenta regresiva"),
+);
+check(
+  "ExerciseTimer.tsx: campana tipo box al empezar la siguiente serie",
+  exerciseTimer.includes("ringBell") &&
+    exerciseTimer.includes("Campana tipo box"),
+);
+check(
+  "ExerciseTimer.tsx: al empezar la serie el guía dice que comenzamos",
+  exerciseTimer.includes("¿Listo? Comenzamos."),
 );
 check(
   "App.tsx: ya no define ExerciseTimer en línea",

@@ -896,7 +896,16 @@ function ExerciseDetail({
           Tu guía te explica la técnica con su voz, sin leer.
         </span>
       </div>
-      <ExerciseTimer spec={timerSpecFor(exercise, prescription)} />
+      <ExerciseTimer
+        spec={timerSpecFor(exercise, prescription)}
+        guia={guia}
+        token={token}
+        techniqueText={exerciseSpeechText({
+          name: tName,
+          steps: tSteps,
+          commonError: tError,
+        })}
+      />
       <p className="text-sm text-[var(--dim)]">
         <span className="font-semibold text-[var(--text)]">Trabaja:</span>{" "}
         {tMuscles}
@@ -6235,7 +6244,7 @@ function CasaView({ token }: { token?: string }) {
       <p className="text-[var(--dim)]">
         Todos los ejercicios para hacer en casa, por grupo muscular: pecho, espalda, piernas, brazos, hombros, abdomen y glúteos. Toca uno para ver cómo se hace, para qué sirve, su temporizador y su video: guardado en la app o desde YouTube.
       </p>
-      <WarmupView groups={home.map((e) => e.group)} />
+      <WarmupView groups={home.map((e) => e.group)} token={token} />
       {HOME_GROUP_ORDER.map((g) => {
         const list = home.filter((e) => e.group === g);
         if (list.length === 0) return null;
@@ -7838,7 +7847,11 @@ function MujeresView({
         mostrarAnimo
       />
 
-      <WarmupView groups={women.map((e) => e.group)} />
+      <WarmupView
+        groups={women.map((e) => e.group)}
+        token={token}
+        guia="valeria"
+      />
 
       <section aria-label="Ejercicios para mujeres" className="space-y-5">
         {WOMEN_GROUP_ORDER.map((g) => {
@@ -10945,6 +10958,8 @@ function HoyView({
           <div className="mt-3">
             <WarmupView
               groups={todayDay.exercises.map((re) => re.exercise.group)}
+              token={token}
+              guia={profile?.sex === "femenino" ? "valeria" : "marco"}
             />
           </div>
           <div className="mt-2">
@@ -11201,6 +11216,8 @@ function RoutineDayBlock({
         <div className="mt-1 space-y-3">
           <WarmupView
             groups={day.exercises.map((re) => re.exercise.group)}
+            token={token}
+            guia={profile?.sex === "femenino" ? "valeria" : "marco"}
           />
           {day.exercises.map((re) => (
             <ExerciseRow
@@ -12803,6 +12820,7 @@ function EjerciciosView({ token }: { token?: string }) {
       </div>
       <WarmupView
         groups={EXERCISES.filter((e) => !e.discipline).map((e) => e.group)}
+        token={token}
       />
       <div>
         {filtered.map((e) => (

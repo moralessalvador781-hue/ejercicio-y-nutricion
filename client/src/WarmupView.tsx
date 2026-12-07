@@ -1,16 +1,19 @@
 // Sección "Calentamiento — 5 min": se ve ANTES de los ejercicios en
 // MI RUTINA (cada día), en EN CASA, en la BIBLIOTECA (Ejercicios, la
-// parte general) y en MUJERES. Cada estiramiento trae su técnica
-// escrita paso a paso y su temporizador (el mismo ExerciseTimer de los
-// ejercicios: cada lado es una "serie" y no hay descanso entre lados,
-// así el reloj marca justo el tiempo del estiramiento).
+// parte general) y en MUJERES.
+//
+// Un SOLO recuadro, un estiramiento a la vez: no se desglosa todo
+// junto. Al terminar el temporizador de un estiramiento, cambia solo
+// al siguiente, y el guía (Marco o Valeria) lee las indicaciones en
+// automático, con su voz. También se puede pasar de uno a otro a mano
+// con Anterior / Siguiente, y volver a escuchar con Escuchar.
 //
 // Aviso claro y honesto, sin promesas médicas: el calentamiento
 // prepara los músculos para la rutina. No promete evitar lesiones ni
 // curar nada. Sin video: ningún estiramiento lleva video porque no se
 // encontró uno corto y exacto (persona real haciendo ESE estiramiento);
 // mejor sin video que con uno que no es.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExerciseTimer } from "./ExerciseTimer";
 import {
   buildWarmup,
@@ -19,6 +22,8 @@ import {
   type WarmupItem,
 } from "./warmup";
 import type { TimerSpec } from "./catalog";
+import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
+import { cleanSpeechText } from "./nutriologoVoice";
 
 function warmupTimerSpec(item: WarmupItem): TimerSpec {
   const perSide =
@@ -26,9 +31,80 @@ function warmupTimerSpec(item: WarmupItem): TimerSpec {
   return { sets: item.stretch.sides, workSeconds: perSide, restSeconds: 0 };
 }
 
-export function WarmupView({ groups }: { groups: MuscleGroup[] }) {
+// Lo que el guía lee en voz alta para un estiramiento: su nombre y
+// los pasos, en el mismo texto que se ve en pantalla.
+function warmupSpeechText(item: WarmupItem): string {
+  return cleanSpeechText(
+    [item.stretch.name, ...item.stretch.steps].join("\n"),
+  );
+}
+
+export function WarmupView({
+  groups,
+  token,
+  guia = "marco",
+}: {
+  groups: MuscleGroup[];
+  token?: string;
+  guia?: "marco" | "valeria";
+}) {
   const [skipped, setSkipped] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [started, setStarted] = useState(false);
+  const [done, setDone] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const speakRequest = useRef(0);
   const plan = buildWarmup(groups);
+  const item = plan.items[index] ?? plan.items[0]!;
+
+  const speak = (it: WarmupItem) => {
+    if (!token) return;
+    const myRequest = ++speakRequest.current;
+    stopGeminiVoice();
+    setSpeaking(true);
+    void speakGeminiText(warmupSpeechText(it), guia, token, () => {
+      if (speakRequest.current === myRequest) setSpeaking(false);
+    }).then((ok) => {
+      if (speakRequest.current !== myRequest) return;
+      if (!ok) setSpeaking(false);
+    });
+  };
+  const stopSpeaking = () => {
+    speakRequest.current++;
+    stopGeminiVoice();
+    setSpeaking(false);
+  };
+
+  // Al salir del calentamiento, la voz se calla.
+  useEffect(() => () => {
+    stopGeminiVoice();
+  }, []);
+
+  const goTo = (next: number) => {
+    stopSpeaking();
+    setIndex(next);
+    setDone(false);
+    if (started) speak(plan.items[next]!);
+  };
+
+  // Al terminar el temporizador: cambiar solo al siguiente
+  // estiramiento y que el guía lea sus indicaciones en automático.
+  const handleComplete = () => {
+    stopSpeaking();
+    if (index + 1 < plan.items.length) {
+      const next = index + 1;
+      setIndex(next);
+      speak(plan.items[next]!);
+    } else {
+      setDone(true);
+    }
+  };
+
+  const start = () => {
+    setStarted(true);
+    speak(item);
+  };
+
   if (skipped) {
     return (
       <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
@@ -56,7 +132,10 @@ export function WarmupView({ groups }: { groups: MuscleGroup[] }) {
         </h3>
         <button
           type="button"
-          onClick={() => setSkipped(true)}
+          onClick={() => {
+            stopSpeaking();
+            setSkipped(true);
+          }}
           className="font-display rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-bold tracking-wide uppercase"
         >
           Saltar calentamiento
@@ -67,33 +146,90 @@ export function WarmupView({ groups }: { groups: MuscleGroup[] }) {
         despacio, sin dolor: si algo duele, para y sigue con el siguiente
         estiramiento.
       </p>
-      <ol className="mt-3 space-y-4">
-        {plan.items.map((item, i) => (
-          <li
-            key={item.stretch.id}
-            className="border-t border-[var(--border)] pt-3 first:border-t-0 first:pt-0"
+      {done ? (
+        <div className="mt-3 rounded-xl bg-[var(--surface-alt)] px-4 py-3">
+          <p className="font-display text-xl font-bold tracking-wide uppercase">
+            ¡Calentamiento listo!
+          </p>
+          <p className="mt-1 text-sm">
+            Ya puedes empezar tu rutina.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setIndex(0);
+              setDone(false);
+              setStarted(false);
+            }}
+            className="font-display mt-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-base font-bold tracking-wide text-[#16181d] uppercase"
           >
-            <p className="font-semibold">
-              {i + 1}. {item.stretch.name}{" "}
-              <span className="text-sm font-normal text-[var(--dim)]">
-                · {warmupItemLabel(item)}
-              </span>
-            </p>
-            <p className="text-sm text-[var(--dim)]">
-              <span className="font-semibold text-[var(--text)]">Sirve para:</span>{" "}
-              {item.stretch.serves}
-            </p>
-            <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
-              {item.stretch.steps.map((step, j) => (
-                <li key={j}>{step}</li>
-              ))}
-            </ol>
-            <div className="mt-2">
-              <ExerciseTimer spec={warmupTimerSpec(item)} />
-            </div>
-          </li>
-        ))}
-      </ol>
+            Repetir calentamiento
+          </button>
+        </div>
+      ) : (
+        <div className="mt-3 rounded-xl border border-[var(--border)] px-4 py-3">
+          <p className="text-sm font-semibold text-[var(--dim)]">
+            {index + 1} de {plan.items.length} · {warmupItemLabel(item)}
+          </p>
+          <p className="mt-1 font-semibold">
+            {index + 1}. {item.stretch.name}
+          </p>
+          <p className="text-sm text-[var(--dim)]">
+            <span className="font-semibold text-[var(--text)]">Sirve para:</span>{" "}
+            {item.stretch.serves}
+          </p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+            {item.stretch.steps.map((step, j) => (
+              <li key={j}>{step}</li>
+            ))}
+          </ol>
+          <div className="mt-2">
+            {started ? (
+              <ExerciseTimer
+                spec={warmupTimerSpec(item)}
+                onComplete={handleComplete}
+                autoStart
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={start}
+                className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase"
+              >
+                Iniciar calentamiento
+              </button>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={index === 0}
+              onClick={() => goTo(index - 1)}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-bold tracking-wide uppercase disabled:opacity-50"
+            >
+              ← Anterior
+            </button>
+            <button
+              type="button"
+              disabled={index + 1 >= plan.items.length}
+              onClick={() => goTo(index + 1)}
+              className="font-display rounded-lg bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-bold tracking-wide uppercase disabled:opacity-50"
+            >
+              Siguiente →
+            </button>
+            {token && (
+              <button
+                type="button"
+                onClick={() => (speaking ? stopSpeaking() : speak(item))}
+                aria-pressed={speaking}
+                className="font-display rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-bold tracking-wide uppercase"
+              >
+                {speaking ? "❚❚ Parar voz" : "▶ Escuchar"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <p className="mt-3 text-sm font-semibold">
         Total: 5 minutos ({plan.totalSeconds} segundos)
       </p>
