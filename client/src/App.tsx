@@ -1948,6 +1948,7 @@ function MembershipView({
                 <strong className="tracking-wide">
                   {membership.paymentClabe || "—"}
                 </strong>
+                <CopyClabeButton clabe={membership.paymentClabe || ""} />
               </p>
               <p className="font-semibold">
                 Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
@@ -2951,6 +2952,42 @@ function EmbeddedCardCheckout({ clientSecret }: { clientSecret: string }) {
   );
 }
 
+/* ----------------- Copiar la CLABE ----------------- */
+
+// Botón para copiar la CLABE: el cliente toca y la CLABE queda en
+// su portapapeles para pegarla en su banco, sin escribir los 18
+// dígitos a mano ni equivocarse.
+function CopyClabeButton({ clabe }: { clabe: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    if (!clabe) return;
+    try {
+      await navigator.clipboard.writeText(clabe);
+    } catch {
+      // Sin permiso del portapapeles (navegador viejo): copiar con
+      // el método clásico.
+      const ta = document.createElement("textarea");
+      ta.value = clabe;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      disabled={!clabe}
+      className="ml-2 rounded-md bg-[var(--surface-alt)] px-2 py-0.5 text-xs font-bold uppercase disabled:opacity-60"
+    >
+      {copied ? "¡Copiado!" : "Copiar"}
+    </button>
+  );
+}
+
 function IntlPaymentPanel({
   clabe,
   initialEmail,
@@ -3059,6 +3096,7 @@ function IntlPaymentPanel({
         <ul className="mt-2 space-y-1 text-sm">
           <li>
             CLABE: <strong className="tracking-wide">{clabe || "—"}</strong>
+            <CopyClabeButton clabe={clabe || ""} />
           </li>
           <li>Institución: Spin by OXXO (Compropago)</li>
           <li>
@@ -8060,6 +8098,7 @@ function GuestPaymentForms({
             <p>
               <strong>Transferencia</strong> a la CLABE:{" "}
               <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
+              <CopyClabeButton clabe={guest.paymentClabe || ""} />
             </p>
             <p className="font-semibold">
               Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
@@ -8198,9 +8237,13 @@ function GuestPaymentForms({
 function CreateAccountForm({
   guestSession,
   onAuthed,
+  inTrial,
 }: {
   guestSession: GuestSession;
   onAuthed: (session: LocalSession, membership: Membership) => void;
+  // En prueba de 24 horas: crea su usuario y contraseña ahora, sin
+  // esperar al pago. Si paga, sigue entrando con los mismos datos.
+  inTrial?: boolean;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -8229,12 +8272,19 @@ function CreateAccountForm({
     setError(null);
     setBusy(true);
     try {
-      const res = await api.createAccountAfterPayment({
-        email: guestSession.email,
-        guestToken: guestSession.guestToken,
-        username: username.trim(),
-        password,
-      });
+      const res = inTrial
+        ? await api.createAccountInTrial({
+            email: guestSession.email,
+            guestToken: guestSession.guestToken,
+            username: username.trim(),
+            password,
+          })
+        : await api.createAccountAfterPayment({
+            email: guestSession.email,
+            guestToken: guestSession.guestToken,
+            username: username.trim(),
+            password,
+          });
       onAuthed({ token: res.token, username: res.username }, res.membership);
     } catch (err) {
       setError(
@@ -8642,11 +8692,11 @@ function GuestRoot({
                 Tu prueba gratuita de 24 horas termina el{" "}
                 {fmtDateTime(access.trialEndsAt)}. Pon tus datos en tu
                 evaluación, define tu meta y tu rutina y tu dieta se
-                generan solas. Para seguir después de la prueba, haz tu
-                pago de{" "}
-                {guestPayPrice.label} al mes
-                aquí mismo y, en cuanto se confirme,
-                podrás crear tu usuario.
+                generan solas. Crea tu usuario y tu contraseña ahora
+                mismo aquí abajo: así entras siempre sin código. Si
+                pagas, sigues entrando con los mismos datos; si no
+                pagas, al terminar tus 24 horas ya no entras hasta que
+                pagues.
               </p>
             ) : null}
             <GuestSteps guest={access} />
@@ -8663,11 +8713,31 @@ function GuestRoot({
                 onAuthed={handleAuthed}
               />
             ) : (
-              <GuestPaymentForms
-                guest={access}
-                guestSession={guestSession}
-                onGuest={handleGuest}
-              />
+              <>
+                {access.trialActive && !access.hasAccount && (
+                  <div className="mt-4 rounded-lg border border-[var(--border)] px-4 py-3">
+                    <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+                      Crea tu usuario y tu contraseña
+                    </h3>
+                    <p className="mt-1 text-sm text-[var(--dim)]">
+                      Pon tu apodo y tu contraseña: así entras siempre
+                      sin código. Si pagas, sigues entrando con los
+                      mismos datos. Si no pagas, al terminar tus 24
+                      horas ya no entras hasta que pagues.
+                    </p>
+                    <CreateAccountForm
+                      guestSession={guestSession}
+                      onAuthed={handleAuthed}
+                      inTrial
+                    />
+                  </div>
+                )}
+                <GuestPaymentForms
+                  guest={access}
+                  guestSession={guestSession}
+                  onGuest={handleGuest}
+                />
+              </>
             )}
           </section>
         </div>

@@ -221,6 +221,8 @@ export interface ActionResults {
   linkGymCode: { membership: AnyResult };
   requestCardPayment: { membership: AnyResult; clientSecret?: string };
   requestGuestCardPayment: { guest: AnyResult; clientSecret?: string };
+  createAccountAfterPayment: { token: string; username: string; membership: AnyResult };
+  createAccountInTrial: { token: string; username: string; membership: AnyResult };
   getStripePublishableKey: { publishableKey: string | null };
   getVapidPublicKey: { publicKey: string | null };
   getPushMealTimes: {

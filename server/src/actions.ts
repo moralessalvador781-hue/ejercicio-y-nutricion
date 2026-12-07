@@ -557,6 +557,95 @@ export const actions: Record<string, Handler> = {
     return { token, username: account.username, membership: await membershipOutFor(account.id) };
   },
 
+  // Crear usuario y contraseña DURANTE la prueba de 24 horas: el
+  // cliente entra con su correo, pone su apodo y su contraseña, y
+  // desde ahí entra siempre con esos datos, sin código. Si paga,
+  // sigue entrando con el mismo apodo y contraseña. Si no paga, al
+  // terminar la prueba ya no entra hasta que pague: la membresía
+  // nueva vence justo cuando vence la prueba (activeUntil =
+  // trialEndsAt) y el pago la extiende 30 días.
+  createAccountInTrial: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        guestToken: z.string().max(200),
+        username: usernameField,
+        password: passwordField,
+      }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const out = await toGuestOut(row);
+    if (row.accountId != null) {
+      throw new Error(
+        "Ya tienes usuario creado: entra con tu apodo y tu contraseña.",
+      );
+    }
+    if (!out.trialActive) {
+      throw new Error(
+        "Tu prueba de 24 horas ya terminó: paga primero y luego crea tu usuario.",
+      );
+    }
+    if (await accountByUsername(args.username)) {
+      throw new Error("Ese nombre de usuario ya existe: elige otro.");
+    }
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username: args.username,
+        passwordHash: core.hashPassword(salt, args.password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const account = inserted[0];
+    if (!account) throw new Error("No se pudo crear tu usuario.");
+    const m = await ensureMembership(account.id);
+    // La prueba pasa a la membresía: vence cuando vence la prueba.
+    await db
+      .update(schema.memberships)
+      .set({
+        activeUntil: row.trialEndsAt,
+        paymentStatus: row.paymentStatus,
+        paymentMethod: row.paymentMethod,
+        paymentReference: row.paymentReference,
+        payerName: row.payerName,
+        paymentDetail: row.paymentDetail,
+        paymentReportedAt: row.paymentReportedAt,
+        paymentAmount: row.paymentAmount,
+        freeForever: row.freeForever,
+        gymId: row.gymId,
+        codeEmail: row.email,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.memberships.id, m.id));
+    await db
+      .update(schema.accessCodes)
+      .set({ accountId: account.id, updatedAt: new Date() })
+      .where(eq(schema.accessCodes.id, row.id));
+    // Paciente de nutriólogo (se ligó con el código antes de crear su
+    // usuario): el vínculo nace con el pago pendiente; el nutriólogo
+    // lo ve en su panel y confirma los $119 para activarlo 30 días.
+    if (row.nutritionistId != null) {
+      const nut = await core.loadNutritionistById(row.nutritionistId);
+      if (nut && core.isNutritionistApproved(nut)) {
+        await db
+          .insert(schema.patientNutritionistLinks)
+          .values({
+            patientAccountId: account.id,
+            nutritionistId: nut.id,
+            status: "activo",
+            dietSource: "automatica",
+            paymentStatus: "pendiente",
+          })
+          .onConflictDoNothing();
+      }
+    }
+    if (args.username === OWNER_USERNAME) await claimLegacyRows(account.id);
+    const token = await core.createSession(account.id);
+    return { token, username: account.username, membership: await membershipOutFor(account.id) };
+  },
+
   login: async (raw) => {
     const args = parse(
       z.object({ username: usernameField, password: z.string().max(200) }),
