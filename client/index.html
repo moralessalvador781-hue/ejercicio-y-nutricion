@@ -21,6 +21,23 @@
     <link rel="preconnect" href="https://www.youtube-nocookie.com" />
     <link rel="preconnect" href="https://i.ytimg.com" />
     <title>Ejercicio y Nutrición</title>
+    <!-- Diagnóstico temporal (2026-12-07): si la app no arranca, mostrar
+         el error en pantalla para verlo sin DevTools. Se quita cuando
+         se encuentre la causa. -->
+    <script>
+      window.addEventListener("error", function (e) {
+        try {
+          var msg = (e && e.message) || "error desconocido";
+          var div = document.createElement("div");
+          div.id = "eyn-startup-error";
+          div.textContent = "Error al cargar la app: " + msg;
+          div.style.cssText =
+            "position:fixed;left:0;right:0;top:0;background:#fff;color:#c00;padding:16px;font:16px sans-serif;z-index:99999;white-space:pre-wrap;";
+          document.body.appendChild(div);
+          document.title = "Error: " + String(msg).slice(0, 80);
+        } catch (err) {}
+      });
+    </script>
     <script src="./src/main.tsx" type="module"></script>
   </head>
   <body>
