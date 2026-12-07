@@ -6174,6 +6174,13 @@ function ComidaView({ token }: { token: string }) {
     const next = items.map((it, i) => {
       if (i !== index) return it;
       const updated: FoodItem = { ...it, grams, gramsByUser: true };
+      // La etiqueta de la porción mostraba la medida original ("200 g")
+      // aunque ya se hubieran cambiado los gramos: si la medida es en
+      // gramos, se actualiza con los gramos nuevos ("1 taza", "1 pieza"
+      // se dejan como están).
+      if (/^\s*\d+(\.\d+)?\s*g\s*$/i.test(it.measure ?? "")) {
+        updated.measure = `${grams} g`;
+      }
       if (it.estimated && it.grams > 0 && grams > 0) {
         const scale = grams / it.grams;
         updated.kcal = Math.max(0, Math.round(it.kcal * scale));
