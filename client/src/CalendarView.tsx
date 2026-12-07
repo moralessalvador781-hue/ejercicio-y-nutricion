@@ -5,8 +5,9 @@
 // - Sin marca: día de descanso.
 // Al tocar un día se ve la rutina de ese día (los ejercicios planeados)
 // o lo hecho ese día, si ya se marcó como hecho. Todo sale de los datos
-// que ya están en el teléfono, así funciona sin internet. No es una
-// pestaña: se abre con el botón «Calendario» de Hoy o de Progreso.
+// que ya están en el teléfono, así funciona sin internet. Es sección
+// propia del menú, justo debajo de «Hoy»; los botones «Calendario» de
+// Hoy y de Progreso también llevan a esta sección.
 
 import { useMemo, useState } from "react";
 import {

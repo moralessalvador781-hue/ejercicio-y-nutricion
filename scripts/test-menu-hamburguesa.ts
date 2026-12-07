@@ -14,7 +14,7 @@
 // 4) la sección actual se marca como activa (aria-pressed),
 // 5) el menú se cierra con la X y al picar fuera del panel,
 // 6) las claves de texto "menu" y "cerrarMenu" existen en los 5 idiomas,
-// 7) el arreglo `tabs` sigue con las 20 secciones (las 2 de panel
+// 7) el arreglo `tabs` sigue con las 21 secciones (las 2 de panel
 //    —nutriólogo y gym— son aparte, solo para esas cuentas).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -126,8 +126,9 @@ for (const lang of ["es", "en", "pt", "fr", "de"]) {
   );
 }
 
-// 7) El arreglo `tabs` sigue intacto con las 20 secciones: el menú
-// las lista todas y navegar (setTab) no cambió.
+// 7) El arreglo `tabs` sigue intacto con las 21 secciones: el menú
+// las lista todas y navegar (setTab) no cambió. (21 desde 2026-12-07:
+// CALENDARIO es sección propia, justo debajo de HOY.)
 const tabsMatch = src.match(
   /const tabs: \{ id: Tab; label: string \}\[\] = \[([\s\S]*?)\n  \];/,
 );
@@ -137,8 +138,8 @@ const tabsBody = tabsMatch ? tabsMatch[1] : "";
 // cuentan aquí: son aparte, solo para esas cuentas.
 const baseTabs = (tabsBody.match(/^\s+\{ id: "[a-z-]+"/gm) ?? []).length;
 check(
-  "el arreglo `tabs` sigue con las 20 secciones",
-  baseTabs === 20,
+  "el arreglo `tabs` sigue con las 21 secciones",
+  baseTabs === 21,
   `secciones base: ${baseTabs}`,
 );
 check(

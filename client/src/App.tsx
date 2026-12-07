@@ -215,7 +215,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -8610,10 +8610,6 @@ function AccountApp({
 }) {
   const { lang } = useUi();
   const [tab, setTab] = useState<Tab>("hoy");
-  // Calendario mensual: no es una sección más (el menú ya tiene 20);
-  // se abre con el botón «Calendario» de Hoy o de Progreso y vuelve
-  // con «Volver», sin cambiar de pestaña.
-  const [showCalendar, setShowCalendar] = useState(false);
   // Menú hamburguesa (☰): lista TODAS las secciones del arreglo
   // `tabs`, con los mismos nombres y en el mismo orden. Es la única
   // forma de cambiar de sección: la barra de arriba solo lleva el
@@ -9144,6 +9140,11 @@ function AccountApp({
     // al entrar a la app lo primero que se ve es "Hoy".
     { id: "evaluacion", label: uiText(lang, "evaluacion") },
     { id: "hoy", label: uiText(lang, "hoy") },
+    // "Calendario" es sección propia, justo debajo de "Hoy": el
+    // calendario mensual completo (qué días toca entrenar, cuáles ya
+    // se hicieron y detalle por día). Antes se abría solo con el botón
+    // de Hoy o de Progreso; ahora también vive en el menú.
+    { id: "calendario", label: uiText(lang, "calendario") },
     // "Hombres" es el catálogo general (la antigua "Biblioteca de
     // ejercicios"), guiado por Marco; va junto a "Mujeres", que es
     // el catálogo de mujeres guiado por Valeria. Los tres van justo
@@ -9405,14 +9406,14 @@ function AccountApp({
         </p>
       )}
 
-      {showCalendar ? (
+      <>
+      {tab === "calendario" && (
         <CalendarView
           profile={profile}
           logs={local.workoutLogs}
-          onBack={() => setShowCalendar(false)}
+          onBack={() => setTab("hoy")}
         />
-      ) : (
-        <>
+      )}
       {tab === "hoy" && (
         <HoyView
           profile={profile}
@@ -9428,7 +9429,7 @@ function AccountApp({
           onRemoveWaterGlass={handleRemoveWaterGlass}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
-          goCalendario={() => setShowCalendar(true)}
+          goCalendario={() => setTab("calendario")}
           doctorActive={doctorDietState?.dietSource === "doctor"}
           goDieta={() => setTab("dieta")}
           onQuickAdjust={handleQuickAdjust}
@@ -9573,11 +9574,10 @@ function AccountApp({
           onDeleteEvaluation={handleDeleteEvaluation}
           goEval={() => setTab("evaluacion")}
           goRutina={() => setTab("rutina")}
-          goCalendario={() => setShowCalendar(true)}
+          goCalendario={() => setTab("calendario")}
         />
       )}
-        </>
-      )}
+      </>
     </div>
   );
 }

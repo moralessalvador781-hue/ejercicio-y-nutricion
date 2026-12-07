@@ -264,7 +264,9 @@ const bundled = (await import(pathToFileURL(bundlePath).href)) as {
 };
 for (const c of bundled.checks) check(`catálogo: ${c.name}`, c.ok, c.extra);
 
-/* -------------- C. El calendario está conectado, sin pestaña nueva -------------- */
+/* -------------- C. El calendario es sección propia del menú -------------- */
+// Orden de Salvador, 2026-12-07: CALENDARIO vive en el menú, justo
+// debajo de HOY. Los botones de Hoy y de Progreso llevan a la sección.
 
 const app = readFileSync(path.join(root, "client", "src", "App.tsx"), "utf8");
 const view = readFileSync(
@@ -282,11 +284,26 @@ check(
 );
 check(
   "Progreso también abre el calendario",
-  app.includes("goCalendario={() => setShowCalendar(true)}"),
+  app.includes('goCalendario={() => setTab("calendario")}'),
 );
 check(
-  "no se agregó pestaña 21: el calendario no es una pestaña",
-  !/id:\s*"calendario"/.test(app),
+  "el calendario es sección propia en el menú (id calendario)",
+  /id:\s*"calendario"/.test(app),
+);
+const tabsMatch = app.match(
+  /const tabs: \{ id: Tab; label: string \}\[\] = \[([\s\S]*?)\n  \];/,
+);
+const tabsBody = tabsMatch ? tabsMatch[1] : "";
+check(
+  "el calendario va justo debajo de Hoy y antes de Hombres",
+  tabsBody.indexOf('"hoy"') > -1 &&
+    tabsBody.indexOf('"hoy"') < tabsBody.indexOf('"calendario"') &&
+    tabsBody.indexOf('"calendario"') < tabsBody.indexOf('"hombres"'),
+  "no se encontró el orden hoy → calendario → hombres en el arreglo tabs",
+);
+check(
+  "la sección Calendario muestra la vista con los registros",
+  app.includes('tab === "calendario"') && app.includes("<CalendarView"),
 );
 check(
   "la vista usa la rutina real y los registros que ya existen",
