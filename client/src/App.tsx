@@ -1812,15 +1812,15 @@ function MembershipView({
 
   return (
     <div className="mx-auto w-full max-w-md px-4 pt-6 pb-16">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+      <div className="flex flex-wrap items-center gap-2 pt-safe-or-3 text-sm">
+        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-2">
           Cuenta: <strong>{session.username}</strong>
         </span>
         {renewal && onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="font-semibold text-[var(--dim)] underline"
+            className="px-2 py-2 font-semibold text-[var(--dim)] underline"
           >
             Volver a la app
           </button>
@@ -1828,7 +1828,7 @@ function MembershipView({
         <button
           type="button"
           onClick={onLogout}
-          className="ml-auto font-semibold text-[var(--dim)] underline"
+          className="ml-auto px-2 py-2 font-semibold text-[var(--dim)] underline"
         >
           Cerrar sesión
         </button>
@@ -9749,20 +9749,23 @@ function AccountApp({
       >
         {watermarkLabel(session.username)}
       </div>
-      <div className="flex flex-wrap items-center gap-2 pt-3 text-sm">
-        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
+      {/* Franja superior libre: las opciones (cuenta, membresía,
+      instalar, cerrar sesión) quedan debajo del borde del teléfono
+      (notch / barra de estado), con espacio para picarlas fácil. */}
+      <div className="flex flex-wrap items-center gap-2 pt-safe-or-3 text-sm">
+        <span className="rounded-full bg-[var(--surface-alt)] px-3 py-2">
           Cuenta: <strong>{session.username}</strong>
         </span>
         {membership.isOwner ? (
-          <span className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[#16181d]">
+          <span className="rounded-full bg-[var(--accent)] px-3 py-2 font-semibold text-[#16181d]">
             Acceso libre de por vida · Creador
           </span>
         ) : membership.freeForever ? (
-          <span className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[#16181d]">
+          <span className="rounded-full bg-[var(--accent)] px-3 py-2 font-semibold text-[#16181d]">
             Acceso libre de por vida
           </span>
         ) : membership.activeUntil ? (
-          <span className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[#16181d]">
+          <span className="rounded-full bg-[var(--accent)] px-3 py-2 font-semibold text-[#16181d]">
             Membresía activa hasta el{" "}
             {new Date(membership.activeUntil).toLocaleDateString("es-MX", {
               day: "numeric",
@@ -9775,7 +9778,7 @@ function AccountApp({
         <button
           type="button"
           onClick={onLogout}
-          className="ml-auto font-semibold text-[var(--dim)] underline"
+          className="ml-auto px-2 py-2 font-semibold text-[var(--dim)] underline"
         >
           Cerrar sesión
         </button>
@@ -9857,7 +9860,7 @@ function AccountApp({
       )}
       <nav
         aria-label={uiText(lang, "secciones")}
-        className="sticky top-0 z-20 -mx-4 overflow-x-auto bg-[var(--bg)]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
+        className="sticky top-0 z-20 -mx-4 overflow-x-auto bg-[var(--bg)]/95 px-4 pt-safe-or-3 pb-3 backdrop-blur sm:-mx-6 sm:px-6"
       >
         <div className="flex gap-2">
           {/* La barra solo lleva el botón del menú hamburguesa (☰):
@@ -9868,7 +9871,7 @@ function AccountApp({
             aria-label={uiText(lang, "menu")}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
-            className="font-display shrink-0 rounded-full bg-[var(--surface-alt)] px-4 py-1.5 text-lg font-semibold tracking-wide text-[var(--text)] uppercase"
+            className="font-display shrink-0 rounded-full bg-[var(--surface-alt)] px-4 py-2.5 text-lg font-semibold tracking-wide text-[var(--text)] uppercase"
           >
             ☰
           </button>
@@ -9890,7 +9893,7 @@ function AccountApp({
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 bg-black/50"
           />
-          <aside className="absolute top-0 left-0 h-full w-72 max-w-[85vw] overflow-y-auto bg-[var(--bg)] p-4 shadow-xl">
+          <aside className="absolute top-0 left-0 h-full w-72 max-w-[85vw] overflow-y-auto bg-[var(--bg)] px-4 pt-safe-or-4 pb-4 shadow-xl">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-xl leading-none font-bold tracking-wide uppercase">
                 {uiText(lang, "secciones")}
