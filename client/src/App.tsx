@@ -1740,10 +1740,21 @@ function MembershipView({
       });
       onMembership(res.membership);
       setNotice(
-        "El enlace de pago va a tu correo: paga con tu tarjeta. Cuando Stripe confirme el pago, tu membresía se activa sola por 30 días.",
+        "El enlace de pago va a tu correo: paga con tu tarjeta. Cuando Stripe confirme el pago, tu membresía se activa sola por 30 días. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
       );
     });
   };
+
+  const submitCancelSubscription = () =>
+    void run("cancel-sub", async () => {
+      const res = await api.cancelStripeSubscription({
+        token: session.token,
+      });
+      onMembership(res.membership);
+      setNotice(
+        "Listo: ya no se te vuelve a cobrar. Tu acceso sigue hasta la fecha que tienes.",
+      );
+    });
 
   const submitRecheck = () =>
     void run("recheck", async () => {
@@ -1955,6 +1966,38 @@ function MembershipView({
             isNewUserPrice={isNewUserPrice}
             payMxn={expectedMxn}
           />
+        )}
+
+        {membership.subscriptionActive && (
+          <div className="mt-4 rounded-lg border border-[var(--border)] px-4 py-3">
+            {membership.subscriptionCancelAtPeriodEnd ? (
+              <p className="text-sm">
+                <strong>Ya cancelaste el cobro automático.</strong> Tu acceso
+                sigue hasta{" "}
+                {membership.activeUntil
+                  ? new Date(membership.activeUntil).toLocaleDateString("es-MX")
+                  : "su fecha"}{" "}
+                y no se te vuelve a cobrar.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm">
+                  <strong>Cobro automático activo:</strong> cada mes se cobra
+                  solo con tu tarjeta, no tienes que escribirla otra vez.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy !== null || !online}
+                  onClick={submitCancelSubscription}
+                  className="mt-3 w-full rounded-lg border border-[var(--border)] py-2.5 text-lg font-bold disabled:opacity-60"
+                >
+                  {busy === "cancel-sub"
+                    ? "Cancelando…"
+                    : "Cancelar cobro automático"}
+                </button>
+              </>
+            )}
+          </div>
         )}
 
         {confirmed && (
@@ -2684,7 +2727,71 @@ function PersonalizarView({ username, token }: { username: string; token: string
         <ThemePicker />
       </section>
       <RemindersPanel username={username} token={token} />
+      <RoutineEmailPanel token={token} />
     </div>
+  );
+}
+
+// Correo diario con tu rutina: cada mañana a las 7 te llega tu
+// rutina de ese día al correo de tu cuenta. Se apaga aquí mismo;
+// el correo también trae un enlace para darse de baja con un clic.
+function RoutineEmailPanel({ token }: { token: string }) {
+  const [hasEmail, setHasEmail] = useState(false);
+  const [on, setOn] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getRoutineEmailOpt({ token })
+      .then((r) => {
+        if (cancelled) return;
+        setHasEmail(r.hasEmail);
+        setOn(!r.optedOut);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+  if (!hasEmail) return null;
+  const toggle = async (next: boolean) => {
+    setBusy(true);
+    setOn(next);
+    try {
+      await api.setRoutineEmailOpt({ token, optedOut: !next });
+      setNote(
+        next
+          ? "Listo: cada mañana a las 7 te llega tu rutina por correo."
+          : "Listo: ya no te mandamos la rutina por correo.",
+      );
+    } catch {
+      setOn(!next);
+      setNote("No se pudo guardar. Inténtalo de nuevo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label="Correo con mi rutina" className="rounded-xl bg-[var(--surface)] p-4">
+      <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+        Correo con mi rutina
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Cada mañana a las 7 te llega tu rutina de ese día al correo de tu cuenta.
+      </p>
+      <label className="mt-3 flex items-center gap-2 font-semibold">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={busy}
+          onChange={(e) => void toggle(e.target.checked)}
+          className="h-5 w-5"
+        />
+        Mandarme mi rutina por correo cada mañana
+      </label>
+      {note && <p className="mt-2 text-sm text-[var(--dim)]">{note}</p>}
+    </section>
   );
 }
 
@@ -2870,8 +2977,8 @@ function IntlPaymentPanel({
 // transferencia el precio es $99/$119, sin comisión. El cobro
 // real lo calcula el servidor (server/src/services/stripe.ts,
 // CARD_TOTALS); aquí solo se muestra, nunca se cobra.
-const MX_CARD_NEW_USER_MXN = 107;
-const MX_CARD_REGULAR_MXN = 128;
+const MX_CARD_NEW_USER_MXN = 108;
+const MX_CARD_REGULAR_MXN = 129;
 
 // La caja de pago con tarjeta para México: el mismo enlace seguro
 // de Stripe que ya usaban los demás países. Se usa en la pantalla
@@ -2906,7 +3013,7 @@ function MxCardBox({
         </strong>
       </p>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Te mandamos a tu correo el enlace seguro para pagar con tarjeta. En cuanto Stripe confirme tu pago, tu acceso se activa solo.
+        Te mandamos a tu correo el enlace seguro para pagar con tarjeta. En cuanto Stripe confirme tu pago, tu acceso se activa solo. Después se cobra solo cada mes con tu tarjeta, no tienes que escribirla otra vez. Puedes cancelarlo cuando quieras.
       </p>
       {emailEditable ? (
         <div className="mt-3">
@@ -5678,6 +5785,128 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
   );
 }
 
+/* ------------- Cobro automático con tarjeta (creador) ------------- */
+
+type ActiveSubscription = ApiResponse<
+  typeof api,
+  "listActiveSubscriptions"
+>["subscriptions"][number];
+
+// Solo la cuenta del creador («salvador») ve este panel: quién tiene
+// el cobro automático con tarjeta prendido, cuándo es su próximo
+// cobro y si ya pidió cancelarlo. Cancelar no corta el acceso: el
+// cliente sigue hasta el fin del mes pagado y no se le vuelve a cobrar.
+function OwnerSubscriptionsPanel({ token }: { token: string }) {
+  const [subs, setSubs] = useState<ActiveSubscription[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = () => {
+    api
+      .listActiveSubscriptions({ token })
+      .then((res) => setSubs(res.subscriptions))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const cancel = (s: ActiveSubscription) => {
+    const key = s.kind === "guest" ? `guest:${s.email}` : `member:${s.username}`;
+    setBusy(key);
+    setError(null);
+    setNotice(null);
+    api
+      .cancelStripeSubscription({
+        token,
+        ...(s.kind === "guest" ? { email: s.email } : { username: s.username }),
+      })
+      .then(() => {
+        setNotice(
+          `Cobro automático cancelado para ${s.kind === "guest" ? s.email : s.username}. Su acceso sigue hasta el fin del mes pagado.`,
+        );
+        load();
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo cancelar. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusy(null));
+  };
+
+  return (
+    <section
+      aria-label="Cobro automático con tarjeta"
+      className="mt-4 rounded-xl bg-[var(--surface)] p-4"
+    >
+      <h2 className="font-display text-2xl font-semibold tracking-wide uppercase">
+        Cobro automático con tarjeta · Solo tú
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Quién paga con tarjeta en automático cada mes. El cliente no escribe su tarjeta otra vez: Stripe cobra solo. Si cancelas, su acceso sigue hasta el fin del mes pagado.
+      </p>
+      {subs.length === 0 ? (
+        <p className="mt-3 text-sm text-[var(--dim)]">
+          Nadie con cobro automático activo.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {subs.map((s) => {
+            const key = s.kind === "guest" ? `guest:${s.email}` : `member:${s.username}`;
+            return (
+              <li
+                key={key}
+                className="rounded-lg bg-[var(--surface-alt)] p-3"
+              >
+                <p className="font-semibold">
+                  {s.kind === "guest" ? s.email : s.username}
+                  <span className="ml-2 text-sm font-normal text-[var(--dim)]">
+                    {s.kind === "guest" ? "invitado" : "miembro"}
+                    {s.isNewUser ? " · primeros 2 meses" : ""}
+                    {s.nextChargeAt
+                      ? ` · próximo cobro ${new Date(s.nextChargeAt).toLocaleDateString("es-MX")}`
+                      : ""}
+                  </span>
+                </p>
+                {s.cancelAtPeriodEnd ? (
+                  <p className="mt-1 text-sm">
+                    Ya pidió cancelar: no se le vuelve a cobrar.
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => cancel(s)}
+                    className="mt-2 rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-bold disabled:opacity-60"
+                  >
+                    {busy === key ? "Cancelando…" : "Cancelar cobro automático"}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {notice && (
+        <p role="status" className="mt-3 text-sm font-semibold">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /* -------------------------------- En casa -------------------------------- */
 
 const HOME_GROUP_ORDER: MuscleGroup[] = [
@@ -7551,7 +7780,19 @@ function GuestPaymentForms({
       });
       onGuest(res.guest);
       setNotice(
-        "El enlace de pago va a tu correo: paga con tu tarjeta. En cuanto Stripe confirme el pago, se detecta solo y te llega tu código para crear tu usuario.",
+        "El enlace de pago va a tu correo: paga con tu tarjeta. En cuanto Stripe confirme el pago, se detecta solo y te llega tu código para crear tu usuario. Después se cobra solo cada mes con tu tarjeta; puedes cancelarlo cuando quieras.",
+      );
+    });
+
+  const submitCancelSubscription = () =>
+    void run("cancel-sub", async () => {
+      const res = await api.cancelStripeSubscription({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+      });
+      onGuest(res.guest);
+      setNotice(
+        "Listo: ya no se te vuelve a cobrar. Tu acceso sigue hasta la fecha que tienes.",
       );
     });
 
@@ -7703,6 +7944,38 @@ function GuestPaymentForms({
           isNewUserPrice={isNewUserPrice}
           payMxn={expectedMxn}
         />
+      )}
+
+      {guest.subscriptionActive && (
+        <div className="mt-4 rounded-lg border border-[var(--border)] px-4 py-3">
+          {guest.subscriptionCancelAtPeriodEnd ? (
+            <p className="text-sm">
+              <strong>Ya cancelaste el cobro automático.</strong> Tu acceso
+              sigue hasta{" "}
+              {guest.activeUntil
+                ? new Date(guest.activeUntil).toLocaleDateString("es-MX")
+                : "su fecha"}{" "}
+              y no se te vuelve a cobrar.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm">
+                <strong>Cobro automático activo:</strong> cada mes se cobra
+                solo con tu tarjeta, no tienes que escribirla otra vez.
+              </p>
+              <button
+                type="button"
+                disabled={busy !== null || !online}
+                onClick={submitCancelSubscription}
+                className="mt-3 w-full rounded-lg border border-[var(--border)] py-2.5 text-lg font-bold disabled:opacity-60"
+              >
+                {busy === "cancel-sub"
+                  ? "Cancelando…"
+                  : "Cancelar cobro automático"}
+              </button>
+            </>
+          )}
+        </div>
       )}
 
       {confirmed && (
@@ -9268,6 +9541,9 @@ function AccountApp({
       {membership.isOwner && <ConnectedNowPanel token={session.token} />}
       {membership.isOwner && (
         <OwnerDepositPaymentsPanel token={session.token} />
+      )}
+      {membership.isOwner && (
+        <OwnerSubscriptionsPanel token={session.token} />
       )}
       {(() => {
         // Aviso de renovación: 5 días antes de que venza el mes, la

@@ -64,8 +64,16 @@ import {
   askChef as askChefService,
   sanitizeChefRequest,
 } from "./services/chef.js";
-import { cardTotalMajorFor, createPaymentLink } from "./services/stripe.js";
+import {
+  cancelStripeSubscriptionById,
+  cardTotalMajorFor,
+  createPaymentLink,
+  findActiveSubscriptionForGuest,
+  findActiveSubscriptionForMember,
+  listActiveSubscriptions,
+} from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
+import { setRoutineEmailOptedOut } from "./services/dailyEmail.js";
 import { runPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep } from "./push-sweep.js";
 import { DEFAULT_MEAL_TIMES, getVapidPublicKey } from "./services/push.js";
@@ -1187,6 +1195,119 @@ export const actions: Record<string, Handler> = {
       .where(eq(schema.accessCodes.id, row.id));
     const after = await loadAccessByEmail(args.email);
     return { guest: await toGuestOut(after ?? row) };
+  },
+
+  /* ------------- Cobro automático con tarjeta (suscripción) ------------- */
+  // Cancelar el cobro automático: el acceso sigue hasta el fin del
+  // mes pagado y no se vuelve a cobrar. El cliente lo cancela solo
+  // con su sesión (miembro) o su código de invitado (correo); el
+  // creador puede cancelar el de un miembro (username) o un invitado
+  // (email). Si ya estaba cancelado, no se cobra nada más y se dice.
+  cancelStripeSubscription: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField.optional(),
+        guestToken: z.string().max(200).optional(),
+        email: emailField.optional(),
+        username: z.string().trim().min(1).max(60).optional(),
+      }),
+      raw,
+    );
+    let accountId: number | null = null;
+    let guestEmail: string | null = null;
+    let isOwner = false;
+    if (args.token) {
+      const account = await requireAccount(args.token);
+      isOwner = await core.isOwnerAccount(account.id);
+      accountId = account.id;
+    } else if (args.guestToken && args.email) {
+      await requireAccess(args.email, args.guestToken);
+      guestEmail = args.email.toLowerCase();
+    } else {
+      throw new Error("Falta tu sesión para cancelar el cobro automático.");
+    }
+    // El creador cancela el de otra persona: username = miembro,
+    // email = invitado. Cualquier otro solo puede cancelar el suyo.
+    if ((args.username || (args.email && accountId != null)) && !isOwner) {
+      throw new Error("Solo el creador puede cancelar el cobro de otra persona.");
+    }
+    if (args.username && isOwner) {
+      const accs = await db
+        .select({ id: schema.accounts.id })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.username, args.username))
+        .limit(1);
+      if (!accs[0]) throw new Error("No hay un miembro con ese usuario.");
+      accountId = accs[0].id;
+      guestEmail = null;
+    } else if (args.email && isOwner && accountId != null) {
+      guestEmail = args.email.toLowerCase();
+      accountId = null;
+    }
+    const sub =
+      accountId != null
+        ? await findActiveSubscriptionForMember(accountId)
+        : guestEmail
+          ? await findActiveSubscriptionForGuest(guestEmail)
+          : null;
+    if (!sub) {
+      throw new Error("No hay un cobro automático activo para cancelar.");
+    }
+    const res = await cancelStripeSubscriptionById(
+      sub.stripeSubscriptionId,
+    );
+    if (accountId != null) {
+      return {
+        cancelled: true,
+        alreadyCancelled: res.alreadyCancelled,
+        membership: await membershipOutFor(accountId),
+      };
+    }
+    const after = await loadAccessByEmail(guestEmail ?? "");
+    return {
+      cancelled: true,
+      alreadyCancelled: res.alreadyCancelled,
+      guest: await toGuestOut(after ?? (await ensureAccessRow(guestEmail ?? ""))),
+    };
+  },
+
+  // Suscripciones con tarjeta activas, solo para el panel del
+  // creador: quién tiene el cobro automático prendido, cuándo es su
+  // próximo cobro y si ya pidió cancelarlo.
+  listActiveSubscriptions: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const subs = await listActiveSubscriptions();
+    const accounts = await db.select().from(schema.accounts);
+    const out = await Promise.all(
+      subs.map(async (s) => {
+        const username =
+          s.accountId != null
+            ? (accounts.find((a) => a.id === s.accountId)?.username ?? "")
+            : "";
+        const m =
+          s.accountId != null
+            ? await loadMembership(s.accountId)
+            : null;
+        return {
+          kind: s.accountId != null ? ("member" as const) : ("guest" as const),
+          email: s.guestEmail,
+          username,
+          currencyCode: s.currencyCode,
+          isNewUser: s.isNewUser === 1,
+          cancelAtPeriodEnd: s.cancelAtPeriodEnd === 1,
+          cancelAt: s.cancelAt ? s.cancelAt.toISOString() : null,
+          nextChargeAt: s.currentPeriodEnd
+            ? s.currentPeriodEnd.toISOString()
+            : null,
+          activeUntil: m?.activeUntil ? m.activeUntil.toISOString() : null,
+        };
+      }),
+    );
+    return { subscriptions: out };
   },
 
   /* ------------------------- Panel del creador ------------------------- */
@@ -4790,6 +4911,39 @@ export const actions: Record<string, Handler> = {
           eq(schema.pushSubscriptions.endpoint, args.endpoint),
         ),
       );
+    return ok;
+  },
+
+  // Correo diario de la rutina: leer y cambiar la preferencia de
+  // cada mañana (Personalizar). El correo que se usa es el de su
+  // código de acceso (memberships.code_email); sin correo no hay
+  // nada que mandar y la opción no aparece.
+  getRoutineEmailOpt: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const m = await loadMembership(account.id);
+    const email = (m?.codeEmail ?? "").trim().toLowerCase();
+    if (!email) return { hasEmail: false, optedOut: false };
+    const row = (
+      await db
+        .select()
+        .from(schema.routineEmailPrefs)
+        .where(eq(schema.routineEmailPrefs.email, email))
+        .limit(1)
+    )[0];
+    return { hasEmail: true, optedOut: (row?.optedOut ?? 0) === 1 };
+  },
+
+  setRoutineEmailOpt: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, optedOut: z.boolean() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const m = await loadMembership(account.id);
+    const email = (m?.codeEmail ?? "").trim().toLowerCase();
+    if (!email) throw new Error("Tu cuenta no tiene correo registrado.");
+    await setRoutineEmailOptedOut(email, args.optedOut);
     return ok;
   },
 

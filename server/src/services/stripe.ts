@@ -5,7 +5,7 @@
 // por el webhook firmado (server/src/index.ts) o por la revisión de
 // cada 1 minuto (payments-sweep.ts), nunca por la palabra del cliente.
 import Stripe from "stripe";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db.js";
 
 const secret = process.env.STRIPE_SECRET_KEY ?? "";
@@ -20,11 +20,28 @@ export const NEW_USER_PRICE_MXN = 99;
 // para que al dueño le lleguen los $119 íntegros (regla de Salvador).
 export const OXXO_FEE_MXN = 12;
 
+// Comisión de Stripe Billing (cobro recurrente): 0.7% del volumen,
+// aparte del 3.6% + $3 por pago con tarjeta. Las dos llevan IVA 16%.
+// Por eso el total con tarjeta es un poco mayor que antes ($107/$128):
+// $108 deja $99.13 netos y $129 deja $119.09 netos al dueño.
+
+// Lo que le queda al dueño de un cobro con tarjeta en MXN (en
+// pesos, con 2 decimales): total - (3.6% + $3 + IVA 16%) - (0.7%
+// de Billing + IVA 16%). Función pura, sin base ni Stripe.
+export function subscriptionNetMxn(totalMajor: number): number {
+  const processing =
+    (totalMajor * 0.036 + 3) * 1.16;
+  const billing = totalMajor * 0.007 * 1.16;
+  return Math.round((totalMajor - processing - billing) * 100) / 100;
+}
+
 // Totales por país YA con la comisión incluida (los mismos del
 // cliente, client/src/i18n.ts COUNTRIES). En México el total con
-// tarjeta ya trae la comisión de Stripe (3.6% + $3 + IVA 16%):
-// $128 para que al dueño le lleguen $119 netos (la comisión la
-// paga el cliente). Por transferencia el precio sigue $119.
+// tarjeta ya trae la comisión de Stripe (3.6% + $3 + IVA 16%) MÁS
+// la de Stripe Billing (0.7% + IVA), porque el cobro es una
+// suscripción mensual automática: $129 para que al dueño le lleguen
+// $119 netos (la comisión la paga el cliente). Por transferencia el
+// precio sigue $119.
 export const CARD_TOTALS: Record<string, { currency: string; amount: number; label: string }> = {
   USD: { currency: "usd", amount: 800, label: "US$8" },
   EUR: { currency: "eur", amount: 800, label: "8 €" },
@@ -34,11 +51,11 @@ export const CARD_TOTALS: Record<string, { currency: string; amount: number; lab
   PEN: { currency: "pen", amount: 2900, label: "S/29" },
   BRL: { currency: "brl", amount: 4000, label: "R$40" },
   GBP: { currency: "gbp", amount: 700, label: "£7" },
-  MXN: { currency: "mxn", amount: 12800, label: "$128 MXN" },
+  MXN: { currency: "mxn", amount: 12900, label: "$129 MXN" },
 };
 
 // Totales de NUEVO USUARIO (oferta prendida, primeros 2 meses).
-// En México: $107 con tarjeta, para que al dueño le lleguen $99
+// En México: $108 con tarjeta, para que al dueño le lleguen $99
 // netos. En los demás países, el precio regular escalado por
 // 99/119, igual que en el cliente (client/src/i18n.ts COUNTRIES,
 // newUserPrice).
@@ -51,8 +68,46 @@ export const NEW_USER_CARD_TOTALS: Record<string, { currency: string; amount: nu
   PEN: { currency: "pen", amount: 2400, label: "S/24" },
   BRL: { currency: "brl", amount: 3300, label: "R$33" },
   GBP: { currency: "gbp", amount: 600, label: "£6" },
-  MXN: { currency: "mxn", amount: 10700, label: "$107 MXN" },
+  MXN: { currency: "mxn", amount: 10800, label: "$108 MXN" },
 };
+
+// Fases del cambio de precio a los 2 meses (Subscription Schedule
+// de Stripe): fase 1 con el precio de nuevo usuario por 2 cobros
+// (mes 1 y mes 2), fase 2 con el precio regular para siempre. El
+// cambio lo hace solo Stripe; el cliente no hace nada. Función pura,
+// sin base ni Stripe: recibe los ids de precio ya creados.
+export function buildSchedulePhases(args: {
+  newUserPriceId: string;
+  regularPriceId: string;
+}): {
+  items: { price: string }[];
+  iterations?: number;
+  proration_behavior: "none";
+}[] {
+  return [
+    {
+      items: [{ price: args.newUserPriceId }],
+      iterations: 2,
+      proration_behavior: "none",
+    },
+    { items: [{ price: args.regularPriceId }], proration_behavior: "none" },
+  ];
+}
+
+// ¿Este aviso de factura de Stripe es una renovación mensual que
+// hay que activar? Solo los cobros de ciclo (subscription_cycle) ya
+// pagados. El primer cobro (subscription_create) ya lo activa el
+// checkout.session.completed; un aviso fallido no activa nada.
+// Función pura, sin base ni Stripe.
+export function shouldHandleRenewalInvoice(invoice: {
+  billing_reason?: string | null;
+  status?: string | null;
+}): boolean {
+  return (
+    invoice.billing_reason === "subscription_cycle" &&
+    invoice.status === "paid"
+  );
+}
 
 // Total con tarjeta (o vale de Oxxo) para un país: regular o de nuevo
 // usuario. El servidor lo calcula solo; el monto que manda el cliente
@@ -82,6 +137,30 @@ export function cardTotalMajorFor(
 // Monedas sin centavos en Stripe: el monto va tal cual, sin ×100.
 const ZERO_DECIMAL = new Set(["cop", "clp", "jpy", "krw", "pyg", "vnd"]);
 
+// Precio mensual recurrente de Stripe (Price): lo busca por clave
+// única (eyn-sub-<moneda>-<monto>) y lo crea si no existe, para que
+// el Checkout de suscripción y el cambio de precio usen el mismo.
+export async function getOrCreateRecurringPrice(args: {
+  currencyCode: string;
+  amountMinor: number;
+  nickname: string;
+}): Promise<string> {
+  if (!stripe) throw new Error("El pago con tarjeta no está configurado todavía.");
+  const currency = args.currencyCode.toLowerCase();
+  const lookupKey = `eyn-sub-${currency}-${args.amountMinor}`;
+  const found = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
+  if (found.data[0]) return found.data[0].id;
+  const price = await stripe.prices.create({
+    lookup_key: lookupKey,
+    currency,
+    unit_amount: args.amountMinor,
+    recurring: { interval: "month" },
+    product_data: { name: "Membresía Ejercicio y Nutrición — 1 mes" },
+    nickname: args.nickname,
+  });
+  return price.id;
+}
+
 export async function createPaymentLink(args: {
   kind: "tarjeta" | "oxxo";
   email: string;
@@ -102,37 +181,80 @@ export async function createPaymentLink(args: {
     );
   }
   const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
-  let amount: number;
-  let currency: string;
-  let paymentMethodTypes: Stripe.Checkout.SessionCreateParams.PaymentMethodType[];
+  // Oxxo sigue siendo pago único (vale en efectivo): no hay cobro
+  // automático que programar.
   if (args.kind === "oxxo") {
     const price = args.newUser ? NEW_USER_PRICE_MXN : MEMBERSHIP_PRICE_MXN;
-    amount = (price + OXXO_FEE_MXN) * 100;
-    currency = "mxn";
-    paymentMethodTypes = ["oxxo"];
-  } else {
-    currency = (args.currencyCode ?? "MXN").toLowerCase();
-    const total = cardTotalFor(args.currencyCode ?? "MXN", args.newUser ?? false);
-    const major = total.amount / (ZERO_DECIMAL.has(currency) ? 1 : 100);
-    amount = Math.round(ZERO_DECIMAL.has(currency) ? major : major * 100);
-    paymentMethodTypes = ["card"];
-  }
-  const session = await stripe.checkout.sessions.create({
-    mode: "payment",
-    payment_method_types: paymentMethodTypes,
-    customer_email: args.email || undefined,
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency,
-          unit_amount: amount,
-          product_data: {
-            name: "Membresía Ejercicio y Nutrición — 1 mes",
+    const amount = (price + OXXO_FEE_MXN) * 100;
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["oxxo"],
+      customer_email: args.email || undefined,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "mxn",
+            unit_amount: amount,
+            product_data: {
+              name: "Membresía Ejercicio y Nutrición — 1 mes",
+            },
           },
         },
+      ],
+      success_url: `${base}/?pago=confirmado`,
+      cancel_url: `${base}/?pago=cancelado`,
+      metadata: {
+        app: "ejercicio-y-nutricion",
+        kind: args.kind,
+        email: args.email,
+        accountId: args.accountId ? String(args.accountId) : "",
       },
-    ],
+    });
+    if (!session.url) throw new Error("Stripe no devolvió el enlace de pago.");
+    await db.insert(schema.stripePayments).values({
+      accountId: args.accountId ?? null,
+      guestEmail: args.accountId ? null : args.email || null,
+      kind: args.kind,
+      stripeSessionId: session.id,
+      stripePaymentIntentId:
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : "",
+      status: "pendiente",
+    });
+    return { url: session.url, sessionId: session.id };
+  }
+  // Tarjeta: SUSCRIPCIÓN mensual automática (mode "subscription").
+  // El cliente paga una sola vez con su tarjeta; Stripe guarda el
+  // método y cobra solo cada mes. El cambio de precio a los 2 meses
+  // (nuevo usuario → regular) lo hace un Subscription Schedule, que
+  // se crea al confirmarse el primer pago (ver
+  // ensureSubscriptionSchedule); si el cliente ya no es nuevo
+  // usuario, cobra el precio regular desde el primer mes y no hace
+  // falta schedule.
+  const currency = (args.currencyCode ?? "MXN").toLowerCase();
+  const total = cardTotalFor(args.currencyCode ?? "MXN", args.newUser ?? false);
+  const priceId = await getOrCreateRecurringPrice({
+    currencyCode: currency,
+    amountMinor: total.amount,
+    nickname: args.newUser ? "Nuevo usuario" : "Regular",
+  });
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    payment_method_types: ["card"],
+    customer_email: args.email || undefined,
+    line_items: [{ price: priceId, quantity: 1 }],
+    subscription_data: {
+      metadata: {
+        app: "ejercicio-y-nutricion",
+        kind: "tarjeta",
+        email: args.email,
+        accountId: args.accountId ? String(args.accountId) : "",
+        newUser: args.newUser ? "1" : "0",
+        currencyCode: currency,
+      },
+    },
     success_url: `${base}/?pago=confirmado`,
     cancel_url: `${base}/?pago=cancelado`,
     metadata: {
@@ -148,10 +270,7 @@ export async function createPaymentLink(args: {
     guestEmail: args.accountId ? null : args.email || null,
     kind: args.kind,
     stripeSessionId: session.id,
-    stripePaymentIntentId:
-      typeof session.payment_intent === "string"
-        ? session.payment_intent
-        : "",
+    stripePaymentIntentId: "",
     status: "pendiente",
   });
   return { url: session.url, sessionId: session.id };
@@ -178,6 +297,448 @@ export async function markStripePaymentPaid(args: {
   return row;
 }
 
+// ---------- Suscripciones (cobro automático con tarjeta) ----------
+// Todo lo de suscripciones vive en la tabla stripe_subscriptions
+// (migración 0020). Si la tabla aún no existe (despliegue sin
+// migración), estas funciones no rompen nada: devuelven null / 0 y
+// lo registran, y el pago único de antes sigue funcionando.
+
+export type LocalSubscription = typeof schema.stripeSubscriptions.$inferSelect;
+
+function tableMissing(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /does not exist|relation .* does not exist|no such table/i.test(msg);
+}
+
+async function findSubscriptionRow(
+  subscriptionId: string,
+): Promise<LocalSubscription | null> {
+  try {
+    const rows = await db
+      .select()
+      .from(schema.stripeSubscriptions)
+      .where(
+        eq(schema.stripeSubscriptions.stripeSubscriptionId, subscriptionId),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] suscripción:", err);
+    return null;
+  }
+}
+
+// Suscripción activa de un miembro (para mostrar el botón de
+// cancelar) o null. Nunca rompe si la tabla no existe.
+export async function findActiveSubscriptionForMember(
+  accountId: number,
+): Promise<LocalSubscription | null> {
+  try {
+    const rows = await db
+      .select()
+      .from(schema.stripeSubscriptions)
+      .where(
+        and(
+          eq(schema.stripeSubscriptions.accountId, accountId),
+          eq(schema.stripeSubscriptions.status, "activa"),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] suscripción:", err);
+    return null;
+  }
+}
+
+export async function findActiveSubscriptionForGuest(
+  email: string,
+): Promise<LocalSubscription | null> {
+  try {
+    const rows = await db
+      .select()
+      .from(schema.stripeSubscriptions)
+      .where(
+        and(
+          eq(schema.stripeSubscriptions.guestEmail, email.toLowerCase()),
+          eq(schema.stripeSubscriptions.status, "activa"),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] suscripción:", err);
+    return null;
+  }
+}
+
+// Guarda (o actualiza) la fila local de una suscripción. Se llama
+// al confirmarse el primer pago y en cada renovación.
+export async function upsertSubscriptionRow(args: {
+  subscriptionId: string;
+  customerId?: string;
+  accountId?: number | null;
+  guestEmail?: string | null;
+  currencyCode?: string;
+  isNewUser?: boolean;
+  currentPeriodEnd?: Date | null;
+}): Promise<LocalSubscription | null> {
+  try {
+    const existing = await findSubscriptionRow(args.subscriptionId);
+    if (existing) {
+      const [updated] = await db
+        .update(schema.stripeSubscriptions)
+        .set({
+          stripeCustomerId: args.customerId ?? existing.stripeCustomerId,
+          currentPeriodEnd:
+            args.currentPeriodEnd ?? existing.currentPeriodEnd,
+        })
+        .where(eq(schema.stripeSubscriptions.id, existing.id))
+        .returning();
+      return updated ?? existing;
+    }
+    const [inserted] = await db
+      .insert(schema.stripeSubscriptions)
+      .values({
+        accountId: args.accountId ?? null,
+        guestEmail: (args.guestEmail ?? "").toLowerCase(),
+        stripeSubscriptionId: args.subscriptionId,
+        stripeCustomerId: args.customerId ?? "",
+        stripeScheduleId: "",
+        currencyCode: (args.currencyCode ?? "MXN").toUpperCase(),
+        isNewUser: args.isNewUser ? 1 : 0,
+        status: "activa",
+        currentPeriodEnd: args.currentPeriodEnd ?? null,
+      })
+      .returning();
+    return inserted ?? null;
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] suscripción:", err);
+    return null;
+  }
+}
+
+// Liga la suscripción y el cliente de Stripe a la fila del primer
+// pago (la crea el webhook al confirmarse el Checkout).
+export async function attachSubscriptionToPaymentRow(args: {
+  rowId: number;
+  subscriptionId: string;
+  customerId: string;
+  accountId?: number | null;
+  guestEmail?: string | null;
+  currencyCode?: string;
+  isNewUser?: boolean;
+  currentPeriodEnd?: Date | null;
+}): Promise<void> {
+  try {
+    await db
+      .update(schema.stripePayments)
+      .set({
+        stripeSubscriptionId: args.subscriptionId,
+        stripeCustomerId: args.customerId,
+      })
+      .where(eq(schema.stripePayments.id, args.rowId));
+  } catch (err) {
+    console.error("[stripe] fila de pago:", err);
+  }
+  await upsertSubscriptionRow(args);
+}
+
+// Crea el Schedule con las fases de precio para un nuevo usuario:
+// 2 cobros con el precio de nuevo usuario y luego el regular para
+// siempre. Se crea al confirmarse el primer pago, cuando la
+// suscripción todavía va en su mes 1, así las fases caen exactas.
+// Si no es nuevo usuario, o ya hay schedule, no hace nada. El
+// barrido de cada 1 minuto lo reintenta si falló.
+export async function ensureSubscriptionSchedule(
+  subscriptionId: string,
+): Promise<string | null> {
+  if (!stripe) return null;
+  const row = await findSubscriptionRow(subscriptionId);
+  if (!row || row.status !== "activa" || !row.isNewUser) return null;
+  if (row.stripeScheduleId) return row.stripeScheduleId;
+  try {
+    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    const currency = (row.currencyCode || "MXN").toLowerCase();
+    const newUserTotal = cardTotalFor(currency, true);
+    const regularTotal = cardTotalFor(currency, false);
+    const newUserPriceId = await getOrCreateRecurringPrice({
+      currencyCode: currency,
+      amountMinor: newUserTotal.amount,
+      nickname: "Nuevo usuario",
+    });
+    const regularPriceId = await getOrCreateRecurringPrice({
+      currencyCode: currency,
+      amountMinor: regularTotal.amount,
+      nickname: "Regular",
+    });
+    const schedule = await stripe.subscriptionSchedules.create({
+      from_subscription: subscriptionId,
+      end_behavior: "release",
+      phases: buildSchedulePhases({ newUserPriceId, regularPriceId }),
+    });
+    await db
+      .update(schema.stripeSubscriptions)
+      .set({ stripeScheduleId: schedule.id })
+      .where(eq(schema.stripeSubscriptions.id, row.id));
+    return schedule.id;
+  } catch (err) {
+    console.error("[stripe] schedule:", err);
+    return null;
+  }
+}
+
+// Registra una renovación mensual (invoice.payment_succeeded con
+// billing_reason subscription_cycle): guarda la fila del cobro y
+// devuelve la fila de stripe_payments para que quien llama la
+// active (extiende 30 días). Idempotente por id de factura: si ya
+// se registró, no se repite. No activa nada por sí sola.
+export async function recordSubscriptionRenewal(args: {
+  subscriptionId: string;
+  invoiceId: string;
+  customerId: string;
+  amountPaidMinor: number;
+  currency: string;
+  currentPeriodEnd?: Date | null;
+}): Promise<typeof schema.stripePayments.$inferSelect | null> {
+  try {
+    const dup = await db
+      .select({ id: schema.stripePayments.id })
+      .from(schema.stripePayments)
+      .where(
+        and(
+          eq(schema.stripePayments.stripeInvoiceId, args.invoiceId),
+          eq(schema.stripePayments.status, "pagado"),
+        ),
+      )
+      .limit(1);
+    if (dup.length > 0) return null;
+    let owner = await findSubscriptionRow(args.subscriptionId);
+    let accountId: number | null = owner?.accountId ?? null;
+    let guestEmail = owner?.guestEmail ?? "";
+    if (!owner && stripe) {
+      // El webhook del primer pago se perdió: el dueño sale de los
+      // metadatos que el Checkout guardó en la suscripción.
+      try {
+        const sub = await stripe.subscriptions.retrieve(args.subscriptionId);
+        const md = (sub.metadata ?? {}) as Record<string, string>;
+        accountId = md.accountId ? Number(md.accountId) : null;
+        guestEmail = (md.email ?? "").toLowerCase();
+        await upsertSubscriptionRow({
+          subscriptionId: args.subscriptionId,
+          customerId: args.customerId,
+          accountId,
+          guestEmail,
+          currencyCode: md.currencyCode ?? args.currency,
+          isNewUser: md.newUser === "1",
+          currentPeriodEnd: args.currentPeriodEnd ?? null,
+        });
+      } catch (err) {
+        console.error("[stripe] renovación:", err);
+        return null;
+      }
+    }
+    if (accountId == null && !guestEmail) return null;
+    const [row] = await db
+      .insert(schema.stripePayments)
+      .values({
+        accountId,
+        guestEmail: accountId == null ? guestEmail : null,
+        kind: "tarjeta",
+        stripeSessionId: "",
+        stripePaymentIntentId: "",
+        stripeSubscriptionId: args.subscriptionId,
+        stripeCustomerId: args.customerId,
+        stripeInvoiceId: args.invoiceId,
+        status: "pagado",
+        paidAt: new Date(),
+      })
+      .returning();
+    if (args.currentPeriodEnd) {
+      try {
+        await db
+          .update(schema.stripeSubscriptions)
+          .set({ currentPeriodEnd: args.currentPeriodEnd })
+          .where(
+            eq(
+              schema.stripeSubscriptions.stripeSubscriptionId,
+              args.subscriptionId,
+            ),
+          );
+      } catch {
+        // No bloquea la renovación.
+      }
+    }
+    return row ?? null;
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] renovación:", err);
+    return null;
+  }
+}
+
+// Respaldo del webhook (barrido de cada 1 minuto): revisa las
+// últimas facturas pagadas de Stripe y registra las renovaciones
+// que no llegaron por webhook. Devuelve cuántas renovaciones
+// registró (quien llama las activa).
+export async function pollSubscriptionRenewals(): Promise<
+  (typeof schema.stripePayments.$inferSelect)[]
+> {
+  if (!stripe) return [];
+  const renewed: (typeof schema.stripePayments.$inferSelect)[] = [];
+  try {
+    const invoices = await stripe.invoices.list({ limit: 25, status: "paid" });
+    for (const inv of invoices.data) {
+      if (
+        !shouldHandleRenewalInvoice({
+          billing_reason: inv.billing_reason,
+          status: inv.status,
+        })
+      ) {
+        continue;
+      }
+      const subId =
+        typeof inv.subscription === "string"
+          ? inv.subscription
+          : (inv.subscription?.id ?? "");
+      if (!subId) continue;
+      const customerId =
+        typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? "");
+      const row = await recordSubscriptionRenewal({
+        subscriptionId: subId,
+        invoiceId: inv.id,
+        customerId,
+        amountPaidMinor: inv.amount_paid ?? 0,
+        currency: inv.currency ?? "mxn",
+        currentPeriodEnd: null,
+      });
+      if (row) renewed.push(row);
+    }
+  } catch (err) {
+    console.error("[stripe] renovación (barrido):", err);
+  }
+  return renewed;
+}
+
+// Reintento del schedule de cambio de precio (barrido de cada 1
+// minuto): las suscripciones nuevas sin schedule lo crean aquí si
+// el webhook falló. Devuelve cuántos schedules creó.
+export async function syncSubscriptionSchedules(): Promise<number> {
+  if (!stripe) return 0;
+  let created = 0;
+  try {
+    const rows = await db
+      .select()
+      .from(schema.stripeSubscriptions)
+      .where(
+        and(
+          eq(schema.stripeSubscriptions.status, "activa"),
+          eq(schema.stripeSubscriptions.isNewUser, 1),
+        ),
+      );
+    for (const row of rows) {
+      if (row.stripeScheduleId) continue;
+      const id = await ensureSubscriptionSchedule(
+        row.stripeSubscriptionId,
+      );
+      if (id) created++;
+    }
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] schedule:", err);
+  }
+  return created;
+}
+
+// Marca la suscripción como terminada en la base local (la llama el
+// webhook customer.subscription.deleted y la cancelación).
+export async function markSubscriptionCancelledLocal(
+  subscriptionId: string,
+  cancelAt?: Date | null,
+): Promise<void> {
+  try {
+    await db
+      .update(schema.stripeSubscriptions)
+      .set({
+        status: "cancelada",
+        cancelledAt: new Date(),
+        ...(cancelAt ? { cancelAt } : {}),
+      })
+      .where(
+        eq(schema.stripeSubscriptions.stripeSubscriptionId, subscriptionId),
+      );
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] cancelar:", err);
+  }
+}
+
+// Cancela el cobro automático al final del mes pagado: el cliente
+// conserva el acceso hasta que se acaba el mes y no se le vuelve a
+// cobrar. Si la suscripción la maneja un Schedule, primero se
+// libera el schedule (así lo pide Stripe) y luego se programa la
+// cancelación. Devuelve si ya estaba cancelada.
+export async function cancelStripeSubscriptionById(
+  subscriptionId: string,
+): Promise<{ alreadyCancelled: boolean; cancelAt: Date | null }> {
+  if (!stripe) throw new Error("El pago con tarjeta no está configurado todavía.");
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  if (sub.status === "canceled") {
+    await markSubscriptionCancelledLocal(subscriptionId);
+    return { alreadyCancelled: true, cancelAt: null };
+  }
+  const scheduleId =
+    typeof sub.schedule === "string" ? sub.schedule : (sub.schedule?.id ?? "");
+  if (scheduleId) {
+    try {
+      await stripe.subscriptionSchedules.release(scheduleId);
+    } catch {
+      // Si el schedule ya no existe, se sigue con la cancelación.
+    }
+  }
+  try {
+    const updated = await stripe.subscriptions.update(subscriptionId, {
+      cancel_at_period_end: true,
+    });
+    const cancelAt = updated.cancel_at
+      ? new Date(updated.cancel_at * 1000)
+      : null;
+    try {
+      await db
+        .update(schema.stripeSubscriptions)
+        .set({ cancelAtPeriodEnd: 1, cancelAt })
+        .where(
+          eq(
+            schema.stripeSubscriptions.stripeSubscriptionId,
+            subscriptionId,
+          ),
+        );
+    } catch (err) {
+      if (!tableMissing(err)) console.error("[stripe] cancelar:", err);
+    }
+    return { alreadyCancelled: false, cancelAt };
+  } catch {
+    // Si no se puede programar al final del periodo (p. ej. cobro
+    // incompleto), se cancela de inmediato: el acceso en la app
+    // sigue hasta su fecha de vencimiento, no se corta al momento.
+    await stripe.subscriptions.cancel(subscriptionId);
+    await markSubscriptionCancelledLocal(subscriptionId);
+    return { alreadyCancelled: false, cancelAt: new Date() };
+  }
+}
+
+// Suscripciones activas para el panel del creador (solo lectura).
+export async function listActiveSubscriptions(): Promise<
+  (typeof schema.stripeSubscriptions.$inferSelect)[]
+> {
+  try {
+    return await db
+      .select()
+      .from(schema.stripeSubscriptions)
+      .where(eq(schema.stripeSubscriptions.status, "activa"));
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] suscripciones:", err);
+    return [];
+  }
+}
+
 // Revisión (sweep): pregunta a Stripe por las sesiones pendientes y
 // devuelve las que ya se pagaron, para activarlas. La usan el webhook
 // como respaldo y la revisión automática de cada 1 minuto.
@@ -196,7 +757,49 @@ export async function pollPendingStripePayments(): Promise<
       const session = await stripe.checkout.sessions.retrieve(row.stripeSessionId);
       if (session.payment_status === "paid") {
         const marked = await markStripePaymentPaid({ sessionId: row.stripeSessionId });
-        if (marked) paid.push(marked);
+        if (marked) {
+          // Suscripción: guardar sus ids y crear el schedule de cambio
+          // de precio (nuevo usuario → regular a los 2 meses). Los
+          // datos (nuevo usuario, moneda) salen de los metadatos que
+          // el Checkout guardó en la suscripción.
+          const subId =
+            typeof session.subscription === "string"
+              ? session.subscription
+              : (session.subscription?.id ?? "");
+          const customerId =
+            typeof session.customer === "string"
+              ? session.customer
+              : (session.customer?.id ?? "");
+          if (subId) {
+            let isNewUser = false;
+            let currencyCode = "MXN";
+            let periodEnd: Date | null = null;
+            try {
+              const sub = await stripe.subscriptions.retrieve(subId);
+              const md = (sub.metadata ?? {}) as Record<string, string>;
+              isNewUser = md.newUser === "1";
+              currencyCode = md.currencyCode ?? "MXN";
+              periodEnd = sub.current_period_end
+                ? new Date(sub.current_period_end * 1000)
+                : null;
+            } catch {
+              // Si no se puede leer la suscripción, la fila queda
+              // sin schedule y el barrido lo reintenta.
+            }
+            await attachSubscriptionToPaymentRow({
+              rowId: marked.id,
+              subscriptionId: subId,
+              customerId,
+              accountId: marked.accountId,
+              guestEmail: marked.guestEmail,
+              currencyCode,
+              isNewUser,
+              currentPeriodEnd: periodEnd,
+            });
+            await ensureSubscriptionSchedule(subId);
+          }
+          paid.push(marked);
+        }
       } else if (session.status === "expired") {
         await db
           .update(schema.stripePayments)

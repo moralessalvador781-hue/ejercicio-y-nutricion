@@ -14,7 +14,11 @@
 //     no haya corrido todavía).
 import { and, eq, lte } from "drizzle-orm";
 import { db, schema } from "./db.js";
-import { pollPendingStripePayments } from "./services/stripe.js";
+import {
+  pollPendingStripePayments,
+  pollSubscriptionRenewals,
+  syncSubscriptionSchedules,
+} from "./services/stripe.js";
 import { activateStripePayment, matchBankNotifications } from "./services/detection.js";
 import { retryPendingCedulaChecks } from "./services/sep.js";
 
@@ -54,6 +58,28 @@ export async function runPaymentSweep(): Promise<{
     }
   } catch (err) {
     console.error("[sweep] Stripe:", err);
+  }
+  // Renovaciones mensuales automáticas: si el webhook de la factura
+  // no llegó (o el evento no está prendido en Stripe), el barrido
+  // las recoge de Stripe y extiende 30 días cada una.
+  try {
+    const renewed = await pollSubscriptionRenewals();
+    for (const row of renewed) {
+      await activateStripePayment(
+        row,
+        "Cobro mensual automático con tarjeta (Stripe).",
+      );
+      stripeActivated++;
+    }
+  } catch (err) {
+    console.error("[sweep] Renovaciones:", err);
+  }
+  // Schedules de cambio de precio que el webhook no creó: se crean
+  // aquí para que el cobro suba solo a los 2 meses.
+  try {
+    await syncSubscriptionSchedules();
+  } catch (err) {
+    console.error("[sweep] Schedules:", err);
   }
   let bankMatched = 0;
   try {

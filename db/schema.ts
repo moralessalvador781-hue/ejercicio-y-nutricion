@@ -219,11 +219,42 @@ export const stripePayments = pgTable("stripe_payments", {
   stripePaymentIntentId: text("stripe_payment_intent_id")
     .notNull()
     .default(""),
+  // Suscripción de Stripe (solo tarjeta recurrente): id de la
+  // suscripción, del cliente y de la factura que pagó esta fila.
+  stripeSubscriptionId: text("stripe_subscription_id").notNull().default(""),
+  stripeCustomerId: text("stripe_customer_id").notNull().default(""),
+  stripeInvoiceId: text("stripe_invoice_id").notNull().default(""),
   status: text("status").notNull().default("pendiente"), // pendiente | pagado | expirado
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
   paidAt: timestamp("paid_at", { withTimezone: true }),
+});
+
+// Suscripciones de Stripe (cobro automático con tarjeta): una fila
+// por suscripción. El cliente paga una sola vez y Stripe cobra solo
+// cada mes; la renovación se guarda como fila nueva en
+// stripe_payments. status "activa" mientras cobra; "cancelada"
+// cuando Stripe confirma que terminó. cancelAtPeriodEnd: el cliente
+// o el creador ya pidieron cancelar; el acceso sigue hasta el fin
+// del mes pagado y no se vuelve a cobrar.
+export const stripeSubscriptions = pgTable("stripe_subscriptions", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id"),
+  guestEmail: text("guest_email").notNull().default(""),
+  stripeSubscriptionId: text("stripe_subscription_id").notNull(),
+  stripeCustomerId: text("stripe_customer_id").notNull().default(""),
+  stripeScheduleId: text("stripe_schedule_id").notNull().default(""),
+  currencyCode: text("currency_code").notNull().default("MXN"),
+  isNewUser: integer("is_new_user").notNull().default(0),
+  status: text("status").notNull().default("activa"), // activa | cancelada
+  cancelAtPeriodEnd: integer("cancel_at_period_end").notNull().default(0),
+  cancelAt: timestamp("cancel_at", { withTimezone: true }),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
 });
 
 // Tabla NUEVA del standalone: avisos de banco verificados que llegan
@@ -665,3 +696,29 @@ export const patientQrCredentials = pgTable("patient_qr_credentials", {
     .defaultNow(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });
+
+// Correo diario de la rutina (migración 0021): preferencia de baja
+// por correo (un clic con token) y registro de envíos para no
+// mandar duplicados. optedOut 1 = ya no quiere los correos.
+export const routineEmailPrefs = pgTable("routine_email_prefs", {
+  email: text("email").primaryKey(),
+  optedOut: integer("opted_out").notNull().default(0),
+  token: text("token").notNull().unique(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const routineEmailSends = pgTable(
+  "routine_email_sends",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    day: text("day").notNull(), // fecha local Cancún "AAAA-MM-DD"
+    kind: text("kind").notNull(), // "rutina" | "animo"
+    sentAt: timestamp("sent_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("routine_email_sends_email_day_kind").on(t.email, t.day, t.kind)],
+);

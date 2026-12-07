@@ -10,6 +10,10 @@ import {
   sendIngresoCodeEmail,
   sendPaymentCodeEmail,
 } from "./services/email.js";
+import {
+  findActiveSubscriptionForGuest,
+  findActiveSubscriptionForMember,
+} from "./services/stripe.js";
 
 export const MEMBERSHIP_PRICE_MXN = 119;
 // Precio de nuevo usuario: $99 los 2 primeros meses de membresía;
@@ -628,6 +632,14 @@ export interface MembershipOut {
   paymentAmount: number | null;
   paymentEmail: string;
   paymentCodeSentAt: string | null;
+  // Cobro automático con tarjeta (suscripción de Stripe): si está
+  // activo, cada mes se cobra solo con la tarjeta guardada y el
+  // cliente no la vuelve a escribir. cancelAtPeriodEnd: ya pidió
+  // cancelar; el acceso sigue hasta activeUntil y no se vuelve a
+  // cobrar. nextChargeAt: fecha del próximo cobro automático.
+  subscriptionActive: boolean;
+  subscriptionCancelAtPeriodEnd: boolean;
+  subscriptionNextChargeAt: string | null;
   // Gimnasio del socio (null en usuarios individuales): su acceso
   // depende del pago del gym, no de un pago propio de $119.
   gymId: number | null;
@@ -692,10 +704,14 @@ export async function toMembershipOut(
       gymId,
       gymName,
       nutritionistAccess: null,
+      subscriptionActive: false,
+      subscriptionCancelAtPeriodEnd: false,
+      subscriptionNextChargeAt: null,
     };
   }
   const activeUntil = m?.activeUntil ?? null;
   const status = m?.paymentStatus;
+  const sub = m != null ? await findActiveSubscriptionForMember(m.accountId) : null;
   return {
     priceMxn: MEMBERSHIP_PRICE_MXN,
     newUserOffer: offerOn,
@@ -722,6 +738,11 @@ export async function toMembershipOut(
     gymId,
     gymName,
     nutritionistAccess: null,
+    subscriptionActive: sub != null,
+    subscriptionCancelAtPeriodEnd: (sub?.cancelAtPeriodEnd ?? 0) === 1,
+    subscriptionNextChargeAt: sub?.currentPeriodEnd
+      ? sub.currentPeriodEnd.toISOString()
+      : null,
   };
 }
 
@@ -865,6 +886,13 @@ export interface GuestOut {
   canCreateAccount: boolean;
   hasAccount: boolean;
   paymentCodeSentAt: string | null;
+  // Cobro automático con tarjeta (suscripción de Stripe): si está
+  // activo, cada mes se cobra solo con la tarjeta guardada.
+  // cancelAtPeriodEnd: ya pidió cancelar; el acceso sigue hasta
+  // activeUntil y no se vuelve a cobrar.
+  subscriptionActive: boolean;
+  subscriptionCancelAtPeriodEnd: boolean;
+  subscriptionNextChargeAt: string | null;
   // Gimnasio del invitado (null si no es socio de gym): con el gym
   // activo puede crear su usuario sin pagar los $119 individuales.
   gymId: number | null;
@@ -924,6 +952,7 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
     expectedPriceMxn = pricing.expectedPriceMxn;
     membershipMonth = pricing.month;
   }
+  const sub = await findActiveSubscriptionForGuest(row.email);
   return {
     email: row.email,
     priceMxn: MEMBERSHIP_PRICE_MXN,
@@ -959,6 +988,11 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
         !(await creatorAccountExists())),
     hasAccount: row.accountId != null,
     paymentCodeSentAt: row.payCodeSentAt ? row.payCodeSentAt.toISOString() : null,
+    subscriptionActive: sub != null,
+    subscriptionCancelAtPeriodEnd: (sub?.cancelAtPeriodEnd ?? 0) === 1,
+    subscriptionNextChargeAt: sub?.currentPeriodEnd
+      ? sub.currentPeriodEnd.toISOString()
+      : null,
     gymId: row.gymId ?? null,
     gymName: gym?.name ?? null,
     gymActive,

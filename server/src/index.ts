@@ -7,7 +7,12 @@
 //  POST /webhooks/stripe          Webhook FIRMADO de Stripe: activa la
 //                                 membresía/el periodo del invitado en
 //                                 cuanto un pago de tarjeta u Oxxo se
-//                                 completa (verificación por firma).
+//                                 completa (verificación por firma); las
+//                                 renovaciones mensuales de la
+//                                 suscripción (invoice.payment_succeeded)
+//                                 extienden 30 días solas, y
+//                                 customer.subscription.deleted marca la
+//                                 suscripción como terminada.
 //  POST /webhooks/bank-notification
 //                                 Avisos reales del banco (depósito /
 //                                 transferencia SPEI) reenviados con el
@@ -42,9 +47,22 @@ import { requireAccount } from "./core.js";
 import { db, schema } from "./db.js";
 import { runPaymentSweep, startPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep, startPushSweep } from "./push-sweep.js";
+import { runDailyEmailSweepJob, startDailyEmailSweep } from "./daily-email-sweep.js";
+import {
+  findEmailByUnsubscribeToken,
+  setRoutineEmailOptedOut,
+} from "./services/dailyEmail.js";
 import { activateStripePayment } from "./services/detection.js";
 import { storageConfigured, presignedMediaUrl } from "./services/media.js";
-import { markStripePaymentPaid, stripe } from "./services/stripe.js";
+import {
+  attachSubscriptionToPaymentRow,
+  ensureSubscriptionSchedule,
+  markStripePaymentPaid,
+  markSubscriptionCancelledLocal,
+  recordSubscriptionRenewal,
+  shouldHandleRenewalInvoice,
+  stripe,
+} from "./services/stripe.js";
 import {
   synthesizeSpeech,
   TtsNotConfiguredError,
@@ -120,6 +138,48 @@ app.post(
                 ? "Pago en Oxxo confirmado en Stripe (webhook)."
                 : "Pago con tarjeta confirmado en Stripe (webhook).",
             );
+            // Suscripción (tarjeta automática): guardar sus ids y
+            // crear el schedule de cambio de precio a los 2 meses.
+            // Si esto falla, el barrido de cada 1 minuto lo reintenta.
+            const subId =
+              typeof session.subscription === "string"
+                ? session.subscription
+                : (session.subscription?.id ?? "");
+            const customerId =
+              typeof session.customer === "string"
+                ? session.customer
+                : (session.customer?.id ?? "");
+            if (subId) {
+              try {
+                let isNewUser = false;
+                let currencyCode = "MXN";
+                let periodEnd: Date | null = null;
+                try {
+                  const sub = await stripe.subscriptions.retrieve(subId);
+                  const md = (sub.metadata ?? {}) as Record<string, string>;
+                  isNewUser = md.newUser === "1";
+                  currencyCode = md.currencyCode ?? "MXN";
+                  periodEnd = sub.current_period_end
+                    ? new Date(sub.current_period_end * 1000)
+                    : null;
+                } catch {
+                  // Se reintenta en el barrido.
+                }
+                await attachSubscriptionToPaymentRow({
+                  rowId: row.id,
+                  subscriptionId: subId,
+                  customerId,
+                  accountId: row.accountId,
+                  guestEmail: row.guestEmail,
+                  currencyCode,
+                  isNewUser,
+                  currentPeriodEnd: periodEnd,
+                });
+                await ensureSubscriptionSchedule(subId);
+              } catch (err) {
+                console.error("[stripe webhook] suscripción:", err);
+              }
+            }
           }
         }
       } else if (event.type === "payment_intent.succeeded") {
@@ -128,6 +188,63 @@ app.post(
         if (row) {
           await activateStripePayment(row, "Pago confirmado en Stripe (webhook).");
         }
+      } else if (event.type === "invoice.payment_succeeded") {
+        // Renovación mensual automática: la factura del ciclo se
+        // pagó sola con la tarjeta guardada. Se registra el cobro y
+        // se extienden 30 días. El primer cobro (subscription_create)
+        // no entra aquí: ya lo activa el checkout.session.completed.
+        const inv = event.data.object as Stripe.Invoice;
+        if (
+          shouldHandleRenewalInvoice({
+            billing_reason: inv.billing_reason,
+            status: inv.status,
+          })
+        ) {
+          const subId =
+            typeof inv.subscription === "string"
+              ? inv.subscription
+              : (inv.subscription?.id ?? "");
+          const customerId =
+            typeof inv.customer === "string"
+              ? inv.customer
+              : (inv.customer?.id ?? "");
+          if (subId) {
+            const periodEnd = inv.lines?.data?.[0]?.period?.end
+              ? new Date(inv.lines.data[0].period.end * 1000)
+              : null;
+            const row = await recordSubscriptionRenewal({
+              subscriptionId: subId,
+              invoiceId: inv.id,
+              customerId,
+              amountPaidMinor: inv.amount_paid ?? 0,
+              currency: inv.currency ?? "mxn",
+              currentPeriodEnd: periodEnd,
+            });
+            if (row) {
+              await activateStripePayment(
+                row,
+                "Cobro mensual automático con tarjeta (Stripe).",
+              );
+            }
+          }
+        }
+      } else if (event.type === "invoice.payment_failed") {
+        // El cobro del mes falló: Stripe lo reintenta solo (Smart
+        // Retries). No se activa nada; el acceso se acaba en su
+        // fecha si no se cobra. Solo queda el registro.
+        const inv = event.data.object as Stripe.Invoice;
+        console.log(
+          "[stripe webhook] cobro mensual fallido:",
+          inv.id,
+          inv.subscription ?? "",
+        );
+      } else if (event.type === "customer.subscription.deleted") {
+        // La suscripción terminó en Stripe (cancelada al final del
+        // periodo, o por cobros fallidos): se marca en la base para
+        // que el panel ya no la muestre como activa.
+        const sub = event.data.object as Stripe.Subscription;
+        await markSubscriptionCancelledLocal(sub.id);
+        console.log("[stripe webhook] suscripción terminada:", sub.id);
       }
       res.json({ received: true });
     } catch (err) {
@@ -312,6 +429,7 @@ app.get("/api/cron/sweep", async (req, res) => {
   try {
     const r = await runPaymentSweep();
     const p = await runPushSweep();
+    await runDailyEmailSweepJob();
     res.json({ ok: true, ...r, push: p });
   } catch (err) {
     console.error("[cron sweep]", err);
@@ -398,4 +516,54 @@ app.listen(PORT, () => {
   console.log(`Ejercicio y Nutrición escuchando en :${PORT}`);
   startPaymentSweep();
   startPushSweep();
+  startDailyEmailSweep();
+});
+
+/* ---------------- Baja del correo diario de la rutina ---------------- */
+// GET /api/correo/darse-de-baja?token=... — un clic en el correo: no
+// pide contraseña ni sesión, el token es la prueba. También se puede
+// volver a activar con /api/correo/activar?token=... o en la app,
+// en Personalizar.
+function unsubscribePage(title: string, text: string, backUrl: string): string {
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px;color:#16181d"><h1 style="font-size:22px">${title}</h1><p>${text}</p><p><a href="${backUrl}" style="background:#b7e01e;color:#16181d;padding:12px 22px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-block">Abrir la app</a></p><p style="color:#5c6068;font-size:13px">Ejercicio y Nutrición</p></body></html>`;
+}
+
+app.get("/api/correo/darse-de-baja", async (req, res) => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  const email = await findEmailByUnsubscribeToken(token).catch(() => null);
+  const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
+  if (!email) {
+    res.status(400).send(unsubscribePage(
+      "Enlace no válido",
+      "Este enlace para dejar de recibir los correos ya no sirve. Puedes apagarlos en la app, en Personalizar.",
+      base || "/",
+    ));
+    return;
+  }
+  await setRoutineEmailOptedOut(email, true);
+  res.send(unsubscribePage(
+    "Listo, ya no te mandamos la rutina por correo",
+    "Si cambias de opinión, vuelve a activarla en la app, en Personalizar.",
+    base || "/",
+  ));
+});
+
+app.get("/api/correo/activar", async (req, res) => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  const email = await findEmailByUnsubscribeToken(token).catch(() => null);
+  const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
+  if (!email) {
+    res.status(400).send(unsubscribePage(
+      "Enlace no válido",
+      "Este enlace ya no sirve. Puedes activar los correos en la app, en Personalizar.",
+      base || "/",
+    ));
+    return;
+  }
+  await setRoutineEmailOptedOut(email, false);
+  res.send(unsubscribePage(
+    "Listo, otra vez te mandamos tu rutina por correo",
+    "Cada mañana, a las 7, te llega tu rutina del día.",
+    base || "/",
+  ));
 });
