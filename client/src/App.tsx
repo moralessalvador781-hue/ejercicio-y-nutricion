@@ -9159,6 +9159,13 @@ function AccountApp({
     // al entrar a la app lo primero que se ve es "Hoy".
     { id: "evaluacion", label: uiText(lang, "evaluacion") },
     { id: "hoy", label: uiText(lang, "hoy") },
+    // "Hombres" es el catálogo general (la antigua "Biblioteca de
+    // ejercicios"), guiado por Marco; va junto a "Mujeres", que es
+    // el catálogo de mujeres guiado por Valeria. Los tres van justo
+    // después de "Hoy": Hombres, Mujeres y Música.
+    { id: "hombres", label: uiText(lang, "hombres") },
+    { id: "mujeres", label: uiText(lang, "mujeres") },
+    { id: "musica", label: uiText(lang, "musica") },
     { id: "rutina", label: uiText(lang, "rutina") },
     { id: "metas", label: uiText(lang, "metas") },
     { id: "dieta", label: uiText(lang, "dieta") },
@@ -9176,15 +9183,9 @@ function AccountApp({
     { id: "recetas", label: uiText(lang, "recetas") },
     { id: "comida", label: uiText(lang, "comida") },
     { id: "casa", label: uiText(lang, "casa") },
-    // "Hombres" es el catálogo general (la antigua "Biblioteca de
-    // ejercicios"), guiado por Marco; va junto a "Mujeres", que es
-    // el catálogo de mujeres guiado por Valeria.
-    { id: "hombres", label: uiText(lang, "hombres") },
-    { id: "mujeres", label: uiText(lang, "mujeres") },
     { id: "jump", label: "Jump" },
     { id: "pilates", label: "Pilates" },
     { id: "spinning", label: "Spinning" },
-    { id: "musica", label: uiText(lang, "musica") },
     { id: "progreso", label: uiText(lang, "progreso") },
     { id: "personalizar", label: uiText(lang, "personalizar") },
     { id: "sugerencias", label: "Sugerencias" },
