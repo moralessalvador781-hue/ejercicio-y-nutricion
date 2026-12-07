@@ -73,6 +73,10 @@ function isMedia(url) {
       // se cachean igual que los demás medios para que se vean
       // sin internet tras la primera reproducción.
       url.pathname.startsWith("/videos/") ||
+      // Guías con dibujo del tríceps en client/public/triceps/:
+      // se cachean igual para que se vean sin internet tras
+      // abrirlas una vez.
+      url.pathname.startsWith("/triceps/") ||
       url.pathname === "/guia-marco.webp" ||
       url.pathname === "/guia-valeria.webp" ||
       url.pathname === "/nutriologo-hombre.webp" ||

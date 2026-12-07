@@ -822,6 +822,7 @@ function ExerciseDetail({
     ...exercise.steps,
     exercise.commonError,
     ...purposeLabels,
+    ...(exercise.guideCaption ? [exercise.guideCaption] : []),
   ]);
   const tName = texts[0] ?? exercise.name;
   const tMuscles = texts[1] ?? exercise.muscles;
@@ -830,6 +831,10 @@ function ExerciseDetail({
   const tPurposes = purposeLabels.map(
     (_, i) => texts[3 + exercise.steps.length + i] ?? "",
   );
+  const tGuideCaption = exercise.guideCaption
+    ? (texts[3 + exercise.steps.length + purposeLabels.length] ??
+      exercise.guideCaption)
+    : null;
   // El texto que se escucha es el mismo que se lee en pantalla (pasos
   // y error común, en el idioma elegido): solo se usa cuando el guía
   // no tiene clip grabado para este ejercicio.
@@ -844,6 +849,27 @@ function ExerciseDetail({
   return (
     <div className="space-y-3 pt-1">
       <VideoEmbed exercise={shown} />
+      {/* Guía con dibujo del músculo (solo en los ejercicios de tríceps
+          que tienen su guía): muestra qué cabeza del tríceps trabaja el
+          ejercicio y qué otros ejercicios la trabajan. Es imagen local
+          de la app y se ve sin internet después de abrirla una vez. */}
+      {exercise.guideImage && (
+        <figure>
+          <img
+            src={exercise.guideImage}
+            alt="Guía con dibujo del tríceps: qué parte del brazo trabaja este ejercicio"
+            className="w-full max-w-sm rounded-lg"
+            loading="lazy"
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+          />
+          {tGuideCaption && (
+            <figcaption className="mt-1 text-xs text-[var(--dim)]">
+              {tGuideCaption}
+            </figcaption>
+          )}
+        </figure>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {guideClip ? (
           <GuideAudioButton

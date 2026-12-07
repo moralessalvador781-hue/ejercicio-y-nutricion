@@ -128,6 +128,14 @@ export interface Exercise {
   // GIF corto en bucle con la ejecución, generado del video local
   // (client/src/gifs). Sin GIF cuando el ejercicio no tiene video local.
   gif?: string | null;
+  // Guía con dibujo del músculo: imagen local de la app
+  // (client/public/triceps) que muestra qué cabeza del tríceps trabaja
+  // el ejercicio y qué otros ejercicios la trabajan. Solo en los
+  // ejercicios de tríceps que tienen su guía. La imagen está en inglés;
+  // el pie va en español sencillo.
+  guideImage?: string;
+  // Pie de la guía, en español sencillo.
+  guideCaption?: string;
   videoCredit: string;
   // Aclaración cuando el video muestra una variante cercana del ejercicio.
   videoNote?: string;
@@ -487,6 +495,11 @@ export const EXERCISES: Exercise[] = [
       title: "Diamond Push Up",
       credit: "Video de YouTube · Marcus Filly — se reproduce desde YouTube, no está descargado en la app.",
     },
+    // Guía de la cabeza lateral: la imagen muestra las lagartijas
+    // diamante (este ejercicio) junto a los dos jalones en polea.
+    guideImage: "/triceps/04-cabeza-lateral.jpg",
+    guideCaption:
+      "Guía: este ejercicio trabaja la cabeza lateral del tríceps (en la imagen dice “Lateral Head”), la parte de afuera del brazo. Ahí ves los 3 ejercicios que más la trabajan.",
     videoCredit: "",
     muscles: "Tríceps, antebrazos y pecho",
     steps: [
@@ -1507,6 +1520,12 @@ export const EXERCISES: Exercise[] = [
     // GIF hecho de video con licencia libre (Pexels 6286166) del ejercicio
     // exacto: mancuerna con las dos manos por encima de la cabeza.
     gif: gExtensionTricepsMancuerna,
+    // Guía de la cabeza larga: la imagen muestra el press francés
+    // (extensión por encima de la cabeza, en la imagen con barra y aquí
+    // con mancuerna: es el mismo movimiento) junto al rompecráneos.
+    guideImage: "/triceps/03-cabeza-larga.jpg",
+    guideCaption:
+      "Guía: este ejercicio trabaja la cabeza larga del tríceps (en la imagen dice “Long Head”), la parte de atrás del brazo. Ahí ves los 3 ejercicios que más la trabajan.",
     videoCredit: "",
     muscles: "Tríceps y hombros",
     steps: [
@@ -1530,6 +1549,11 @@ export const EXERCISES: Exercise[] = [
     // GIF hecho de video con licencia libre (Pexels 11300036) del ejercicio
     // exacto: brazo y codo con la cuerda en polea alta (primeros planos).
     gif: gJalonTricepsPoleaCuerda,
+    // Guía de la cabeza lateral: la imagen muestra el jalón con cuerda
+    // (este ejercicio) junto al jalón con barra y las lagartijas diamante.
+    guideImage: "/triceps/04-cabeza-lateral.jpg",
+    guideCaption:
+      "Guía: este ejercicio trabaja la cabeza lateral del tríceps (en la imagen dice “Lateral Head”), la parte de afuera del brazo. Ahí ves los 3 ejercicios que más la trabajan.",
     videoCredit: "Exercise video by Your Move — ymove.app",
     muscles: "Tríceps y antebrazos",
     steps: [
@@ -1552,6 +1576,11 @@ export const EXERCISES: Exercise[] = [
       title: "Lying Barbell Triceps Extension aka Skull Crusher",
       credit: "Video de YouTube · Broser Built — un hombre hace extensión de tríceps tumbado con barra (EZ, la forma estándar del skull crusher). Se ve desde YouTube, no está descargado.",
     },
+    // Guía de la cabeza larga: la imagen muestra el rompecráneos
+    // (este ejercicio) junto a la extensión en polea y el press francés.
+    guideImage: "/triceps/03-cabeza-larga.jpg",
+    guideCaption:
+      "Guía: este ejercicio trabaja la cabeza larga del tríceps (en la imagen dice “Long Head”), la parte de atrás del brazo. Ahí ves los 3 ejercicios que más la trabajan.",
     videoCredit: "",
     muscles: "Tríceps y hombros",
     steps: [
