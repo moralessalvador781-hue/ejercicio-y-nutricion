@@ -20,8 +20,11 @@ export const NEW_USER_PRICE_MXN = 99;
 // para que al dueño le lleguen los $119 íntegros (regla de Salvador).
 export const OXXO_FEE_MXN = 12;
 
-// Totales por país YA con la comisión internacional incluida (los
-// mismos del cliente, client/src/i18n.ts COUNTRIES).
+// Totales por país YA con la comisión incluida (los mismos del
+// cliente, client/src/i18n.ts COUNTRIES). En México el total con
+// tarjeta ya trae la comisión de Stripe (3.6% + $3 + IVA 16%):
+// $128 para que al dueño le lleguen $119 netos (la comisión la
+// paga el cliente). Por transferencia el precio sigue $119.
 export const CARD_TOTALS: Record<string, { currency: string; amount: number; label: string }> = {
   USD: { currency: "usd", amount: 800, label: "US$8" },
   EUR: { currency: "eur", amount: 800, label: "8 €" },
@@ -31,12 +34,14 @@ export const CARD_TOTALS: Record<string, { currency: string; amount: number; lab
   PEN: { currency: "pen", amount: 2900, label: "S/29" },
   BRL: { currency: "brl", amount: 4000, label: "R$40" },
   GBP: { currency: "gbp", amount: 700, label: "£7" },
-  MXN: { currency: "mxn", amount: 11900, label: "$119 MXN" },
+  MXN: { currency: "mxn", amount: 12800, label: "$128 MXN" },
 };
 
-// Totales de NUEVO USUARIO (oferta prendida, primeros 2 meses): el
-// precio regular escalado por 99/119, igual que en el cliente
-// (client/src/i18n.ts COUNTRIES, newUserPrice).
+// Totales de NUEVO USUARIO (oferta prendida, primeros 2 meses).
+// En México: $107 con tarjeta, para que al dueño le lleguen $99
+// netos. En los demás países, el precio regular escalado por
+// 99/119, igual que en el cliente (client/src/i18n.ts COUNTRIES,
+// newUserPrice).
 export const NEW_USER_CARD_TOTALS: Record<string, { currency: string; amount: number; label: string }> = {
   USD: { currency: "usd", amount: 700, label: "US$7" },
   EUR: { currency: "eur", amount: 700, label: "7 €" },
@@ -46,7 +51,7 @@ export const NEW_USER_CARD_TOTALS: Record<string, { currency: string; amount: nu
   PEN: { currency: "pen", amount: 2400, label: "S/24" },
   BRL: { currency: "brl", amount: 3300, label: "R$33" },
   GBP: { currency: "gbp", amount: 600, label: "£6" },
-  MXN: { currency: "mxn", amount: 9900, label: "$99 MXN" },
+  MXN: { currency: "mxn", amount: 10700, label: "$107 MXN" },
 };
 
 // Total con tarjeta (o vale de Oxxo) para un país: regular o de nuevo

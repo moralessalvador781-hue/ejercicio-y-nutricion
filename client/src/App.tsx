@@ -1367,7 +1367,7 @@ function LandingView({
           Prueba 24 h gratis.
           <br />
           {country.code === "MX"
-            ? "Pago por transferencia a la CLABE."
+            ? "Pago por transferencia a la CLABE o con tarjeta."
             : "Paga con tarjeta por Stripe o transferencia internacional."}
         </p>
       </div>
@@ -1909,23 +1909,41 @@ function MembershipView({
         />
 
         {country.code === "MX" ? (
-          <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
-            <p>
-              <strong>Transferencia</strong> a la CLABE:{" "}
-              <strong className="tracking-wide">
-                {membership.paymentClabe || "—"}
-              </strong>
-            </p>
-            <p className="font-semibold">
-              Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
-            </p>
-            <p>
-              ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
-              <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
-                998 183 8125
-              </a>
-            </p>
-          </div>
+          <>
+            <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
+              <p>
+                <strong>
+                  Por transferencia:{" "}
+                  {isNewUserPrice === true
+                    ? `${payPrice.label} al mes tus primeros 2 meses; ${country.priceLabel} al mes desde el tercer mes`
+                    : `${payPrice.label} al mes`}
+                  .
+                </strong>
+              </p>
+              <p>
+                <strong>Transferencia</strong> a la CLABE:{" "}
+                <strong className="tracking-wide">
+                  {membership.paymentClabe || "—"}
+                </strong>
+              </p>
+              <p className="font-semibold">
+                Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
+              </p>
+              <p>
+                ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
+                <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+                  998 183 8125
+                </a>
+              </p>
+            </div>
+            <MxCardBox
+              initialEmail=""
+              emailEditable
+              busy={busy}
+              onCard={submitCardIntl}
+              isNewUserPrice={isNewUserPrice}
+            />
+          </>
         ) : (
           <IntlPaymentPanel
             clabe={membership.paymentClabe}
@@ -2840,6 +2858,82 @@ function IntlPaymentPanel({
           </a>
         </p>
       </div>
+    </div>
+  );
+}
+
+/* ----------------- Tarjeta para México ----------------- */
+
+// Precio con tarjeta en México, YA con la comisión de Stripe
+// incluida (3.6% + $3 + IVA 16%): al dueño le llegan $99 netos
+// los primeros 2 meses y $119 desde el tercer mes. Por
+// transferencia el precio es $99/$119, sin comisión. El cobro
+// real lo calcula el servidor (server/src/services/stripe.ts,
+// CARD_TOTALS); aquí solo se muestra, nunca se cobra.
+const MX_CARD_NEW_USER_MXN = 107;
+const MX_CARD_REGULAR_MXN = 128;
+
+// La caja de pago con tarjeta para México: el mismo enlace seguro
+// de Stripe que ya usaban los demás países. Se usa en la pantalla
+// de pago del miembro y en la del invitado.
+function MxCardBox({
+  initialEmail,
+  emailEditable,
+  busy,
+  onCard,
+  isNewUserPrice,
+}: {
+  initialEmail: string;
+  emailEditable: boolean;
+  busy: string | null;
+  onCard: (email: string) => void;
+  isNewUserPrice?: boolean;
+}) {
+  const online = useOnlineStatus();
+  const [email, setEmail] = useState(initialEmail);
+  return (
+    <div className="mt-4 rounded-lg border border-[var(--border)] px-4 py-3">
+      <h3 className="font-display text-xl font-bold tracking-wide uppercase">
+        Tarjeta, por Stripe
+      </h3>
+      <p className="mt-1 text-sm">
+        <strong>
+          Por tarjeta:{" "}
+          {isNewUserPrice === true
+            ? `$${MX_CARD_NEW_USER_MXN} al mes tus primeros 2 meses; $${MX_CARD_REGULAR_MXN} al mes desde el tercer mes`
+            : `$${MX_CARD_REGULAR_MXN} al mes`}
+          .
+        </strong>
+      </p>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Te mandamos a tu correo el enlace seguro para pagar con tarjeta. En cuanto Stripe confirme tu pago, tu acceso se activa solo.
+      </p>
+      {emailEditable ? (
+        <div className="mt-3">
+          <Field label="Correo para el enlace de pago">
+            <input
+              type="email"
+              className={inputCls}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nombre@correo.com"
+              autoComplete="email"
+            />
+          </Field>
+        </div>
+      ) : (
+        <p className="mt-2 text-sm">
+          El enlace llega a tu correo: <strong>{initialEmail}</strong>
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={busy !== null || !online || (emailEditable && email.trim() === "")}
+        onClick={() => onCard(email.trim())}
+        className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+      >
+        {busy === "card" ? "Enviando…" : "Pagar con tarjeta (Stripe)"}
+      </button>
     </div>
   );
 }
@@ -7565,21 +7659,39 @@ function GuestPaymentForms({
       />
 
       {country.code === "MX" ? (
-        <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
+        <>
+          <div className="mt-4 space-y-2 rounded-lg bg-[var(--surface-alt)] px-4 py-3 text-sm">
+            <p>
+              <strong>
+                Por transferencia:{" "}
+                {isNewUserPrice === true
+                  ? `${payPrice.label} al mes tus primeros 2 meses; ${country.priceLabel} al mes desde el tercer mes`
+                  : `${payPrice.label} al mes`}
+                .
+              </strong>
+            </p>
             <p>
               <strong>Transferencia</strong> a la CLABE:{" "}
               <strong className="tracking-wide">{guest.paymentClabe || "—"}</strong>
             </p>
-          <p className="font-semibold">
-            Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
-          </p>
-          <p>
-            ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
-            <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
-              998 183 8125
-            </a>
-          </p>
-        </div>
+            <p className="font-semibold">
+              Al pagar, escribe en el concepto de la transferencia solo la palabra ejercicio o nutrición. Así el servidor detecta tu pago solo, sin que reportes nada.
+            </p>
+            <p>
+              ¿Dudas con tu pago? Escríbeme por WhatsApp:{" "}
+              <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+                998 183 8125
+              </a>
+            </p>
+          </div>
+          <MxCardBox
+            initialEmail={guestSession.email}
+            emailEditable={false}
+            busy={busy}
+            onCard={() => submitCardIntl()}
+            isNewUserPrice={isNewUserPrice}
+          />
+        </>
       ) : (
         <IntlPaymentPanel
           clabe={guest.paymentClabe}
