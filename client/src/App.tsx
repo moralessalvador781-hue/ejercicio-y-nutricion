@@ -1903,7 +1903,6 @@ function MembershipView({
         <PaymentStatusBlock
           status={membership.paymentStatus}
           method={membership.paymentMethod}
-          reference={membership.paymentReference}
           amount={membership.paymentAmount}
           reportedAt={membership.paymentReportedAt}
           detail={membership.paymentDetail}
@@ -2673,20 +2672,17 @@ function PersonalizarView({ username, token }: { username: string; token: string
 
 /* ------------------------- Estado claro del pago ------------------------- */
 
-// El estado del pago, claro y en todo momento: el método, la
-// referencia y el monto, cuándo se registró y en qué va la
-// comprobación.
+// El estado del pago, claro y en todo momento: el método y el
+// monto, cuándo se registró y en qué va la comprobación.
 function PaymentStatusBlock({
   status,
   method,
-  reference,
   amount,
   reportedAt,
   detail,
 }: {
   status: string;
   method: string;
-  reference: string;
   amount: number | null;
   reportedAt: string | null;
   detail: string;
@@ -2720,7 +2716,6 @@ function PaymentStatusBlock({
       </p>
       <ul className="mt-1 space-y-0.5 text-sm text-[var(--dim)]">
         {metodoLabel && <li>Método: {metodoLabel}</li>}
-        {reference && <li>Referencia: {reference}</li>}
         {amount != null && <li>Monto: {amount}</li>}
         {reportedAt && <li>Registrado el {fmtDateTime(reportedAt)}</li>}
         {detail && <li>{detail}</li>}
@@ -5403,33 +5398,14 @@ type PendingDepositPayment = ApiResponse<
   "listPendingDepositPayments"
 >["pending"][number];
 
-type PaymentConfirmation = ApiResponse<
-  typeof api,
-  "listPaymentConfirmations"
->["confirmations"][number];
-
 // Solo la cuenta del creador («salvador») ve este panel: el servidor
-// lo rechaza para cualquier otra cuenta. El cliente NUNCA reporta su
-// pago: aquí Salvador ve quién está esperando pago (invitados con su
-// correo y miembros por renovar), revisa su banco en su teléfono y
-// confirma con el monto y la referencia que vio. Al confirmar se
-// activan 30 días y se envía el código de acceso por correo; si el
-// correo no está configurado, el código aparece aquí para mandarlo a
-// mano por WhatsApp.
+// lo rechaza para cualquier otra cuenta. Es solo un monitor de
+// lectura: quién está esperando pago (invitados con su correo y
+// miembros por renovar) y cuánto le toca pagar. Nadie confirma nada
+// a mano: el aviso real del banco llega solo y el barrido de cada
+// 1 minuto activa 30 días y manda el código de acceso por correo.
 function OwnerDepositPaymentsPanel({ token }: { token: string }) {
   const [pending, setPending] = useState<PendingDepositPayment[]>([]);
-  const [history, setHistory] = useState<PaymentConfirmation[]>([]);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [references, setReferences] = useState<Record<string, string>>({});
-  const [methods, setMethods] = useState<Record<string, "deposito" | "transferencia">>({});
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{
-    who: string;
-    activeUntil: string | null;
-    emailSent: boolean;
-    code?: string;
-  } | null>(null);
   // Regalo por compra de medio kilo de café: 50 días gratis, no un pago.
   const [giftKind, setGiftKind] = useState<"guest" | "member">("guest");
   const [giftWho, setGiftWho] = useState("");
@@ -5450,57 +5426,12 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
       .listPendingDepositPayments({ token })
       .then((res) => setPending(res.pending))
       .catch(() => {});
-    api
-      .listPaymentConfirmations({ token })
-      .then((res) => setHistory(res.confirmations))
-      .catch(() => {});
   };
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
-
-  const confirm = (p: PendingDepositPayment) => {
-    const key = keyOf(p);
-    const amount = Number(amounts[key] ?? p.expectedPriceMxn ?? p.paymentAmount ?? 119);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Escribe el monto que viste en tu banco.");
-      return;
-    }
-    setBusyKey(key);
-    setError(null);
-    setDone(null);
-    api
-      .confirmDepositPayment({
-        token,
-        kind: p.kind,
-        ...(p.kind === "guest"
-          ? { email: p.email }
-          : { username: p.username }),
-        amount,
-        reference: (references[key] ?? p.paymentReference ?? "").trim(),
-        method: methods[key] ?? "transferencia",
-      })
-      .then((res) => {
-        setPending((prev) => prev.filter((x) => keyOf(x) !== key));
-        setDone({
-          who: res.who as string,
-          activeUntil: (res.activeUntil as string | null) ?? null,
-          emailSent: res.emailSent as boolean,
-          code: res.code as string | undefined,
-        });
-        load();
-      })
-      .catch((err: unknown) =>
-        setError(
-          err instanceof Error
-            ? err.message
-            : "No se pudo confirmar el pago. Inténtalo de nuevo.",
-        ),
-      )
-      .finally(() => setBusyKey(null));
-  };
 
   const giftCoffeeMonth = () => {
     const who = giftWho.trim();
@@ -5546,35 +5477,8 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
         Pagos por transferencia · Solo tú
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Quién espera pago por transferencia a la CLABE. Revisa tu banco en tu teléfono y confirma con el monto y la referencia que viste. Al confirmar se activan 30 días y se manda el código de acceso por correo.
+        Quién espera pago por transferencia a la CLABE y cuánto le toca pagar. La detección es automática: en cuanto el aviso del banco llega, el acceso se activa solo por 30 días y el código va por correo. Aquí no se confirma nada a mano.
       </p>
-      {done && (
-        <div role="status" className="mt-3 rounded-lg bg-[var(--surface-alt)] p-3">
-          <p className="text-sm font-semibold">
-            Pago de {done.who} confirmado
-            {done.activeUntil
-              ? ` · activo hasta ${new Date(done.activeUntil).toLocaleDateString("es-MX")}`
-              : ""}
-            .
-          </p>
-          {done.emailSent ? (
-            <p className="mt-1 text-sm">
-              El código de acceso se envió a su correo.
-            </p>
-          ) : (
-            <p className="mt-1 text-sm font-semibold">
-              El correo no está configurado: manda este código por
-              WhatsApp:{" "}
-              <span className="text-lg tracking-[0.3em]">{done.code}</span>
-            </p>
-          )}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
-          {error}
-        </p>
-      )}
       {pending.length === 0 ? (
         <p className="mt-3 text-sm text-[var(--dim)]">
           Nadie esperando pago por transferencia a la CLABE.
@@ -5593,89 +5497,16 @@ function OwnerDepositPaymentsPanel({ token }: { token: string }) {
                   <span className="ml-2 text-sm font-normal text-[var(--dim)]">
                     {p.kind === "guest" ? "invitado" : "miembro"}
                     {p.paymentMethod ? ` · ${p.paymentMethod}` : ""}
-                    {p.paymentAmount ? ` · $${p.paymentAmount}` : ""}
+                    {p.paymentAmount ? ` · pagó $${p.paymentAmount}` : ""}
+                    {p.expectedPriceMxn
+                      ? ` · le toca $${p.expectedPriceMxn}`
+                      : ""}
                   </span>
                 </p>
-                {p.paymentReference && (
-                  <p className="mt-1 text-sm text-[var(--dim)]">
-                    Referencia que dejó: {p.paymentReference}
-                  </p>
-                )}
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <label className="text-xs font-semibold">
-                    Monto visto en tu banco ($)
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      className={`${inputCls} mt-1`}
-                      value={amounts[key] ?? p.expectedPriceMxn ?? p.paymentAmount ?? 119}
-                      onChange={(e) =>
-                        setAmounts((prev) => ({ ...prev, [key]: e.target.value }))
-                      }
-                    />
-                  </label>
-                  <label className="text-xs font-semibold">
-                    Referencia del banco
-                    <input
-                      type="text"
-                      className={`${inputCls} mt-1`}
-                      value={references[key] ?? p.paymentReference ?? ""}
-                      onChange={(e) =>
-                        setReferences((prev) => ({ ...prev, [key]: e.target.value }))
-                      }
-                      placeholder="Folio o referencia"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold">
-                    Método
-                    <select
-                      className={`${inputCls} mt-1`}
-                      value={methods[key] ?? "transferencia"}
-                      onChange={(e) =>
-                        setMethods((prev) => ({
-                          ...prev,
-                          [key]: e.target.value as "deposito" | "transferencia",
-                        }))
-                      }
-                    >
-                      <option value="transferencia">Transferencia</option>
-                      <option value="deposito">Depósito</option>
-                    </select>
-                  </label>
-                  <div className="flex items-end">
-                    <button
-                      type="button"
-                      disabled={busyKey === key}
-                      onClick={() => confirm(p)}
-                      className="font-display w-full rounded-lg bg-[var(--accent)] py-2 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
-                    >
-                      {busyKey === key ? "Confirmando…" : "Confirmar pago"}
-                    </button>
-                  </div>
-                </div>
               </li>
             );
           })}
         </ul>
-      )}
-      {history.length > 0 && (
-        <div className="mt-4 border-t border-[var(--border)] pt-3">
-          <h3 className="font-display text-lg font-bold tracking-wide uppercase">
-            Confirmaciones recientes
-          </h3>
-          <ul className="mt-2 space-y-1 text-sm">
-            {history.slice(0, 5).map((h) => (
-              <li key={h.id} className="text-[var(--dim)]">
-                {new Date(h.createdAt).toLocaleDateString("es-MX")} ·{" "}
-                {h.kind === "guest" ? h.guestEmail : h.memberUsername} · $
-                {h.amountMxn} · {h.method}
-                {h.reference ? ` · ref. ${h.reference}` : ""} ·{" "}
-                {h.emailSent ? "código por correo" : "código por WhatsApp"}
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
       <div className="mt-4 border-t border-[var(--border)] pt-3">
         <h3 className="font-display text-lg font-bold tracking-wide uppercase">
@@ -7728,7 +7559,6 @@ function GuestPaymentForms({
       <PaymentStatusBlock
         status={guest.paymentStatus}
         method={guest.paymentMethod}
-        reference={guest.paymentReference}
         amount={guest.paymentAmount}
         reportedAt={guest.paymentReportedAt}
         detail={guest.paymentDetail}

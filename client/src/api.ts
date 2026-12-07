@@ -94,14 +94,6 @@ export interface ActionResults {
       expectedPriceMxn: number;
     }[];
   };
-  confirmDepositPayment: {
-    confirmed: boolean;
-    kind: string;
-    who: string;
-    activeUntil: string | null;
-    emailSent: boolean;
-    code?: string;
-  };
   giftCoffeeMonth: {
     gifted: boolean;
     kind: string;
@@ -110,20 +102,6 @@ export interface ActionResults {
     activeUntil: string | null;
     emailSent: boolean;
     code?: string;
-  };
-  listPaymentConfirmations: {
-    confirmations: {
-      id: number;
-      confirmedBy: string;
-      kind: string;
-      guestEmail: string;
-      memberUsername: string;
-      amountMxn: number;
-      reference: string;
-      method: string;
-      emailSent: boolean;
-      createdAt: string;
-    }[];
   };
   listGyms: {
     gyms: {

@@ -98,7 +98,7 @@ export function conceptHasAppWord(concept: string): boolean {
 }
 
 // Activa a la persona detrás de una fila de stripe_payments pagada
-// (la llaman el webhook de Stripe y la revisión de 10 minutos).
+// (la llaman el webhook de Stripe y la revisión de 1 minuto).
 export async function activateStripePayment(
   row: typeof schema.stripePayments.$inferSelect,
   detail: string,

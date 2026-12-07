@@ -10,6 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { db, pool, schema } from "../server/src/db.js";
 import { actions } from "../server/src/actions.js";
+import { matchBankNotifications } from "../server/src/services/detection.js";
 import * as core from "../server/src/core.js";
 
 let pass = 0;
@@ -54,6 +55,7 @@ async function cleanup() {
   }
   await db.delete(schema.accounts).where(like(schema.accounts.username, "pg-%"));
   await db.delete(schema.accessCodes).where(like(schema.accessCodes.email, "pg-%"));
+  await db.delete(schema.bankNotifications).where(like(schema.bankNotifications.matchedKey, "pg-%"));
   await db.delete(schema.paymentConfirmations).where(like(schema.paymentConfirmations.guestEmail, "pg-%"));
   await db.delete(schema.gyms).where(like(schema.gyms.name, "PG Test%"));
   await db.delete(schema.sessions).where(eq(schema.sessions.token, OWNER_TOKEN));
@@ -283,24 +285,47 @@ async function main() {
       .returning()
   )[0]!;
   ids.guests.push(pagoRow.id);
-  const confirmed = (await actions.confirmDepositPayment({
-    token: OWNER_TOKEN,
-    kind: "guest",
-    email: pagoEmail,
-    amount: 99,
-    reference: "prueba",
-    method: "transferencia",
-  })) as { confirmed: boolean; activeUntil: string | null; code?: string; emailSent: boolean };
-  check("pago de invitado confirmado", confirmed.confirmed === true);
+  // Detección automática (sin confirmación manual): el aviso del
+  // banco llega solo — concepto con la palabra y remitente con el
+  // correo — y el barrido lo activa sin que nadie lo confirme a mano.
+  const expected = await core.expectedPriceForGuest(pagoEmail);
+  await db.insert(schema.bankNotifications).values({
+    amountMxn: expected.expectedPriceMxn,
+    concept: "ejercicio",
+    senderName: pagoEmail,
+    bankReference: "prueba",
+    matchedKind: "",
+    matchedKey: "",
+  });
+  const matched = await matchBankNotifications();
+  check("pago de invitado detectado solo", matched >= 1);
+  const pagoAfter = (
+    await db
+      .select()
+      .from(schema.accessCodes)
+      .where(eq(schema.accessCodes.id, pagoRow.id))
+  )[0];
+  check("pago de invitado confirmado", pagoAfter?.paymentStatus === "confirmado");
   // Flujo real: el pago confirmado emite el código de ingreso por
-  // correo; el usuario lo escribe antes de crear su cuenta.
-  if (confirmed.code) {
-    await actions.confirmIngresoCode({
-      email: pagoEmail,
-      guestToken: pagoToken,
-      code: confirmed.code,
-    });
-  }
+  // correo; como el correo de prueba no llega, se fija un código
+  // conocido (igual que en la prueba vencida) y el usuario lo escribe
+  // antes de crear su cuenta.
+  const pagoCode = "123456";
+  await db
+    .update(schema.accessCodes)
+    .set({
+      ingresoCodeHash: createHash("sha256")
+        .update(`ejercicio-y-nutricion:ingreso:${pagoRow.id}:${pagoCode}`)
+        .digest("hex"),
+      ingresoCodeExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      ingresoCodeAttempts: 0,
+    })
+    .where(eq(schema.accessCodes.id, pagoRow.id));
+  await actions.confirmIngresoCode({
+    email: pagoEmail,
+    guestToken: pagoToken,
+    code: pagoCode,
+  });
   const indiv3 = (await actions.listIndividualUsers({ token: OWNER_TOKEN })) as {
     users: { email: string; pago: string; activeUntil: string | null; userCode: string }[];
   };

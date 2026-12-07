@@ -29,7 +29,7 @@
 //  GET  /health                   Para el health check de Render.
 //  GET  /*                        El cliente compilado (client/dist).
 //
-// Al arrancar se programa la revisión de pagos cada 10 minutos
+// Al arrancar se programa la revisión de pagos cada 1 minuto
 // DENTRO de este proceso (payments-sweep.ts): sin cron externo.
 import express from "express";
 import { timingSafeEqual } from "node:crypto";
@@ -294,7 +294,7 @@ app.post("/api/tts", async (req, res) => {
 // externo gratuito: UptimeRobot (cada 5 min) o cron-job.org (cada
 // 10 min) pegan aquí para mantener Render despierto y para que el
 // barrido corra aunque el proceso se haya dormido. El setInterval
-// interno de 10 minutos (payments-sweep.ts) se queda como está.
+// interno de 1 minuto (payments-sweep.ts) se queda como está.
 // Protección: encabezado x-cron-secret o parámetro ?key= con el
 // valor de CRON_SECRET (si no está definido, INTERNAL_ACTION_SECRET).
 // UptimeRobot gratis no puede mandar encabezados: usar ?key=.

@@ -3,7 +3,7 @@
 // el servidor crea una Checkout Session (tarjeta u Oxxo) con la API
 // de Stripe, guarda la fila en stripe_payments y la activación llega
 // por el webhook firmado (server/src/index.ts) o por la revisión de
-// cada 10 minutos (payments-sweep.ts), nunca por la palabra del cliente.
+// cada 1 minuto (payments-sweep.ts), nunca por la palabra del cliente.
 import Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db.js";
@@ -175,7 +175,7 @@ export async function markStripePaymentPaid(args: {
 
 // Revisión (sweep): pregunta a Stripe por las sesiones pendientes y
 // devuelve las que ya se pagaron, para activarlas. La usan el webhook
-// como respaldo y la revisión automática de cada 10 minutos.
+// como respaldo y la revisión automática de cada 1 minuto.
 export async function pollPendingStripePayments(): Promise<
   (typeof schema.stripePayments.$inferSelect)[]
 > {

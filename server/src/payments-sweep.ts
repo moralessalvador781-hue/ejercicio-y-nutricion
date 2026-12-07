@@ -1,4 +1,4 @@
-// Revisión automática de pagos cada 10 minutos DENTRO del proceso —
+// Revisión automática de pagos cada 1 minuto DENTRO del proceso —
 // sustituye al cron del espacio de Muse (runMembershipChecks).
 // server/src/index.ts la programa con setInterval al arrancar; la
 // acción runMembershipChecks también la expone para correrla a mano.
@@ -86,9 +86,11 @@ export async function runPaymentSweep(): Promise<{
 }
 
 export function startPaymentSweep(): void {
-  const TEN_MINUTES = 10 * 60 * 1000;
-  // Primera corrida al minuto de arrancar y luego cada 10 minutos.
+  const ONE_MINUTE = 60 * 1000;
+  // Primera corrida al minuto de arrancar y luego cada 1 minuto: el
+  // pago por transferencia se detecta y se activa en segundos, sin
+  // que nadie tenga que confirmarlo a mano.
   setTimeout(() => void runPaymentSweep(), 60 * 1000);
-  setInterval(() => void runPaymentSweep(), TEN_MINUTES);
-  console.log("[sweep] Revisión de pagos cada 10 minutos: activa.");
+  setInterval(() => void runPaymentSweep(), ONE_MINUTE);
+  console.log("[sweep] Revisión de pagos cada 1 minuto: activa.");
 }

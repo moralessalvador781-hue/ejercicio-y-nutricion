@@ -8,7 +8,7 @@
 //                              verificados (services/detection.ts)
 //  - ctx.inference.complete -> services/inference.ts (proveedor
 //                              compatible con OpenAI, explícito)
-//  - cron de Muse         -> payments-sweep.ts (setInterval 10 min)
+//  - cron de Muse         -> payments-sweep.ts (setInterval 1 min)
 // Las acciones que en Muse solo llamaba el agente del dueño
 // (savePaymentVerification / saveGuestPaymentVerification) aquí exigen
 // el encabezado interno x-internal-key = INTERNAL_ACTION_SECRET.
@@ -666,13 +666,13 @@ export const actions: Record<string, Handler> = {
 
   reportPayment: async () => {
     throw new Error(
-      "Ya no se reporta el pago a mano: paga por depósito o transferencia poniendo tu usuario en el concepto y pulsa «Comprobar mi pago»; el servidor detecta tu pago solo.",
+      "Ya no se reporta el pago a mano: paga por depósito o transferencia poniendo solo la palabra ejercicio o nutrición en el concepto y pulsa «Comprobar mi pago»; el servidor detecta tu pago solo.",
     );
   },
 
   reportGuestPayment: async () => {
     throw new Error(
-      "Ya no se reporta el pago a mano: paga por depósito o transferencia poniendo tu correo en el concepto y pulsa «Comprobar mi pago»; el servidor detecta tu pago solo.",
+      "Ya no se reporta el pago a mano: paga por depósito o transferencia poniendo solo la palabra ejercicio o nutrición en el concepto y pulsa «Comprobar mi pago»; el servidor detecta tu pago solo.",
     );
   },
 
@@ -3342,7 +3342,7 @@ export const actions: Record<string, Handler> = {
 
   runMembershipChecks: async (_raw, meta) => {
     // En Muse la disparaba el cron del espacio; aquí la corre el
-    // propio proceso cada 10 minutos y también puede llamarse a mano
+    // propio proceso cada 1 minuto y también puede llamarse a mano
     // con la clave interna (p. ej. desde un monitor externo).
     if (!meta.internal) throw new Error("Acción interna del servidor.");
     const r = await runPaymentSweep();
@@ -3350,15 +3350,16 @@ export const actions: Record<string, Handler> = {
   },
 
   /* ------- Pagos por depósito / transferencia (solo el creador) ------- */
-  // El cliente NUNCA reporta su pago (esa opción sigue prohibida:
-  // da margen a reclamos falsos). El flujo es: la persona deja su
-  // correo, ve los datos de pago y paga poniendo su correo (invitado)
-  // o su usuario (miembro) en el concepto. Salvador revisa su banco
-  // en su teléfono y confirma desde aquí. Al confirmar se activan
-  // 30 días y se genera el código de acceso: se envía por correo y,
-  // si no hay correo configurado, el código vuelve en esta respuesta
-  // para que Salvador lo mande a mano por WhatsApp. El código NUNCA
-  // se muestra al cliente sin pago confirmado.
+  // Detección 100% automática, sin confirmación manual: el cliente
+  // NUNCA reporta su pago (esa opción sigue prohibida: da margen a
+  // reclamos falsos) y el creador NUNCA confirma a mano. El flujo es:
+  // la persona deja su correo, ve los datos de pago y paga poniendo
+  // solo la palabra ejercicio o nutrición en el concepto. El aviso
+  // real del banco llega por el lector (Make) y el webhook lo guarda;
+  // el barrido de cada 1 minuto cruza el aviso y activa 30 días solo,
+  // y el código de acceso se envía por correo. Este panel es solo un
+  // monitor de lectura: quién está esperando pago y cuánto le toca.
+  // El código NUNCA se muestra al cliente sin pago confirmado.
 
   listPendingDepositPayments: async (raw) => {
     const args = parse(z.object({ token: tokenField }), raw);
@@ -3441,108 +3442,6 @@ export const actions: Record<string, Handler> = {
       }
     }
     return { pending: [...waitingGuests, ...waitingMembers] };
-  },
-
-  confirmDepositPayment: async (raw) => {
-    const args = parse(
-      z.object({
-        token: tokenField,
-        kind: z.enum(["guest", "member"]),
-        email: emailField.optional(),
-        username: usernameField.optional(),
-        amount: z.number().min(1).max(100000),
-        reference: z.string().trim().max(200).default(""),
-        method: z.enum(["deposito", "transferencia"]).default("transferencia"),
-      }),
-      raw,
-    );
-    const caller = await requireAccount(args.token);
-    if (!(await core.isOwnerAccount(caller.id))) {
-      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
-    }
-    const detail =
-      `Pago por ${args.method} confirmado por el creador: $${args.amount} MXN` +
-      (args.reference ? ` (ref. ${args.reference})` : "") +
-      ".";
-    let emailSent = false;
-    let code: string | undefined;
-    let activeUntil: string | null = null;
-    let who = "";
-    if (args.kind === "guest") {
-      if (!args.email) throw new Error("Falta el correo del invitado.");
-      const row = await loadAccessByEmail(args.email);
-      if (!row) {
-        throw new Error("Ese correo no tiene acceso registrado en la app.");
-      }
-      if (
-        row.paymentStatus === "confirmado" &&
-        row.activeUntil != null &&
-        row.activeUntil.getTime() > Date.now()
-      ) {
-        throw new Error("Ese pago ya está confirmado y activo.");
-      }
-      await activateGuestAccess(row, detail);
-      const issued = await issueIngresoCodeDetailed(row);
-      emailSent = issued.emailSent;
-      if (!emailSent) code = issued.code;
-      const after = await loadAccessByEmail(args.email);
-      activeUntil = after?.activeUntil ? after.activeUntil.toISOString() : null;
-      who = args.email;
-    } else {
-      if (!args.username) throw new Error("Falta el usuario del miembro.");
-      const target = await accountByUsername(args.username);
-      if (!target) {
-        throw new Error("Esa cuenta no existe.");
-      }
-      const m = await ensureMembership(target.id);
-      if (
-        m.paymentStatus === "confirmado" &&
-        m.activeUntil != null &&
-        m.activeUntil.getTime() > Date.now()
-      ) {
-        throw new Error("Ese pago ya está confirmado y activo.");
-      }
-      await activateMembership(m, detail);
-      // El miembro ya está dentro de la app: el código es su
-      // confirmación de respaldo. Se manda al correo que tenga
-      // registrado; si no hay correo, vuelve al panel del creador.
-      if (m.codeEmail) {
-        const issued = await issueMemberPaymentCodeDetailed(m, m.codeEmail);
-        emailSent = issued.emailSent;
-        if (!emailSent) code = issued.code;
-      } else {
-        const issued = await issueMemberPaymentCodeDetailed(
-          m,
-          args.email ?? "",
-        );
-        // Sin correo registrado no se pudo enviar: el código queda
-        // para que el creador lo pase por WhatsApp si hace falta.
-        code = issued.code;
-        emailSent = false;
-      }
-      const after = await loadMembership(target.id);
-      activeUntil = after?.activeUntil ? after.activeUntil.toISOString() : null;
-      who = args.username;
-    }
-    await db.insert(schema.paymentConfirmations).values({
-      confirmedByAccountId: caller.id,
-      kind: args.kind,
-      guestEmail: args.kind === "guest" ? who : null,
-      memberUsername: args.kind === "member" ? who : null,
-      amountMxn: args.amount,
-      reference: args.reference,
-      method: args.method,
-      detail,
-      emailSent: emailSent ? 1 : 0,
-    });
-    return {
-      confirmed: true as const,
-      kind: args.kind,
-      who,
-      activeUntil,
-      emailSent,
-      ...(code ? { code } : {}),
-    };
   },
 
   // Regalo por compra de medio kilo de Café Quetzal (500 g, $290):
@@ -3651,35 +3550,6 @@ export const actions: Record<string, Handler> = {
       activeUntil,
       emailSent,
       ...(code ? { code } : {}),
-    };
-  },
-
-  listPaymentConfirmations: async (raw) => {
-    const args = parse(z.object({ token: tokenField }), raw);
-    const account = await requireAccount(args.token);
-    if (!(await core.isOwnerAccount(account.id))) {
-      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
-    }
-    const rows = await db
-      .select()
-      .from(schema.paymentConfirmations)
-      .orderBy(desc(schema.paymentConfirmations.id))
-      .limit(30);
-    const accounts = await db.select().from(schema.accounts);
-    const nameOf = new Map(accounts.map((a) => [a.id, a.username]));
-    return {
-      confirmations: rows.map((r) => ({
-        id: r.id,
-        confirmedBy: nameOf.get(r.confirmedByAccountId) ?? "",
-        kind: r.kind,
-        guestEmail: r.guestEmail ?? "",
-        memberUsername: r.memberUsername ?? "",
-        amountMxn: r.amountMxn,
-        reference: r.reference,
-        method: r.method,
-        emailSent: r.emailSent === 1,
-        createdAt: r.createdAt.toISOString(),
-      })),
     };
   },
 

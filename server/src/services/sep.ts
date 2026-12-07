@@ -194,7 +194,7 @@ export async function attemptCedulaVerification(
 
 // Reintento por hora (regla de la Bitácora): solo las cédulas
 // pendientes cuyo último intento fue hace más de una hora (o nunca).
-// Lo corre el barrido de pagos cada 10 minutos; cada fila se toca
+// Lo corre el barrido de pagos cada 1 minuto; cada fila se toca
 // como mucho una vez por hora.
 export async function retryPendingCedulaChecks(): Promise<number> {
   const rows = await db
