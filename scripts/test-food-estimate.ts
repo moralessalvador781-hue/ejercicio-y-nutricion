@@ -16,8 +16,16 @@
 //   (f) la llamada a la IA va con temperatura 0;
 //   (g) los gramos que pone la persona mandan sobre lo que estimó
 //       la IA: 250 g de arroz son 325 kcal aunque la IA dijera 200.
+//   (h) detalle escrito con gramos de la tabla se calcula directo,
+//       sin llamar a la IA (verifica que no se llame al proveedor);
+//       si el texto trae algo sin gramos o fuera de la tabla, va a
+//       la IA (devuelve null).
+//   (i) cuando la IA falla, el motivo real queda registrado en el
+//       log (429, timeout, JSON inválido).
+//   (j) el JSON envuelto en ```json o con texto extra se parsea bien.
 import {
   applyFixedTable,
+  estimateFromWrittenDetail,
   foodEstimateCacheKey,
   itemIsExact,
   lookupFood,
@@ -25,7 +33,11 @@ import {
   type FoodEstimate,
   type FoodEstimateStore,
 } from "../server/src/services/foodEstimate.ts";
-import { analyzeFoodImage } from "../server/src/services/inference.ts";
+import {
+  analyzeFoodImage,
+  classifyInferenceError,
+  extractJsonModelOutput,
+} from "../server/src/services/inference.ts";
 import {
   applyFixedTable as applyFixedTableClient,
   FOOD_TABLE as CLIENT_TABLE,
@@ -242,6 +254,154 @@ check(
     second.items.every((it) => it.gramsByUser === false),
   `total ${second.calories}`,
 );
+
+// (h) Detalle escrito con gramos: cálculo directo sin IA.
+const escrito = estimateFromWrittenDetail(
+  "200 gramos de arroz blanco con 150 gramos de pechuga de pollo asada",
+);
+check(
+  "el detalle escrito con gramos calcula directo: 200 g arroz + 150 g pollo = 508 kcal",
+  escrito != null && escrito.calories === 508,
+  `dio ${escrito?.calories}`,
+);
+check(
+  "las porciones del detalle escrito salen Exactas (tabla + gramos de la persona)",
+  escrito != null &&
+    escrito.items.length === 2 &&
+    escrito.items.every((it) => it.gramsByUser === true && itemIsExact(it)),
+);
+check(
+  "200g de arroz blanco (sin espacio) también calcula directo: 260 kcal",
+  estimateFromWrittenDetail("200g de arroz blanco")?.calories === 260,
+);
+check(
+  "el detalle sin gramos va a la IA (devuelve null)",
+  estimateFromWrittenDetail("Comí arroz con pollo") === null &&
+    estimateFromWrittenDetail("2 huevos") === null,
+);
+check(
+  "el detalle con un alimento sin gramos va a la IA (devuelve null)",
+  estimateFromWrittenDetail("200 gramos de arroz blanco y una ensalada") === null,
+);
+check(
+  "el detalle con un alimento fuera de la tabla va a la IA (devuelve null)",
+  estimateFromWrittenDetail("200 gramos de pizza") === null,
+);
+
+// (h) El detalle escrito con gramos no llama al proveedor.
+let fetchCallsDirecto = 0;
+globalThis.fetch = (async () => {
+  fetchCallsDirecto++;
+  throw new Error("no se debe llamar a la IA");
+}) as typeof fetch;
+const directo = await analyzeFoodImage({
+  detail: "200 gramos de arroz blanco con 150 gramos de pechuga de pollo asada",
+  store,
+});
+check(
+  "analyzeFoodImage con detalle con gramos no llama a la IA",
+  fetchCallsDirecto === 0 && directo.calories === 508 && directo.cached === false,
+  `llamadas: ${fetchCallsDirecto}, total: ${directo.calories}`,
+);
+globalThis.fetch = realFetch;
+
+// (i) Cuando la IA falla, el motivo real queda en el log.
+const logged: string[] = [];
+const realConsoleError = console.error;
+console.error = (...args: unknown[]) => {
+  logged.push(args.map((a) => String(a)).join(" "));
+};
+globalThis.fetch = (async () => ({
+  ok: false,
+  status: 429,
+  text: async () => "quota exceeded",
+})) as typeof fetch;
+let tiro429 = false;
+try {
+  await analyzeFoodImage({ imageDataBase64: "aW1hZ2VuNDI5", mimeType: "image/jpeg", store });
+} catch {
+  tiro429 = true;
+}
+check(
+  "el error 429 de la IA queda registrado en el log con su motivo",
+  tiro429 && logged.some((l) => l.includes("429")),
+  `log: ${logged.join(" | ").slice(0, 200)}`,
+);
+logged.length = 0;
+globalThis.fetch = (async () => {
+  throw Object.assign(new Error("The operation timed out"), { name: "TimeoutError" });
+}) as typeof fetch;
+let tiroTimeout = false;
+try {
+  await analyzeFoodImage({ imageDataBase64: "aW1hZ2VuVGltZW91dA==", mimeType: "image/jpeg", store });
+} catch {
+  tiroTimeout = true;
+}
+check(
+  "el timeout de la IA queda registrado en el log como timeout",
+  tiroTimeout && logged.some((l) => l.includes("timeout")),
+  `log: ${logged.join(" | ").slice(0, 200)}`,
+);
+console.error = realConsoleError;
+globalThis.fetch = realFetch;
+check(
+  "classifyInferenceError distingue 429, timeout y JSON inválido",
+  classifyInferenceError(new Error("El proveedor de inferencia respondió 429: quota")) ===
+    "rate_limit_429" &&
+    classifyInferenceError(Object.assign(new Error("timed out"), { name: "TimeoutError" })) ===
+      "timeout" &&
+    classifyInferenceError(new SyntaxError("Unexpected token")) === "json_invalido",
+);
+
+// (j) El JSON envuelto en fences o con texto extra se parsea bien.
+check(
+  "extractJsonModelOutput quita las cercas ```json",
+  (extractJsonModelOutput("```json\n{\"a\": 1}\n```") as { a: number }).a === 1,
+);
+check(
+  "extractJsonModelOutput ignora el texto antes del JSON",
+  (extractJsonModelOutput("Aquí está el análisis:\n{\"a\": 2}") as { a: number }).a === 2,
+);
+let tiroSinJson = false;
+try {
+  extractJsonModelOutput("no hay json aquí");
+} catch {
+  tiroSinJson = true;
+}
+check("extractJsonModelOutput falla claro cuando no hay JSON", tiroSinJson);
+globalThis.fetch = (async () => ({
+  ok: true,
+  json: async () => ({
+    choices: [{ message: { content: "```json\n" + JSON.stringify(canned) + "\n```" } }],
+  }),
+})) as typeof fetch;
+const conCercas = await analyzeFoodImage({
+  imageDataBase64: "aW1hZ2VuQ2VyY2Fz",
+  mimeType: "image/jpeg",
+  store,
+});
+check(
+  "analyzeFoodImage parsea el JSON envuelto en ```json (788 kcal)",
+  conCercas.calories === 788,
+  `total ${conCercas.calories}`,
+);
+globalThis.fetch = (async () => ({
+  ok: true,
+  json: async () => ({
+    choices: [{ message: { content: "Claro, aquí tienes el análisis:\n" + JSON.stringify(canned) } }],
+  }),
+})) as typeof fetch;
+const conTexto = await analyzeFoodImage({
+  imageDataBase64: "aW1hZ2VuVGV4dG8=",
+  mimeType: "image/jpeg",
+  store,
+});
+check(
+  "analyzeFoodImage parsea el JSON con texto extra antes (788 kcal)",
+  conTexto.calories === 788,
+  `total ${conTexto.calories}`,
+);
+globalThis.fetch = realFetch;
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 if (fail > 0) process.exit(1);

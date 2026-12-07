@@ -3722,6 +3722,12 @@ export const actions: Record<string, Handler> = {
       });
       return { estimate: est, cached: est.cached };
     } catch (err) {
+      // El motivo real queda en el log del servidor: sin esto, el
+      // cliente solo ve el mensaje genérico y la causa es invisible.
+      console.error(
+        "[food-estimate] estimateFood falló:",
+        err instanceof Error ? err.message : String(err),
+      );
       if (err instanceof InferenceNotConfiguredError) {
         throw new Error(
           "La estimación automática de calorías todavía no está configurada en el servidor. Escribe qué comiste y anota las calorías a mano (las ves en la etiqueta del producto o en una tabla de calorías) para guardarla.",
@@ -3842,6 +3848,10 @@ export const actions: Record<string, Handler> = {
           detail: args.detail || undefined,
         });
       } catch (err) {
+        console.error(
+          "[food-estimate] analyzeFood falló:",
+          err instanceof Error ? err.message : String(err),
+        );
         if (err instanceof InferenceNotConfiguredError) {
           throw new Error(
             "La estimación automática de calorías todavía no está configurada en el servidor. Escribe qué comiste y anota las calorías a mano (las ves en la etiqueta del producto o en una tabla de calorías) para guardarla.",

@@ -463,6 +463,87 @@ export function itemIsExact(item: FoodItem): boolean {
   return !item.estimated && item.gramsByUser;
 }
 
+// Cálculo directo desde el detalle escrito, SIN llamar a la IA:
+// cuando la persona escribe cada alimento con sus gramos ("200
+// gramos de arroz blanco con 150 gramos de pechuga de pollo
+// asada"), el servidor detecta cada alimento de la tabla y sus
+// gramos en el texto y suma sus kcal. Es determinista y exacto,
+// no gasta cuota y no depende de que la IA responda. Solo se usa
+// cuando el texto queda explicado por completo con porciones con
+// gramos de alimentos de la tabla (más conectores y palabras de
+// preparación); si hay un alimento sin gramos, un alimento fuera
+// de la tabla, un número suelto o texto que no se entiende,
+// devuelve null y el detalle va a la IA. Función pura para
+// probarla.
+const GRAMS_PATTERN =
+  /(\d+(?:[.,]\d+)?)\s*(gramos?|grs?\.?|g)\b\s*(?:de\s+)?([a-z][a-z ]*?)(?=\s*(?:,|;|\+|\by\b|\bcon\b|(?:\d+(?:[.,]\d+)?)\s*(?:gramos?|grs?\.?|g)\b|$))/g;
+
+// Conectores y palabras de preparación que pueden quedar sueltas
+// en el texto sin cambiar las calorías de forma relevante ("al
+// vapor", "asada", "con sal"): no bloquean el cálculo directo.
+const FILLER_WORDS = new Set([
+  "con", "y", "de", "al", "a", "la", "el", "los", "las", "en", "del",
+  "asado", "asada", "asados", "asadas",
+  "cocido", "cocida", "cocidos", "cocidas",
+  "hervido", "hervida", "hervidos", "hervidas",
+  "plancha", "vapor", "horno", "frito", "frita", "fritos", "fritas",
+  "crudo", "cruda", "crudos", "crudas",
+  "dorado", "dorada", "dorados", "doradas",
+  "salteado", "salteada", "guisado", "guisada",
+  "rostizado", "rostizada", "ahumado", "ahumada",
+  "molido", "molida", "picado", "picada",
+  "entero", "entera", "enteros", "enteras",
+  "trozo", "trozos", "rebanada", "rebanadas", "pieza", "piezas",
+  "sal", "pimienta", "ajo", "limon", "chile", "oregano", "comino",
+]);
+
+export function estimateFromWrittenDetail(detail: string): FoodEstimate | null {
+  const text = normalizeFoodName(detail);
+  if (!text) return null;
+  const matches = [...text.matchAll(GRAMS_PATTERN)];
+  if (matches.length === 0) return null;
+  const rawItems: RawFoodItem[] = [];
+  for (const m of matches) {
+    const grams = Number((m[1] ?? "").replace(",", "."));
+    if (!Number.isFinite(grams) || grams <= 0 || grams > 2000) return null;
+    const name = (m[3] ?? "").trim();
+    if (!name) return null;
+    const entry = lookupFood(name);
+    if (!entry) return null;
+    rawItems.push({
+      name: entry.label,
+      grams,
+      measure: `${Math.round(grams)} g`,
+      gramsByUser: true,
+    });
+  }
+  // Lo que queda del texto tras quitar las porciones: solo se
+  // permiten conectores y palabras de preparación. Cualquier otro
+  // resto (un alimento sin gramos, un número suelto, texto no
+  // entendido) manda el detalle a la IA. Lo que va antes de la
+  // primera porción es el nombre del platillo y no se revisa.
+  const firstEnd = (matches[0].index ?? 0) + matches[0][0].length;
+  let rest = text.slice(firstEnd);
+  for (const m of matches.slice(1)) rest = rest.replace(m[0], " ");
+  const tokens = rest.split(/[^a-z0-9]+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (/^\d/.test(tok)) return null;
+    if (FILLER_WORDS.has(tok)) continue;
+    return null;
+  }
+  const computed = applyFixedTable(rawItems);
+  return {
+    dish: computed.items.map((i) => i.name).join(" con "),
+    items: computed.items,
+    calories: computed.calories,
+    proteinG: computed.proteinG,
+    carbsG: computed.carbsG,
+    fatG: computed.fatG,
+    notes: "Calculado directo con la tabla, con los gramos que escribiste.",
+    cached: false,
+  };
+}
+
 // Clave del caché: hash SHA-256 de los bytes de la imagen (en
 // base64, tal como llegan) + el detalle escrito normalizado. La
 // misma foto con el mismo detalle da siempre la misma clave.

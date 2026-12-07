@@ -115,6 +115,7 @@ async function chat(args: {
   messages: ChatMessage[];
   json?: boolean;
   temperature?: number;
+  timeoutMs?: number;
 }): Promise<string> {
   const provider = resolveProvider();
   const res = await fetch(`${provider.baseUrl.replace(/\/$/, "")}/chat/completions`, {
@@ -131,9 +132,16 @@ async function chat(args: {
         : { response_format: { type: "json_object" } }),
       temperature: args.temperature ?? 0.2,
     }),
+    // Sin timeout, una llamada colgada deja a la persona en
+    // CALCULANDO para siempre: el servidor debe cortar a los 2
+    // minutos y dejar el motivo en el log.
+    signal: AbortSignal.timeout(args.timeoutMs ?? 120_000),
   });
   if (!res.ok) {
-    throw new Error(`El proveedor de inferencia respondió ${res.status}.`);
+    const body = await res.text().catch(() => "");
+    throw new Error(
+      `El proveedor de inferencia respondió ${res.status}${body ? `: ${body.slice(0, 300)}` : ""}`,
+    );
   }
   const data = (await res.json()) as {
     choices?: { message?: { content?: string } }[];
@@ -141,6 +149,41 @@ async function chat(args: {
   const text = data.choices?.[0]?.message?.content ?? "";
   if (!text) throw new Error("El proveedor de inferencia no devolvió texto.");
   return text;
+}
+
+// Extrae el JSON de la respuesta del modelo: algunos modelos
+// envuelven el objeto en ```json ... ``` o le agregan texto
+// antes o después, aunque se les pida solo JSON. Sin esto,
+// JSON.parse falla y la estimación se pierde aunque el contenido
+// sea válido. Función pura para probarla.
+export function extractJsonModelOutput(text: string): unknown {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+  const candidate = fenced ? fenced[1] : trimmed;
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
+  if (start === -1 || end === -1 || end < start) {
+    throw new SyntaxError("La respuesta del modelo no trae un objeto JSON.");
+  }
+  return JSON.parse(candidate.slice(start, end + 1));
+}
+
+// Clasifica el fallo real de una llamada a la IA para dejarlo en
+// el log del servidor: sin esto, el cliente solo ve el mensaje
+// genérico y la causa (cuota agotada, timeout, JSON inválido,
+// sin configurar) es invisible. Función pura para probarla.
+export function classifyInferenceError(err: unknown): string {
+  if (err instanceof InferenceNotConfiguredError) return "sin_configurar";
+  if (err instanceof Error) {
+    if (err.name === "TimeoutError" || /timed out|aborted|abort/i.test(err.message))
+      return "timeout";
+    if (/429/.test(err.message)) return "rate_limit_429";
+    if (err instanceof SyntaxError || /JSON/i.test(err.message)) return "json_invalido";
+    if (/respondió \d+/.test(err.message)) return "proveedor_http";
+    if (/no devolvió texto/.test(err.message)) return "sin_texto";
+    return "desconocido";
+  }
+  return "desconocido";
 }
 
 // Chat de texto libre (sin JSON): lo usa "Tu nutriólogo" para
@@ -166,6 +209,7 @@ export async function completeText(args: {
 export type { FoodEstimate, FoodItem, RawFoodItem } from "./foodEstimate.js";
 import {
   applyFixedTable,
+  estimateFromWrittenDetail,
   foodEstimateCacheKey,
   serverFoodEstimateStore,
   type FoodEstimate,
@@ -189,13 +233,26 @@ export async function analyzeFoodImage(args: {
   store?: FoodEstimateStore | null;
 }): Promise<FoodEstimate> {
   const detail = (args.detail ?? "").trim();
+  // Detalle escrito con gramos de la tabla: cálculo directo, sin
+  // gastar cuota ni depender de la IA. Va ANTES del caché para
+  // que un análisis viejo aproximado no tape este cálculo exacto.
+  if (!args.imageDataBase64 && detail !== "") {
+    const direct = estimateFromWrittenDetail(detail);
+    if (direct) return direct;
+  }
   const cacheKey = foodEstimateCacheKey(args.imageDataBase64, detail);
   const store =
     args.store !== undefined
       ? args.store
-      : await serverFoodEstimateStore().catch(() => null);
+      : await serverFoodEstimateStore().catch((err) => {
+          console.error("[food-estimate] no se pudo crear el almacén del caché:", err);
+          return null;
+        });
   if (store && (args.imageDataBase64 || detail !== "")) {
-    const cached = await store.get(cacheKey).catch(() => null);
+    const cached = await store.get(cacheKey).catch((err) => {
+      console.error("[food-estimate] no se pudo leer el caché:", err);
+      return null;
+    });
     if (cached) return { ...cached, cached: true };
   }
   const model = resolveProvider().visionModel;
@@ -221,12 +278,26 @@ export async function analyzeFoodImage(args: {
       },
     });
   }
-  const text = await chat({
-    model,
-    messages: [{ role: "user", content: parts }],
-    temperature: 0,
-  });
-  const parsed = JSON.parse(text) as {
+  const text = await (async () => {
+    try {
+      return await chat({
+        model,
+        messages: [{ role: "user", content: parts }],
+        temperature: 0,
+      });
+    } catch (err) {
+      // El error real queda en el log del servidor (motivo,
+      // estado, timeout): el cliente solo ve el mensaje sencillo,
+      // pero la causa ya no es invisible.
+      console.error(
+        "[food-estimate] falló la llamada a la IA:",
+        classifyInferenceError(err),
+        err instanceof Error ? err.message : err,
+      );
+      throw err;
+    }
+  })();
+  let parsed: {
     dish?: unknown;
     items?: RawFoodItem[];
     calories?: unknown;
@@ -235,6 +306,17 @@ export async function analyzeFoodImage(args: {
     fatG?: unknown;
     notes?: unknown;
   };
+  try {
+    parsed = extractJsonModelOutput(text) as typeof parsed;
+  } catch (err) {
+    console.error(
+      "[food-estimate] la IA no devolvió JSON válido:",
+      classifyInferenceError(err),
+      "respuesta:",
+      text.slice(0, 500),
+    );
+    throw new Error("La IA devolvió una respuesta que no se pudo leer. Inténtalo de nuevo.");
+  }
   // Respaldo: si el modelo devuelve el formato viejo (total sin
   // ítems), se guarda como una sola porción marcada como estimada.
   let rawItems: RawFoodItem[] = Array.isArray(parsed.items)
