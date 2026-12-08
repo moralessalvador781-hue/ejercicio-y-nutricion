@@ -24,7 +24,11 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export type ShortcutEvent = {
-  key: string;
+  // Puede venir sin tecla: un evento keydown sintético (extensiones,
+  // gestores de contraseñas, automatización, algunos teclados virtuales)
+  // no siempre trae `key`, y sin la guarda esto rompía la app con
+  // "Cannot read properties of undefined (reading 'toLowerCase')".
+  key: string | undefined;
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
@@ -37,7 +41,12 @@ export type ShortcutEvent = {
 // NO va aquí: el copiado se bloquea aparte con el oyente copy, para
 // poder seguir permitiéndolo en los campos de texto.
 export function isBlockedShortcut(e: ShortcutEvent): boolean {
-  const key = e.key.toLowerCase();
+  // Sin tecla no hay atajo que bloquear: un keydown sin `key` no es
+  // Ctrl+J, F12 ni nada parecido. Antes esto era `e.key.toLowerCase()`
+  // directo y cualquier keydown sin tecla tumbaba la app con un error
+  // no capturado (banner rojo "Cannot read properties of undefined
+  // (reading 'toLowerCase')").
+  const key = (e.key ?? "").toLowerCase();
   // F12 abre las herramientas en Chrome, Edge y Firefox.
   if (e.key === "F12") return true;
   const mod = e.ctrlKey || e.metaKey;

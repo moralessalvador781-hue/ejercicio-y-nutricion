@@ -11141,7 +11141,7 @@ function HoyView({
           })}
         </p>
         <h1 className="font-display text-4xl leading-none font-bold uppercase">
-          Hola, {profile.name.split(" ")[0]}
+          Hola, {(profile.name ?? "").split(" ")[0]}
         </h1>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
           <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1">
