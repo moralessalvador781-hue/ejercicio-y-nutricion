@@ -2142,15 +2142,17 @@ function MembershipView({
                 </a>
               </p>
             </div>
-            <MxCardBox
-              initialEmail=""
-              emailEditable
-              busy={busy}
-              onCard={submitCardIntl}
-              isNewUserPrice={isNewUserPrice}
-              embeddedClientSecret={embeddedClientSecret}
-              onEmbeddedClose={() => setEmbeddedClientSecret(null)}
-            />
+            {!CARD_PAYMENTS_PAUSED && (
+              <MxCardBox
+                initialEmail=""
+                emailEditable
+                busy={busy}
+                onCard={submitCardIntl}
+                isNewUserPrice={isNewUserPrice}
+                embeddedClientSecret={embeddedClientSecret}
+                onEmbeddedClose={() => setEmbeddedClientSecret(null)}
+              />
+            )}
           </>
         ) : (
           <IntlPaymentPanel
@@ -3463,6 +3465,14 @@ function IntlPaymentPanel({
 // CARD_TOTALS); aquí solo se muestra, nunca se cobra.
 const MX_CARD_NEW_USER_MXN = 108;
 const MX_CARD_REGULAR_MXN = 129;
+
+// TEMPORAL (2026-12-07): el pago con tarjeta está pausado porque la
+// clave pública de Stripe guardada en Render es rechazada por Stripe
+// ("Invalid API Key") y los campos de la tarjeta no montan. La
+// transferencia a la CLABE sí funciona de punta a punta. En cuanto
+// se corrija STRIPE_PUBLISHABLE_KEY en Render, poner esto en false
+// y la tarjeta vuelve a aparecer.
+const CARD_PAYMENTS_PAUSED = true;
 
 // La caja de pago con tarjeta para México: el mismo enlace seguro
 // de Stripe que ya usaban los demás países. Se usa en la pantalla
@@ -8494,15 +8504,17 @@ function GuestPaymentForms({
               </a>
             </p>
           </div>
-          <MxCardBox
-            initialEmail={guestSession.email}
-            emailEditable={false}
-            busy={busy}
-            onCard={() => submitCardIntl()}
-            isNewUserPrice={isNewUserPrice}
-            embeddedClientSecret={embeddedClientSecret}
-            onEmbeddedClose={() => setEmbeddedClientSecret(null)}
-          />
+          {!CARD_PAYMENTS_PAUSED && (
+            <MxCardBox
+              initialEmail={guestSession.email}
+              emailEditable={false}
+              busy={busy}
+              onCard={() => submitCardIntl()}
+              isNewUserPrice={isNewUserPrice}
+              embeddedClientSecret={embeddedClientSecret}
+              onEmbeddedClose={() => setEmbeddedClientSecret(null)}
+            />
+          )}
         </>
       ) : (
         <IntlPaymentPanel
