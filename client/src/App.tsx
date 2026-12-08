@@ -3469,10 +3469,12 @@ const MX_CARD_REGULAR_MXN = 129;
 // TEMPORAL (2026-12-07): el pago con tarjeta está pausado porque la
 // clave pública de Stripe guardada en Render es rechazada por Stripe
 // ("Invalid API Key") y los campos de la tarjeta no montan. La
-// transferencia a la CLABE sí funciona de punta a punta. En cuanto
-// se corrija STRIPE_PUBLISHABLE_KEY en Render, poner esto en false
-// y la tarjeta vuelve a aparecer.
-const CARD_PAYMENTS_PAUSED = true;
+// Formulario de tarjeta de vuelta por orden de Salvador (2026-12-08):
+// la caja ya existe (número, nombre, vencimiento, CVC) y Stripe cobra
+// directo cualquier banco (Visa/Mastercard/Amex). Los campos solo
+// montan cuando STRIPE_PUBLISHABLE_KEY en Render sea válida; sin eso
+// Stripe muestra el error de clave. Pendiente restablecer contraseña.
+const CARD_PAYMENTS_PAUSED = false;
 
 // La caja de pago con tarjeta para México: el mismo enlace seguro
 // de Stripe que ya usaban los demás países. Se usa en la pantalla
