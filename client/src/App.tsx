@@ -3084,6 +3084,9 @@ function CustomCardCheckout({
   const [error, setError] = useState<string | null>(null);
   // Cada reintento vuelve a montar el formulario desde cero.
   const [mountKey, setMountKey] = useState(0);
+  // Nombre del titular, como aparece en la tarjeta: Stripe no lo
+  // pide en su propio formulario, así que va en un campo nuestro.
+  const [holderName, setHolderName] = useState("");
   const stripeRef = useRef<Stripe | null>(null);
   const elementsRef = useRef<StripeElements | null>(null);
   useEffect(() => {
@@ -3180,6 +3183,9 @@ function CustomCardCheckout({
       clientSecret,
       confirmParams: {
         return_url: `${window.location.origin}/?pago=confirmado`,
+        payment_method_data: {
+          billing_details: { name: holderName.trim() },
+        },
       },
       redirect: "if_required",
     });
@@ -3253,6 +3259,18 @@ function CustomCardCheckout({
       <h4 className="font-display mt-4 text-lg font-bold tracking-wide uppercase">
         Datos de tu tarjeta
       </h4>
+      <div className="mt-3">
+        <Field label="Nombre del titular">
+          <input
+            type="text"
+            className={inputCls}
+            value={holderName}
+            onChange={(e) => setHolderName(e.target.value)}
+            placeholder="Como aparece en tu tarjeta"
+            autoComplete="cc-name"
+          />
+        </Field>
+      </div>
       {status === "cargando" && (
         <p className="mb-2 text-sm text-[var(--dim)]">
           Abriendo el formulario de pago…
@@ -3269,7 +3287,7 @@ function CustomCardCheckout({
       )}
       <button
         type="button"
-        disabled={status !== "listo"}
+        disabled={status !== "listo" || holderName.trim() === ""}
         onClick={() => void pay()}
         className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
       >
