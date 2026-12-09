@@ -20,6 +20,7 @@ import {
   syncSubscriptionSchedules,
 } from "./services/stripe.js";
 import { activateStripePayment, matchBankNotifications } from "./services/detection.js";
+import { pollBankGmailNotices } from "./services/bankGmail.js";
 import { retryPendingCedulaChecks } from "./services/sep.js";
 
 // Pagos por paciente del nutriólogo vencidos: solo cambia la
@@ -43,6 +44,7 @@ export async function markExpiredNutritionistPayments(): Promise<number> {
 export async function runPaymentSweep(): Promise<{
   stripeActivated: number;
   bankMatched: number;
+  gmailDirect: number;
 }> {
   let stripeActivated = 0;
   try {
@@ -82,6 +84,20 @@ export async function runPaymentSweep(): Promise<{
     console.error("[sweep] Schedules:", err);
   }
   let bankMatched = 0;
+  let gmailDirect = 0;
+  // Revisión DIRECTA de Gmail (sin esperar a Make): los avisos SPEI
+  // de Spin llegan al correo en segundos; este paso los lee y los
+  // guarda para que el cruce de abajo los active en la misma
+  // corrida (~1 minuto). Sin credenciales GMAIL_* se apaga solo y
+  // Make sigue siendo la fuente, como hoy.
+  try {
+    gmailDirect = await pollBankGmailNotices();
+    if (gmailDirect > 0) {
+      console.log(`[sweep] Avisos SPEI directos de Gmail: ${gmailDirect}`);
+    }
+  } catch (err) {
+    console.error("[sweep] Gmail directo:", err);
+  }
   try {
     bankMatched = await matchBankNotifications();
   } catch (err) {
@@ -103,12 +119,12 @@ export async function runPaymentSweep(): Promise<{
   } catch (err) {
     console.error("[sweep] Pagos de nutriólogo:", err);
   }
-  if (stripeActivated || bankMatched) {
+  if (stripeActivated || bankMatched || gmailDirect) {
     console.log(
-      `[sweep] Pagos activados — Stripe: ${stripeActivated}, banco: ${bankMatched}`,
+      `[sweep] Pagos activados — Stripe: ${stripeActivated}, banco: ${bankMatched}, Gmail directo: ${gmailDirect}`,
     );
   }
-  return { stripeActivated, bankMatched };
+  return { stripeActivated, bankMatched, gmailDirect };
 }
 
 export function startPaymentSweep(): void {

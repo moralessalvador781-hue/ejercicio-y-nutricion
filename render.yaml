@@ -54,6 +54,17 @@ services:
         sync: false
       - key: BANK_WEBHOOK_SECRET
         sync: false
+      # Revisión directa de Gmail (avisos SPEI en ~1 min, sin Make):
+      # GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET y GMAIL_REFRESH_TOKEN
+      # de una app OAuth 2.0 de Google Cloud con Gmail de solo
+      # lectura (gratis, sin tarjeta). Sin ellas, la revisión
+      # directa se apaga sola y Make sigue siendo la fuente.
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
       - key: INFERENCE_BASE_URL
         value: https://api.groq.com/openai/v1
       - key: INFERENCE_API_KEY

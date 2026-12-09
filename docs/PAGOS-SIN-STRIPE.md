@@ -72,6 +72,30 @@ servidor. La vía montada es esta:
 4. Al confirmar: se activan los 30 días y, al invitado, se le envía
    solo su código de confirmación de ingreso por Brevo.
 
+## Revisión directa por Gmail (avisos SPEI en ~1 minuto, sin Make)
+
+Make (plan gratis) revisa el correo cada 15 minutos: ese es el
+cuello de botella. El servidor ya sabe leer el correo directo
+(`server/src/services/bankGmail.ts`, en el barrido de 1 minuto):
+busca el correo "Recibiste un SPEI ✅" de Spin, extrae los mismos
+4 campos que manda Make (monto, concepto, remitente, referencia)
+y los guarda en `bank_notifications`; el cruce y la activación
+siguen siendo los mismos de siempre. Make queda como respaldo: un
+aviso que ya llegó por Make (misma clave de rastreo) o por Gmail
+(mismo ID de mensaje) no se guarda dos veces.
+
+**Para prenderla (una sola vez, gratis, sin tarjeta):**
+1. En Google Cloud Console, con la cuenta del dueño: crear un
+   proyecto, activar la API de Gmail y crear credenciales OAuth 2.0
+   (aplicación de escritorio).
+2. Autorizar una sola vez con esa cuenta el acceso de solo lectura
+   a Gmail (`https://www.googleapis.com/auth/gmail.readonly`) y
+   copiar el refresh token que sale de esa autorización.
+3. Guardar en Render (Environment): `GMAIL_CLIENT_ID`,
+   `GMAIL_CLIENT_SECRET` y `GMAIL_REFRESH_TOKEN`, y redesplegar.
+Sin esas 3 variables la revisión directa se apaga sola (lo anota
+en el log una vez) y todo sigue funcionando por Make, como hoy.
+
 **Límite honesto:** si el reenviador no está configurado, los pagos
 por depósito/transferencia no se confirman solos (los de tarjeta y
 Oxxo sí, por Stripe). La vía manual que queda es la confirmación
