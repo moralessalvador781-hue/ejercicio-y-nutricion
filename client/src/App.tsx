@@ -3532,9 +3532,6 @@ function MxCardBox({
           .
         </strong>
       </p>
-      <p className="mt-1 text-sm text-[var(--dim)]">
-        Tu tarjeta se escribe aquí mismo, en la app, sin salir a otra página ni al correo. En cuanto Stripe confirme tu pago, tu acceso se activa solo. Después se cobra solo cada mes con tu tarjeta, no tienes que escribirla otra vez. Puedes cancelarlo cuando quieras.
-      </p>
       {embeddedClientSecret ? (
         <>
           <CustomCardCheckout
