@@ -3588,15 +3588,14 @@ function MxCardBox({
 // cuando el pago ya quedó detectado.
 function GuestSteps({ guest }: { guest: GuestState }) {
   const paid = guest.paymentStatus === "confirmado" || guest.paidActive;
-  const codeSent = guest.ingresoCodeSentAt != null;
   const listo = guest.ingresoVerified;
-  const done = [true, paid, paid, codeSent || listo, listo];
+  const done = [true, paid, paid, listo, listo];
   const current = done.findIndex((d) => !d);
   const labels = [
     "Correo registrado",
     "Esperando pago",
     "Pago detectado",
-    "Código enviado",
+    "Toca «Entrar ahora»",
     "Ingreso listo",
   ];
   return (
@@ -3633,9 +3632,9 @@ function GuestSteps({ guest }: { guest: GuestState }) {
   );
 }
 
-// El código de confirmación de ingreso: llegó al correo solo cuando el
-// pago quedó detectado. Al escribirlo, el ingreso queda listo y se
-// puede crear el usuario.
+// El ingreso después de pagar: el pago ya se detectó y se entra con
+// un toque, ahí mismo en pantalla. El código que se mandó al correo
+// queda de respaldo por si cerró la página.
 function IngresoCodeForm({
   guestSession,
   onGuest,
@@ -3647,10 +3646,28 @@ function IngresoCodeForm({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const enterNow = () => {
+    setBusy(true);
+    setError(null);
+    api
+      .confirmIngresoOnScreen({
+        email: guestSession.email,
+        guestToken: guestSession.guestToken,
+      })
+      .then((res) => onGuest(res.guest))
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo entrar. Inténtalo de nuevo.",
+        ),
+      )
+      .finally(() => setBusy(false));
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (code.trim() === "") {
-      setError("Escribe el código de confirmación que llegó a tu correo.");
+      setError("Escribe el código de respaldo que llegó a tu correo.");
       return;
     }
     setBusy(true);
@@ -3672,39 +3689,48 @@ function IngresoCodeForm({
       .finally(() => setBusy(false));
   };
   return (
-    <form onSubmit={submit} className="mt-4 space-y-3">
+    <div className="mt-4 space-y-3">
       <p className="text-sm">
-        Tu pago ya se detectó y te enviamos el{" "}
-        <strong>código de confirmación</strong> a {guestSession.email}.
-        Escríbelo aquí para dejar tu ingreso listo y crear tu usuario.
+        <strong>Tu pago ya se detectó.</strong> Toca el botón y entras
+        ahorita mismo, sin ir a tu correo.
       </p>
-      <Field
-        label="Código de confirmación de 6 dígitos"
-        hint="Llegó a tu correo cuando se detectó tu pago: vence en 30 minutos."
+      <button
+        type="button"
+        disabled={busy || !online}
+        onClick={enterNow}
+        className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
       >
-        <input
-          {...FIELDS.confirmIngresoCode.code}
-          inputMode="numeric"
-          className={inputCls}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="000000"
-          autoComplete="one-time-code"
-        />
-      </Field>
+        {busy ? "Entrando…" : "Entrar ahora"}
+      </button>
       {error && (
         <p role="alert" className="font-semibold text-[var(--accent-2)]">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={busy || !online}
-        className="font-display w-full rounded-lg bg-[var(--accent)] py-2.5 text-xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
-      >
-        {busy ? "Confirmando…" : "Confirmar mi ingreso"}
-      </button>
-    </form>
+      <form onSubmit={submit} className="space-y-3">
+        <Field
+          label="¿Cerraste la página? Código de respaldo"
+          hint={`De respaldo te mandamos un código a ${guestSession.email}: escríbelo aquí si lo necesitas. Vence en 30 minutos.`}
+        >
+          <input
+            {...FIELDS.confirmIngresoCode.code}
+            inputMode="numeric"
+            className={inputCls}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="000000"
+            autoComplete="one-time-code"
+          />
+        </Field>
+        <button
+          type="submit"
+          disabled={busy || !online}
+          className="w-full rounded-lg border border-[var(--border)] py-2 font-semibold disabled:opacity-60"
+        >
+          {busy ? "Confirmando…" : "Entrar con el código del correo"}
+        </button>
+      </form>
+    </div>
   );
 }
 

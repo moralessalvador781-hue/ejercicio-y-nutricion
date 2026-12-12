@@ -1053,6 +1053,39 @@ export const actions: Record<string, Handler> = {
     return { guest: await toGuestOut(after ?? row) };
   },
 
+  // Ingreso en pantalla (orden de Salvador 2026-12-11): si el pago ya
+  // se detectó y la sesión del invitado sigue abierta en su teléfono,
+  // entra con un toque, sin ir a buscar el código al correo. El
+  // código que se mandó por correo queda de respaldo: si cerró la
+  // página, lo escribe con confirmIngresoCode.
+  confirmIngresoOnScreen: async (raw) => {
+    const args = parse(
+      z.object({ email: emailField, guestToken: z.string().max(200) }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    void runPaymentSweep();
+    const fresh = (await loadAccessByEmail(args.email)) ?? row;
+    const out = await toGuestOut(fresh);
+    if (!out.paidActive) {
+      throw new Error(
+        "Tu pago todavía no se detecta: espera unos minutos y pulsa «Comprobar mi pago».",
+      );
+    }
+    await db
+      .update(schema.accessCodes)
+      .set({
+        ingresoVerified: 1,
+        ingresoCodeHash: "",
+        ingresoCodeExpiresAt: null,
+        ingresoCodeAttempts: 0,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.accessCodes.id, fresh.id));
+    const after = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(after ?? fresh) };
+  },
+
   createAccountAfterPayment: async (raw) => {
     const args = parse(
       z.object({
@@ -1074,7 +1107,7 @@ export const actions: Record<string, Handler> = {
     // antes de crear el usuario (flujo exacto de Salvador).
     if (row.ingresoCodeSentAt && row.ingresoVerified !== 1 && out.paidActive) {
       throw new Error(
-        "Escribe primero el código de confirmación que te llegó a tu correo: con ese código realizas tu ingreso y creas tu usuario.",
+        "Toca primero «Entrar ahora» en la pantalla de tu pago (o escribe el código de respaldo que te llegó a tu correo) y luego crea tu usuario.",
       );
     }
     if (await accountByUsername(args.username)) {
