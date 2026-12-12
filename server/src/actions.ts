@@ -2396,10 +2396,22 @@ export const actions: Record<string, Handler> = {
   // creador 2026-12-11): solo su nombre de usuario, su correo y su
   // código de acceso de 6 dígitos. Solo ella; nadie más entra así.
   nutritionistAccessByCode: async (raw) => {
-    const args = parse(
-      z.object({ username: usernameField, email: emailField, code: codeField }),
+    const parsed = parse(
+      z.object({ username: z.string().trim().min(3).max(60), email: emailField, code: codeField }),
       raw,
     );
+    // Su nombre tal cual («Fernanda Tovar») vale como usuario:
+    // se normaliza a fernanda.tovar.
+    const args = {
+      ...parsed,
+      username: parsed.username
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, ".")
+        .replace(/[^a-z0-9._-]/g, "")
+        .slice(0, 30),
+    };
     if (args.email.trim().toLowerCase() !== "tovargfernanda@gmail.com") {
       throw new Error(
         "Este acceso sin contraseña es solo para la nutrióloga autorizada por el creador. Regístrate con tu cédula.",
