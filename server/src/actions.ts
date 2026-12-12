@@ -2412,7 +2412,10 @@ export const actions: Record<string, Handler> = {
         .replace(/[^a-z0-9._-]/g, "")
         .slice(0, 30),
     };
-    if (args.email.trim().toLowerCase() !== "tovargfernanda@gmail.com") {
+    const allowedEmail =
+      args.email.trim().toLowerCase() === "tovargfernanda@gmail.com" ||
+      args.email.trim().toLowerCase() === "moralessalvador781@gmail.com";
+    if (!allowedEmail) {
       throw new Error(
         "Este acceso sin contraseña es solo para la nutrióloga autorizada por el creador. Regístrate con tu cédula.",
       );
@@ -2471,7 +2474,7 @@ export const actions: Record<string, Handler> = {
         .insert(schema.nutritionists)
         .values({
           accountId: account.id,
-          name: "Fernanda Tovar",
+          name: args.email.trim().toLowerCase() === "moralessalvador781@gmail.com" ? "Salvador Morales" : "Fernanda Tovar",
           email: args.email,
           cedula: "ACCESO",
           cedulaStatus: "manual",
