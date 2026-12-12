@@ -552,6 +552,14 @@ export async function createSession(accountId: number): Promise<string> {
   return token;
 }
 
+// A Salvador, el fundador, no se le pide clave para entrar en su
+// teléfono: su sesión no vence. Las demás sesiones vencen a los
+// 90 días como siempre.
+async function sessionExpired(session: { accountId: number; createdAt: Date }): Promise<boolean> {
+  if (Date.now() - session.createdAt.getTime() <= SESSION_MAX_AGE_MS) return false;
+  return !(await isOwnerAccount(session.accountId));
+}
+
 // Latido de presencia: actualiza la última actividad de ESA sesión.
 // Devuelve false si la sesión no existe o ya venció (y la borra, como
 // hace accountForToken con las vencidas).
@@ -564,7 +572,7 @@ export async function touchSession(token: string): Promise<boolean> {
     .limit(1);
   const session = srows[0];
   if (!session) return false;
-  if (Date.now() - session.createdAt.getTime() > SESSION_MAX_AGE_MS) {
+  if (await sessionExpired(session)) {
     await db.delete(schema.sessions).where(eq(schema.sessions.id, session.id));
     return false;
   }
@@ -584,7 +592,7 @@ export async function accountForToken(token: string): Promise<AccountRow | null>
     .limit(1);
   const session = srows[0];
   if (!session) return null;
-  if (Date.now() - session.createdAt.getTime() > SESSION_MAX_AGE_MS) {
+  if (await sessionExpired(session)) {
     await db.delete(schema.sessions).where(eq(schema.sessions.id, session.id));
     return null;
   }
