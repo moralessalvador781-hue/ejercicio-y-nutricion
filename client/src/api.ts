@@ -393,6 +393,63 @@ export interface ActionResults {
     letterhead: string | null;
     qr: { username: string; code: string } | null;
   };
+  // Mejoras tipo Fition (0022): pesos por serie, medidas del
+  // cuerpo, macros del día y registro rápido de comidas.
+  getSetLogs: {
+    sets: {
+      id: number;
+      exerciseId: string;
+      exerciseName: string;
+      setIndex: number;
+      weightKg: number;
+      reps: number;
+      done: boolean;
+    }[];
+    lastTime: Record<
+      string,
+      {
+        date: string;
+        sets: { setIndex: number; weightKg: number; reps: number }[];
+      }
+    >;
+    volumeKg: number;
+  };
+  saveSetLog: {
+    set: {
+      id: number;
+      exerciseId: string;
+      setIndex: number;
+      weightKg: number;
+      reps: number;
+      done: boolean;
+    } | null;
+    volumeKg: number;
+  };
+  deleteSetLog: { ok: boolean };
+  getBodyMeasures: {
+    measures: { date: string; measure: string; value: number }[];
+    goals: Record<string, number>;
+  };
+  saveBodyMeasures: {
+    measures: { date: string; measure: string; value: number }[];
+    goals: Record<string, number>;
+  };
+  getDayMacros: {
+    entries: AnyResult[];
+    consumed: {
+      calories: number;
+      proteinG: number;
+      carbsG: number;
+      fatG: number;
+    };
+    target: {
+      calories: number | null;
+      proteinG: number | null;
+      carbsG: number | null;
+      fatG: number | null;
+    };
+  };
+  quickAddFood: { entry: AnyResult; exact: boolean };
   [action: string]: unknown;
 }
 

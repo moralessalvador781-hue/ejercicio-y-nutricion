@@ -12,7 +12,7 @@
 // Las acciones que en Muse solo llamaba el agente del dueño
 // (savePaymentVerification / saveGuestPaymentVerification) aquí exigen
 // el encabezado interno x-internal-key = INTERNAL_ACTION_SECRET.
-import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "./db.js";
 import * as core from "./core.js";
@@ -502,6 +502,95 @@ function parsePlateItems(raw: string): z.infer<typeof plateItemSchema>[] {
     return [];
   }
 }
+
+/* ----------------- Mejoras tipo Fition (0022) ----------------- */
+// Registro de pesos por serie, medidas del cuerpo con meta,
+// macros del día y registro rápido de comidas. Solo con pago
+// activo (o gratis de por vida / fundador / gym / nutriólogo,
+// igual que el resto de la app: membershipOutFor ya junta todo
+// eso en `active`). Las tablas se crean solas si faltan, para
+// que el despliegue no dependa de correr la migración a mano
+// (la migración 0022 queda como registro y es idempotente).
+
+let fitionTablesReady: Promise<void> | null = null;
+function ensureFitionTables(): Promise<void> {
+  if (!fitionTablesReady) {
+    fitionTablesReady = (async () => {
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS set_logs (
+          id serial PRIMARY KEY,
+          account_id integer NOT NULL,
+          date text NOT NULL,
+          exercise_id text NOT NULL,
+          exercise_name text NOT NULL DEFAULT '',
+          set_index integer NOT NULL,
+          weight_kg double precision NOT NULL DEFAULT 0,
+          reps integer NOT NULL DEFAULT 0,
+          done integer NOT NULL DEFAULT 1,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS set_logs_account_date_exercise_set
+          ON set_logs (account_id, date, exercise_id, set_index)`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_set_logs_account_exercise
+          ON set_logs (account_id, exercise_id, date)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS body_measures (
+          id serial PRIMARY KEY,
+          account_id integer NOT NULL,
+          date text NOT NULL,
+          measure text NOT NULL,
+          value double precision NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS body_measures_account_date_measure
+          ON body_measures (account_id, date, measure)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS measure_goals (
+          account_id integer NOT NULL,
+          measure text NOT NULL,
+          target double precision NOT NULL,
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (account_id, measure)
+        )`);
+      await db.execute(sql`
+        ALTER TABLE food_logs ADD COLUMN IF NOT EXISTS meal text NOT NULL DEFAULT ''`);
+    })().catch((err) => {
+      fitionTablesReady = null;
+      throw err;
+    });
+  }
+  return fitionTablesReady;
+}
+
+async function requirePaidAccount(token: string) {
+  const account = await requireAccount(token);
+  const m = await membershipOutFor(account.id);
+  if (!m.active && !m.freeForever && !m.isOwner) {
+    throw new Error(
+      "Esta parte es para miembros con pago activo. Activa tu membresía para usarla.",
+    );
+  }
+  await ensureFitionTables();
+  return account;
+}
+
+const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const MEASURE_KEYS = [
+  "brazo",
+  "pecho",
+  "cintura",
+  "cadera",
+  "muslo",
+  "pantorrilla",
+  "cuello",
+  "peso",
+] as const;
+const MEAL_KEYS = ["desayuno", "comida", "cena", "colacion"] as const;
 
 /* -------------------------------- Acciones ------------------------------- */
 
@@ -5286,6 +5375,454 @@ export const actions: Record<string, Handler> = {
   runPushSweepNow: async (_raw, meta) => {
     if (!meta.internal) throw new Error("Acción interna del servidor.");
     return runPushSweep();
+  },
+
+  /* ------------- Pesos por serie (mejora 1, tipo Fition) ------------- */
+
+  // Series de hoy por ejercicio + la vez pasada de cada ejercicio
+  // pedido (última fecha anterior con series hechas) + volumen
+  // total de hoy (kg × reps de las series marcadas hechas).
+  getSetLogs: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        exerciseIds: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const today = await db
+      .select()
+      .from(schema.setLogs)
+      .where(
+        and(
+          eq(schema.setLogs.accountId, account.id),
+          eq(schema.setLogs.date, args.date),
+        ),
+      )
+      .orderBy(asc(schema.setLogs.setIndex));
+    const lastTime: Record<
+      string,
+      { date: string; sets: { setIndex: number; weightKg: number; reps: number }[] }
+    > = {};
+    for (const exerciseId of args.exerciseIds) {
+      const prev = await db
+        .select()
+        .from(schema.setLogs)
+        .where(
+          and(
+            eq(schema.setLogs.accountId, account.id),
+            eq(schema.setLogs.exerciseId, exerciseId),
+            lt(schema.setLogs.date, args.date),
+            eq(schema.setLogs.done, 1),
+          ),
+        )
+        .orderBy(desc(schema.setLogs.date), asc(schema.setLogs.setIndex))
+        .limit(30);
+      const prevDate = prev[0]?.date;
+      if (prevDate) {
+        lastTime[exerciseId] = {
+          date: prevDate,
+          sets: prev
+            .filter((r) => r.date === prevDate)
+            .map((r) => ({
+              setIndex: r.setIndex,
+              weightKg: r.weightKg,
+              reps: r.reps,
+            })),
+        };
+      }
+    }
+    const volumeKg = today
+      .filter((r) => r.done === 1)
+      .reduce((sum, r) => sum + r.weightKg * r.reps, 0);
+    return {
+      sets: today.map((r) => ({
+        id: r.id,
+        exerciseId: r.exerciseId,
+        exerciseName: r.exerciseName,
+        setIndex: r.setIndex,
+        weightKg: r.weightKg,
+        reps: r.reps,
+        done: r.done === 1,
+      })),
+      lastTime,
+      volumeKg: Math.round(volumeKg),
+    };
+  },
+
+  // Guarda (o actualiza) una serie: peso, reps y si ya se hizo.
+  // Marcar hecha es un toque en el cliente; esto solo guarda.
+  saveSetLog: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        exerciseId: z.string().trim().min(1).max(80),
+        exerciseName: z.string().trim().max(120).default(""),
+        setIndex: z.number().int().min(1).max(20),
+        weightKg: z.number().min(0).max(1000),
+        reps: z.number().int().min(0).max(500),
+        done: z.boolean(),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const rows = await db
+      .insert(schema.setLogs)
+      .values({
+        accountId: account.id,
+        date: args.date,
+        exerciseId: args.exerciseId,
+        exerciseName: args.exerciseName,
+        setIndex: args.setIndex,
+        weightKg: Math.round(args.weightKg * 10) / 10,
+        reps: args.reps,
+        done: args.done ? 1 : 0,
+      })
+      .onConflictDoUpdate({
+        target: [
+          schema.setLogs.accountId,
+          schema.setLogs.date,
+          schema.setLogs.exerciseId,
+          schema.setLogs.setIndex,
+        ],
+        set: {
+          exerciseName: args.exerciseName,
+          weightKg: Math.round(args.weightKg * 10) / 10,
+          reps: args.reps,
+          done: args.done ? 1 : 0,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    const today = await db
+      .select()
+      .from(schema.setLogs)
+      .where(
+        and(
+          eq(schema.setLogs.accountId, account.id),
+          eq(schema.setLogs.date, args.date),
+        ),
+      );
+    const volumeKg = today
+      .filter((r) => r.done === 1)
+      .reduce((sum, r) => sum + r.weightKg * r.reps, 0);
+    const row = rows[0];
+    return {
+      set: row
+        ? {
+            id: row.id,
+            exerciseId: row.exerciseId,
+            setIndex: row.setIndex,
+            weightKg: row.weightKg,
+            reps: row.reps,
+            done: row.done === 1,
+          }
+        : null,
+      volumeKg: Math.round(volumeKg),
+    };
+  },
+
+  deleteSetLog: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        exerciseId: z.string().trim().min(1).max(80),
+        setIndex: z.number().int().min(1).max(20),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    await db
+      .delete(schema.setLogs)
+      .where(
+        and(
+          eq(schema.setLogs.accountId, account.id),
+          eq(schema.setLogs.date, args.date),
+          eq(schema.setLogs.exerciseId, args.exerciseId),
+          eq(schema.setLogs.setIndex, args.setIndex),
+        ),
+      );
+    return ok;
+  },
+
+  /* ------------- Medidas del cuerpo (mejora 2) ------------- */
+
+  getBodyMeasures: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requirePaidAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.bodyMeasures)
+      .where(eq(schema.bodyMeasures.accountId, account.id))
+      .orderBy(asc(schema.bodyMeasures.date));
+    const goals = await db
+      .select()
+      .from(schema.measureGoals)
+      .where(eq(schema.measureGoals.accountId, account.id));
+    return {
+      measures: rows.map((r) => ({
+        date: r.date,
+        measure: r.measure,
+        value: r.value,
+      })),
+      goals: Object.fromEntries(goals.map((g) => [g.measure, g.target])),
+    };
+  },
+
+  // Guarda las medidas de un día (las que vengan) y, si vienen,
+  // las metas. Valor 0 o meta 0 = borrar esa medida/meta.
+  saveBodyMeasures: async (raw) => {
+    const valueField = z.number().min(0).max(400);
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        values: z
+          .object({
+            brazo: valueField.optional(),
+            pecho: valueField.optional(),
+            cintura: valueField.optional(),
+            cadera: valueField.optional(),
+            muslo: valueField.optional(),
+            pantorrilla: valueField.optional(),
+            cuello: valueField.optional(),
+            peso: valueField.optional(),
+          })
+          .default({}),
+        goals: z
+          .object({
+            brazo: valueField.optional(),
+            pecho: valueField.optional(),
+            cintura: valueField.optional(),
+            cadera: valueField.optional(),
+            muslo: valueField.optional(),
+            pantorrilla: valueField.optional(),
+            cuello: valueField.optional(),
+            peso: valueField.optional(),
+          })
+          .default({}),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    for (const measure of MEASURE_KEYS) {
+      const v = args.values[measure];
+      if (v != null) {
+        if (v > 0) {
+          await db
+            .insert(schema.bodyMeasures)
+            .values({
+              accountId: account.id,
+              date: args.date,
+              measure,
+              value: Math.round(v * 10) / 10,
+            })
+            .onConflictDoUpdate({
+              target: [
+                schema.bodyMeasures.accountId,
+                schema.bodyMeasures.date,
+                schema.bodyMeasures.measure,
+              ],
+              set: { value: Math.round(v * 10) / 10, updatedAt: new Date() },
+            });
+        } else {
+          await db
+            .delete(schema.bodyMeasures)
+            .where(
+              and(
+                eq(schema.bodyMeasures.accountId, account.id),
+                eq(schema.bodyMeasures.date, args.date),
+                eq(schema.bodyMeasures.measure, measure),
+              ),
+            );
+        }
+      }
+      const g = args.goals[measure];
+      if (g != null) {
+        if (g > 0) {
+          await db
+            .insert(schema.measureGoals)
+            .values({
+              accountId: account.id,
+              measure,
+              target: Math.round(g * 10) / 10,
+            })
+            .onConflictDoUpdate({
+              target: [schema.measureGoals.accountId, schema.measureGoals.measure],
+              set: { target: Math.round(g * 10) / 10, updatedAt: new Date() },
+            });
+        } else {
+          await db
+            .delete(schema.measureGoals)
+            .where(
+              and(
+                eq(schema.measureGoals.accountId, account.id),
+                eq(schema.measureGoals.measure, measure),
+              ),
+            );
+        }
+      }
+    }
+    const rows = await db
+      .select()
+      .from(schema.bodyMeasures)
+      .where(eq(schema.bodyMeasures.accountId, account.id))
+      .orderBy(asc(schema.bodyMeasures.date));
+    const goals = await db
+      .select()
+      .from(schema.measureGoals)
+      .where(eq(schema.measureGoals.accountId, account.id));
+    return {
+      measures: rows.map((r) => ({
+        date: r.date,
+        measure: r.measure,
+        value: r.value,
+      })),
+      goals: Object.fromEntries(goals.map((g) => [g.measure, g.target])),
+    };
+  },
+
+  /* ------------- Macros del día (mejora 3) ------------- */
+
+  // Lo consumido hoy (del registro de comida existente) contra la
+  // meta de la última evaluación: calorías y proteína salen de la
+  // evaluación; carbos y grasas se reparten de las calorías que
+  // quedan tras la proteína (grasa 25% de las kcal, el resto
+  // carbos), igual que la dieta ya calculada.
+  getDayMacros: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, date: dateField }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.foodLogs)
+      .where(
+        and(
+          eq(schema.foodLogs.accountId, account.id),
+          eq(schema.foodLogs.date, args.date),
+        ),
+      )
+      .orderBy(asc(schema.foodLogs.id));
+    const evals = await db
+      .select()
+      .from(schema.evaluations)
+      .where(eq(schema.evaluations.accountId, account.id))
+      .orderBy(desc(schema.evaluations.id))
+      .limit(1);
+    const targetCalories = evals[0]?.targetCalories ?? null;
+    const targetProteinG = evals[0]?.proteinG ?? null;
+    const targetFatG =
+      targetCalories != null ? Math.round((targetCalories * 0.25) / 9) : null;
+    const targetCarbsG =
+      targetCalories != null && targetProteinG != null && targetFatG != null
+        ? Math.max(
+            0,
+            Math.round((targetCalories - targetProteinG * 4 - targetFatG * 9) / 4),
+          )
+        : null;
+    const sum = (pick: (r: (typeof rows)[number]) => number | null) =>
+      rows.reduce((s, r) => s + (pick(r) ?? 0), 0);
+    return {
+      entries: rows.map((r) => ({
+        id: r.id,
+        date: r.date,
+        detail: r.detail,
+        calories: r.calories,
+        proteinG: r.proteinG,
+        carbsG: r.carbsG,
+        fatG: r.fatG,
+        source: r.source,
+        meal: r.meal ?? "",
+      })),
+      consumed: {
+        calories: sum((r) => r.calories),
+        proteinG: sum((r) => r.proteinG),
+        carbsG: sum((r) => r.carbsG),
+        fatG: sum((r) => r.fatG),
+      },
+      target: {
+        calories: targetCalories,
+        proteinG: targetProteinG,
+        carbsG: targetCarbsG,
+        fatG: targetFatG,
+      },
+    };
+  },
+
+  /* ------------- Registro rápido de comidas (mejora 4) ------------- */
+
+  // Agregar un alimento en segundos: de la tabla fija (nombre +
+  // gramos, kcal exactas recalculadas en el servidor) o texto
+  // libre con gramos (si está en la tabla sale exacto; si no, se
+  // guarda con las kcal que mande el cliente o 0). Queda en
+  // food_logs con su comida (desayuno/comida/cena/colacion), así
+  // suma a los macros del día y al registro existente. La foto
+  // de comida sigue igual, por analyzeFood.
+  quickAddFood: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        meal: z.enum(MEAL_KEYS),
+        name: z.string().trim().min(1).max(120),
+        grams: z.number().min(1).max(2000),
+        manualCalories: z.number().int().min(0).max(6000).optional(),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const computed = applyFixedTable([
+      {
+        name: args.name,
+        grams: args.grams,
+        measure: `${Math.round(args.grams)} g`,
+        kcal: args.manualCalories ?? 0,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        gramsByUser: true,
+      },
+    ]);
+    const item = computed.items[0];
+    const calories = Math.max(0, Math.min(6000, Math.round(computed.calories)));
+    const macro = (n: number | null | undefined) =>
+      n == null ? 0 : Math.max(0, Math.min(2000, Math.round(n)));
+    const inserted = await db
+      .insert(schema.foodLogs)
+      .values({
+        accountId: account.id,
+        date: args.date,
+        detail: `${args.name} (${Math.round(args.grams)} g)`,
+        calories,
+        proteinG: macro(item?.proteinG),
+        carbsG: macro(item?.carbsG),
+        fatG: macro(item?.fatG),
+        source: "rapido",
+        meal: args.meal,
+      })
+      .returning();
+    const row = inserted[0];
+    if (!row) throw new Error("No se pudo guardar. Inténtalo de nuevo.");
+    return {
+      entry: {
+        id: row.id,
+        date: row.date,
+        detail: row.detail,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        source: row.source,
+        meal: row.meal ?? "",
+      },
+      exact: item != null && !item.estimated,
+    };
   },
 };
 

@@ -176,6 +176,9 @@ export const foodLogs = pgTable("food_logs", {
   carbsG: integer("carbs_g"),
   fatG: integer("fat_g"),
   source: text("source").notNull().default("foto"),
+  // En qué comida se registró (0022): "desayuno" | "comida" |
+  // "cena" | "colacion" | "" (registros viejos y foto sin elegir).
+  meal: text("meal").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -722,3 +725,73 @@ export const routineEmailSends = pgTable(
   },
   (t) => [uniqueIndex("routine_email_sends_email_day_kind").on(t.email, t.day, t.kind)],
 );
+
+// Mejoras tipo Fition (migración 0022, orden de Salvador
+// 2026-12-12): registro de pesos por serie, medidas del cuerpo
+// con meta por medida. Las acciones crean las tablas si faltan
+// (ensureFitionTables), así el despliegue no depende de correr
+// la migración a mano.
+export const setLogs = pgTable(
+  "set_logs",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    date: text("date").notNull(), // "AAAA-MM-DD" local del cliente
+    exerciseId: text("exercise_id").notNull(),
+    exerciseName: text("exercise_name").notNull().default(""),
+    setIndex: integer("set_index").notNull(), // 1, 2, 3…
+    weightKg: doublePrecision("weight_kg").notNull().default(0),
+    reps: integer("reps").notNull().default(0),
+    done: integer("done").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("set_logs_account_date_exercise_set").on(
+      t.accountId,
+      t.date,
+      t.exerciseId,
+      t.setIndex,
+    ),
+    index("idx_set_logs_account_exercise").on(t.accountId, t.exerciseId, t.date),
+  ],
+);
+
+export const bodyMeasures = pgTable(
+  "body_measures",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    date: text("date").notNull(),
+    // brazo | pecho | cintura | cadera | muslo | pantorrilla |
+    // cuello | peso (peso en kg, el resto en cm)
+    measure: text("measure").notNull(),
+    value: doublePrecision("value").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("body_measures_account_date_measure").on(
+      t.accountId,
+      t.date,
+      t.measure,
+    ),
+  ],
+);
+
+export const measureGoals = pgTable("measure_goals", {
+  accountId: integer("account_id").notNull(),
+  measure: text("measure").notNull(),
+  target: doublePrecision("target").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

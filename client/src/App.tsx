@@ -15,6 +15,13 @@ import {
 import { InstallAppButton } from "./InstallApp";
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+import {
+  BodyMeasuresSection,
+  DayMacrosCard,
+  QuickMealLog,
+  SetLogger,
+  WorkoutVolumeCard,
+} from "./FitionFeatures";
 import { CAFE_WHATSAPP_URL } from "./cafeQuetzal";
 import { applyFixedTable, itemIsExact, type FoodItem } from "./foodTable";
 import {
@@ -1119,11 +1126,15 @@ function ExerciseRow({
   prescription,
   guia,
   token,
+  logSets = false,
 }: {
   exercise: Exercise;
   prescription?: string;
   guia?: "marco" | "valeria";
   token?: string;
+  // Registro de pesos por serie (mejora tipo Fition): solo en la
+  // rutina de hoy, no en el catálogo de ejercicios.
+  logSets?: boolean;
 }) {
   const { lang } = useUi();
   const [open, setOpen] = useState(false);
@@ -1145,6 +1156,14 @@ function ExerciseRow({
           {open ? uiText(lang, "cerrarVideo") : uiText(lang, "verVideo")}
         </span>
       </button>
+      {logSets && token && (
+        <SetLogger
+          token={token}
+          exerciseId={exercise.id}
+          exerciseName={exercise.name}
+          prescription={prescription}
+        />
+      )}
       {open && (
         <div className="pt-3">
           <ExerciseDetail
@@ -7077,6 +7096,19 @@ function ComidaView({ token }: { token: string }) {
 
   return (
     <div className="space-y-6 pt-2">
+      <QuickMealLog
+        token={token}
+        onSaved={() => {
+          api
+            .getFoodLog({ token, date: today })
+            .then((res) => {
+              setEntries(res.entries);
+              setDayCalories(res.dayCalories);
+              setDayProteinG(res.dayProteinG);
+            })
+            .catch(() => {});
+        }}
+      />
       <div>
         <SectionTitle>Foto de comida y calorías</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
@@ -10590,6 +10622,7 @@ function AccountApp({
       )}
       {tab === "progreso" && (
         <ProgresoView
+          token={session.token}
           evaluations={local.evaluations}
           logs={local.workoutLogs}
           badges={local.badges ?? []}
@@ -11301,6 +11334,8 @@ function HoyView({
         </p>
       </header>
 
+      {token && <DayMacrosCard token={token} />}
+
       {todayDay ? (
         <section aria-label="Rutina de hoy">
           <SectionTitle>Hoy toca: {todayDay.focus}</SectionTitle>
@@ -11322,10 +11357,12 @@ function HoyView({
                 key={re.exercise.id}
                 exercise={re.exercise}
                 prescription={re.prescription}
+                logSets
                 token={token}
               />
             ))}
           </div>
+          {token && <WorkoutVolumeCard token={token} />}
           <button
             type="button"
             onClick={() =>
@@ -11578,6 +11615,7 @@ function RoutineDayBlock({
               key={re.exercise.id}
               exercise={re.exercise}
               prescription={re.prescription}
+              logSets={isToday}
               token={token}
             />
           ))}
@@ -13204,6 +13242,7 @@ function EjerciciosView({ token }: { token?: string }) {
 /* ------------------------------- Progreso -------------------------------- */
 
 function ProgresoView({
+  token,
   evaluations,
   logs,
   badges,
@@ -13215,6 +13254,7 @@ function ProgresoView({
   goRutina,
   goCalendario,
 }: {
+  token?: string;
   evaluations: LocalState["evaluations"];
   logs: LocalWorkoutLog[];
   badges: Badge[];
@@ -13302,6 +13342,8 @@ function ProgresoView({
         porque se alimenta del estado local de la cuenta. */}
         <ProgressChart evaluations={evaluations} logs={logs} />
       </section>
+
+      {token && <BodyMeasuresSection token={token} />}
 
       {/* Mis insignias: una por cada meta diaria cumplida, con su
       fecha. Se guardan en tu cuenta, así no se pierden. */}
