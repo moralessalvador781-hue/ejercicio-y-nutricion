@@ -2392,6 +2392,111 @@ export const actions: Record<string, Handler> = {
 
   // Estado del registro de nutriólogo de la cuenta que entró (o que
   // no se ha registrado como nutriólogo).
+  // Acceso de Fernanda como nutrióloga SIN contraseña (orden del
+  // creador 2026-12-11): solo su nombre de usuario, su correo y su
+  // código de acceso de 6 dígitos. Solo ella; nadie más entra así.
+  nutritionistAccessByCode: async (raw) => {
+    const args = parse(
+      z.object({ username: usernameField, email: emailField, code: codeField }),
+      raw,
+    );
+    if (args.email.trim().toLowerCase() !== "tovargfernanda@gmail.com") {
+      throw new Error(
+        "Este acceso sin contraseña es solo para la nutrióloga autorizada por el creador. Regístrate con tu cédula.",
+      );
+    }
+    const accessRow = await loadAccessByEmail(args.email);
+    if (!accessRow?.codeHash || !accessRow.codeExpiresAt) {
+      throw new Error("Pide primero tu código de acceso a tu correo.");
+    }
+    if (accessRow.codeExpiresAt.getTime() < Date.now()) {
+      throw new Error("Tu código ya venció: pide uno nuevo a tu correo.");
+    }
+    if (accessRow.codeAttempts >= 5) {
+      throw new Error("Demasiados intentos: pide un código nuevo a tu correo.");
+    }
+    const expected = core.sha256Hex(
+      `ejercicio-y-nutricion:acceso:${accessRow.id}:${args.code}`,
+    );
+    if (expected !== accessRow.codeHash) {
+      await db
+        .update(schema.accessCodes)
+        .set({ codeAttempts: accessRow.codeAttempts + 1, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, accessRow.id));
+      throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+    }
+    let account = await accountByUsername(args.username);
+    if (account) {
+      const existing = await core.loadNutritionistByAccountId(account.id);
+      if (!existing || existing.email.trim().toLowerCase() !== args.email.trim().toLowerCase()) {
+        throw new Error("Ese nombre de usuario ya existe: elige otro.");
+      }
+    } else {
+      const salt = core.randomHex(16);
+      const inserted = await db
+        .insert(schema.accounts)
+        .values({
+          username: args.username,
+          // Sin contraseña: entra con su código de acceso.
+          passwordHash: core.hashPassword(salt, core.randomHex(32)),
+          passwordSalt: salt,
+        })
+        .returning();
+      account = inserted[0];
+      if (!account) throw new Error("No se pudo crear tu cuenta.");
+    }
+    await ensureMembership(account.id);
+    const now = new Date();
+    let nut = await core.loadNutritionistByAccountId(account.id);
+    if (!nut) {
+      let code = "";
+      for (let i = 0; i < 5; i++) {
+        code = core.newNutritionistCode();
+        if (!(await core.loadNutritionistByCode(code))) break;
+        if (i === 4) throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+      }
+      const rows = await db
+        .insert(schema.nutritionists)
+        .values({
+          accountId: account.id,
+          name: "Fernanda Tovar",
+          email: args.email,
+          cedula: "ACCESO",
+          cedulaStatus: "manual",
+          cedulaCheckedAt: now,
+          cedulaDetail:
+            "Entró sin contraseña, solo con usuario y código de acceso, por autorización del creador (2026-12-11). Solo ella.",
+          status: "aprobado",
+          code,
+        })
+        .returning();
+      nut = rows[0] ?? null;
+    } else if (nut.status !== "aprobado" || !nut.code) {
+      let code = nut.code ?? "";
+      if (!code) {
+        for (let i = 0; i < 5; i++) {
+          code = core.newNutritionistCode();
+          if (!(await core.loadNutritionistByCode(code))) break;
+        }
+      }
+      await db
+        .update(schema.nutritionists)
+        .set({ status: "aprobado", code, updatedAt: now })
+        .where(eq(schema.nutritionists.id, nut.id));
+      nut = await core.loadNutritionistById(nut.id);
+    }
+    await db
+      .update(schema.accessCodes)
+      .set({ codeHash: "", codeExpiresAt: null, codeAttempts: 0, updatedAt: now })
+      .where(eq(schema.accessCodes.id, accessRow.id));
+    const token = await core.createSession(account.id);
+    return {
+      token,
+      username: account.username,
+      message: `Listo: tu panel de nutrióloga ya está abierto. Tu código para pacientes es ${nut?.code ?? ""}.`,
+    };
+  },
+
   getMyNutritionistStatus: async (raw) => {
     const args = parse(z.object({ token: tokenField }), raw);
     const account = await requireAccount(args.token);

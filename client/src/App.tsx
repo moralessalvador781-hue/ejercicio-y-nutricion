@@ -1327,6 +1327,45 @@ function LandingView({
   const [nutCedula, setNutCedula] = useState("");
   const [nutUsername, setNutUsername] = useState("");
   const [nutPassword, setNutPassword] = useState("");
+  // Acceso sin contraseña de la nutrióloga autorizada: solo usuario,
+  // correo y código de acceso.
+  const [fastUsername, setFastUsername] = useState("");
+  const [fastEmail, setFastEmail] = useState("");
+  const [fastCode, setFastCode] = useState("");
+
+  async function submitNutritionistFast(e: FormEvent) {
+    e.preventDefault();
+    if (fastUsername.trim().length < 3 || !/^\d{6}$/.test(fastCode.trim())) {
+      setError("Escribe tu nombre de usuario y tu código de acceso de 6 dígitos.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await api.nutritionistAccessByCode({
+        username: fastUsername.trim(),
+        email: fastEmail.trim(),
+        code: fastCode.trim(),
+      });
+      setNotice(res.message);
+      const session = await api.getSession({ token: res.token });
+      if (session.membership) {
+        onAuthed(
+          { token: res.token, username: res.username },
+          session.membership as unknown as Membership,
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo entrar. Inténtalo de nuevo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submitNutritionist(e: FormEvent) {
     e.preventDefault();
@@ -1751,6 +1790,52 @@ function LandingView({
       )}
 
       {mode === "nutriologo" && (
+        <>
+        <form onSubmit={submitNutritionistFast} className="mt-5 space-y-4 rounded-xl border border-[var(--border)] p-4">
+          <p className="text-sm">
+            <strong>¿El creador te autorizó?</strong> Entra sin contraseña: solo tu nombre de usuario, tu correo y tu código de acceso.
+          </p>
+          <Field label="Nombre de usuario">
+            <input
+              className={inputCls}
+              value={fastUsername}
+              onChange={(e) => setFastUsername(e.target.value)}
+              placeholder="Ejemplo: fernanda.nut"
+              autoComplete="username"
+              autoCapitalize="none"
+            />
+          </Field>
+          <Field label="Tu correo electrónico">
+            <input
+              type="email"
+              className={inputCls}
+              value={fastEmail}
+              onChange={(e) => setFastEmail(e.target.value)}
+              placeholder="nombre@correo.com"
+              autoComplete="email"
+            />
+          </Field>
+          <Field
+            label="Tu código de acceso"
+            hint="El código de 6 dígitos que llegó a tu correo."
+          >
+            <input
+              className={inputCls}
+              value={fastCode}
+              onChange={(e) => setFastCode(e.target.value.replace(/\D/g, ""))}
+              placeholder="000000"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+            />
+          </Field>
+          <button
+            type="submit"
+            disabled={busy || !online}
+            className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+          >
+            {busy ? "Un momento…" : "Entrar sin contraseña"}
+          </button>
+        </form>
         <form onSubmit={submitNutritionist} className="mt-5 space-y-4">
           <p className="text-sm text-[var(--dim)]">
             ¿Eres nutriólogo? Regístrate con tu cédula y el creador aprueba tu registro. Con tu panel sigues a tus pacientes y les haces su dieta. El panel es gratis para ti: tus pacientes pagan su membresía.
@@ -1818,6 +1903,7 @@ function LandingView({
             Verificamos tu cédula en el Registro Nacional de Profesionistas y el creador aprueba tu registro. Si ya te registraste, entra en «Ya tengo usuario» para ver cómo va.
           </p>
         </form>
+        </>
       )}
 
       {notice && (
