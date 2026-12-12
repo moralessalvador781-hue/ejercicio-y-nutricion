@@ -270,7 +270,10 @@ async function claimLegacyRows(accountId: number): Promise<void> {
 const cedulaField = z
   .string()
   .trim()
-  .regex(/^\d{7,8}$/, "La cédula son 7 u 8 dígitos: escríbela sin letras ni guiones.");
+  .regex(
+    /^\d{6,8}$/,
+    "La cédula son 7 u 8 dígitos, sin letras ni guiones. Si el creador te autorizó, escribe tu código de acceso de 6 dígitos.",
+  );
 
 const doctorMealField = z.object({
   name: z.string().trim().min(2).max(60),
@@ -2268,15 +2271,48 @@ export const actions: Record<string, Handler> = {
         "Ese nombre de usuario ya existe: elige otro o entra con tu cuenta.",
       );
     }
-    const sameCedula = await db
-      .select()
-      .from(schema.nutritionists)
-      .where(eq(schema.nutritionists.cedula, args.cedula))
-      .limit(1);
-    if (sameCedula[0]) {
-      throw new Error(
-        "Esa cédula ya está registrada: si es tuya, entra con tu usuario y revisa el estado de tu registro.",
+    // Autorización especial del creador (2026-12-11): solo Fernanda
+    // entra como nutrióloga poniendo su código de acceso de 6 dígitos
+    // en lugar de su cédula. Nadie más: para los demás sigue la
+    // cédula verificada en la SEP y la aprobación del creador.
+    const byAccessCode =
+      args.email.trim().toLowerCase() === "tovargfernanda@gmail.com" &&
+      /^\d{6}$/.test(args.cedula);
+    let accessRow: Awaited<ReturnType<typeof loadAccessByEmail>> = null;
+    if (byAccessCode) {
+      accessRow = await loadAccessByEmail(args.email);
+      if (!accessRow?.codeHash || !accessRow.codeExpiresAt) {
+        throw new Error(
+          "Pide primero tu código de acceso a tu correo y luego regístrate con ese código.",
+        );
+      }
+      if (accessRow.codeExpiresAt.getTime() < Date.now()) {
+        throw new Error("Tu código ya venció: pide uno nuevo a tu correo.");
+      }
+      if (accessRow.codeAttempts >= 5) {
+        throw new Error("Demasiados intentos: pide un código nuevo a tu correo.");
+      }
+      const expected = core.sha256Hex(
+        `ejercicio-y-nutricion:acceso:${accessRow.id}:${args.cedula}`,
       );
+      if (expected !== accessRow.codeHash) {
+        await db
+          .update(schema.accessCodes)
+          .set({ codeAttempts: accessRow.codeAttempts + 1, updatedAt: new Date() })
+          .where(eq(schema.accessCodes.id, accessRow.id));
+        throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+      }
+    } else {
+      const sameCedula = await db
+        .select()
+        .from(schema.nutritionists)
+        .where(eq(schema.nutritionists.cedula, args.cedula))
+        .limit(1);
+      if (sameCedula[0]) {
+        throw new Error(
+          "Esa cédula ya está registrada: si es tuya, entra con tu usuario y revisa el estado de tu registro.",
+        );
+      }
     }
     // Registro profesional: NO pasa por el bloqueo de MIGRATION_MODE
     // del registro de miembros (ese es solo para que nadie se quede
@@ -2295,6 +2331,37 @@ export const actions: Record<string, Handler> = {
     const account = inserted[0];
     if (!account) throw new Error("No se pudo crear la cuenta.");
     await ensureMembership(account.id);
+    if (byAccessCode && accessRow) {
+      let code = "";
+      for (let i = 0; i < 5; i++) {
+        code = core.newNutritionistCode();
+        if (!(await core.loadNutritionistByCode(code))) break;
+        if (i === 4) throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+      }
+      const now = new Date();
+      await db.insert(schema.nutritionists).values({
+        accountId: account.id,
+        name: args.name,
+        email: args.email,
+        cedula: "ACCESO",
+        cedulaStatus: "manual",
+        cedulaCheckedAt: now,
+        cedulaDetail:
+          "Entró con su código de acceso en lugar de cédula, por autorización del creador (2026-12-11). Solo ella.",
+        status: "aprobado",
+        code,
+      });
+      await db
+        .update(schema.accessCodes)
+        .set({ codeHash: "", codeExpiresAt: null, codeAttempts: 0, updatedAt: now })
+        .where(eq(schema.accessCodes.id, accessRow.id));
+      const token = await core.createSession(account.id);
+      return {
+        token,
+        username: account.username,
+        message: `Listo: tu panel de nutrióloga ya está abierto. Tu código para pacientes es ${code}.`,
+      };
+    }
     const nutRows = await db
       .insert(schema.nutritionists)
       .values({

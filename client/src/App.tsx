@@ -1334,8 +1334,8 @@ function LandingView({
       setError("Escribe tu nombre completo.");
       return;
     }
-    if (!/^\d{7,8}$/.test(nutCedula.trim())) {
-      setError("La cédula son 7 u 8 dígitos: escríbela sin letras ni guiones.");
+    if (!/^\d{6,8}$/.test(nutCedula.trim())) {
+      setError("La cédula son 7 u 8 dígitos, sin letras ni guiones. Si el creador te autorizó, escribe tu código de acceso de 6 dígitos.");
       return;
     }
     if (nutUsername.trim().length < 3 || nutPassword.length < 6) {
@@ -1775,14 +1775,14 @@ function LandingView({
             />
           </Field>
           <Field
-            label="Tu cédula profesional"
-            hint="Se verifica en el Registro Nacional de Profesionistas de la SEP. Sin cédula verificada no se abre tu panel."
+            label="Tu cédula profesional o tu código de acceso"
+            hint="La cédula se verifica en el Registro Nacional de Profesionistas de la SEP. Si el creador te autorizó, escribe en su lugar tu código de acceso de 6 dígitos, el que llegó a tu correo."
           >
             <input
               className={inputCls}
               value={nutCedula}
               onChange={(e) => setNutCedula(e.target.value.replace(/\D/g, ""))}
-              placeholder="7 u 8 dígitos, sin letras ni guiones"
+              placeholder="Cédula de 7 u 8 dígitos, o código de 6"
               inputMode="numeric"
               autoComplete="off"
             />
