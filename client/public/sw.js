@@ -23,6 +23,13 @@ const MEDIA_CACHE = "eyn-media-v1";
 // (caches.match busca en todos). NO borrar este caché al activar una
 // versión nueva del service worker.
 const GIF_CACHE = "eyn-gifs-v1";
+// Pasos pendientes de sincronizar (StepsFeatures.tsx deja aquí el
+// cuerpo de saveSteps cuando la página puede morir sin enviarlo).
+// El Periodic Background Sync lo manda a /actions al despertar:
+// solo sincroniza pasos ya guardados, nunca cuenta pasos. NO
+// borrar este caché al activar una versión nueva.
+const PASOS_CACHE = "eyn-pasos-pendientes-v1";
+const PASOS_CACHE_KEY = "/__pasos_pendientes__";
 const MEDIA_HOST_HINTS = ["backblazeb2", "media."];
 
 self.addEventListener("install", (event) => {
@@ -42,7 +49,10 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           keys
             .filter(
-              (k) => k !== SHELL_CACHE && k !== MEDIA_CACHE && k !== GIF_CACHE,
+              (k) => k !== SHELL_CACHE &&
+              k !== MEDIA_CACHE &&
+              k !== GIF_CACHE &&
+              k !== PASOS_CACHE,
             )
             .map((k) => caches.delete(k)),
         ),
@@ -151,5 +161,29 @@ self.addEventListener("notificationclick", (event) => {
         if (self.clients.openWindow) return self.clients.openWindow(url);
         return undefined;
       }),
+  );
+});
+
+// Periodic Background Sync de pasos: la página lo registra solo si
+// el navegador lo soporta y el permiso está concedido
+// (StepsFeatures.tsx). Al despertar, manda los pasos guardados a
+// /actions (el servidor fusiona con max, reenviar no duplica) y
+// limpia el pendiente si el servidor aceptó. No cuenta pasos: con
+// la app cerrada eso solo lo hace la app Android de la tienda.
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag !== "sincronizar-pasos") return;
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(PASOS_CACHE);
+      const pending = await cache.match(PASOS_CACHE_KEY);
+      if (!pending) return;
+      const body = await pending.text();
+      const res = await fetch("/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      if (res.ok) await cache.delete(PASOS_CACHE_KEY);
+    })().catch(() => {}),
   );
 });

@@ -6782,7 +6782,7 @@ export const actions: Record<string, Handler> = {
         token: tokenField,
         date: dateField,
         steps: z.number().int().min(0).max(200000),
-        source: z.enum(["telefono", "strava", "garmin", "fitbit"]).optional(),
+        source: z.enum(["telefono", "android", "strava", "garmin", "fitbit"]).optional(),
       }),
       raw,
     );

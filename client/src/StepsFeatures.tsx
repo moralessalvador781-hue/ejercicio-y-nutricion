@@ -11,12 +11,25 @@
 // 3) ConnectWatchSection: Strava, Garmin y Fitbit. Si el
 //    servicio aún no está activado en el servidor, el botón dice
 //    «Próximamente: estamos activando la conexión».
-// Honesto: con la app abierta cuenta pasos; no cuenta con la
-// pantalla apagada. Los avisos llegan al reloj porque el reloj
-// muestra los avisos del teléfono; no hay app de reloj.
+// Honesto: en la página cuenta con la app abierta; el modo
+// «Conteo todo el día» (stepKeepAlive.ts: audio silencioso en
+// bucle + Media Session + Wake Lock con la página visible) hace
+// el máximo esfuerzo para seguir contando con la pantalla
+// apagada, sin garantía: el sistema puede dormir la página
+// igual, sobre todo en iPhone. Con la app de la tienda (Android,
+// servicio nativo) contará también cerrada. Los avisos llegan al
+// reloj porque el reloj muestra los avisos del teléfono; no hay
+// app de reloj. Al volver, si hay reloj conectado
+// (Strava/Fitbit), se sincroniza solo para completar el día.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { localDateKey } from "./catalog";
+import {
+  STEP_ALL_DAY_KEY,
+  STEP_COUNTER_KEY,
+  startStepKeepAlive,
+  type StepKeepAliveHandle,
+} from "./stepKeepAlive";
 
 function todayKey(): string {
   return localDateKey(new Date());
@@ -67,6 +80,109 @@ function saveLocalSteps(date: string, steps: number): void {
   }
 }
 
+function loadFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveFlag(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    /* sin almacenamiento: la preferencia no se recuerda */
+  }
+}
+
+// Cuerpo exacto que espera POST /actions, igual que api.saveSteps.
+function saveStepsBody(token: string, date: string, steps: number): string {
+  return JSON.stringify({
+    action: "saveSteps",
+    args: { token, date, steps, source: "telefono" },
+  });
+}
+
+// Último envío con la página cerrándose: sendBeacon sobrevive a
+// pagehide/beforeunload donde un fetch normal se cancela.
+function beaconSteps(token: string, date: string, steps: number): void {
+  if (steps <= 0) return;
+  try {
+    const blob = new Blob([saveStepsBody(token, date, steps)], {
+      type: "application/json",
+    });
+    navigator.sendBeacon("/actions", blob);
+  } catch {
+    /* sin beacon: quedan el guardado local y la próxima apertura */
+  }
+}
+
+// Pasos pendientes para el service worker: si la página muere sin
+// sincronizar, el Periodic Background Sync (public/sw.js) manda
+// este mismo cuerpo a /actions cuando el sistema lo despierte.
+// Solo sincroniza pasos ya guardados; nunca cuenta pasos. El
+// servidor fusiona con max, así que reenviar es inofensivo. El
+// nombre del caché debe coincidir con PASOS_CACHE en sw.js.
+const PASOS_CACHE = "eyn-pasos-pendientes-v1";
+const PASOS_CACHE_KEY = "/__pasos_pendientes__";
+
+function stashPendingSteps(token: string, date: string, steps: number): void {
+  if (steps <= 0 || !("caches" in window)) return;
+  void caches
+    .open(PASOS_CACHE)
+    .then((cache) =>
+      cache.put(
+        PASOS_CACHE_KEY,
+        new Response(saveStepsBody(token, date, steps), {
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    )
+    .catch(() => {});
+}
+
+function clearPendingSteps(): void {
+  if (!("caches" in window)) return;
+  void caches
+    .open(PASOS_CACHE)
+    .then((cache) => cache.delete(PASOS_CACHE_KEY))
+    .catch(() => {});
+}
+
+// Registra el Periodic Background Sync si el service worker ya
+// existe (public/sw.js, registrado en main.tsx), el navegador lo
+// soporta y el permiso está concedido. Si no, no pasa nada: el
+// resto de sincronizaciones cubre el día a día.
+async function registerPeriodicStepSync(): Promise<void> {
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    const registration = (await navigator.serviceWorker.ready) as
+      | ServiceWorkerRegistration
+      | undefined;
+    const periodicSync = (
+      registration as unknown as {
+        periodicSync?: {
+          register: (
+            tag: string,
+            options: { minInterval: number },
+          ) => Promise<void>;
+        };
+      }
+    )?.periodicSync;
+    if (!periodicSync) return;
+    const status = await navigator.permissions.query({
+      name: "periodic-background-sync" as PermissionName,
+    });
+    if (status.state !== "granted") return;
+    await periodicSync.register("sincronizar-pasos", {
+      minInterval: 60 * 60 * 1000,
+    });
+  } catch {
+    /* sin permiso o sin soporte: se sigue sin él */
+  }
+}
+
 /* ---------------- Contador de pasos ---------------- */
 
 export function StepsCard({ token }: { token: string }) {
@@ -76,15 +192,32 @@ export function StepsCard({ token }: { token: string }) {
   const [counting, setCounting] = useState(false);
   const [error, setError] = useState("");
   const [goalInput, setGoalInput] = useState("");
+  // «Conteo todo el día»: wanted = preferencia guardada (puede
+  // estar esperando un toque para reanudar, porque el audio exige
+  // gesto); active = audio/Media Session corriendo ahora.
+  const [allDayWanted, setAllDayWanted] = useState<boolean>(() =>
+    loadFlag(STEP_ALL_DAY_KEY),
+  );
+  const [allDayActive, setAllDayActive] = useState(false);
   const stepsRef = useRef(steps);
   const lastSyncRef = useRef(0);
   const goalNotifiedRef = useRef(false);
+  const keepAliveRef = useRef<StepKeepAliveHandle | null>(null);
+  const connectedWatchRef = useRef<string[]>([]);
+  const watchFillDoneRef = useRef(false);
+  const watchFillBusyRef = useRef(false);
+  const hiddenAtRef = useRef(0);
 
   const syncToServer = useCallback(
     (value: number) => {
+      // Deja el envío pendiente para el service worker por si la
+      // página muere antes de que el fetch termine; al confirmar
+      // el servidor, se limpia.
+      stashPendingSteps(token, date, value);
       api
         .saveSteps({ token, date, steps: value, source: "telefono" })
         .then((res) => {
+          if (stepsRef.current <= value) clearPendingSteps();
           if (res.steps > stepsRef.current) {
             stepsRef.current = res.steps;
             setSteps(res.steps);
@@ -108,20 +241,246 @@ export function StepsCard({ token }: { token: string }) {
     [token, date],
   );
 
-  useEffect(() => {
-    api
-      .getSteps({ token, date })
-      .then((res) => {
-        setData(res as StepsData);
-        const merged = Math.max(res.steps, loadLocalSteps(date));
-        stepsRef.current = merged;
-        setSteps(merged);
-        saveLocalSteps(date, merged);
-        if (merged > res.steps) syncToServer(merged);
-        if (merged >= res.goal) goalNotifiedRef.current = true;
-      })
-      .catch(() => {});
+  // Trae los pasos del servidor y fusiona con los locales (max):
+  // nunca se pierde lo contado sin conexión ni lo que trajo el
+  // reloj o la app Android.
+  const loadFromServer = useCallback(async () => {
+    try {
+      const res = (await api.getSteps({ token, date })) as StepsData;
+      setData(res);
+      connectedWatchRef.current = res.connections
+        .filter(
+          (c) =>
+            c.connected && (c.provider === "strava" || c.provider === "fitbit"),
+        )
+        .map((c) => c.provider);
+      const merged = Math.max(
+        res.steps,
+        loadLocalSteps(date),
+        stepsRef.current,
+      );
+      stepsRef.current = merged;
+      setSteps(merged);
+      saveLocalSteps(date, merged);
+      if (merged > res.steps) syncToServer(merged);
+      if (merged >= res.goal) goalNotifiedRef.current = true;
+      return res;
+    } catch {
+      return null;
+    }
   }, [token, date, syncToServer]);
+
+  // Relleno al volver: si hay reloj conectado (Strava/Fitbit),
+  // sincroniza solo para completar el día y refresca los pasos.
+  // Sin conexión, nada. Una vez por apertura (y otra si la app
+  // estuvo oculta un rato y vuelve).
+  const fillFromWatch = useCallback(async () => {
+    const providers = connectedWatchRef.current;
+    if (providers.length === 0 || watchFillBusyRef.current) return;
+    watchFillBusyRef.current = true;
+    try {
+      for (const provider of providers) {
+        try {
+          await api.syncConnected({ token, provider, date });
+        } catch {
+          /* ese servicio falló: se sigue con el resto */
+        }
+      }
+      await loadFromServer();
+      window.dispatchEvent(new Event("steps-saved"));
+    } finally {
+      watchFillBusyRef.current = false;
+    }
+  }, [token, date, loadFromServer]);
+
+  useEffect(() => {
+    void loadFromServer().then(() => {
+      if (!watchFillDoneRef.current) {
+        watchFillDoneRef.current = true;
+        void fillFromWatch();
+      }
+    });
+  }, [loadFromServer, fillFromWatch]);
+
+  // Arranca el pedómetro. En iOS el permiso de movimiento exige
+  // gesto: si requestPermission existe, solo se pide desde el
+  // toque del usuario (manual); la reactivación automática no lo
+  // llama y deja el botón visible, sin romper nada.
+  const startCounting = useCallback(
+    async (manual: boolean): Promise<boolean> => {
+      setError("");
+      try {
+        const DME = window.DeviceMotionEvent as unknown as
+          | { requestPermission?: () => Promise<string> }
+          | undefined;
+        if (!DME) {
+          if (manual) {
+            setError("Este aparato no tiene sensor de movimiento para contar pasos.");
+          }
+          return false;
+        }
+        if (typeof DME.requestPermission === "function") {
+          if (!manual) return false;
+          const res = await DME.requestPermission();
+          if (res !== "granted") {
+            setError(
+              "Sin permiso del sensor no puedo contar pasos. Actívalo en los ajustes de tu teléfono.",
+            );
+            return false;
+          }
+        }
+        if (
+          manual &&
+          "Notification" in window &&
+          Notification.permission === "default"
+        ) {
+          void Notification.requestPermission();
+        }
+        saveFlag(STEP_COUNTER_KEY, true);
+        setCounting(true);
+        return true;
+      } catch {
+        if (manual) {
+          setError("Tu teléfono no dejó usar el sensor de movimiento.");
+        }
+        return false;
+      }
+    },
+    [],
+  );
+
+  // Si el usuario ya activó el contador una vez, se reactiva solo
+  // al volver a abrir la app (donde el permiso no exige gesto).
+  useEffect(() => {
+    if (loadFlag(STEP_COUNTER_KEY)) void startCounting(false);
+  }, [startCounting]);
+
+  const stopKeepAlive = useCallback(() => {
+    keepAliveRef.current?.stop();
+    keepAliveRef.current = null;
+    setAllDayActive(false);
+  }, []);
+
+  // Referencias estables para los controles play/pause del
+  // sistema (Media Session), que se registran una sola vez.
+  const allDayActionsRef = useRef<{
+    start: () => void;
+    pause: () => void;
+  }>({ start: () => {}, pause: () => {} });
+
+  const startAllDay = useCallback(() => {
+    if (keepAliveRef.current) return;
+    // El audio arranca dentro del gesto del usuario (el clic o el
+    // play del sistema); si se esperara a un await, el navegador
+    // lo bloquearía.
+    keepAliveRef.current = startStepKeepAlive({
+      onPlay: () => allDayActionsRef.current.start(),
+      onPause: () => allDayActionsRef.current.pause(),
+    });
+    setAllDayWanted(true);
+    setAllDayActive(true);
+    saveFlag(STEP_ALL_DAY_KEY, true);
+    void startCounting(true).then((ok) => {
+      if (!ok) {
+        // Sin sensor no hay conteo que mantener vivo.
+        stopKeepAlive();
+        setAllDayWanted(false);
+        saveFlag(STEP_ALL_DAY_KEY, false);
+      }
+    });
+  }, [startCounting, stopKeepAlive]);
+
+  // Pausa desde los controles del sistema: para el audio y el
+  // conteo, pero la preferencia queda guardada y la tarjeta
+  // ofrece «Reanudar conteo todo el día» con un toque.
+  const pauseAllDay = useCallback(() => {
+    stopKeepAlive();
+    setCounting(false);
+    saveFlag(STEP_COUNTER_KEY, false);
+    syncToServer(stepsRef.current);
+  }, [stopKeepAlive, syncToServer]);
+
+  const stopAllDay = useCallback(() => {
+    stopKeepAlive();
+    setAllDayWanted(false);
+    saveFlag(STEP_ALL_DAY_KEY, false);
+    setCounting(false);
+    saveFlag(STEP_COUNTER_KEY, false);
+    syncToServer(stepsRef.current);
+  }, [stopKeepAlive, syncToServer]);
+
+  allDayActionsRef.current = { start: startAllDay, pause: pauseAllDay };
+
+  // Al desmontar la tarjeta se apaga el audio silencioso.
+  useEffect(
+    () => () => {
+      keepAliveRef.current?.stop();
+      keepAliveRef.current = null;
+    },
+    [],
+  );
+
+  // Que no se pierda nada: al ocultar o cerrarse la página se
+  // manda el último conteo con sendBeacon (sobrevive al cierre);
+  // al volver visible o recuperar conexión se resincroniza y se
+  // fusiona con el servidor (max), con relleno del reloj si la
+  // app estuvo oculta más de 5 minutos.
+  useEffect(() => {
+    const flush = () => {
+      stashPendingSteps(token, date, stepsRef.current);
+      beaconSteps(token, date, stepsRef.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAtRef.current = Date.now();
+        flush();
+        syncToServer(stepsRef.current);
+      } else {
+        const hiddenFor = hiddenAtRef.current
+          ? Date.now() - hiddenAtRef.current
+          : 0;
+        hiddenAtRef.current = 0;
+        if (hiddenFor > 5 * 60 * 1000) {
+          void fillFromWatch().then(() => loadFromServer());
+        } else {
+          void loadFromServer();
+        }
+        if (stepsRef.current > 0) syncToServer(stepsRef.current);
+      }
+    };
+    const onOnline = () => {
+      void loadFromServer();
+      if (stepsRef.current > 0) syncToServer(stepsRef.current);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [token, date, syncToServer, loadFromServer, fillFromWatch]);
+
+  // Periodic Background Sync (solo sincronizar pasos guardados,
+  // no contar): se registra al empezar a contar, protegido; si el
+  // navegador no lo soporta o no hay permiso, no pasa nada.
+  useEffect(() => {
+    if (counting) void registerPeriodicStepSync();
+  }, [counting]);
+
+  // En «Conteo todo el día» se sincroniza cada 60 s aunque no se
+  // den pasos nuevos (además del guardado local en cada paso y la
+  // sincronización cada 15 s caminando).
+  useEffect(() => {
+    if (!allDayActive) return;
+    const id = window.setInterval(() => {
+      if (stepsRef.current > 0) syncToServer(stepsRef.current);
+    }, 60000);
+    return () => window.clearInterval(id);
+  }, [allDayActive, syncToServer]);
 
   // Pedómetro: picos de aceleración al caminar, con pausa mínima
   // entre pasos para no contar el mismo paso dos veces.
@@ -151,42 +510,11 @@ export function StepsCard({ token }: { token: string }) {
       }
     };
     window.addEventListener("devicemotion", onMotion);
-    const onHide = () => {
-      if (document.visibilityState === "hidden") {
-        syncToServer(stepsRef.current);
-      }
-    };
-    document.addEventListener("visibilitychange", onHide);
     return () => {
       window.removeEventListener("devicemotion", onMotion);
-      document.removeEventListener("visibilitychange", onHide);
       syncToServer(stepsRef.current);
     };
   }, [counting, date, syncToServer]);
-
-  const activate = async () => {
-    setError("");
-    try {
-      const DME = window.DeviceMotionEvent as unknown as {
-        requestPermission?: () => Promise<string>;
-      };
-      if (DME && typeof DME.requestPermission === "function") {
-        const res = await DME.requestPermission();
-        if (res !== "granted") {
-          setError(
-            "Sin permiso del sensor no puedo contar pasos. Actívalo en los ajustes de tu teléfono.",
-          );
-          return;
-        }
-      }
-      if ("Notification" in window && Notification.permission === "default") {
-        void Notification.requestPermission();
-      }
-      setCounting(true);
-    } catch {
-      setError("Tu teléfono no dejó usar el sensor de movimiento.");
-    }
-  };
 
   if (!data) return null;
   const goal = data.goal;
@@ -223,7 +551,9 @@ export function StepsCard({ token }: { token: string }) {
       </p>
       <button
         type="button"
-        onClick={() => (counting ? setCounting(false) : void activate())}
+        onClick={() =>
+          counting ? stopAllDay() : void startCounting(true)
+        }
         className={`font-display mt-4 w-full rounded-lg py-3 text-2xl font-bold tracking-wide uppercase ${
           counting
             ? "bg-[var(--surface-alt)] text-[var(--text)]"
@@ -232,11 +562,40 @@ export function StepsCard({ token }: { token: string }) {
       >
         {counting ? "Contando pasos… tocar para parar" : "Activar contador de pasos"}
       </button>
+      <button
+        type="button"
+        onClick={() => (allDayActive ? stopAllDay() : startAllDay())}
+        className={`font-display mt-2 w-full rounded-lg py-3 text-2xl font-bold tracking-wide uppercase ${
+          allDayActive
+            ? "bg-[var(--surface-alt)] text-[var(--text)]"
+            : "border-2 border-[var(--accent)] text-[var(--text)]"
+        }`}
+      >
+        {allDayActive
+          ? "Conteo todo el día activo… tocar para detener"
+          : allDayWanted
+            ? "Reanudar conteo todo el día"
+            : "Conteo todo el día"}
+      </button>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        «Conteo todo el día» gasta más batería: deja un audio silencioso
+        sonando para que el teléfono no duerma la página y siga contando.
+      </p>
+      {/Android/i.test(navigator.userAgent) && (
+        <a
+          href={`intent://pasos#Intent;scheme=ejercicioynutricion;package=com.ejercicioynutricion.app;S.token=${encodeURIComponent(token)};end`}
+          className="font-display mt-2 block w-full rounded-lg bg-[var(--surface-alt)] py-3 text-center text-2xl font-bold tracking-wide uppercase"
+        >
+          Contar pasos aunque cierre la app
+        </a>
+      )}
       {error && <p className="mt-2 text-[var(--dim)]">{error}</p>}
       <p className="mt-3 text-sm text-[var(--dim)]">
-        Con la app abierta cuenta tus pasos; si tu reloj está conectado, se
-        sincroniza solo. Si tu reloj recibe avisos de tu teléfono, estos
-        también le llegan.
+        Activa Conteo todo el día y cuenta aunque cierres la pantalla; en
+        iPhone, con tu reloj conectado se completa solo. Con la app de la
+        tienda contará también cerrada; en la página cuenta con la app
+        abierta. Si tu reloj está conectado, se sincroniza solo, y si
+        recibe avisos de tu teléfono, estos también le llegan.
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-2">
         <label className="text-sm">
