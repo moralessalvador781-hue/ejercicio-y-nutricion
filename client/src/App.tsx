@@ -25,6 +25,11 @@ import {
   StreakCard,
   WorkoutVolumeCard,
 } from "./FitionFeatures";
+import {
+  ConnectWatchSection,
+  LiveCaloriesCard,
+  StepsCard,
+} from "./StepsFeatures";
 import { CAFE_WHATSAPP_URL } from "./cafeQuetzal";
 import { applyFixedTable, itemIsExact, type FoodItem } from "./foodTable";
 import {
@@ -11337,9 +11342,15 @@ function HoyView({
         </p>
       </header>
 
+      {token && <LiveCaloriesCard token={token} />}
+
+      {token && <StepsCard token={token} />}
+
       {token && <DayMacrosCard token={token} />}
 
       {token && <StreakCard token={token} />}
+
+      {token && <ConnectWatchSection token={token} />}
 
       {token && <FastingSection token={token} />}
 

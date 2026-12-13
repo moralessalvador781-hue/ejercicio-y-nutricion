@@ -82,7 +82,21 @@ import { sendPaymentLinkEmail } from "./services/email.js";
 import { setRoutineEmailOptedOut } from "./services/dailyEmail.js";
 import { runPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep } from "./push-sweep.js";
-import { DEFAULT_MEAL_TIMES, getVapidPublicKey } from "./services/push.js";
+import {
+  DEFAULT_MEAL_TIMES,
+  getVapidPublicKey,
+  sendPushToSubscription,
+} from "./services/push.js";
+import {
+  CONNECT_PROVIDERS,
+  PROVIDERS,
+  connectStatus,
+  isConnectProvider,
+  stepsCalories,
+  stepsDistanceKm,
+  syncProvider,
+  type ConnectProvider,
+} from "./services/connect.js";
 import { attemptCedulaVerification } from "./services/sep.js";
 
 export interface ActionMeta {
@@ -614,6 +628,71 @@ function ensureFitionTables(): Promise<void> {
       await db.execute(sql`
         CREATE UNIQUE INDEX IF NOT EXISTS challenge_likes_from_to_month
           ON challenge_likes (from_account_id, to_account_id, month_key)`);
+      // Pasos, calorías en vivo y reloj conectado (0024).
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS step_days (
+          account_id integer NOT NULL,
+          date text NOT NULL,
+          steps integer NOT NULL DEFAULT 0,
+          goal integer NOT NULL DEFAULT 8000,
+          source text NOT NULL DEFAULT 'telefono',
+          goal_notified_at timestamptz,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (account_id, date)
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS step_settings (
+          account_id integer PRIMARY KEY,
+          goal integer NOT NULL DEFAULT 8000,
+          reminders_on integer NOT NULL DEFAULT 1,
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS connected_accounts (
+          account_id integer NOT NULL,
+          provider text NOT NULL,
+          access_token_enc text NOT NULL DEFAULT '',
+          refresh_token_enc text NOT NULL DEFAULT '',
+          expires_at timestamptz,
+          athlete_id text NOT NULL DEFAULT '',
+          athlete_name text NOT NULL DEFAULT '',
+          scopes text NOT NULL DEFAULT '',
+          last_sync_at timestamptz,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (account_id, provider)
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS synced_activities (
+          id serial PRIMARY KEY,
+          account_id integer NOT NULL,
+          provider text NOT NULL,
+          external_id text NOT NULL,
+          date text NOT NULL,
+          type text NOT NULL DEFAULT '',
+          name text NOT NULL DEFAULT '',
+          distance_m double precision NOT NULL DEFAULT 0,
+          moving_seconds integer NOT NULL DEFAULT 0,
+          calories integer NOT NULL DEFAULT 0,
+          steps integer NOT NULL DEFAULT 0,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS synced_activities_unique
+          ON synced_activities (account_id, provider, external_id)`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_synced_activities_account_date
+          ON synced_activities (account_id, date)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS oauth_states (
+          state text PRIMARY KEY,
+          account_id integer NOT NULL,
+          provider text NOT NULL,
+          code_verifier text NOT NULL DEFAULT '',
+          expires_at timestamptz NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
     })().catch((err) => {
       fitionTablesReady = null;
       throw err;
@@ -632,6 +711,79 @@ async function requirePaidAccount(token: string) {
   }
   await ensureFitionTables();
   return account;
+}
+
+/* ------- Pasos, calorías en vivo y reloj (0024) ------- */
+
+const DEFAULT_STEP_GOAL = 8000;
+
+async function weightKgFor(accountId: number): Promise<number> {
+  const rows = await db
+    .select({ weightKg: schema.profiles.weightKg })
+    .from(schema.profiles)
+    .where(eq(schema.profiles.accountId, accountId))
+    .limit(1);
+  return rows[0]?.weightKg ?? 70;
+}
+
+async function stepSettingsFor(accountId: number) {
+  const rows = await db
+    .select()
+    .from(schema.stepSettings)
+    .where(eq(schema.stepSettings.accountId, accountId))
+    .limit(1);
+  return {
+    goal: rows[0]?.goal ?? DEFAULT_STEP_GOAL,
+    remindersOn: (rows[0]?.remindersOn ?? 1) === 1,
+  };
+}
+
+// Aviso push a todos los dispositivos de la cuenta. Si el reloj
+// recibe los avisos del teléfono, también le llega a él.
+async function pushToAccount(
+  accountId: number,
+  title: string,
+  body: string,
+): Promise<void> {
+  try {
+    const subs = await db
+      .select()
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.accountId, accountId));
+    for (const sub of subs) {
+      const status = await sendPushToSubscription(sub, {
+        title,
+        body,
+        url: "/",
+      });
+      if (status === "gone") {
+        await db
+          .delete(schema.pushSubscriptions)
+          .where(eq(schema.pushSubscriptions.id, sub.id));
+      }
+    }
+  } catch (err) {
+    console.error("[pasos] No se pudo mandar el aviso:", err);
+  }
+}
+
+async function connectionsOut(accountId: number) {
+  const rows = await db
+    .select()
+    .from(schema.connectedAccounts)
+    .where(eq(schema.connectedAccounts.accountId, accountId));
+  const status = connectStatus();
+  return CONNECT_PROVIDERS.map((p) => {
+    const row = rows.find((r) => r.provider === p);
+    return {
+      provider: p,
+      label: PROVIDERS[p].label,
+      configured: status[p].configured,
+      connected: Boolean(row),
+      athleteName: row?.athleteName ?? "",
+      lastSyncAt: row?.lastSyncAt?.toISOString() ?? null,
+    };
+  });
 }
 
 const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -6586,6 +6738,264 @@ export const actions: Record<string, Handler> = {
       })
       .onConflictDoNothing();
     return { liked: true };
+  },
+
+  /* ------- Pasos, calorías en vivo y reloj (0024) ------- */
+
+  // Pasos de hoy + meta + historial de 7 días + estado del reloj.
+  getSteps: async (raw) => {
+    const args = parse(z.object({ token: tokenField, date: dateField }), raw);
+    const account = await requirePaidAccount(args.token);
+    const settings = await stepSettingsFor(account.id);
+    const weightKg = await weightKgFor(account.id);
+    const rows = await db
+      .select()
+      .from(schema.stepDays)
+      .where(eq(schema.stepDays.accountId, account.id))
+      .orderBy(desc(schema.stepDays.date))
+      .limit(14);
+    const today = rows.find((r) => r.date === args.date);
+    const steps = today?.steps ?? 0;
+    const goal = today?.goal ?? settings.goal;
+    return {
+      date: args.date,
+      steps,
+      goal,
+      remindersOn: settings.remindersOn,
+      source: today?.source ?? "telefono",
+      caloriesBurned: stepsCalories(steps, weightKg),
+      distanceKm: stepsDistanceKm(steps),
+      history: rows
+        .slice(0, 7)
+        .map((r) => ({ date: r.date, steps: r.steps, goal: r.goal }))
+        .reverse(),
+      connections: await connectionsOut(account.id),
+    };
+  },
+
+  // Guarda los pasos del día. Se queda con el número mayor entre
+  // el teléfono y lo ya guardado (reloj), para no perder pasos al
+  // cerrar y abrir. Al cruzar la meta manda el aviso una sola vez.
+  saveSteps: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        steps: z.number().int().min(0).max(200000),
+        source: z.enum(["telefono", "strava", "garmin", "fitbit"]).optional(),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const settings = await stepSettingsFor(account.id);
+    const existing = await db
+      .select()
+      .from(schema.stepDays)
+      .where(
+        and(
+          eq(schema.stepDays.accountId, account.id),
+          eq(schema.stepDays.date, args.date),
+        ),
+      )
+      .limit(1);
+    const prev = existing[0];
+    const steps = Math.max(prev?.steps ?? 0, args.steps);
+    const goal = prev?.goal ?? settings.goal;
+    const justReached =
+      steps >= goal && (prev?.steps ?? 0) < goal && !prev?.goalNotifiedAt;
+    await db
+      .insert(schema.stepDays)
+      .values({
+        accountId: account.id,
+        date: args.date,
+        steps,
+        goal,
+        source: args.source ?? prev?.source ?? "telefono",
+        goalNotifiedAt: justReached ? new Date() : (prev?.goalNotifiedAt ?? null),
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [schema.stepDays.accountId, schema.stepDays.date],
+        set: {
+          steps,
+          goal,
+          source: args.source ?? prev?.source ?? "telefono",
+          goalNotifiedAt: justReached
+            ? new Date()
+            : (prev?.goalNotifiedAt ?? null),
+          updatedAt: new Date(),
+        },
+      });
+    if (justReached && settings.remindersOn) {
+      await pushToAccount(
+        account.id,
+        "¡Meta de pasos cumplida! 🎉",
+        `Llegaste a ${steps.toLocaleString("es-MX")} pasos hoy. ¡Sigue así!`,
+      );
+    }
+    const weightKg = await weightKgFor(account.id);
+    return {
+      steps,
+      goal,
+      goalReached: steps >= goal,
+      justReached,
+      caloriesBurned: stepsCalories(steps, weightKg),
+      distanceKm: stepsDistanceKm(steps),
+    };
+  },
+
+  setStepGoal: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        goal: z.number().int().min(1000).max(50000),
+        date: dateField,
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    await db
+      .insert(schema.stepSettings)
+      .values({ accountId: account.id, goal: args.goal, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: schema.stepSettings.accountId,
+        set: { goal: args.goal, updatedAt: new Date() },
+      });
+    await db
+      .update(schema.stepDays)
+      .set({ goal: args.goal, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.stepDays.accountId, account.id),
+          eq(schema.stepDays.date, args.date),
+        ),
+      );
+    return { goal: args.goal };
+  },
+
+  setStepReminders: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, on: z.boolean() }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const settings = await stepSettingsFor(account.id);
+    await db
+      .insert(schema.stepSettings)
+      .values({
+        accountId: account.id,
+        goal: settings.goal,
+        remindersOn: args.on ? 1 : 0,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: schema.stepSettings.accountId,
+        set: { remindersOn: args.on ? 1 : 0, updatedAt: new Date() },
+      });
+    return { remindersOn: args.on };
+  },
+
+  // Calorías en vivo del día: consumidas, meta, restantes,
+  // quemadas (pasos + actividades del reloj) y neto.
+  getDayCalories: async (raw) => {
+    const args = parse(z.object({ token: tokenField, date: dateField }), raw);
+    const account = await requirePaidAccount(args.token);
+    const food = await db
+      .select({ calories: schema.foodLogs.calories })
+      .from(schema.foodLogs)
+      .where(
+        and(
+          eq(schema.foodLogs.accountId, account.id),
+          eq(schema.foodLogs.date, args.date),
+        ),
+      );
+    const consumed = food.reduce((s, r) => s + (r.calories ?? 0), 0);
+    const evals = await db
+      .select({ targetCalories: schema.evaluations.targetCalories })
+      .from(schema.evaluations)
+      .where(eq(schema.evaluations.accountId, account.id))
+      .orderBy(desc(schema.evaluations.id))
+      .limit(1);
+    const target = evals[0]?.targetCalories ?? null;
+    const stepRows = await db
+      .select()
+      .from(schema.stepDays)
+      .where(
+        and(
+          eq(schema.stepDays.accountId, account.id),
+          eq(schema.stepDays.date, args.date),
+        ),
+      )
+      .limit(1);
+    const steps = stepRows[0]?.steps ?? 0;
+    const weightKg = await weightKgFor(account.id);
+    const burnedSteps = stepsCalories(steps, weightKg);
+    const acts = await db
+      .select()
+      .from(schema.syncedActivities)
+      .where(
+        and(
+          eq(schema.syncedActivities.accountId, account.id),
+          eq(schema.syncedActivities.date, args.date),
+        ),
+      );
+    const burnedActivities = acts.reduce((s, a) => s + a.calories, 0);
+    const burned = burnedSteps + burnedActivities;
+    return {
+      consumed,
+      target,
+      remaining: target != null ? target - consumed + burned : null,
+      burned,
+      burnedSteps,
+      burnedActivities,
+      steps,
+      net: consumed - burned,
+      activities: acts.map((a) => ({
+        provider: a.provider,
+        type: a.type,
+        name: a.name,
+        distanceKm: Math.round(a.distanceM) / 1000,
+        calories: a.calories,
+      })),
+    };
+  },
+
+  disconnectProvider: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        provider: z.enum(["strava", "garmin", "fitbit"]),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    await db
+      .delete(schema.connectedAccounts)
+      .where(
+        and(
+          eq(schema.connectedAccounts.accountId, account.id),
+          eq(schema.connectedAccounts.provider, args.provider),
+        ),
+      );
+    return { connections: await connectionsOut(account.id) };
+  },
+
+  // Sincroniza ahora las actividades del reloj conectado.
+  syncConnected: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        provider: z.enum(["strava", "garmin", "fitbit"]),
+        date: dateField,
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const provider = args.provider as ConnectProvider;
+    if (!isConnectProvider(provider)) throw new Error("Servicio no válido.");
+    const weightKg = await weightKgFor(account.id);
+    const result = await syncProvider(account.id, provider, args.date, weightKg);
+    return { ...result, connections: await connectionsOut(account.id) };
   },
 };
 

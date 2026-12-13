@@ -34,6 +34,7 @@ import {
   sendPushToSubscription,
   type PushSubscriptionRow,
 } from "./services/push.js";
+import { stepsCalories } from "./services/connect.js";
 
 export interface PushSweepResult {
   checked: number;
@@ -369,6 +370,100 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
     }
   } catch (err) {
     console.error("[push-sweep] Avisos de ayuno:", err);
+  }
+  // Avisos de pasos (0024): a las 20:00 «te faltan X pasos» si no
+  // llegó a su meta, y a las 21:30 el resumen del día. Salen por
+  // push al teléfono; si el reloj recibe los avisos del teléfono,
+  // también le llegan. Una sola vez por día (push_sent).
+  try {
+    const allSubs = await db.select().from(schema.pushSubscriptions);
+    for (const row of allSubs) {
+      const { minutes, dayKey } = localPartsInTimezone(now, row.timezone);
+      const inWindow = (start: number) =>
+        minutes >= start && minutes < start + 10;
+      const kind = inWindow(20 * 60)
+        ? "pasos-faltan"
+        : inWindow(21 * 60 + 30)
+          ? "pasos-resumen"
+          : null;
+      if (!kind) continue;
+      let active = false;
+      try {
+        active = (await membershipOutFor(row.accountId)).active;
+      } catch (err) {
+        console.error("[push-sweep] Acceso (pasos):", err);
+      }
+      if (!active) continue;
+      const settings = await db
+        .select()
+        .from(schema.stepSettings)
+        .where(eq(schema.stepSettings.accountId, row.accountId))
+        .limit(1);
+      if ((settings[0]?.remindersOn ?? 1) !== 1) continue;
+      const goal = settings[0]?.goal ?? 8000;
+      const dayRows = await db
+        .select()
+        .from(schema.stepDays)
+        .where(
+          and(
+            eq(schema.stepDays.accountId, row.accountId),
+            eq(schema.stepDays.date, dayKey),
+          ),
+        )
+        .limit(1);
+      const steps = dayRows[0]?.steps ?? 0;
+      let title: string;
+      let body: string;
+      if (kind === "pasos-faltan") {
+        if (steps >= goal) continue;
+        title = "Tus pasos de hoy 👟";
+        body = `Te faltan ${(goal - steps).toLocaleString("es-MX")} pasos para tu meta de ${goal.toLocaleString("es-MX")}. Una caminata corta y llegas.`;
+      } else {
+        const food = await db
+          .select({ calories: schema.foodLogs.calories })
+          .from(schema.foodLogs)
+          .where(
+            and(
+              eq(schema.foodLogs.accountId, row.accountId),
+              eq(schema.foodLogs.date, dayKey),
+            ),
+          );
+        const consumed = food.reduce((s, r) => s + (r.calories ?? 0), 0);
+        const prof = await db
+          .select({ weightKg: schema.profiles.weightKg })
+          .from(schema.profiles)
+          .where(eq(schema.profiles.accountId, row.accountId))
+          .limit(1);
+        const burned = stepsCalories(steps, prof[0]?.weightKg ?? 70);
+        title = "Resumen de tu día 🌙";
+        body = `${steps.toLocaleString("es-MX")} pasos · comiste ${consumed.toLocaleString("es-MX")} kcal · quemaste unas ${burned.toLocaleString("es-MX")} kcal caminando.`;
+      }
+      const claimed = await db
+        .insert(schema.pushSent)
+        .values({ subscriptionId: row.id, kind, dayKey })
+        .onConflictDoNothing()
+        .returning({ id: schema.pushSent.id });
+      if (claimed.length === 0) continue;
+      const status = await sendPushToSubscription(row, {
+        title,
+        body,
+        url: "/",
+      });
+      if (status === "sent") {
+        result.sent++;
+      } else if (status === "gone") {
+        result.gone++;
+        await db
+          .delete(schema.pushSubscriptions)
+          .where(eq(schema.pushSubscriptions.id, row.id));
+      } else {
+        await db
+          .delete(schema.pushSent)
+          .where(eq(schema.pushSent.id, claimed[0].id));
+      }
+    }
+  } catch (err) {
+    console.error("[push-sweep] Avisos de pasos:", err);
   }
   if (result.sent || result.gone || result.chefSent) {
     console.log(

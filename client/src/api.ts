@@ -512,6 +512,57 @@ export interface ActionResults {
   };
   setChallengeOptIn: { optedIn: boolean };
   likeChallengeUser: { liked: boolean };
+  getSteps: {
+    date: string;
+    steps: number;
+    goal: number;
+    remindersOn: boolean;
+    source: string;
+    caloriesBurned: number;
+    distanceKm: number;
+    history: { date: string; steps: number; goal: number }[];
+    connections: {
+      provider: string;
+      label: string;
+      configured: boolean;
+      connected: boolean;
+      athleteName: string;
+      lastSyncAt: string | null;
+    }[];
+  };
+  saveSteps: {
+    steps: number;
+    goal: number;
+    goalReached: boolean;
+    justReached: boolean;
+    caloriesBurned: number;
+    distanceKm: number;
+  };
+  setStepGoal: { goal: number };
+  setStepReminders: { remindersOn: boolean };
+  getDayCalories: {
+    consumed: number;
+    target: number | null;
+    remaining: number | null;
+    burned: number;
+    burnedSteps: number;
+    burnedActivities: number;
+    steps: number;
+    net: number;
+    activities: {
+      provider: string;
+      type: string;
+      name: string;
+      distanceKm: number;
+      calories: number;
+    }[];
+  };
+  disconnectProvider: { connections: AnyResult[] };
+  syncConnected: {
+    imported: number;
+    message: string;
+    connections: AnyResult[];
+  };
   [action: string]: unknown;
 }
 

@@ -871,3 +871,102 @@ export const challengeLikes = pgTable(
     ),
   ],
 );
+
+// Pasos del día (0024): pedómetro del teléfono con la app abierta
+// o sincronizados del reloj. Una fila por cuenta y día.
+export const stepDays = pgTable(
+  "step_days",
+  {
+    accountId: integer("account_id").notNull(),
+    date: text("date").notNull(),
+    steps: integer("steps").notNull().default(0),
+    goal: integer("goal").notNull().default(8000),
+    source: text("source").notNull().default("telefono"),
+    goalNotifiedAt: timestamp("goal_notified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("step_days_account_date").on(t.accountId, t.date)],
+);
+
+export const stepSettings = pgTable("step_settings", {
+  accountId: integer("account_id").primaryKey(),
+  goal: integer("goal").notNull().default(8000),
+  remindersOn: integer("reminders_on").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Reloj conectado (Strava/Garmin/Fitbit): tokens cifrados
+// (AES-256-GCM en services/connect.ts), nunca en claro.
+export const connectedAccounts = pgTable(
+  "connected_accounts",
+  {
+    accountId: integer("account_id").notNull(),
+    provider: text("provider").notNull(),
+    accessTokenEnc: text("access_token_enc").notNull().default(""),
+    refreshTokenEnc: text("refresh_token_enc").notNull().default(""),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    athleteId: text("athlete_id").notNull().default(""),
+    athleteName: text("athlete_name").notNull().default(""),
+    scopes: text("scopes").notNull().default(""),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("connected_accounts_account_provider").on(
+      t.accountId,
+      t.provider,
+    ),
+  ],
+);
+
+export const syncedActivities = pgTable(
+  "synced_activities",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    provider: text("provider").notNull(),
+    externalId: text("external_id").notNull(),
+    date: text("date").notNull(),
+    type: text("type").notNull().default(""),
+    name: text("name").notNull().default(""),
+    distanceM: doublePrecision("distance_m").notNull().default(0),
+    movingSeconds: integer("moving_seconds").notNull().default(0),
+    calories: integer("calories").notNull().default(0),
+    steps: integer("steps").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("synced_activities_unique").on(
+      t.accountId,
+      t.provider,
+      t.externalId,
+    ),
+    index("idx_synced_activities_account_date").on(t.accountId, t.date),
+  ],
+);
+
+// Estados OAuth de un solo uso (anti-CSRF), caducan en 15 minutos.
+export const oauthStates = pgTable("oauth_states", {
+  state: text("state").primaryKey(),
+  accountId: integer("account_id").notNull(),
+  provider: text("provider").notNull(),
+  codeVerifier: text("code_verifier").notNull().default(""),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

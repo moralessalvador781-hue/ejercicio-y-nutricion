@@ -54,6 +54,13 @@ import {
   setRoutineEmailOptedOut,
 } from "./services/dailyEmail.js";
 import { activateStripePayment } from "./services/detection.js";
+import {
+  appBaseUrl,
+  beginConnect,
+  completeConnect,
+  isConnectProvider,
+  providerConfigured,
+} from "./services/connect.js";
 import { storageConfigured, presignedMediaUrl } from "./services/media.js";
 import {
   attachSubscriptionToPaymentRow,
@@ -349,6 +356,56 @@ app.post("/actions", async (req, res) => {
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, app: "ejercicio-y-nutricion" });
+});
+
+/* ------------------- Conectar mi reloj (OAuth) ------------------- */
+// GET /api/connect/:provider?token=...  -> manda al usuario a
+// autorizar en Strava/Garmin/Fitbit. Sin llaves configuradas en el
+// entorno regresa a la app con «próximamente», sin fallar.
+// GET /api/connect/:provider/callback   -> guarda los tokens
+// cifrados y regresa a la app. Ver services/connect.ts.
+app.get("/api/connect/:provider", async (req, res) => {
+  const provider = String(req.params.provider ?? "");
+  if (!isConnectProvider(provider)) {
+    res.redirect("/?reloj=error");
+    return;
+  }
+  if (!providerConfigured(provider)) {
+    res.redirect(`/?reloj=proximamente&servicio=${provider}`);
+    return;
+  }
+  try {
+    const account = await requireAccount(String(req.query.token ?? ""));
+    const url = await beginConnect(
+      account.id,
+      provider,
+      appBaseUrl(req.headers.host),
+    );
+    res.redirect(url);
+  } catch {
+    res.redirect("/?reloj=error");
+  }
+});
+
+app.get("/api/connect/:provider/callback", async (req, res) => {
+  const provider = String(req.params.provider ?? "");
+  if (!isConnectProvider(provider)) {
+    res.redirect("/?reloj=error");
+    return;
+  }
+  const code = String(req.query.code ?? "");
+  const state = String(req.query.state ?? "");
+  if (!code || !state) {
+    res.redirect("/?reloj=cancelado");
+    return;
+  }
+  try {
+    await completeConnect(provider, code, state, appBaseUrl(req.headers.host));
+    res.redirect(`/?reloj=conectado&servicio=${provider}`);
+  } catch (err) {
+    console.error("[connect] Callback falló:", err);
+    res.redirect("/?reloj=error");
+  }
 });
 
 /* ------------------------- Voz natural (Gemini TTS) ------------------------- */
