@@ -795,3 +795,79 @@ export const measureGoals = pgTable("measure_goals", {
     .notNull()
     .defaultNow(),
 });
+
+/* ------- Escáner, ayuno y retos (0023, orden 2026-12-12) ------- */
+
+// Productos por código de barras: caché de Open Food Facts y los
+// que la gente registra a mano cuando no están en la base. Así la
+// segunda vez que alguien escanea el mismo producto sale al
+// instante y sin depender de internet.
+export const barcodeProducts = pgTable("barcode_products", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  brand: text("brand").notNull().default(""),
+  kcal100: doublePrecision("kcal_100").notNull(),
+  protein100: doublePrecision("protein_100"),
+  carbs100: doublePrecision("carbs_100"),
+  fat100: doublePrecision("fat_100"),
+  servingGrams: doublePrecision("serving_grams"),
+  // "openfoodfacts" | "manual"
+  source: text("source").notNull().default("openfoodfacts"),
+  createdByAccountId: integer("created_by_account_id"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Ayuno intermitente: una fila por ayuno. ended_at null = en curso.
+// completed=1 si llegó a su hora meta; notified_at marca el aviso
+// push de «ayuno completado» para no mandarlo dos veces.
+export const fastingSessions = pgTable("fasting_sessions", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id").notNull(),
+  plan: text("plan").notNull().default("16:8"),
+  targetHours: doublePrecision("target_hours").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  completed: integer("completed").notNull().default(0),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Retos y comunidad: participación voluntaria. Solo se muestra el
+// nombre de usuario y el avance del reto, nada de salud.
+export const challengeParticipants = pgTable("challenge_participants", {
+  accountId: integer("account_id").primaryKey(),
+  optedIn: integer("opted_in").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// «Me gusta» / ánimo entre participantes, uno por persona y mes.
+export const challengeLikes = pgTable(
+  "challenge_likes",
+  {
+    id: serial("id").primaryKey(),
+    fromAccountId: integer("from_account_id").notNull(),
+    toAccountId: integer("to_account_id").notNull(),
+    monthKey: text("month_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("challenge_likes_from_to_month").on(
+      t.fromAccountId,
+      t.toAccountId,
+      t.monthKey,
+    ),
+  ],
+);

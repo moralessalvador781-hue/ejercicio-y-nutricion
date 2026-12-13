@@ -450,6 +450,68 @@ export interface ActionResults {
     };
   };
   quickAddFood: { entry: AnyResult; exact: boolean };
+  lookupBarcode: {
+    found: boolean;
+    product: {
+      code: string;
+      name: string;
+      brand: string;
+      kcal100: number;
+      protein100: number | null;
+      carbs100: number | null;
+      fat100: number | null;
+      servingGrams: number | null;
+      source: string;
+    } | null;
+  };
+  saveManualBarcode: { product: AnyResult };
+  addBarcodeFood: { entry: AnyResult };
+  voiceAddFood: { entry: AnyResult; items: AnyResult[] };
+  getFasting: {
+    current: {
+      id: number;
+      plan: string;
+      targetHours: number;
+      startedAt: string;
+      endsAt: string;
+      endedAt: string | null;
+      completed: boolean;
+    } | null;
+    history: {
+      id: number;
+      plan: string;
+      targetHours: number;
+      startedAt: string;
+      endsAt: string;
+      endedAt: string | null;
+      completed: boolean;
+    }[];
+  };
+  startFasting: { current: AnyResult };
+  endFasting: { completed: boolean; hours: number; plan: string };
+  getChallenges: {
+    monthKey: string;
+    optedIn: boolean;
+    my: { trainDays: number; foodDays: number };
+    goals: { trainDays: number; foodDays: number };
+    board: {
+      username: string;
+      trainDays: number;
+      foodDays: number;
+      score: number;
+      likes: number;
+      likedByMe: boolean;
+      isMe: boolean;
+    }[];
+    streak: {
+      current: number;
+      best: number;
+      activeToday: boolean;
+      medals: { days: number; earned: boolean }[];
+    };
+  };
+  setChallengeOptIn: { optedIn: boolean };
+  likeChallengeUser: { liked: boolean };
   [action: string]: unknown;
 }
 

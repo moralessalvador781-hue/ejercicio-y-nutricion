@@ -298,6 +298,78 @@ export async function runPushSweep(now = new Date()): Promise<PushSweepResult> {
     if (sentAny) result.chefSent++;
     else result.chefSkipped++;
   }
+  // Avisos «ayuno completado»: ayunos en curso que ya llegaron a
+  // su hora meta y no se han avisado. Con la app abierta el
+  // temporizador ya lo muestra: solo se marca. Si la tabla aún no
+  // existe (nadie ha empezado un ayuno), no pasa nada.
+  try {
+    const fastingDue = await db
+      .select()
+      .from(schema.fastingSessions)
+      .where(
+        and(
+          lte(schema.fastingSessions.endsAt, now),
+          isNull(schema.fastingSessions.endedAt),
+          isNull(schema.fastingSessions.notifiedAt),
+        ),
+      );
+    for (const session of fastingDue) {
+      const markNotified = async () => {
+        await db
+          .update(schema.fastingSessions)
+          .set({ notifiedAt: now, completed: 1 })
+          .where(eq(schema.fastingSessions.id, session.id));
+      };
+      let active = false;
+      try {
+        const out = await membershipOutFor(session.accountId);
+        active = out.active;
+      } catch (err) {
+        console.error("[push-sweep] No se pudo revisar el acceso (ayuno):", err);
+      }
+      if (!active) {
+        await markNotified();
+        continue;
+      }
+      let appOpen = false;
+      try {
+        appOpen = await isAppOpen(session.accountId, now);
+      } catch (err) {
+        console.error("[push-sweep] No se pudo revisar si la app está abierta (ayuno):", err);
+      }
+      if (appOpen) {
+        await markNotified();
+        continue;
+      }
+      const subs = await db
+        .select()
+        .from(schema.pushSubscriptions)
+        .where(eq(schema.pushSubscriptions.accountId, session.accountId));
+      let sentAny = false;
+      for (const row of subs) {
+        const status = await sendPushToSubscription(
+          { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
+          {
+            title: "Ejercicio y Nutrición",
+            body: `¡Ayuno completado! Cumpliste tu plan ${session.plan}. Ya puedes comer.`,
+            url: "/",
+          },
+        );
+        if (status === "sent") {
+          sentAny = true;
+        } else if (status === "gone") {
+          result.gone++;
+          await db
+            .delete(schema.pushSubscriptions)
+            .where(eq(schema.pushSubscriptions.id, row.id));
+        }
+      }
+      await markNotified();
+      if (sentAny) result.sent++;
+    }
+  } catch (err) {
+    console.error("[push-sweep] Avisos de ayuno:", err);
+  }
   if (result.sent || result.gone || result.chefSent) {
     console.log(
       `[push-sweep] Avisos enviados: ${result.sent}, suscripciones borradas: ${result.gone}, avisos del chef: ${result.chefSent}.`,

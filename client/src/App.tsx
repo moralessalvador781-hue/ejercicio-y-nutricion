@@ -17,9 +17,12 @@ import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import {
   BodyMeasuresSection,
+  ChallengesSection,
   DayMacrosCard,
+  FastingSection,
   QuickMealLog,
   SetLogger,
+  StreakCard,
   WorkoutVolumeCard,
 } from "./FitionFeatures";
 import { CAFE_WHATSAPP_URL } from "./cafeQuetzal";
@@ -11336,6 +11339,10 @@ function HoyView({
 
       {token && <DayMacrosCard token={token} />}
 
+      {token && <StreakCard token={token} />}
+
+      {token && <FastingSection token={token} />}
+
       {todayDay ? (
         <section aria-label="Rutina de hoy">
           <SectionTitle>Hoy toca: {todayDay.focus}</SectionTitle>
@@ -13344,6 +13351,8 @@ function ProgresoView({
       </section>
 
       {token && <BodyMeasuresSection token={token} />}
+
+      {token && <ChallengesSection token={token} />}
 
       {/* Mis insignias: una por cada meta diaria cumplida, con su
       fecha. Se guardan en tu cuenta, así no se pierden. */}

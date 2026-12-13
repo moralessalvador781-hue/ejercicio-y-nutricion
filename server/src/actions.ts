@@ -55,7 +55,12 @@ import {
   InferenceNotConfiguredError,
   type FoodItem,
 } from "./services/inference.js";
-import { applyFixedTable } from "./services/foodEstimate.js";
+import {
+  applyFixedTable,
+  estimateFromWrittenDetail,
+  FOOD_TABLE,
+  normalizeFoodName,
+} from "./services/foodEstimate.js";
 import {
   askNutritionist as askNutritionistService,
   sanitizeNutritionistContext,
@@ -559,6 +564,56 @@ function ensureFitionTables(): Promise<void> {
         )`);
       await db.execute(sql`
         ALTER TABLE food_logs ADD COLUMN IF NOT EXISTS meal text NOT NULL DEFAULT ''`);
+      // Escáner de código de barras, ayuno y retos (0023).
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS barcode_products (
+          id serial PRIMARY KEY,
+          code text NOT NULL UNIQUE,
+          name text NOT NULL,
+          brand text NOT NULL DEFAULT '',
+          kcal_100 double precision NOT NULL,
+          protein_100 double precision,
+          carbs_100 double precision,
+          fat_100 double precision,
+          serving_grams double precision,
+          source text NOT NULL DEFAULT 'openfoodfacts',
+          created_by_account_id integer,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS fasting_sessions (
+          id serial PRIMARY KEY,
+          account_id integer NOT NULL,
+          plan text NOT NULL DEFAULT '16:8',
+          target_hours double precision NOT NULL,
+          started_at timestamptz NOT NULL,
+          ends_at timestamptz NOT NULL,
+          ended_at timestamptz,
+          completed integer NOT NULL DEFAULT 0,
+          notified_at timestamptz,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_fasting_account
+          ON fasting_sessions (account_id, started_at)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS challenge_participants (
+          account_id integer PRIMARY KEY,
+          opted_in integer NOT NULL DEFAULT 0,
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS challenge_likes (
+          id serial PRIMARY KEY,
+          from_account_id integer NOT NULL,
+          to_account_id integer NOT NULL,
+          month_key text NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS challenge_likes_from_to_month
+          ON challenge_likes (from_account_id, to_account_id, month_key)`);
     })().catch((err) => {
       fitionTablesReady = null;
       throw err;
@@ -591,6 +646,163 @@ const MEASURE_KEYS = [
   "peso",
 ] as const;
 const MEAL_KEYS = ["desayuno", "comida", "cena", "colacion"] as const;
+
+/* ------- Escáner, voz, ayuno, retos y racha (0023) ------- */
+
+const barcodeField = z
+  .string()
+  .trim()
+  .regex(/^\d{8,14}$/, "El código debe tener de 8 a 14 números.");
+
+interface BarcodeProductOut {
+  code: string;
+  name: string;
+  brand: string;
+  kcal100: number;
+  protein100: number | null;
+  carbs100: number | null;
+  fat100: number | null;
+  servingGrams: number | null;
+  source: string;
+}
+
+function barcodeOut(row: {
+  code: string;
+  name: string;
+  brand: string;
+  kcal100: number;
+  protein100: number | null;
+  carbs100: number | null;
+  fat100: number | null;
+  servingGrams: number | null;
+  source: string;
+}): BarcodeProductOut {
+  return {
+    code: row.code,
+    name: row.name,
+    brand: row.brand,
+    kcal100: row.kcal100,
+    protein100: row.protein100,
+    carbs100: row.carbs100,
+    fat100: row.fat100,
+    servingGrams: row.servingGrams,
+    source: row.source,
+  };
+}
+
+// Busca el producto en Open Food Facts (base pública y gratis).
+// Devuelve null si no está o si no trae calorías de etiqueta.
+async function fetchOpenFoodFacts(
+  code: string,
+): Promise<Omit<BarcodeProductOut, "code" | "source"> | null> {
+  const url =
+    `https://world.openfoodfacts.org/api/v2/product/${code}.json` +
+    "?fields=product_name,product_name_es,brands,nutriments,serving_quantity";
+  const res = await fetch(url, {
+    headers: {
+      "user-agent":
+        "EjercicioYNutricion/1.0 (contacto: moralessalvador781@gmail.com)",
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    status?: number;
+    product?: {
+      product_name?: string;
+      product_name_es?: string;
+      brands?: string;
+      serving_quantity?: number | string;
+      nutriments?: Record<string, number | string | undefined>;
+    };
+  };
+  const p = data.product;
+  if (data.status !== 1 || !p) return null;
+  const n = p.nutriments ?? {};
+  const num = (v: number | string | undefined): number | null => {
+    const x = typeof v === "string" ? Number(v) : v;
+    return typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null;
+  };
+  let kcal100 = num(n["energy-kcal_100g"]);
+  if (kcal100 == null) {
+    const kj = num(n["energy-kj_100g"]) ?? num(n["energy_100g"]);
+    if (kj != null) kcal100 = Math.round((kj / 4.184) * 10) / 10;
+  }
+  const name = (p.product_name_es || p.product_name || "").trim();
+  if (kcal100 == null || name === "") return null;
+  const serving = num(p.serving_quantity);
+  return {
+    name: name.slice(0, 120),
+    brand: (p.brands ?? "").split(",")[0].trim().slice(0, 80),
+    kcal100,
+    protein100: num(n["proteins_100g"]),
+    carbs100: num(n["carbohydrates_100g"]),
+    fat100: num(n["fat_100g"]),
+    servingGrams: serving != null && serving > 0 ? serving : null,
+  };
+}
+
+// Días con actividad (entrenamiento o registro de comida) de una
+// cuenta, como conjunto de fechas "AAAA-MM-DD". De aquí salen la
+// racha y el progreso de los retos, sin tablas nuevas.
+async function activityDays(accountId: number): Promise<{
+  foodDays: Set<string>;
+  trainDays: Set<string>;
+}> {
+  const food = await db
+    .select({ date: schema.foodLogs.date })
+    .from(schema.foodLogs)
+    .where(eq(schema.foodLogs.accountId, accountId));
+  const sets = await db
+    .select({ date: schema.setLogs.date })
+    .from(schema.setLogs)
+    .where(eq(schema.setLogs.accountId, accountId));
+  const workouts = await db
+    .select({ date: schema.workoutLogs.date })
+    .from(schema.workoutLogs)
+    .where(eq(schema.workoutLogs.accountId, accountId));
+  return {
+    foodDays: new Set(food.map((r) => r.date)),
+    trainDays: new Set([
+      ...sets.map((r) => r.date),
+      ...workouts.map((r) => r.date),
+    ]),
+  };
+}
+
+function shiftDayKey(dayKey: string, deltaDays: number): string {
+  const d = new Date(`${dayKey}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+function computeStreak(
+  days: Set<string>,
+  todayKey: string,
+): { current: number; best: number; activeToday: boolean } {
+  const sorted = [...days].sort();
+  let best = 0;
+  let run = 0;
+  let prev: string | null = null;
+  for (const day of sorted) {
+    run = prev != null && shiftDayKey(prev, 1) === day ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = day;
+  }
+  // La racha sigue viva si hoy ya registró o si ayer registró y
+  // hoy aún puede hacerlo.
+  let cursor: string | null = days.has(todayKey)
+    ? todayKey
+    : days.has(shiftDayKey(todayKey, -1))
+      ? shiftDayKey(todayKey, -1)
+      : null;
+  let current = 0;
+  while (cursor != null && days.has(cursor)) {
+    current++;
+    cursor = shiftDayKey(cursor, -1);
+  }
+  return { current, best, activeToday: days.has(todayKey) };
+}
 
 /* -------------------------------- Acciones ------------------------------- */
 
@@ -5823,6 +6035,557 @@ export const actions: Record<string, Handler> = {
       },
       exact: item != null && !item.estimated,
     };
+  },
+
+  /* ------------- Escáner de código de barras (0023) ------------- */
+
+  // Busca un código: primero en la tabla propia (caché y productos
+  // registrados a mano), luego en Open Food Facts y lo guarda.
+  lookupBarcode: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, code: barcodeField }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const existing = await db
+      .select()
+      .from(schema.barcodeProducts)
+      .where(eq(schema.barcodeProducts.code, args.code))
+      .limit(1);
+    if (existing[0]) return { found: true, product: barcodeOut(existing[0]) };
+    let fetched: Awaited<ReturnType<typeof fetchOpenFoodFacts>> = null;
+    try {
+      fetched = await fetchOpenFoodFacts(args.code);
+    } catch (err) {
+      console.error("[barcode] Open Food Facts falló:", err);
+      throw new Error(
+        "No se pudo buscar el producto ahorita. Revisa tu internet o regístralo a mano aquí abajo.",
+      );
+    }
+    if (!fetched) return { found: false, product: null };
+    const inserted = await db
+      .insert(schema.barcodeProducts)
+      .values({
+        code: args.code,
+        ...fetched,
+        source: "openfoodfacts",
+        createdByAccountId: account.id,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted[0]) return { found: true, product: barcodeOut(inserted[0]) };
+    const again = await db
+      .select()
+      .from(schema.barcodeProducts)
+      .where(eq(schema.barcodeProducts.code, args.code))
+      .limit(1);
+    return again[0]
+      ? { found: true, product: barcodeOut(again[0]) }
+      : { found: false, product: null };
+  },
+
+  // Registra a mano un producto que no está en la base: queda
+  // guardado para que la próxima vez que se escanee sí aparezca.
+  saveManualBarcode: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        code: barcodeField,
+        name: z.string().trim().min(1).max(120),
+        brand: z.string().trim().max(80).default(""),
+        kcal100: z.number().min(0).max(1000),
+        protein100: z.number().min(0).max(100).optional(),
+        carbs100: z.number().min(0).max(100).optional(),
+        fat100: z.number().min(0).max(100).optional(),
+        servingGrams: z.number().min(1).max(2000).optional(),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const values = {
+      code: args.code,
+      name: args.name,
+      brand: args.brand,
+      kcal100: args.kcal100,
+      protein100: args.protein100 ?? null,
+      carbs100: args.carbs100 ?? null,
+      fat100: args.fat100 ?? null,
+      servingGrams: args.servingGrams ?? null,
+      source: "manual",
+      createdByAccountId: account.id,
+      updatedAt: new Date(),
+    };
+    const rows = await db
+      .insert(schema.barcodeProducts)
+      .values(values)
+      .onConflictDoUpdate({
+        target: schema.barcodeProducts.code,
+        set: values,
+      })
+      .returning();
+    return { product: barcodeOut(rows[0]) };
+  },
+
+  // Suma el producto escaneado al registro del día. Las kcal y
+  // macros se recalculan en el servidor desde la etiqueta
+  // (por 100 g × gramos), exactas.
+  addBarcodeFood: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        meal: z.enum(MEAL_KEYS),
+        code: barcodeField,
+        grams: z.number().min(1).max(3000),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.barcodeProducts)
+      .where(eq(schema.barcodeProducts.code, args.code))
+      .limit(1);
+    const product = rows[0];
+    if (!product) {
+      throw new Error(
+        "Ese producto ya no está guardado. Escanéalo de nuevo, por favor.",
+      );
+    }
+    const scale = (per100: number | null) =>
+      per100 == null
+        ? 0
+        : Math.max(0, Math.min(2000, Math.round((per100 * args.grams) / 100)));
+    const calories = Math.max(
+      0,
+      Math.min(6000, Math.round((product.kcal100 * args.grams) / 100)),
+    );
+    const label = product.brand
+      ? `${product.name} (${product.brand})`
+      : product.name;
+    const inserted = await db
+      .insert(schema.foodLogs)
+      .values({
+        accountId: account.id,
+        date: args.date,
+        detail: `${label} (${Math.round(args.grams)} g)`,
+        calories,
+        proteinG: scale(product.protein100),
+        carbsG: scale(product.carbs100),
+        fatG: scale(product.fat100),
+        source: "codigo_barras",
+        meal: args.meal,
+      })
+      .returning();
+    const row = inserted[0];
+    if (!row) throw new Error("No se pudo guardar. Inténtalo de nuevo.");
+    return {
+      entry: {
+        id: row.id,
+        date: row.date,
+        detail: row.detail,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        source: row.source,
+        meal: row.meal ?? "",
+      },
+    };
+  },
+
+  /* ------------- Registro por voz en español (0023) ------------- */
+
+  // El texto dictado («comí dos huevos con frijoles») pasa por el
+  // mismo cálculo de detalle escrito que la foto (tabla fija con
+  // gramos exactos / IA) y se suma al registro en la comida
+  // elegida.
+  voiceAddFood: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        date: dateField,
+        meal: z.enum(MEAL_KEYS),
+        text: z.string().trim().min(3).max(600),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    // Primero sin IA: gramos dictados («200 gramos de arroz») salen
+    // exactos de la tabla; si no, alimentos de la tabla con su
+    // porción típica («dos huevos» = 2 × 50 g). Solo si no se
+    // reconoce nada se llama a la IA, igual que el detalle escrito.
+    let est: {
+      calories: number;
+      proteinG: number | null;
+      carbsG: number | null;
+      fatG: number | null;
+      items: unknown[];
+    } | null = estimateFromWrittenDetail(args.text);
+    if (!est) {
+      const text = ` ${normalizeFoodName(args.text)} `;
+      const numberWords: Record<string, number> = {
+        un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4,
+        cinco: 5, seis: 6, medio: 0.5, media: 0.5,
+      };
+      const typicalGrams: Record<string, number> = {
+        huevo: 50, tortilla: 30, pan: 30, manzana: 180,
+        platano: 120, naranja: 150, aguacate: 150, papa: 150,
+      };
+      const rawItems: { name: string; grams: number; measure: string }[] = [];
+      const used = new Set<string>();
+      for (const entry of Object.values(FOOD_TABLE)) {
+        for (const keyword of entry.keywords) {
+          const kw = normalizeFoodName(keyword);
+          const idx = text.indexOf(` ${kw} `);
+          const idxPlural = text.indexOf(` ${kw}s `);
+          const at = idx >= 0 ? idx : idxPlural;
+          if (at < 0 || used.has(entry.label)) continue;
+          const before = text.slice(Math.max(0, at - 14), at).trim().split(" ");
+          const qtyWord = before[before.length - 1] ?? "";
+          const qty = numberWords[qtyWord] ?? (Number(qtyWord) || 1);
+          const grams = Math.round(qty * (typicalGrams[kw] ?? 100));
+          rawItems.push({
+            name: entry.label,
+            grams,
+            measure: `${grams} g (porción típica)`,
+          });
+          used.add(entry.label);
+          break;
+        }
+      }
+      if (rawItems.length > 0) {
+        const computed = applyFixedTable(rawItems);
+        est = { ...computed, items: computed.items };
+      }
+    }
+    if (!est) {
+      try {
+        est = await analyzeFoodImage({ detail: args.text });
+      } catch (err) {
+        console.error(
+          "[food-estimate] voiceAddFood falló:",
+          err instanceof Error ? err.message : String(err),
+        );
+        if (err instanceof InferenceNotConfiguredError) {
+          throw new Error(
+            "No reconocí esos alimentos. Dicta los gramos, por ejemplo «200 gramos de arroz con 150 gramos de pollo», o anótalo en el registro rápido.",
+          );
+        }
+        throw new Error(
+          "No se pudo calcular lo que dictaste. Inténtalo de nuevo o anótalo en el registro rápido.",
+        );
+      }
+    }
+    const calories = Math.max(0, Math.min(6000, Math.round(est.calories)));
+    const macro = (n: number | null) =>
+      n == null ? 0 : Math.max(0, Math.min(2000, Math.round(n)));
+    const inserted = await db
+      .insert(schema.foodLogs)
+      .values({
+        accountId: account.id,
+        date: args.date,
+        detail: args.text,
+        calories,
+        proteinG: macro(est.proteinG),
+        carbsG: macro(est.carbsG),
+        fatG: macro(est.fatG),
+        source: "voz",
+        meal: args.meal,
+      })
+      .returning();
+    const row = inserted[0];
+    if (!row) throw new Error("No se pudo guardar. Inténtalo de nuevo.");
+    return {
+      entry: {
+        id: row.id,
+        date: row.date,
+        detail: row.detail,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        source: row.source,
+        meal: row.meal ?? "",
+      },
+      items: est.items,
+    };
+  },
+
+  /* ------------- Ayuno intermitente (0023) ------------- */
+
+  getFasting: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requirePaidAccount(args.token);
+    const rows = await db
+      .select()
+      .from(schema.fastingSessions)
+      .where(eq(schema.fastingSessions.accountId, account.id))
+      .orderBy(desc(schema.fastingSessions.startedAt))
+      .limit(30);
+    const out = (r: (typeof rows)[number]) => ({
+      id: r.id,
+      plan: r.plan,
+      targetHours: r.targetHours,
+      startedAt: r.startedAt.toISOString(),
+      endsAt: r.endsAt.toISOString(),
+      endedAt: r.endedAt ? r.endedAt.toISOString() : null,
+      completed: r.completed === 1,
+    });
+    const current = rows.find((r) => r.endedAt == null) ?? null;
+    return {
+      current: current ? out(current) : null,
+      history: rows.filter((r) => r.endedAt != null).map(out),
+    };
+  },
+
+  startFasting: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        plan: z.string().trim().min(1).max(20),
+        targetHours: z.number().min(1).max(72),
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const open = await db
+      .select({ id: schema.fastingSessions.id })
+      .from(schema.fastingSessions)
+      .where(
+        and(
+          eq(schema.fastingSessions.accountId, account.id),
+          isNull(schema.fastingSessions.endedAt),
+        ),
+      )
+      .limit(1);
+    if (open[0]) {
+      throw new Error("Ya tienes un ayuno en curso. Termínalo primero.");
+    }
+    const now = new Date();
+    const endsAt = new Date(now.getTime() + args.targetHours * 3600_000);
+    const inserted = await db
+      .insert(schema.fastingSessions)
+      .values({
+        accountId: account.id,
+        plan: args.plan,
+        targetHours: args.targetHours,
+        startedAt: now,
+        endsAt,
+      })
+      .returning();
+    const r = inserted[0];
+    return {
+      current: {
+        id: r.id,
+        plan: r.plan,
+        targetHours: r.targetHours,
+        startedAt: r.startedAt.toISOString(),
+        endsAt: r.endsAt.toISOString(),
+        endedAt: null,
+        completed: false,
+      },
+    };
+  },
+
+  endFasting: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requirePaidAccount(args.token);
+    const open = await db
+      .select()
+      .from(schema.fastingSessions)
+      .where(
+        and(
+          eq(schema.fastingSessions.accountId, account.id),
+          isNull(schema.fastingSessions.endedAt),
+        ),
+      )
+      .orderBy(desc(schema.fastingSessions.startedAt))
+      .limit(1);
+    const session = open[0];
+    if (!session) throw new Error("No tienes un ayuno en curso.");
+    const now = new Date();
+    const completed = now.getTime() >= session.endsAt.getTime() ? 1 : 0;
+    const hours =
+      Math.round(((now.getTime() - session.startedAt.getTime()) / 3600_000) * 10) /
+      10;
+    await db
+      .update(schema.fastingSessions)
+      .set({
+        endedAt: now,
+        completed,
+        // Si lo terminó a mano ya vio el resultado: no va push.
+        notifiedAt: now,
+      })
+      .where(eq(schema.fastingSessions.id, session.id));
+    return { completed: completed === 1, hours, plan: session.plan };
+  },
+
+  /* ------------- Retos, comunidad y racha (0023) ------------- */
+
+  // Retos del mes en curso con progreso automático, tabla de
+  // posiciones de quienes aceptaron participar (solo usuario y
+  // avance) y la racha de días de la cuenta.
+  getChallenges: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, today: dateField }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const monthKey = args.today.slice(0, 7);
+    const inMonth = (days: Set<string>) =>
+      [...days].filter((d) => d.startsWith(monthKey)).length;
+    const mine = await activityDays(account.id);
+    const myTrain = inMonth(mine.trainDays);
+    const myFood = inMonth(mine.foodDays);
+    const allDays = new Set([...mine.foodDays, ...mine.trainDays]);
+    const streak = computeStreak(allDays, args.today);
+
+    const participantRows = await db
+      .select()
+      .from(schema.challengeParticipants)
+      .where(eq(schema.challengeParticipants.optedIn, 1));
+    const myRow = await db
+      .select()
+      .from(schema.challengeParticipants)
+      .where(eq(schema.challengeParticipants.accountId, account.id))
+      .limit(1);
+    const optedIn = myRow[0]?.optedIn === 1;
+
+    const likes = await db
+      .select()
+      .from(schema.challengeLikes)
+      .where(eq(schema.challengeLikes.monthKey, monthKey));
+    const likesFor = (id: number) =>
+      likes.filter((l) => l.toAccountId === id).length;
+    const likedByMe = new Set(
+      likes.filter((l) => l.fromAccountId === account.id).map((l) => l.toAccountId),
+    );
+
+    const board: {
+      username: string;
+      trainDays: number;
+      foodDays: number;
+      score: number;
+      likes: number;
+      likedByMe: boolean;
+      isMe: boolean;
+    }[] = [];
+    for (const p of participantRows) {
+      const acc = await db
+        .select({ username: schema.accounts.username })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, p.accountId))
+        .limit(1);
+      if (!acc[0]) continue;
+      const days =
+        p.accountId === account.id
+          ? mine
+          : await activityDays(p.accountId);
+      const trainDays = inMonth(days.trainDays);
+      const foodDays = inMonth(days.foodDays);
+      board.push({
+        username: acc[0].username,
+        trainDays,
+        foodDays,
+        // Avance combinado: cada reto vale la mitad.
+        score:
+          Math.round(
+            (Math.min(1, trainDays / 12) * 50 +
+              Math.min(1, foodDays / 20) * 50) *
+              10,
+          ) / 10,
+        likes: likesFor(p.accountId),
+        likedByMe: likedByMe.has(p.accountId),
+        isMe: p.accountId === account.id,
+      });
+    }
+    board.sort((a, b) => b.score - a.score || b.likes - a.likes);
+
+    return {
+      monthKey,
+      optedIn,
+      my: { trainDays: myTrain, foodDays: myFood },
+      goals: { trainDays: 12, foodDays: 20 },
+      board,
+      streak: {
+        current: streak.current,
+        best: streak.best,
+        activeToday: streak.activeToday,
+        medals: [7, 14, 30, 60, 90].map((days) => ({
+          days,
+          earned: streak.best >= days,
+        })),
+      },
+    };
+  },
+
+  setChallengeOptIn: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, optedIn: z.boolean() }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    await db
+      .insert(schema.challengeParticipants)
+      .values({
+        accountId: account.id,
+        optedIn: args.optedIn ? 1 : 0,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: schema.challengeParticipants.accountId,
+        set: { optedIn: args.optedIn ? 1 : 0, updatedAt: new Date() },
+      });
+    return { optedIn: args.optedIn };
+  },
+
+  likeChallengeUser: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        username: z.string().trim().min(1).max(60),
+        today: dateField,
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const target = await db
+      .select({ id: schema.accounts.id })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.username, args.username))
+      .limit(1);
+    if (!target[0]) throw new Error("Ese usuario ya no participa.");
+    if (target[0].id === account.id) {
+      throw new Error("El ánimo es para los demás participantes.");
+    }
+    const monthKey = args.today.slice(0, 7);
+    const existing = await db
+      .select({ id: schema.challengeLikes.id })
+      .from(schema.challengeLikes)
+      .where(
+        and(
+          eq(schema.challengeLikes.fromAccountId, account.id),
+          eq(schema.challengeLikes.toAccountId, target[0].id),
+          eq(schema.challengeLikes.monthKey, monthKey),
+        ),
+      )
+      .limit(1);
+    if (existing[0]) {
+      await db
+        .delete(schema.challengeLikes)
+        .where(eq(schema.challengeLikes.id, existing[0].id));
+      return { liked: false };
+    }
+    await db
+      .insert(schema.challengeLikes)
+      .values({
+        fromAccountId: account.id,
+        toAccountId: target[0].id,
+        monthKey,
+      })
+      .onConflictDoNothing();
+    return { liked: true };
   },
 };
 
