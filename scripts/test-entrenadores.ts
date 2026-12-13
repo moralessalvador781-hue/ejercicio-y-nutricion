@@ -3,6 +3,10 @@
 import assert from "node:assert/strict";
 import {
   TRAINER_CLIENT_PRICE_MXN,
+  TRAINER_REGISTRATION_CARD_TOTAL_MXN,
+  TRAINER_REGISTRATION_CONCEPT,
+  TRAINER_REGISTRATION_PRICE_MXN,
+  isTrainerRegistrationPaid,
   isTrainerApproved,
   isTrainerCode,
   isTrainerLinkPaid,
@@ -187,6 +191,27 @@ check("racha de entrenamientos", () => {
   );
   // Ni hoy ni ayer: racha rota.
   assert.equal(workoutStreak(["2026-12-10", "2026-12-09"], today), 0);
+});
+
+
+check("registro pagando: $119 transferencia, $129 tarjeta, concepto entrenador", () => {
+  assert.equal(TRAINER_REGISTRATION_PRICE_MXN, 119);
+  assert.equal(TRAINER_REGISTRATION_CARD_TOTAL_MXN, 129);
+  assert.equal(TRAINER_REGISTRATION_CONCEPT, "entrenador");
+});
+
+check("sin pago de registro no se activa; al vencer se corta de inmediato", () => {
+  const now = new Date("2026-12-13T12:00:00Z");
+  const future = new Date("2027-01-12T12:00:00Z");
+  const past = new Date("2026-12-13T11:59:59Z");
+  assert.equal(isTrainerRegistrationPaid({registrationPaymentStatus:"pendiente",registrationPaidUntil:null,freeForever:0},now),false);
+  assert.equal(isTrainerRegistrationPaid({registrationPaymentStatus:"confirmado",registrationPaidUntil:future,freeForever:0},now),true);
+  assert.equal(isTrainerRegistrationPaid({registrationPaymentStatus:"confirmado",registrationPaidUntil:past,freeForever:0},now),false);
+  assert.equal(isTrainerRegistrationPaid({registrationPaymentStatus:"vencido",registrationPaidUntil:past,freeForever:0},now),false);
+  assert.equal(isTrainerRegistrationPaid({registrationPaymentStatus:"pendiente",registrationPaidUntil:null,freeForever:1},now),true);
+  assert.equal(isTrainerApproved({status:"aprobado",registrationPaymentStatus:"confirmado",registrationPaidUntil:past,freeForever:0},now),false);
+  assert.equal(isTrainerApproved({status:"aprobado",registrationPaymentStatus:"confirmado",registrationPaidUntil:future,freeForever:0},now),true);
+  assert.equal(isTrainerApproved({status:"aprobado",registrationPaymentStatus:"pendiente",registrationPaidUntil:null,freeForever:1},now),true);
 });
 
 console.log(`\n${passed} pruebas de entrenadores: todas pasan.`);

@@ -362,6 +362,50 @@ export async function createCardSubscription(args: {
   return { clientSecret, subscriptionId: sub.id, paymentIntentId: pi.id };
 }
 
+// Registro/renovación de entrenador con tarjeta: pago único de
+// $129 MXN (los $119 de su primer mes + comisión de Stripe, igual
+// que la membresía con tarjeta: a Salvador le quedan $119 íntegros).
+// Formulario incrustado en la app (Elements), sin salir a otra
+// página. La activación llega por webhook payment_intent.succeeded
+// o por el barrido de 1 minuto, nunca por la palabra del cliente.
+export const TRAINER_REGISTRATION_CARD_TOTAL_MXN = 129;
+
+export async function createTrainerRegistrationCardPayment(args: {
+  email: string;
+  accountId: number;
+  trainerId: number;
+}): Promise<{ clientSecret: string; paymentIntentId: string }> {
+  if (!stripe) {
+    throw new Error("El pago con tarjeta no está configurado todavía.");
+  }
+  const pi = await stripe.paymentIntents.create({
+    amount: TRAINER_REGISTRATION_CARD_TOTAL_MXN * 100,
+    currency: "mxn",
+    payment_method_types: ["card"],
+    receipt_email: args.email || undefined,
+    description: "Registro de entrenador Ejercicio y Nutrición — 1 mes",
+    metadata: {
+      app: "ejercicio-y-nutricion",
+      kind: "entrenador",
+      email: args.email,
+      accountId: String(args.accountId),
+      trainerId: String(args.trainerId),
+    },
+  });
+  if (!pi.client_secret) {
+    throw new Error("Stripe no devolvió el formulario de pago.");
+  }
+  await db.insert(schema.stripePayments).values({
+    accountId: args.accountId,
+    guestEmail: null,
+    kind: "entrenador",
+    stripeSessionId: "",
+    stripePaymentIntentId: pi.id,
+    status: "pendiente",
+  });
+  return { clientSecret: pi.client_secret, paymentIntentId: pi.id };
+}
+
 // Marca una fila de stripe_payments como pagada por su session id o
 // payment intent. Devuelve la fila si era pendiente (para activar una
 // sola vez) o null si no aplica / ya estaba pagada.
@@ -810,6 +854,95 @@ export async function cancelStripeSubscriptionById(
   }
 }
 
+// Orden de Salvador 2026-12-13: si ya no se registra pago, la
+// suscripción se cancela de inmediato, sin días de gracia ni
+// reintentos de Stripe. La llaman el webhook de cobro fallido y el
+// barrido de vencimientos. El acceso en la app ya se cortó solo al
+// vencer la fecha; esto además cancela el cobro automático en
+// Stripe en ese momento. Si paga después, se reactiva sola al
+// registrarse el pago (nueva suscripción o transferencia).
+export async function cancelStripeSubscriptionImmediately(
+  subscriptionId: string,
+): Promise<boolean> {
+  if (!stripe || !subscriptionId) return false;
+  try {
+    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    if (sub.status === "canceled") {
+      await markSubscriptionCancelledLocal(subscriptionId);
+      return true;
+    }
+    const scheduleId =
+      typeof sub.schedule === "string"
+        ? sub.schedule
+        : (sub.schedule?.id ?? "");
+    if (scheduleId) {
+      try {
+        await stripe.subscriptionSchedules.release(scheduleId);
+      } catch {
+        // Si el schedule ya no existe, se sigue con la cancelación.
+      }
+    }
+    await stripe.subscriptions.cancel(subscriptionId);
+    await markSubscriptionCancelledLocal(subscriptionId);
+    return true;
+  } catch (err) {
+    console.error("[stripe] cancelar de inmediato:", err);
+    return false;
+  }
+}
+
+// Barrido de vencimientos de suscripciones Stripe: si el periodo
+// pagado ya venció y Stripe no registró un cobro nuevo (estado
+// distinto de activa), se cancela de inmediato. Si Stripe sí cobró
+// y el periodo se extendió, solo se actualiza la fecha local (la
+// renovación pagada la activa pollSubscriptionRenewals).
+export async function cancelExpiredStripeSubscriptions(): Promise<number> {
+  if (!stripe) return 0;
+  let rows: (typeof schema.stripeSubscriptions.$inferSelect)[] = [];
+  try {
+    rows = await db
+      .select()
+      .from(schema.stripeSubscriptions)
+      .where(eq(schema.stripeSubscriptions.status, "activa"));
+  } catch (err) {
+    if (!tableMissing(err)) console.error("[stripe] vencimientos:", err);
+    return 0;
+  }
+  let cancelled = 0;
+  const now = Date.now();
+  for (const row of rows) {
+    if (!row.currentPeriodEnd || row.currentPeriodEnd.getTime() > now) {
+      continue;
+    }
+    try {
+      const sub = await stripe.subscriptions.retrieve(
+        row.stripeSubscriptionId,
+      );
+      const periodEnd = sub.current_period_end
+        ? new Date(sub.current_period_end * 1000)
+        : null;
+      if (
+        (sub.status === "active" || sub.status === "trialing") &&
+        periodEnd &&
+        periodEnd.getTime() > now
+      ) {
+        await db
+          .update(schema.stripeSubscriptions)
+          .set({ currentPeriodEnd: periodEnd })
+          .where(eq(schema.stripeSubscriptions.id, row.id));
+        continue;
+      }
+      // Venció y no hay pago nuevo registrado: cancelación inmediata.
+      if (await cancelStripeSubscriptionImmediately(row.stripeSubscriptionId)) {
+        cancelled++;
+      }
+    } catch {
+      // Queda para el siguiente barrido (1 minuto).
+    }
+  }
+  return cancelled;
+}
+
 // Suscripciones activas para el panel del creador (solo lectura).
 export async function listActiveSubscriptions(): Promise<
   (typeof schema.stripeSubscriptions.$inferSelect)[]
@@ -838,7 +971,32 @@ export async function pollPendingStripePayments(): Promise<
     .where(eq(schema.stripePayments.status, "pendiente"));
   const paid: (typeof schema.stripePayments.$inferSelect)[] = [];
   for (const row of pending) {
-    if (!row.stripeSessionId) continue;
+    // Filas sin sesión pero con payment intent (tarjeta con
+    // formulario propio y registro de entrenador): se pregunta a
+    // Stripe por el intent. Así la activación no depende solo del
+    // webhook.
+    if (!row.stripeSessionId) {
+      if (!row.stripePaymentIntentId) continue;
+      try {
+        const pi = await stripe.paymentIntents.retrieve(
+          row.stripePaymentIntentId,
+        );
+        if (pi.status === "succeeded") {
+          const marked = await markStripePaymentPaid({
+            paymentIntentId: row.stripePaymentIntentId,
+          });
+          if (marked) paid.push(marked);
+        } else if (pi.status === "canceled") {
+          await db
+            .update(schema.stripePayments)
+            .set({ status: "expirado" })
+            .where(eq(schema.stripePayments.id, row.id));
+        }
+      } catch {
+        // Queda pendiente para el siguiente barrido.
+      }
+      continue;
+    }
     try {
       const session = await stripe.checkout.sessions.retrieve(row.stripeSessionId);
       if (session.payment_status === "paid") {

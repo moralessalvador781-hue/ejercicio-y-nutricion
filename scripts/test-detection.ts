@@ -18,6 +18,9 @@
 // la Data API por HTTPS, por eso este archivo no toca la base.)
 import {
   conceptHasAppWord,
+  conceptHasTrainerWord,
+  matchNoticeToTrainer,
+  trainerRegistrationAmountMatches,
   matchNoticeByWordOnly,
   matchNoticeToPerson,
 } from "../server/src/services/detection.js";
@@ -171,6 +174,22 @@ function main() {
     "respaldo: $119 se atribuye al nuevo (puede pagar el precio regular directo)",
     w10?.kind === "guest",
   );
+
+  // --- Registro de entrenador: concepto «entrenador», $119. ---
+  check('concepto "entrenador" vale', conceptHasTrainerWord("entrenador") === true);
+  check('concepto "ENTRENADOR" vale', conceptHasTrainerWord("ENTRENADOR") === true);
+  check('concepto "ejercicio" no es entrenador', conceptHasTrainerWord("ejercicio") === false);
+  check("monto registro $119 cuadra", trainerRegistrationAmountMatches(119) === true);
+  check("monto registro $99 no cuadra", trainerRegistrationAmountMatches(99) === false);
+  const trainerWaiting = { trainer: { id: 1, email: "coach@example.com", status: "pendiente", freeForever: 0, registrationPaymentStatus: "pendiente", registrationPaidUntil: null }, username: "coach1" };
+  const trainerWaiting2 = { trainer: { id: 2, email: "coach2@example.com", status: "pendiente", freeForever: 0, registrationPaymentStatus: "pendiente", registrationPaidUntil: null }, username: "coach2" };
+  const trainerPaid = { trainer: { id: 3, email: "coach3@example.com", status: "aprobado", freeForever: 0, registrationPaymentStatus: "confirmado", registrationPaidUntil: new Date(Date.now()+86400000) }, username: "coach3" };
+  check("entrenador: palabra sola + uno esperando se atribuye", matchNoticeToTrainer(notice("entrenador",119),[trainerWaiting])?.id===1);
+  check("entrenador: palabra sola + dos esperando no se adivina", matchNoticeToTrainer(notice("entrenador",119),[trainerWaiting,trainerWaiting2])===null);
+  check("entrenador: correo en concepto atribuye directo", matchNoticeToTrainer(notice("entrenador coach2@example.com",119),[trainerWaiting,trainerWaiting2])?.id===2);
+  check("entrenador: ya pagado vigente no se reactiva con otro aviso", matchNoticeToTrainer(notice("entrenador",119),[trainerPaid])===null);
+  check("entrenador: $99 no activa registro", matchNoticeToTrainer(notice("entrenador",99),[trainerWaiting])===null);
+  check("entrenador: concepto ejercicio no activa registro", matchNoticeToTrainer(notice("ejercicio",119),[trainerWaiting])===null);
 }
 
 main();

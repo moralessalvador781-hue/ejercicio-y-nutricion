@@ -629,7 +629,29 @@ export interface ActionResults {
     connections: AnyResult[];
   };
   // Entrenadores (0025): rutinas como Harbiz, espejo de nutriólogos.
-  registerTrainer: { token: string; username: string; message: string };
+  registerTrainer: {
+    token: string;
+    username: string;
+    message: string;
+    registrationPriceMxn: number;
+    registrationCardTotalMxn: number;
+    registrationConcept: string;
+    paymentClabe: string;
+  };
+  requestTrainerRegistrationCardPayment: {
+    alreadyPaid: boolean;
+    code?: string | null;
+    clientSecret?: string;
+    amountLabel?: string;
+  };
+  recheckTrainerRegistrationPayment: {
+    status: string;
+    code: string | null;
+    registrationPaid: boolean;
+    registrationPaymentStatus: string;
+    registrationPaidUntil: string | null;
+  };
+  confirmTrainerRegistrationPayment: { ok: boolean; code: string | null };
   becomeTrainerAsOwner: { ok: boolean; code: string; message: string };
   getMyTrainerStatus: {
     applied: boolean;
@@ -643,6 +665,13 @@ export interface ActionResults {
     code?: string | null;
     createdAt?: string;
     freeForever?: boolean;
+    registrationPaid?: boolean;
+    registrationPaymentStatus?: string;
+    registrationPaidUntil?: string | null;
+    registrationPriceMxn?: number;
+    registrationCardTotalMxn?: number;
+    registrationConcept?: string;
+    paymentClabe?: string;
     priceMxn?: number;
     monthlyTotal?: number;
     paidCount?: number;
@@ -661,6 +690,10 @@ export interface ActionResults {
       code: string | null;
       createdAt: string;
       freeForever: boolean;
+      registrationPaid: boolean;
+      registrationPaymentStatus: string;
+      registrationPaidUntil: string | null;
+      registrationPaymentMethod: string;
       clients: {
         accountId: number;
         username: string;

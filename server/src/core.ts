@@ -3,19 +3,27 @@
 // actions.ts de Muse (mismas reglas, mismos textos), cambiando
 // ctx.db por Drizzle/Postgres y los envíos del agente por Resend.
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import {
   isTrainerApproved,
   isTrainerLinkPaid,
+  isTrainerRegistrationPaid,
   newTrainerCode,
   TRAINER_CLIENT_PRICE_MXN,
+  TRAINER_REGISTRATION_CARD_TOTAL_MXN,
+  TRAINER_REGISTRATION_CONCEPT,
+  TRAINER_REGISTRATION_PRICE_MXN,
 } from "./services/trainer.js";
 
 export {
   isTrainerApproved,
   isTrainerLinkPaid,
+  isTrainerRegistrationPaid,
   newTrainerCode,
   TRAINER_CLIENT_PRICE_MXN,
+  TRAINER_REGISTRATION_CARD_TOTAL_MXN,
+  TRAINER_REGISTRATION_CONCEPT,
+  TRAINER_REGISTRATION_PRICE_MXN,
 };
 import { db, schema } from "./db.js";
 import {
@@ -131,6 +139,8 @@ export async function countPaidMonthsForMember(
       and(
         eq(schema.stripePayments.status, "pagado"),
         eq(schema.stripePayments.accountId, accountId),
+        // El registro de entrenador no es un mes de membresía.
+        ne(schema.stripePayments.kind, "entrenador"),
       ),
     );
   const bank = await db
@@ -551,6 +561,26 @@ export function ensureTrainerTables(): Promise<void> {
           created_at timestamptz NOT NULL DEFAULT now(),
           updated_at timestamptz NOT NULL DEFAULT now()
         )`);
+      // Registro pagando (0026): $119 su primer mes para activarse.
+      await db.execute(sql`
+        ALTER TABLE trainers ADD COLUMN IF NOT EXISTS registration_payment_status text NOT NULL DEFAULT 'pendiente'`);
+      await db.execute(sql`
+        ALTER TABLE trainers ADD COLUMN IF NOT EXISTS registration_paid_at timestamptz`);
+      await db.execute(sql`
+        ALTER TABLE trainers ADD COLUMN IF NOT EXISTS registration_paid_until timestamptz`);
+      await db.execute(sql`
+        ALTER TABLE trainers ADD COLUMN IF NOT EXISTS registration_payment_method text NOT NULL DEFAULT ''`);
+      await db.execute(sql`
+        ALTER TABLE trainers ADD COLUMN IF NOT EXISTS registration_amount_mxn integer`);
+      // Los aprobados antes de esta regla no pagan hacia atrás:
+      // quedan confirmados por 30 días y luego renuevan pagando.
+      await db.execute(sql`
+        UPDATE trainers
+        SET registration_payment_status = 'confirmado',
+            registration_payment_method = 'anterior',
+            registration_paid_until = now() + interval '30 days'
+        WHERE status IN ('aprobado', 'pausado')
+          AND registration_payment_status <> 'confirmado'`);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS trainer_clients (
           id serial PRIMARY KEY,
@@ -691,6 +721,64 @@ export async function newUniqueTrainerCode(): Promise<string> {
     if (!(await loadTrainerByCode(code))) return code;
   }
   throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+}
+
+// Pago de registro de entrenador confirmado (transferencia
+// concepto «entrenador», tarjeta Stripe o confirmación del
+// creador): su cuenta queda activa y recibe su código ENT- en la
+// misma pantalla. La aprobación del creador se mantiene como
+// control posterior: si lo rechaza, se le devuelve su dinero. Un
+// registro rechazado NO se reactiva solo con un pago. Idempotente:
+// si ya estaba confirmado, devuelve el entrenador tal cual.
+export async function confirmTrainerRegistration(
+  trainerId: number,
+  method: string,
+  amountMxn: number = TRAINER_REGISTRATION_PRICE_MXN,
+): Promise<TrainerRow | null> {
+  const trainer = await loadTrainerById(trainerId);
+  if (!trainer) return null;
+  if (trainer.status === "rechazado") return trainer;
+  const code = trainer.code ?? (await newUniqueTrainerCode());
+  // Cada pago cubre 30 días: si paga antes de vencer, suma desde su
+  // vencimiento; si ya venció (cortado), reactiva desde hoy.
+  const now = new Date();
+  const base =
+    trainer.registrationPaidUntil &&
+    trainer.registrationPaidUntil.getTime() > now.getTime()
+      ? trainer.registrationPaidUntil
+      : now;
+  const paidUntil = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
+  await db
+    .update(schema.trainers)
+    .set({
+      registrationPaymentStatus: "confirmado",
+      registrationPaidAt: now,
+      registrationPaidUntil: paidUntil,
+      registrationPaymentMethod: method,
+      registrationAmountMxn: amountMxn,
+      // Pausado por el creador se queda pausado; los demás se activan.
+      status: trainer.status === "pausado" ? "pausado" : "aprobado",
+      code,
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.trainers.id, trainer.id));
+  const after = await loadTrainerById(trainer.id);
+  // Respaldo por correo con su código (la pantalla es la vía
+  // principal; el correo solo es respaldo).
+  if (after?.code && after.email) {
+    try {
+      const { sendEmail } = await import("./services/email.js");
+      await sendEmail({
+        to: after.email,
+        subject: "Tu registro de entrenador quedó activo",
+        html: `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#16181d"><h1 style="font-size:22px">Tu registro de entrenador quedó activo</h1><p>Hola ${after.name}: tu pago de registro quedó confirmado y tu panel de entrenador ya está activo.</p><p style="font-size:32px;font-weight:700;letter-spacing:4px;text-align:center;margin:24px 0">${after.code}</p><p>Ese es tu código para clientes: dáselo a tu cliente y él lo pone en «Mi entrenador» dentro de la app.</p></div>`,
+      });
+    } catch {
+      // El correo es solo respaldo: si falla, el código ya se ve en
+      // la misma pantalla y en su panel.
+    }
+  }
+  return after;
 }
 
 // Vínculos activos de un cliente con sus entrenadores.

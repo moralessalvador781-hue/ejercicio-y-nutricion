@@ -30,12 +30,16 @@ import {
   NEW_USER_MONTHS,
   NEW_USER_PRICE_MXN,
   OWNER_USERNAME,
+  TRAINER_REGISTRATION_PRICE_MXN,
   activateGuestAccess,
   activateMembership,
+  confirmTrainerRegistration,
   countPaidMonthsForGuest,
   countPaidMonthsForMember,
   ensureMembership,
+  ensureTrainerTables,
   getNewUserOffer,
+  isTrainerRegistrationPaid,
   issueIngresoCode,
   loadAccessByEmail,
   loadMembership,
@@ -97,12 +101,81 @@ export function conceptHasAppWord(concept: string): boolean {
   return normalized.includes("ejercicio") || normalized.includes("nutricion");
 }
 
+// Registro/renovación de entrenador (orden 2026-12-13): el concepto
+// trae solo la palabra «entrenador» y el monto cuadra con $119. Es
+// un pago distinto a la membresía: nunca activa membresía ni al
+// revés.
+export function conceptHasTrainerWord(concept: string): boolean {
+  const normalized = concept
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return normalized.includes("entrenador");
+}
+
+export function trainerRegistrationAmountMatches(amountMxn: number): boolean {
+  return amountInRange(amountMxn, TRAINER_REGISTRATION_PRICE_MXN);
+}
+
+type TrainerLike = {
+  id: number;
+  email: string;
+  status: string;
+  freeForever: number;
+  registrationPaymentStatus: string;
+  registrationPaidUntil: Date | null;
+};
+
+// A qué entrenador le corresponde un aviso con concepto
+// «entrenador», sin tocar la base: monto $119, palabra en el
+// concepto, y correo o usuario en concepto/remitente/referencia; si
+// el concepto trae solo la palabra, solo se atribuye cuando UN solo
+// entrenador está esperando pagar su registro o renovación (sin
+// pago vigente). Con cero o más de uno no se adivina.
+export function matchNoticeToTrainer<T extends TrainerLike>(
+  notice: NoticeLike,
+  trainers: { trainer: T; username: string }[],
+  now = new Date(),
+): T | null {
+  if (!trainerRegistrationAmountMatches(notice.amountMxn)) return null;
+  if (!conceptHasTrainerWord(notice.concept)) return null;
+  const waiting = trainers.filter(
+    ({ trainer }) =>
+      trainer.status !== "rechazado" &&
+      !isTrainerRegistrationPaid(trainer, now),
+  );
+  const haystack =
+    `${notice.concept} ${notice.senderName} ${notice.bankReference}`.toLowerCase();
+  const direct = waiting.find(
+    ({ trainer, username }) =>
+      haystack.includes(trainer.email.toLowerCase()) ||
+      (username !== "" && haystack.includes(username.toLowerCase())),
+  );
+  if (direct) return direct.trainer;
+  if (waiting.length === 1) return waiting[0]!.trainer;
+  return null;
+}
+
 // Activa a la persona detrás de una fila de stripe_payments pagada
 // (la llaman el webhook de Stripe y la revisión de 1 minuto).
 export async function activateStripePayment(
   row: typeof schema.stripePayments.$inferSelect,
   detail: string,
 ): Promise<void> {
+  // Registro/renovación de entrenador con tarjeta: activa su panel
+  // y su código ENT-, no una membresía.
+  if (row.kind === "entrenador" && row.accountId != null) {
+    await ensureTrainerTables();
+    const rows = await db
+      .select()
+      .from(schema.trainers)
+      .where(eq(schema.trainers.accountId, row.accountId))
+      .limit(1);
+    if (rows[0]) {
+      await confirmTrainerRegistration(rows[0].id, "tarjeta", 119);
+    }
+    return;
+  }
   if (row.accountId != null) {
     const m = await ensureMembership(row.accountId);
     await activateMembership(m, detail);
@@ -285,6 +358,33 @@ export async function matchBankNotifications(): Promise<number> {
     // y no lo vuelve a activar con otro aviso.
     const guests = await db.select().from(schema.accessCodes);
     const accounts = await db.select().from(schema.accounts);
+    // Registro/renovación de entrenador: concepto «entrenador»,
+    // $119. Nunca activa membresía; activa panel y código ENT-.
+    if (conceptHasTrainerWord(notice.concept)) {
+      await ensureTrainerTables();
+      const trainerRows = await db.select().from(schema.trainers);
+      const trainer = matchNoticeToTrainer(
+        notice,
+        trainerRows.map((t) => ({
+          trainer: t,
+          username:
+            accounts.find((a) => a.id === t.accountId)?.username ?? "",
+        })),
+      );
+      if (trainer) {
+        await confirmTrainerRegistration(
+          trainer.id,
+          "transferencia",
+          Math.round(notice.amountMxn),
+        );
+        await db
+          .update(schema.bankNotifications)
+          .set({ matchedKind: "trainer", matchedKey: trainer.email })
+          .where(eq(schema.bankNotifications.id, notice.id));
+        confirmed++;
+      }
+      continue;
+    }
     let match = matchNoticeToPerson(notice, guests, accounts);
     // Respaldo: concepto con solo la palabra, sin correo ni usuario.
     if (!match) {

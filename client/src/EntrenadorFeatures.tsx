@@ -10,9 +10,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
+import { loadStripe } from "@stripe/stripe-js";
+import type { Stripe, StripeElements, StripePaymentElement } from "@stripe/stripe-js";
 import {
   api,
   type TrainerClientOut,
@@ -66,6 +69,270 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
+/* --------- Pago de registro de entrenador (sin fricción) --------- */
+// Registro pagando: $119 su primer mes. Tarjeta y transferencia en
+// la misma pantalla, CLABE en grande con «Copiar CLABE», concepto
+// «entrenador», y el código ENT- aparece aquí mismo en cuanto se
+// detecta el pago (el correo solo es respaldo). Al vencer sin pago
+// nuevo se corta todo de inmediato; pagando se reactiva solo.
+export function TrainerRegistrationPayment({
+  token,
+  paymentClabe,
+  priceMxn = 119,
+  cardTotalMxn = 129,
+  onActivated,
+}: {
+  token: string;
+  paymentClabe: string;
+  priceMxn?: number;
+  cardTotalMxn?: number;
+  onActivated?: (code: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [cardBusy, setCardBusy] = useState(false);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const stripeRef = useRef<Stripe | null>(null);
+  const elementsRef = useRef<StripeElements | null>(null);
+  const [cardReady, setCardReady] = useState(false);
+  const [holderName, setHolderName] = useState("");
+
+  const check = useCallback(async () => {
+    setChecking(true);
+    try {
+      const r = await api.recheckTrainerRegistrationPayment({ token });
+      if (r.registrationPaid && r.code) {
+        setCode(r.code);
+        onActivated?.(r.code);
+      }
+    } catch {
+      // Sin conexión: se reintenta solo en el siguiente ciclo.
+    } finally {
+      setChecking(false);
+    }
+  }, [token, onActivated]);
+
+  // Detección automática: revisa cada 10 segundos mientras esta
+  // pantalla está abierta, sin que tenga que reportar nada.
+  useEffect(() => {
+    if (code) return;
+    const t = window.setInterval(() => void check(), 10000);
+    return () => window.clearInterval(t);
+  }, [check, code]);
+
+  useEffect(() => {
+    if (!clientSecret) return;
+    let alive = true;
+    let element: StripePaymentElement | null = null;
+    void (async () => {
+      try {
+        const keyRes = await api.getStripePublishableKey();
+        if (!keyRes.publishableKey) {
+          throw new Error("El pago con tarjeta no está configurado todavía.");
+        }
+        const stripe = await loadStripe(keyRes.publishableKey);
+        if (!stripe) throw new Error("No se pudo cargar el formulario de pago.");
+        const elements = stripe.elements({
+          clientSecret,
+          appearance: {
+            theme: "night",
+            variables: {
+              colorPrimary: "#b7e01e",
+              colorBackground: "#1e2027",
+              colorText: "#ffffff",
+              colorDanger: "#e4572e",
+              fontFamily: "inherit",
+              borderRadius: "8px",
+            },
+          },
+        });
+        element = elements.create("payment", { layout: "tabs" });
+        stripeRef.current = stripe;
+        elementsRef.current = elements;
+        element.on("ready", () => alive && setCardReady(true));
+        element.on("loaderror", (event) => {
+          if (alive) setError(event.error?.message ?? "El formulario de pago no cargó.");
+        });
+        if (alive && mountRef.current) element.mount(mountRef.current);
+      } catch (err) {
+        if (alive) {
+          setError(err instanceof Error ? err.message : "No se pudo abrir el pago con tarjeta.");
+        }
+      }
+    })();
+    return () => {
+      alive = false;
+      element?.destroy();
+    };
+  }, [clientSecret]);
+
+  async function copyClabe() {
+    if (!paymentClabe) return;
+    try {
+      await navigator.clipboard.writeText(paymentClabe);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = paymentClabe;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2500);
+  }
+
+  async function openCard() {
+    setCardBusy(true);
+    setError(null);
+    try {
+      const r = await api.requestTrainerRegistrationCardPayment({ token });
+      if (r.alreadyPaid && r.code) {
+        setCode(r.code);
+        onActivated?.(r.code);
+        return;
+      }
+      if (r.clientSecret) setClientSecret(r.clientSecret);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo abrir el pago con tarjeta.");
+    } finally {
+      setCardBusy(false);
+    }
+  }
+
+  async function payCard() {
+    const stripe = stripeRef.current;
+    const elements = elementsRef.current;
+    if (!stripe || !elements || !clientSecret) return;
+    setCardBusy(true);
+    setError(null);
+    const res = await stripe.confirmPayment({
+      elements,
+      clientSecret,
+      confirmParams: {
+        return_url: `${window.location.origin}/?pago=confirmado`,
+        payment_method_data: { billing_details: { name: holderName.trim() } },
+      },
+      redirect: "if_required",
+    });
+    setCardBusy(false);
+    if (res.error) {
+      setError(res.error.message ?? "No se pudo completar el pago. Revisa tu tarjeta.");
+      return;
+    }
+    await check();
+  }
+
+  if (code) {
+    return (
+      <div className="rounded-xl bg-[var(--surface-alt)] px-4 py-4 text-center">
+        <p className="font-display text-2xl font-bold tracking-wide uppercase">
+          ¡Registro activo!
+        </p>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Tu código para clientes es:
+        </p>
+        <p className="font-display mt-1 text-4xl font-bold tracking-widest">
+          {code}
+        </p>
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Dáselo a tu cliente y él lo pone en «Mi entrenador». También te
+          lo mandamos por correo, como respaldo.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 rounded-xl border border-[var(--border)] p-4">
+      <p className="font-display text-2xl font-bold tracking-wide uppercase">
+        Registro de entrenador: ${priceMxn} tu primer mes
+      </p>
+      <p className="text-sm text-[var(--dim)]">
+        Paga aquí mismo y en cuanto se detecte tu pago se activa tu panel
+        y recibes tu código para clientes en esta misma pantalla. El
+        creador revisa cada registro: si lo rechaza, se te devuelve tu
+        dinero.
+      </p>
+      <div className="rounded-lg bg-[var(--surface-alt)] p-3">
+        <p className="text-sm font-semibold">
+          Transferencia ${priceMxn} MXN a la CLABE:
+        </p>
+        <p className="mt-1 text-xl font-bold tracking-wide break-all">
+          {paymentClabe || "—"}
+        </p>
+        <button
+          type="button"
+          onClick={() => void copyClabe()}
+          disabled={!paymentClabe}
+          className="font-display mt-2 w-full rounded-lg bg-[var(--accent)] py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+        >
+          {copied ? "¡CLABE copiada!" : "Copiar CLABE"}
+        </button>
+        <p className="mt-2 text-sm">
+          En el concepto escribe solo esta palabra:{" "}
+          <strong className="text-lg">entrenador</strong>
+        </p>
+        <p className="text-sm text-[var(--dim)]">
+          No reportes nada: el servidor detecta tu pago solo, en ~1 minuto.
+        </p>
+      </div>
+      {!clientSecret ? (
+        <button
+          type="button"
+          disabled={cardBusy}
+          onClick={() => void openCard()}
+          className="font-display w-full rounded-lg border border-[var(--border)] py-2.5 text-lg font-bold tracking-wide uppercase disabled:opacity-60"
+        >
+          {cardBusy ? "Un momento…" : `Pagar con tarjeta $${cardTotalMxn} MXN`}
+        </button>
+      ) : (
+        <div>
+          <Field label="Nombre del titular">
+            <input
+              type="text"
+              className={inputCls}
+              value={holderName}
+              onChange={(e) => setHolderName(e.target.value)}
+              placeholder="Como aparece en tu tarjeta"
+              autoComplete="cc-name"
+            />
+          </Field>
+          <div ref={mountRef} className="mt-3" />
+          <button
+            type="button"
+            disabled={!cardReady || cardBusy || holderName.trim() === ""}
+            onClick={() => void payCard()}
+            className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 text-lg font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
+          >
+            {cardBusy ? "Pagando…" : `Pagar $${cardTotalMxn} MXN`}
+          </button>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Con tarjeta son ${cardTotalMxn} porque ya incluye la comisión;
+            por transferencia son ${priceMxn}.
+          </p>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-red-600">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={checking}
+        onClick={() => void check()}
+        className="w-full rounded-lg bg-[var(--surface-alt)] py-2 text-sm font-semibold disabled:opacity-60"
+      >
+        {checking ? "Comprobando…" : "Ya pagué: comprobar mi pago"}
+      </button>
+    </div>
+  );
+}
+
 /* ---------------- Registro en portada («Soy entrenador») ---------------- */
 
 export function TrainerRegisterForm({
@@ -87,6 +354,14 @@ export function TrainerRegisterForm({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [sending, setSending] = useState(false);
+  const [registered, setRegistered] = useState<{
+    token: string;
+    username: string;
+    message: string;
+    paymentClabe: string;
+    registrationPriceMxn: number;
+    registrationCardTotalMxn: number;
+  } | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -109,7 +384,14 @@ export function TrainerRegisterForm({
         experienceYears: Math.max(0, Math.round(Number(years) || 0)),
         city: city.trim(),
       });
-      onRegistered(res.token, res.username, res.message);
+      setRegistered({
+        token: res.token,
+        username: res.username,
+        message: res.message,
+        paymentClabe: res.paymentClabe,
+        registrationPriceMxn: res.registrationPriceMxn,
+        registrationCardTotalMxn: res.registrationCardTotalMxn,
+      });
     } catch (err) {
       onError(
         err instanceof Error
@@ -121,13 +403,41 @@ export function TrainerRegisterForm({
     }
   }
 
+  if (registered) {
+    return (
+      <div className="mt-5 space-y-4">
+        <p className="text-sm text-[var(--dim)]">{registered.message}</p>
+        <TrainerRegistrationPayment
+          token={registered.token}
+          paymentClabe={registered.paymentClabe}
+          priceMxn={registered.registrationPriceMxn}
+          cardTotalMxn={registered.registrationCardTotalMxn}
+        />
+        <button
+          type="button"
+          onClick={() =>
+            onRegistered(registered.token, registered.username, registered.message)
+          }
+          className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase"
+        >
+          Entrar a mi panel
+        </button>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="mt-5 space-y-4">
       <p className="text-sm text-[var(--dim)]">
         ¿Eres entrenador? Arma las rutinas de tus clientes en un solo
         lugar: tu cliente abre la app y ve su rutina de hoy, siempre la
-        última, sin PDFs por chat. El creador aprueba tu registro y
-        recibes tu código para clientes.
+        última, sin PDFs por chat.
+      </p>
+      <p className="rounded-lg bg-[var(--surface-alt)] px-3 py-2 font-semibold">
+        Registro de entrenador: $119 tu primer mes. Al pagar se activa
+        tu panel y recibes tu código para clientes en la misma pantalla.
+        El creador revisa cada registro: si lo rechaza, se te devuelve
+        tu dinero.
       </p>
       <Field label="Tu nombre completo">
         <input
@@ -203,11 +513,12 @@ export function TrainerRegisterForm({
         disabled={busy || sending || !online}
         className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
       >
-        {sending ? "Un momento…" : "Registrarme como entrenador"}
+        {sending ? "Un momento…" : "Registrarme y pagar $119"}
       </button>
       <p className="text-sm text-[var(--dim)]">
-        El creador aprueba tu registro. Si ya te registraste, entra en
-        «Ya tengo usuario» para ver cómo va.
+        Si ya te registraste, entra en «Ya tengo usuario»: en tu panel
+        pagas o renuevas. Al vencer sin pago nuevo se corta todo de
+        inmediato; pagando se reactiva solo.
       </p>
     </form>
   );
@@ -1016,17 +1327,35 @@ export function TrainerPanel({ token }: { token: string }) {
     );
   }
 
-  if (status.status !== "aprobado") {
+  if (status.status !== "aprobado" || !status.registrationPaid) {
     return (
       <div className="space-y-4 pt-2">
         <SectionTitle>Panel de entrenador</SectionTitle>
-        <p className="max-w-prose text-[var(--dim)]">
-          {status.status === "rechazado"
-            ? "Tu registro de entrenador fue rechazado."
-            : status.status === "pausado"
-              ? "Tu panel de entrenador está pausado por el creador."
-              : "Tu solicitud está registrada. Cuando el creador apruebe tu registro, aquí se abre tu panel y recibes tu código para clientes."}
-        </p>
+        {status.status === "rechazado" ? (
+          <p className="max-w-prose text-[var(--dim)]">
+            Tu registro de entrenador fue rechazado. Si pagaste, se te
+            devuelve tu dinero.
+          </p>
+        ) : status.status === "pausado" ? (
+          <p className="max-w-prose text-[var(--dim)]">
+            Tu panel de entrenador está pausado por el creador.
+          </p>
+        ) : (
+          <>
+            <p className="max-w-prose text-[var(--dim)]">
+              {status.registrationPaymentStatus === "vencido"
+                ? "Tu periodo pagado venció y tu suscripción se canceló de inmediato: panel, código y rutinas quedaron cortados. Paga tu mes aquí mismo y se reactiva todo solo en cuanto se detecte el pago."
+                : "Tu registro está guardado. Paga tu primer mes aquí mismo y en cuanto se detecte el pago se activa tu panel y recibes tu código para clientes."}
+            </p>
+            <TrainerRegistrationPayment
+              token={token}
+              paymentClabe={status.paymentClabe ?? ""}
+              priceMxn={status.registrationPriceMxn ?? 119}
+              cardTotalMxn={status.registrationCardTotalMxn ?? 129}
+              onActivated={() => void load()}
+            />
+          </>
+        )}
       </div>
     );
   }
@@ -1599,12 +1928,12 @@ export function OwnerTrainerPanel({ token }: { token: string }) {
         Entrenadores
       </h3>
       <p className="text-sm text-[var(--dim)]">
-        Aprueba cada registro y el entrenador recibe su código ENT- para
-        clientes. El entrenador paga $119 al mes por cada cliente: cobra
-        la app dentro de su servicio y te paga a ti $119 por cliente.
-        Tú confirmas el pago por cliente y se activa por 30 días. Nadie
-        queda gratis solo: si quieres darle gratis a alguno, márcalo tú
-        a mano.
+        El entrenador se registra pagando $119 su primer mes: al
+        detectarse el pago se activa solo y recibe su código ENT-. Sin
+        pago confirmado no se activa. Después paga $119 al mes por cada
+        cliente y por renovar su registro; al vencer sin pago nuevo se
+        corta todo de inmediato, sin gracia, y pagando se reactiva solo.
+        Si rechazas un registro ya pagado, se le devuelve su dinero.
       </p>
       {error && <p className="font-semibold text-red-600">{error}</p>}
       {notice && <p className="font-semibold text-emerald-600">{notice}</p>}
@@ -1643,6 +1972,18 @@ export function OwnerTrainerPanel({ token }: { token: string }) {
                 </strong>
                 {a.code ? ` · Código ${a.code}` : ""}
                 {a.freeForever ? " · Gratis de por vida" : ""}
+              </p>
+              <p className="text-sm">
+                Registro:{" "}
+                <strong>
+                  {a.freeForever
+                    ? "Gratis de por vida"
+                    : a.registrationPaid
+                      ? `Pagado${a.registrationPaidUntil ? ` hasta ${new Date(a.registrationPaidUntil).toLocaleDateString("es-MX")}` : ""}${a.registrationPaymentMethod ? ` (${a.registrationPaymentMethod})` : ""}`
+                      : a.registrationPaymentStatus === "vencido"
+                        ? "Vencido: cortado de inmediato"
+                        : "Sin pagar"}
+                </strong>
               </p>
               {a.status === "aprobado" && (
                 <div className="space-y-2 rounded-lg bg-[var(--surface)] p-3 text-sm">
@@ -1701,7 +2042,27 @@ export function OwnerTrainerPanel({ token }: { token: string }) {
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
-                {a.status !== "aprobado" && (
+                {!a.registrationPaid && !a.freeForever && a.status !== "rechazado" && (
+                  <button
+                    type="button"
+                    disabled={busyId != null}
+                    onClick={() =>
+                      void run(
+                        `regpay-${a.id}`,
+                        () =>
+                          api.confirmTrainerRegistrationPayment({
+                            token,
+                            trainerId: a.id,
+                          }),
+                        "Pago de registro confirmado: entrenador activo con su código.",
+                      )
+                    }
+                    className={btnAccent}
+                  >
+                    Confirmar pago de registro $119
+                  </button>
+                )}
+                {a.status !== "aprobado" && a.registrationPaid && (
                   <button
                     type="button"
                     disabled={busyId != null}
@@ -1717,13 +2078,17 @@ export function OwnerTrainerPanel({ token }: { token: string }) {
                     Aprobar
                   </button>
                 )}
-                {a.status === "pendiente" && (
+                {a.status !== "rechazado" && (
                   <button
                     type="button"
                     disabled={busyId != null}
                     onClick={() =>
-                      void run(`reject-${a.id}`, () =>
-                        api.rejectTrainer({ token, trainerId: a.id }),
+                      void run(
+                        `reject-${a.id}`,
+                        () => api.rejectTrainer({ token, trainerId: a.id }),
+                        a.registrationPaid
+                          ? "Registro rechazado. Devuélvele su pago de registro."
+                          : "Registro rechazado.",
                       )
                     }
                     className={btn}

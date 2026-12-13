@@ -64,6 +64,7 @@ import {
 import { storageConfigured, presignedMediaUrl } from "./services/media.js";
 import {
   attachSubscriptionToPaymentRow,
+  cancelStripeSubscriptionImmediately,
   ensureSubscriptionSchedule,
   markStripePaymentPaid,
   markSubscriptionCancelledLocal,
@@ -267,15 +268,22 @@ app.post(
           }
         }
       } else if (event.type === "invoice.payment_failed") {
-        // El cobro del mes falló: Stripe lo reintenta solo (Smart
-        // Retries). No se activa nada; el acceso se acaba en su
-        // fecha si no se cobra. Solo queda el registro.
+        // Orden de Salvador 2026-12-13: si ya no se registra pago,
+        // la suscripción se cancela de inmediato, sin gracia ni
+        // reintentos. El acceso ya se cortó al vencer la fecha; aquí
+        // se cancela también el cobro automático en Stripe. Si paga
+        // después, se reactiva sola al registrarse el pago.
         const inv = event.data.object as Stripe.Invoice;
+        const subId =
+          typeof inv.subscription === "string"
+            ? inv.subscription
+            : (inv.subscription?.id ?? "");
         console.log(
-          "[stripe webhook] cobro mensual fallido:",
+          "[stripe webhook] cobro mensual fallido, cancelando de inmediato:",
           inv.id,
-          inv.subscription ?? "",
+          subId,
         );
+        if (subId) await cancelStripeSubscriptionImmediately(subId);
       } else if (event.type === "customer.subscription.deleted") {
         // La suscripción terminó en Stripe (cancelada al final del
         // periodo, o por cobros fallidos): se marca en la base para

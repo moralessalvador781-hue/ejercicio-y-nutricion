@@ -9,6 +9,44 @@
 
 export const TRAINER_CLIENT_PRICE_MXN = 119;
 
+// Registro de entrenador pagando (orden de Salvador 2026-12-13):
+// para activarse y recibir su código ENT- paga su primer mes,
+// $119 MXN por transferencia (concepto «entrenador»). Con tarjeta
+// el total es $129, igual que la membresía: la comisión de Stripe
+// la paga el cliente y a Salvador le quedan los $119 íntegros.
+export const TRAINER_REGISTRATION_PRICE_MXN = 119;
+export const TRAINER_REGISTRATION_CARD_TOTAL_MXN = 129;
+export const TRAINER_REGISTRATION_CONCEPT = "entrenador";
+
+// ¿Su registro está pagado Y vigente? Gratis de por vida (fundador
+// o marcado por el creador) también cuenta: no se le cobra registro.
+// Orden de Salvador 2026-12-13: en cuanto vence el periodo pagado y
+// no hay pago nuevo, la suscripción se cancela de inmediato y sola,
+// sin días de gracia. Por eso aquí manda la fecha: confirmado pero
+// vencido = cortado en ese instante. Si paga después, se reactiva
+// sola al registrarse el pago.
+export function isTrainerRegistrationPaid(
+  t:
+    | {
+        registrationPaymentStatus?: string | null;
+        registrationPaidUntil?: Date | null;
+        freeForever: number;
+      }
+    | null
+    | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!t) return false;
+  if (t.freeForever === 1) return true;
+  // Filas viejas sin el campo (pruebas/legado): no cortar por esto.
+  if (t.registrationPaymentStatus === undefined) return true;
+  return (
+    t.registrationPaymentStatus === "confirmado" &&
+    t.registrationPaidUntil != null &&
+    t.registrationPaidUntil.getTime() > now.getTime()
+  );
+}
+
 // Código del entrenador: ENT- + 6 caracteres sin ambigüedad (sin
 // 0/O/1/I), igual que el NUT- del nutriólogo.
 const TRAINER_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -33,13 +71,31 @@ export function isTrainerCode(code: string | null | undefined): boolean {
   );
 }
 
-// Un entrenador puede usar su panel y su código solo cuando el
-// creador lo aprobó. (A diferencia del nutriólogo no hay cédula
-// que verificar: la aprobación del creador es la puerta.)
+// Un entrenador puede usar su panel y su código solo cuando está
+// aprobado Y su registro está pagado y vigente. Al vencer sin pago
+// nuevo se corta todo de inmediato (panel, código y rutinas de sus
+// clientes), sin gracia; al pagar se reactiva solo.
 export function isTrainerApproved(
-  t: { status: string } | null | undefined,
+  t:
+    | {
+        status: string;
+        registrationPaymentStatus?: string | null;
+        registrationPaidUntil?: Date | null;
+        freeForever?: number;
+      }
+    | null
+    | undefined,
+  now: Date = new Date(),
 ): boolean {
-  return t != null && t.status === "aprobado";
+  if (t == null || t.status !== "aprobado") return false;
+  return isTrainerRegistrationPaid(
+    {
+      registrationPaymentStatus: t.registrationPaymentStatus,
+      registrationPaidUntil: t.registrationPaidUntil,
+      freeForever: t.freeForever ?? 0,
+    },
+    now,
+  );
 }
 
 // Un vínculo cliente–entrenador está pagado cuando el entrenador

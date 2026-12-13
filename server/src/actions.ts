@@ -74,6 +74,7 @@ import {
   cardTotalMajorFor,
   createCardSubscription,
   createPaymentLink,
+  createTrainerRegistrationCardPayment,
   findActiveSubscriptionForGuest,
   findActiveSubscriptionForMember,
   listActiveSubscriptions,
@@ -4456,8 +4457,60 @@ export const actions: Record<string, Handler> = {
     return {
       token,
       username: account.username,
+      // Registro pagando: paga su primer mes en esta misma pantalla
+      // y al detectarse el pago queda activo con su código ENT-.
+      registrationPriceMxn: core.TRAINER_REGISTRATION_PRICE_MXN,
+      registrationCardTotalMxn: core.TRAINER_REGISTRATION_CARD_TOTAL_MXN,
+      registrationConcept: core.TRAINER_REGISTRATION_CONCEPT,
+      paymentClabe: core.PAYMENT_CLABE,
       message:
-        "Tu solicitud quedó registrada. Cuando el creador apruebe tu registro, se abre tu panel de entrenador y recibes tu código para clientes.",
+        "Tu registro quedó guardado. Paga tu primer mes aquí mismo y en cuanto se detecte tu pago se activa tu panel y recibes tu código para clientes.",
+    };
+  },
+
+  // Pago de registro/renovación de entrenador con tarjeta: pago
+  // único incrustado en la app ($129 con comisión incluida, neto
+  // $119). La activación llega por webhook/barrido.
+  requestTrainerRegistrationCardPayment: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const trainer = await core.loadTrainerByAccountId(account.id);
+    if (!trainer) throw new Error("Primero regístrate como entrenador.");
+    if (trainer.status === "rechazado") {
+      throw new Error("Tu registro de entrenador fue rechazado.");
+    }
+    if (core.isTrainerRegistrationPaid(trainer)) {
+      return { alreadyPaid: true, code: trainer.code };
+    }
+    const pay = await createTrainerRegistrationCardPayment({
+      email: trainer.email,
+      accountId: account.id,
+      trainerId: trainer.id,
+    });
+    return {
+      alreadyPaid: false,
+      clientSecret: pay.clientSecret,
+      amountLabel: `$${core.TRAINER_REGISTRATION_CARD_TOTAL_MXN} MXN`,
+    };
+  },
+
+  // «Comprobar mi pago» del entrenador: corre la detección en ese
+  // momento (Gmail/SPEI concepto «entrenador» y Stripe) y devuelve
+  // su estado ya actualizado, con su código si ya se activó.
+  recheckTrainerRegistrationPayment: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    await runPaymentSweep();
+    const trainer = await core.loadTrainerByAccountId(account.id);
+    if (!trainer) throw new Error("Primero regístrate como entrenador.");
+    return {
+      status: trainer.status,
+      code: core.isTrainerApproved(trainer) ? trainer.code : null,
+      registrationPaid: core.isTrainerRegistrationPaid(trainer),
+      registrationPaymentStatus: trainer.registrationPaymentStatus,
+      registrationPaidUntil: trainer.registrationPaidUntil
+        ? trainer.registrationPaidUntil.toISOString()
+        : null,
     };
   },
 
@@ -4487,6 +4540,8 @@ export const actions: Record<string, Handler> = {
           status: "aprobado",
           code,
           freeForever: 1,
+          registrationPaymentStatus: "confirmado",
+          registrationPaymentMethod: "fundador",
         })
         .returning();
       trainer = rows[0] ?? null;
@@ -4498,7 +4553,14 @@ export const actions: Record<string, Handler> = {
       const code = trainer.code ?? (await core.newUniqueTrainerCode());
       await db
         .update(schema.trainers)
-        .set({ status: "aprobado", code, freeForever: 1, updatedAt: new Date() })
+        .set({
+          status: "aprobado",
+          code,
+          freeForever: 1,
+          registrationPaymentStatus: "confirmado",
+          registrationPaymentMethod: "fundador",
+          updatedAt: new Date(),
+        })
         .where(eq(schema.trainers.id, trainer.id));
       trainer = await core.loadTrainerById(trainer.id);
     }
@@ -4538,9 +4600,20 @@ export const actions: Record<string, Handler> = {
       experienceYears: trainer.experienceYears,
       city: trainer.city,
       status: trainer.status,
-      code: trainer.code,
+      // El código solo se entrega con registro pagado y vigente:
+      // al vencer sin pago nuevo se corta de inmediato.
+      code: core.isTrainerApproved(trainer) ? trainer.code : null,
       createdAt: trainer.createdAt.toISOString(),
       freeForever: trainer.freeForever === 1,
+      registrationPaid: core.isTrainerRegistrationPaid(trainer),
+      registrationPaymentStatus: trainer.registrationPaymentStatus,
+      registrationPaidUntil: trainer.registrationPaidUntil
+        ? trainer.registrationPaidUntil.toISOString()
+        : null,
+      registrationPriceMxn: core.TRAINER_REGISTRATION_PRICE_MXN,
+      registrationCardTotalMxn: core.TRAINER_REGISTRATION_CARD_TOTAL_MXN,
+      registrationConcept: core.TRAINER_REGISTRATION_CONCEPT,
+      paymentClabe: core.PAYMENT_CLABE,
       priceMxn: core.TRAINER_CLIENT_PRICE_MXN,
       monthlyTotal: trainerMonthlyTotal(myLinks, trainer),
       paidCount: paidFlags.filter((p) => p).length,
@@ -4600,6 +4673,12 @@ export const actions: Record<string, Handler> = {
           code: t.code,
           createdAt: t.createdAt.toISOString(),
           freeForever: t.freeForever === 1,
+          registrationPaid: core.isTrainerRegistrationPaid(t),
+          registrationPaymentStatus: t.registrationPaymentStatus,
+          registrationPaidUntil: t.registrationPaidUntil
+            ? t.registrationPaidUntil.toISOString()
+            : null,
+          registrationPaymentMethod: t.registrationPaymentMethod,
           clients,
           clientsPaid: clients.filter((c) => c.paid).length,
           clientsOverdue: clients.filter((c) => !c.paid).length,
@@ -4620,12 +4699,40 @@ export const actions: Record<string, Handler> = {
     }
     const trainer = await core.loadTrainerById(args.trainerId);
     if (!trainer) throw new Error("Ese entrenador no existe.");
+    // Registro pagando: sin pago confirmado no se activa ni recibe
+    // código, ni siquiera aprobándolo a mano. Primero confirma su
+    // pago de registro o márcalo gratis de por vida.
+    if (!core.isTrainerRegistrationPaid(trainer)) {
+      throw new Error(
+        "Este entrenador todavía no paga su registro ($119). Sin pago confirmado no se activa: confirma su pago de registro o márcalo gratis de por vida.",
+      );
+    }
     const code = trainer.code ?? (await core.newUniqueTrainerCode());
     await db
       .update(schema.trainers)
       .set({ status: "aprobado", code, updatedAt: new Date() })
       .where(eq(schema.trainers.id, trainer.id));
     return { ok: true, code };
+  },
+
+  // El creador confirma a mano el pago de registro de un entrenador
+  // (p. ej. pagó y la detección no lo cruzó): se activa y recibe su
+  // código, con 30 días desde hoy.
+  confirmTrainerRegistrationPayment: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, trainerId: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.confirmTrainerRegistration(
+      args.trainerId,
+      "confirmado por el creador",
+    );
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    return { ok: true, code: trainer.code };
   },
 
   rejectTrainer: async (raw) => {

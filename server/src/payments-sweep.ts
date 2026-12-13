@@ -15,6 +15,7 @@
 import { and, eq, lte } from "drizzle-orm";
 import { db, schema } from "./db.js";
 import {
+  cancelExpiredStripeSubscriptions,
   pollPendingStripePayments,
   pollSubscriptionRenewals,
   syncSubscriptionSchedules,
@@ -61,6 +62,75 @@ export async function markExpiredTrainerPayments(): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+// Orden de Salvador 2026-12-13: si ya no se registra pago, la
+// suscripción se cancela de inmediato y sola al vencer, sin días
+// de gracia, para entrenador, nutriólogo, cliente y miembro. El
+// corte real ya lo hace la fecha en cada revisión de acceso
+// (activeUntil/paidUntil > ahora); este barrido cada 1 minuto deja
+// la etiqueta «vencido» en la base y cancela en Stripe lo que haya
+// vencido sin cobro nuevo. Si paga después, se reactiva sola al
+// registrarse el pago. Gratis de por vida y fundador nunca vencen.
+export async function markExpiredSubscriptions(): Promise<{
+  members: number;
+  guests: number;
+  trainerRegistrations: number;
+}> {
+  const now = new Date();
+  let members = 0;
+  let guests = 0;
+  let trainerRegistrations = 0;
+  try {
+    const rows = await db
+      .update(schema.memberships)
+      .set({ paymentStatus: "vencido", updatedAt: now })
+      .where(
+        and(
+          eq(schema.memberships.paymentStatus, "confirmado"),
+          eq(schema.memberships.freeForever, 0),
+          lte(schema.memberships.activeUntil, now),
+        ),
+      )
+      .returning({ id: schema.memberships.id });
+    members = rows.length;
+  } catch (err) {
+    console.error("[sweep] Membresías vencidas:", err);
+  }
+  try {
+    const rows = await db
+      .update(schema.accessCodes)
+      .set({ paymentStatus: "vencido" })
+      .where(
+        and(
+          eq(schema.accessCodes.paymentStatus, "confirmado"),
+          eq(schema.accessCodes.freeForever, 0),
+          lte(schema.accessCodes.activeUntil, now),
+        ),
+      )
+      .returning({ id: schema.accessCodes.id });
+    guests = rows.length;
+  } catch (err) {
+    console.error("[sweep] Invitados vencidos:", err);
+  }
+  try {
+    const rows = await db
+      .update(schema.trainers)
+      .set({ registrationPaymentStatus: "vencido", updatedAt: now })
+      .where(
+        and(
+          eq(schema.trainers.registrationPaymentStatus, "confirmado"),
+          eq(schema.trainers.freeForever, 0),
+          lte(schema.trainers.registrationPaidUntil, now),
+        ),
+      )
+      .returning({ id: schema.trainers.id });
+    trainerRegistrations = rows.length;
+  } catch {
+    // Tabla/columnas aún no creadas: ensureTrainerTables las crea
+    // al primer uso; el corte por fecha ya aplica en isTrainerApproved.
+  }
+  return { members, guests, trainerRegistrations };
 }
 
 export async function runPaymentSweep(): Promise<{
@@ -150,6 +220,31 @@ export async function runPaymentSweep(): Promise<{
     }
   } catch (err) {
     console.error("[sweep] Pagos de entrenador:", err);
+  }
+  // Corte inmediato al vencer sin pago nuevo (miembro, invitado y
+  // registro de entrenador): etiqueta «vencido» y, en Stripe,
+  // cancelación inmediata de la suscripción vencida sin cobro.
+  try {
+    const expired = await markExpiredSubscriptions();
+    const total =
+      expired.members + expired.guests + expired.trainerRegistrations;
+    if (total > 0) {
+      console.log(
+        `[sweep] Suscripciones vencidas y cortadas — miembros: ${expired.members}, invitados: ${expired.guests}, entrenadores: ${expired.trainerRegistrations}`,
+      );
+    }
+  } catch (err) {
+    console.error("[sweep] Vencimientos:", err);
+  }
+  try {
+    const cancelled = await cancelExpiredStripeSubscriptions();
+    if (cancelled > 0) {
+      console.log(
+        `[sweep] Suscripciones Stripe canceladas de inmediato por vencimiento sin pago: ${cancelled}`,
+      );
+    }
+  } catch (err) {
+    console.error("[sweep] Cancelar Stripe vencidas:", err);
   }
   if (stripeActivated || bankMatched || gmailDirect) {
     console.log(

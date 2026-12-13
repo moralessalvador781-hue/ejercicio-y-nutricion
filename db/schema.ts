@@ -1001,6 +1001,24 @@ export const trainers = pgTable("trainers", {
   // Gratis de por vida, marcado a mano por el creador: sus clientes
   // van pagados sin que pague $119 por cada uno.
   freeForever: integer("free_forever").notNull().default(0),
+  // Registro pagando (0026): $119 su primer mes para activarse y
+  // recibir su código ENT-. pendiente | confirmado. Sin pago
+  // confirmado no se activa (salvo gratis de por vida/fundador).
+  registrationPaymentStatus: text("registration_payment_status")
+    .notNull()
+    .default("pendiente"),
+  registrationPaidAt: timestamp("registration_paid_at", {
+    withTimezone: true,
+  }),
+  // Hasta cuándo cubre su pago de registro (30 días por pago). Al
+  // vencer sin pago nuevo se corta todo de inmediato, sin gracia.
+  registrationPaidUntil: timestamp("registration_paid_until", {
+    withTimezone: true,
+  }),
+  registrationPaymentMethod: text("registration_payment_method")
+    .notNull()
+    .default(""),
+  registrationAmountMxn: integer("registration_amount_mxn"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
