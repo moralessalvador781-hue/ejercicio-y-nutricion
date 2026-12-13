@@ -1910,7 +1910,7 @@ function LandingView({
         </form>
         <form onSubmit={submitNutritionist} className="mt-5 space-y-4">
           <p className="text-sm text-[var(--dim)]">
-            ¿Eres nutriólogo? Regístrate con tu cédula y el creador aprueba tu registro. Con tu panel sigues a tus pacientes y les haces su dieta. El panel es gratis para ti: tus pacientes pagan su membresía.
+            ¿Eres nutriólogo? Regístrate con tu cédula: se verifica sola en la SEP y tu panel se abre al instante con tu código, sin aprobación de nadie. Con tu panel sigues a tus pacientes y les haces su dieta.
           </p>
           <Field label="Tu nombre completo">
             <input
@@ -1972,7 +1972,7 @@ function LandingView({
             {busy ? "Un momento…" : "Registrarme como nutriólogo"}
           </button>
           <p className="text-sm text-[var(--dim)]">
-            Verificamos tu cédula en el Registro Nacional de Profesionistas y el creador aprueba tu registro. Si ya te registraste, entra en «Ya tengo usuario» para ver cómo va.
+            Tu cédula se verifica sola en el Registro Nacional de Profesionistas y tu panel se activa automáticamente. Si ya te registraste, entra en «Ya tengo usuario».
           </p>
         </form>
         </>
@@ -5513,7 +5513,7 @@ function OwnerNutritionistPanel({ token }: { token: string }) {
         Nutriologos
       </h3>
       <p className="text-sm text-[var(--dim)]">
-        Revisa cada solicitud y verifica su cédula en el Registro Nacional de Profesionistas de la SEP. Sin cédula verificada y sin tu aprobación, el panel del nutriólogo no se abre. El nutriólogo paga $119 al mes por cada paciente: cobra la app dentro de su consulta y te paga a ti $119 por paciente; puede cobrarle al paciente lo que quiera en su consulta. Tú confirmas el pago por paciente y se activa por 30 días. Nadie queda gratis solo: si quieres darle gratis a alguno, márcalo tú a mano.
+        Todo automático: el nutriólogo se registra, su cédula se verifica sola en la SEP y su panel se abre con su código, sin que apruebes nada. Aquí solo ves y, si quieres, pausas o rechazas después. El nutriólogo paga $119 al mes por cada paciente: cobra la app dentro de su consulta y te paga a ti $119 por paciente; puede cobrarle al paciente lo que quiera en su consulta. Tú confirmas el pago por paciente y se activa por 30 días. Nadie queda gratis solo: si quieres darle gratis a alguno, márcalo tú a mano.
       </p>
       {error && <p className="text-red-500">{error}</p>}
       {notice && <p className="text-emerald-600">{notice}</p>}
@@ -5638,24 +5638,6 @@ function OwnerNutritionistPanel({ token }: { token: string }) {
                   className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
                 >
                   Verificar a mano
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId != null}
-                  onClick={() =>
-                    run(
-                      `approve-${a.id}`,
-                      () =>
-                        api.approveNutritionist({
-                          token,
-                          nutritionistId: a.id,
-                        }),
-                      "Nutriólogo aprobado: ya tiene su código.",
-                    )
-                  }
-                  className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold text-[#16181d] disabled:opacity-60"
-                >
-                  Aprobar
                 </button>
                 <button
                   type="button"

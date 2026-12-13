@@ -2062,22 +2062,6 @@ export function OwnerTrainerPanel({ token }: { token: string }) {
                     Confirmar pago de registro $119
                   </button>
                 )}
-                {a.status !== "aprobado" && a.registrationPaid && (
-                  <button
-                    type="button"
-                    disabled={busyId != null}
-                    onClick={() =>
-                      void run(
-                        `approve-${a.id}`,
-                        () => api.approveTrainer({ token, trainerId: a.id }),
-                        "Entrenador aprobado: ya tiene su código.",
-                      )
-                    }
-                    className={btnAccent}
-                  >
-                    Aprobar
-                  </button>
-                )}
                 {a.status !== "rechazado" && (
                   <button
                     type="button"

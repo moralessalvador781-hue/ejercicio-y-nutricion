@@ -7,7 +7,7 @@
 // (regla de la Bitácora). Sin cédula verificada no se abre el panel
 // del nutriólogo. Esta función nunca lanza por errores de red: el
 // portal caído es "portal", no una cédula rechazada.
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "../db.js";
 
 export type NutritionistRow = typeof schema.nutritionists.$inferSelect;
@@ -138,6 +138,39 @@ export async function verifyCedulaInSep(
   }
 }
 
+// Activación automática (orden de Salvador 2026-12-13: «Yo no tengo
+// que aprobar nada, TODO se tiene que hacer automático»): cédula
+// verificada en la SEP = nutriólogo activo solo, con su código NUT-
+// al instante, sin aprobación del creador. El panel del creador es
+// solo control posterior: si ya lo pausó o rechazó, NO se reactiva.
+async function autoActivateNutritionist(n: NutritionistRow): Promise<void> {
+  if (n.status !== "pendiente") return;
+  let code = n.code ?? "";
+  if (!code) {
+    const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    for (let i = 0; i < 10 && !code; i++) {
+      let candidate = "NUT-";
+      for (let j = 0; j < 6; j++) {
+        candidate += alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
+      const taken = await db
+        .select({ id: schema.nutritionists.id })
+        .from(schema.nutritionists)
+        .where(eq(schema.nutritionists.code, candidate))
+        .limit(1);
+      if (!taken[0]) code = candidate;
+    }
+  }
+  await db
+    .update(schema.nutritionists)
+    .set({
+      status: "aprobado",
+      ...(code ? { code } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.nutritionists.id, n.id));
+}
+
 // Intento de verificación para un nutriólogo ya registrado: actualiza
 // su fila (intentos, último intento, estado y detalle) y devuelve el
 // estado nuevo de la cédula: "verificada" | "rechazada" | "pendiente"
@@ -172,6 +205,7 @@ export async function attemptCedulaVerification(
         updatedAt: now,
       })
       .where(eq(schema.nutritionists.id, n.id));
+    await autoActivateNutritionist(n);
     return "verificada";
   }
   const detail =
@@ -197,6 +231,24 @@ export async function attemptCedulaVerification(
 // Lo corre el barrido de pagos cada 1 minuto; cada fila se toca
 // como mucho una vez por hora.
 export async function retryPendingCedulaChecks(): Promise<number> {
+  // Los que ya tenían cédula verificada y solo esperaban aprobación
+  // se activan solos en este barrido (cada minuto).
+  const waiting = await db
+    .select()
+    .from(schema.nutritionists)
+    .where(
+      and(
+        eq(schema.nutritionists.status, "pendiente"),
+        inArray(schema.nutritionists.cedulaStatus, ["verificada", "manual"]),
+      ),
+    );
+  for (const n of waiting) {
+    try {
+      await autoActivateNutritionist(n);
+    } catch (err) {
+      console.error("[sep] activación automática:", err);
+    }
+  }
   const rows = await db
     .select()
     .from(schema.nutritionists)

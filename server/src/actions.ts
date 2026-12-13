@@ -376,7 +376,7 @@ async function requireApprovedNutritionist(accountId: number) {
   const nut = await core.loadNutritionistByAccountId(accountId);
   if (!core.isNutritionistApproved(nut)) {
     throw new Error(
-      "Tu panel de nutriólogo no está activo: falta que se verifique tu cédula y que el creador apruebe tu registro.",
+      "Tu panel de nutriólogo no está activo: falta que tu cédula se verifique en la SEP. En cuanto se verifique se activa solo, sin aprobación de nadie.",
     );
   }
   return nut as NonNullable<typeof nut>;
@@ -995,7 +995,7 @@ async function requireApprovedTrainer(accountId: number) {
   const trainer = await core.loadTrainerByAccountId(accountId);
   if (!core.isTrainerApproved(trainer)) {
     throw new Error(
-      "Tu panel de entrenador no está activo: falta que el creador apruebe tu registro.",
+      "Tu panel de entrenador no está activo: paga tu registro y se activa solo en cuanto se detecte el pago, sin aprobación de nadie. Si tu periodo venció sin pago, quedó cancelado de inmediato; al pagar se reactiva solo.",
     );
   }
   return trainer as NonNullable<typeof trainer>;
@@ -3055,18 +3055,34 @@ export const actions: Record<string, Handler> = {
       .returning();
     const nut = nutRows[0];
     if (!nut) throw new Error("No se pudo registrar tu solicitud.");
-    // Primer intento de verificación de la cédula en la SEP, sin
-    // bloquear la respuesta: si el portal no responde, queda
-    // pendiente y el barrido lo reintenta cada hora.
-    void attemptCedulaVerification(nut).catch((err) =>
-      console.error("[sep] verificación inicial:", err),
-    );
+    // Verificación automática de la cédula en la SEP en el mismo
+    // registro (orden de Salvador 2026-12-13: todo automático, él
+    // no aprueba nada): si se verifica, el panel se abre solo y
+    // recibe su código NUT- al instante. Si el portal no responde,
+    // queda pendiente, el barrido lo reintenta cada hora y se
+    // activa solo en cuanto se verifique.
+    let cedulaResult: "verificada" | "rechazada" | "pendiente" = "pendiente";
+    try {
+      cedulaResult = await attemptCedulaVerification(nut);
+    } catch (err) {
+      console.error("[sep] verificación inicial:", err);
+    }
     const token = await core.createSession(account.id);
+    if (cedulaResult === "verificada") {
+      const fresh = await core.loadNutritionistById(nut.id);
+      return {
+        token,
+        username: account.username,
+        message: `Listo: tu cédula se verificó en la SEP y tu panel ya está abierto. Tu código para pacientes es ${fresh?.code ?? ""}.`,
+      };
+    }
     return {
       token,
       username: account.username,
       message:
-        "Tu solicitud quedó registrada. Estamos verificando tu cédula en el Registro Nacional de Profesionistas; cuando el creador apruebe tu registro, se abre tu panel.",
+        cedulaResult === "rechazada"
+          ? "Tu registro quedó guardado, pero la SEP no encontró esa cédula con tu nombre. Revisa el número y el nombre tal como están en tu cédula."
+          : "Tu registro quedó guardado. Estamos verificando tu cédula en la SEP; en cuanto se verifique, tu panel se abre solo y recibes tu código, sin aprobación de nadie.",
     };
   },
 
@@ -3347,6 +3363,14 @@ export const actions: Record<string, Handler> = {
     const nut = await core.loadNutritionistById(args.nutritionistId);
     if (!nut) throw new Error("Ese nutriólogo no existe.");
     const now = new Date();
+    let code = nut.code ?? "";
+    if (!code && nut.status === "pendiente") {
+      for (let i = 0; i < 5; i++) {
+        code = core.newNutritionistCode();
+        if (!(await core.loadNutritionistByCode(code))) break;
+        if (i === 4) code = "";
+      }
+    }
     await db
       .update(schema.nutritionists)
       .set({
@@ -3354,6 +3378,9 @@ export const actions: Record<string, Handler> = {
         cedulaCheckedAt: now,
         cedulaDetail:
           "Verificada a mano por el creador: revisó la cédula en el Registro Nacional de Profesionistas.",
+        ...(nut.status === "pendiente"
+          ? { status: "aprobado", ...(code ? { code } : {}) }
+          : {}),
         updatedAt: now,
       })
       .where(eq(schema.nutritionists.id, nut.id));
