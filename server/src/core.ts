@@ -3,7 +3,20 @@
 // actions.ts de Muse (mismas reglas, mismos textos), cambiando
 // ctx.db por Drizzle/Postgres y los envíos del agente por Resend.
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
+import {
+  isTrainerApproved,
+  isTrainerLinkPaid,
+  newTrainerCode,
+  TRAINER_CLIENT_PRICE_MXN,
+} from "./services/trainer.js";
+
+export {
+  isTrainerApproved,
+  isTrainerLinkPaid,
+  newTrainerCode,
+  TRAINER_CLIENT_PRICE_MXN,
+};
 import { db, schema } from "./db.js";
 import {
   sendAccessCodeEmail,
@@ -51,6 +64,9 @@ export type GymRow = typeof schema.gyms.$inferSelect;
 export type GymMemberRow = typeof schema.gymMembers.$inferSelect;
 export type NutritionistRow = typeof schema.nutritionists.$inferSelect;
 export type DoctorDietRow = typeof schema.doctorDiets.$inferSelect;
+export type TrainerRow = typeof schema.trainers.$inferSelect;
+export type TrainerClientLinkRow =
+  typeof schema.trainerClients.$inferSelect;
 
 export const GYM_PRICE_MXN = 1990;
 
@@ -508,6 +524,225 @@ export async function nutritionistAccessFor(
   return { untilMs, free, nutritionistName };
 }
 
+/* ----------------------------- Entrenadores ----------------------------- */
+// Como Harbiz (0025): el entrenador arma rutinas en un solo lugar y
+// el cliente ve su rutina de hoy, siempre la última. Espejo del
+// modelo de nutriólogos: código ENT-XXXXXX, aprobación del creador
+// y $119/mes por cliente que el entrenador le paga a Salvador.
+
+let trainerTablesReady: Promise<void> | null = null;
+export function ensureTrainerTables(): Promise<void> {
+  if (!trainerTablesReady) {
+    trainerTablesReady = (async () => {
+      await db.execute(sql`
+        ALTER TABLE access_codes ADD COLUMN IF NOT EXISTS trainer_id integer`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainers (
+          id serial PRIMARY KEY,
+          account_id integer NOT NULL UNIQUE,
+          name text NOT NULL,
+          email text NOT NULL,
+          specialty text NOT NULL DEFAULT '',
+          experience_years integer NOT NULL DEFAULT 0,
+          city text NOT NULL DEFAULT '',
+          status text NOT NULL DEFAULT 'pendiente',
+          code text UNIQUE,
+          free_forever integer NOT NULL DEFAULT 0,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainer_clients (
+          id serial PRIMARY KEY,
+          client_account_id integer NOT NULL,
+          trainer_id integer NOT NULL,
+          status text NOT NULL DEFAULT 'activo',
+          payment_status text NOT NULL DEFAULT 'pendiente',
+          paid_until timestamptz,
+          notes text NOT NULL DEFAULT '',
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS trainer_clients_client_trainer
+          ON trainer_clients (client_account_id, trainer_id)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainer_routines (
+          id serial PRIMARY KEY,
+          trainer_id integer NOT NULL,
+          name text NOT NULL,
+          focus text NOT NULL DEFAULT '',
+          weekday integer,
+          day_label text NOT NULL DEFAULT '',
+          warmup text NOT NULL DEFAULT '',
+          notes text NOT NULL DEFAULT '',
+          exercises jsonb NOT NULL DEFAULT '[]'::jsonb,
+          active integer NOT NULL DEFAULT 1,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainer_assignments (
+          id serial PRIMARY KEY,
+          routine_id integer NOT NULL,
+          trainer_id integer NOT NULL,
+          client_account_id integer NOT NULL,
+          weekday integer,
+          active integer NOT NULL DEFAULT 1,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS trainer_assignments_routine_client
+          ON trainer_assignments (routine_id, client_account_id)`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_trainer_assignments_client
+          ON trainer_assignments (client_account_id)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainer_messages (
+          id serial PRIMARY KEY,
+          trainer_id integer NOT NULL,
+          client_account_id integer NOT NULL,
+          sender_account_id integer NOT NULL,
+          sender_role text NOT NULL,
+          text text NOT NULL,
+          read_at timestamptz,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_trainer_messages_thread
+          ON trainer_messages (trainer_id, client_account_id, created_at)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainer_completions (
+          id serial PRIMARY KEY,
+          trainer_id integer NOT NULL,
+          client_account_id integer NOT NULL,
+          routine_id integer,
+          date text NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS trainer_completions_unique
+          ON trainer_completions (client_account_id, routine_id, date)`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_trainer_completions_client
+          ON trainer_completions (client_account_id, date)`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS trainer_client_payments (
+          id serial PRIMARY KEY,
+          link_id integer NOT NULL,
+          trainer_id integer NOT NULL,
+          client_account_id integer NOT NULL,
+          amount_mxn integer NOT NULL DEFAULT 119,
+          payment_method text NOT NULL DEFAULT '',
+          confirmed_by integer,
+          confirmed_at timestamptz NOT NULL DEFAULT now(),
+          covers_until timestamptz NOT NULL,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+    })().catch((err) => {
+      trainerTablesReady = null;
+      throw err;
+    });
+  }
+  return trainerTablesReady;
+}
+
+export async function loadTrainerById(
+  id: number,
+): Promise<TrainerRow | null> {
+  await ensureTrainerTables();
+  const rows = await db
+    .select()
+    .from(schema.trainers)
+    .where(eq(schema.trainers.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function loadTrainerByCode(
+  code: string,
+): Promise<TrainerRow | null> {
+  await ensureTrainerTables();
+  const rows = await db
+    .select()
+    .from(schema.trainers)
+    .where(eq(schema.trainers.code, code.trim().toUpperCase()))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function loadTrainerByAccountId(
+  accountId: number,
+): Promise<TrainerRow | null> {
+  await ensureTrainerTables();
+  const rows = await db
+    .select()
+    .from(schema.trainers)
+    .where(eq(schema.trainers.accountId, accountId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Código ENT- único (reintenta si choca con uno existente).
+export async function newUniqueTrainerCode(): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    const code = newTrainerCode();
+    if (!(await loadTrainerByCode(code))) return code;
+  }
+  throw new Error("No se pudo generar un código único: inténtalo de nuevo.");
+}
+
+// Vínculos activos de un cliente con sus entrenadores.
+export async function loadTrainerLinksForClient(
+  accountId: number,
+): Promise<{ link: TrainerClientLinkRow; trainer: TrainerRow | null }[]> {
+  await ensureTrainerTables();
+  const links = await db
+    .select()
+    .from(schema.trainerClients)
+    .where(
+      and(
+        eq(schema.trainerClients.clientAccountId, accountId),
+        eq(schema.trainerClients.status, "activo"),
+      ),
+    );
+  const out: { link: TrainerClientLinkRow; trainer: TrainerRow | null }[] =
+    [];
+  for (const link of links) {
+    out.push({ link, trainer: await loadTrainerById(link.trainerId) });
+  }
+  return out;
+}
+
+// Acceso a la app por entrenador: hasta dónde cubre el pago
+// confirmado de algún entrenador por este cliente (o gratis, si el
+// creador marcó gratis al entrenador). Igual que el nutriólogo.
+export async function trainerAccessFor(
+  accountId: number,
+): Promise<{ untilMs: number; free: boolean; trainerName: string | null }> {
+  const pairs = await loadTrainerLinksForClient(accountId);
+  let untilMs = 0;
+  let free = false;
+  let trainerName: string | null = null;
+  for (const { link, trainer } of pairs) {
+    if (!trainer) continue;
+    if (trainer.freeForever === 1 && isTrainerApproved(trainer)) {
+      free = true;
+      trainerName = trainer.name;
+      continue;
+    }
+    if (isTrainerLinkPaid(link, trainer) && link.paidUntil != null) {
+      const ms = link.paidUntil.getTime();
+      if (ms > untilMs) {
+        untilMs = ms;
+        trainerName = trainer.name;
+      }
+    }
+  }
+  return { untilMs, free, trainerName };
+}
+
 /* ------------------------------- Hashing ------------------------------- */
 
 export function sha256Hex(text: string): string {
@@ -662,6 +897,16 @@ export interface MembershipOut {
     free: boolean;
     nutritionistName: string | null;
   } | null;
+  // Acceso por entrenador (null si no tiene vínculo pagado ni
+  // gratis): el entrenador paga $119 al mes por este cliente y lo
+  // cobra dentro de su servicio; mientras el pago esté confirmado,
+  // el cliente entra sin pagar su membresía por su cuenta.
+  trainerAccess: {
+    active: boolean;
+    paidUntil: string | null;
+    free: boolean;
+    trainerName: string | null;
+  } | null;
 }
 
 export async function toMembershipOut(
@@ -712,6 +957,7 @@ export async function toMembershipOut(
       gymId,
       gymName,
       nutritionistAccess: null,
+      trainerAccess: null,
       subscriptionActive: false,
       subscriptionCancelAtPeriodEnd: false,
       subscriptionNextChargeAt: null,
@@ -746,6 +992,7 @@ export async function toMembershipOut(
     gymId,
     gymName,
     nutritionistAccess: null,
+    trainerAccess: null,
     subscriptionActive: sub != null,
     subscriptionCancelAtPeriodEnd: (sub?.cancelAtPeriodEnd ?? 0) === 1,
     subscriptionNextChargeAt: sub?.currentPeriodEnd
@@ -802,9 +1049,15 @@ export async function membershipOutFor(accountId: number): Promise<MembershipOut
   // membresía por su cuenta. Si el pago vence y no tiene otro acceso,
   // pierde la entrada hasta pagar por su cuenta.
   const nutAcc = await nutritionistAccessFor(accountId);
+  // Cliente de entrenador: igual que el paciente del nutriólogo, su
+  // entrenador paga $119 al mes por él; sin pago confirmado (y sin
+  // otro acceso) pierde la entrada y la rutina de su entrenador.
+  const trainerAcc = await trainerAccessFor(accountId);
   const effective =
-    Math.max(ownUntil, gymUntil, nutAcc.untilMs) > 0
-      ? new Date(Math.max(ownUntil, gymUntil, nutAcc.untilMs))
+    Math.max(ownUntil, gymUntil, nutAcc.untilMs, trainerAcc.untilMs) > 0
+      ? new Date(
+          Math.max(ownUntil, gymUntil, nutAcc.untilMs, trainerAcc.untilMs),
+        )
       : null;
   // Sin fila de membresía todavía (el paciente nunca entró por su
   // cuenta: su primera entrada puede ser por el QR de la dieta), el
@@ -829,6 +1082,16 @@ export async function membershipOutFor(accountId: number): Promise<MembershipOut
   };
   // Nutriólogo marcado gratis por el creador: acceso sin fecha de vencimiento.
   if (nutAcc.free) out.active = true;
+  out.trainerAccess = {
+    active: trainerAcc.free || trainerAcc.untilMs > Date.now(),
+    paidUntil:
+      trainerAcc.untilMs > 0
+        ? new Date(trainerAcc.untilMs).toISOString()
+        : null,
+    free: trainerAcc.free,
+    trainerName: trainerAcc.trainerName,
+  };
+  if (trainerAcc.free) out.active = true;
   return out;
 }
 
@@ -912,6 +1175,12 @@ export interface GuestOut {
   nutritionistId: number | null;
   nutritionistName: string | null;
   nutritionistActive: boolean;
+  // Entrenador del invitado (null si no es su cliente): con el
+  // código ligado puede crear su usuario sin pagar los $119; su
+  // entrenador paga por él cada mes.
+  trainerId: number | null;
+  trainerName: string | null;
+  trainerActive: boolean;
 }
 
 export async function loadAccessByEmail(email: string): Promise<AccessRow | null> {
@@ -952,10 +1221,20 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
       ? await loadNutritionistById(row.nutritionistId)
       : null;
   const nutritionistActive = isNutritionistApproved(nut);
+  // Cliente de entrenador: se ligó con el código ENT- antes de
+  // crear su usuario; su entrenador paga $119 al mes por él.
+  const trainer =
+    row.trainerId != null ? await loadTrainerById(row.trainerId) : null;
+  const trainerActive = isTrainerApproved(trainer);
   const offerOn = await getNewUserOffer();
   let expectedPriceMxn = MEMBERSHIP_PRICE_MXN;
   let membershipMonth: number | null = null;
-  if (!freeForever && row.gymId == null && row.nutritionistId == null) {
+  if (
+    !freeForever &&
+    row.gymId == null &&
+    row.nutritionistId == null &&
+    row.trainerId == null
+  ) {
     const pricing = await expectedPriceForGuest(row.email);
     expectedPriceMxn = pricing.expectedPriceMxn;
     membershipMonth = pricing.month;
@@ -993,6 +1272,7 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
         freeForever ||
         gymActive ||
         nutritionistActive ||
+        trainerActive ||
         !(await creatorAccountExists())),
     hasAccount: row.accountId != null,
     paymentCodeSentAt: row.payCodeSentAt ? row.payCodeSentAt.toISOString() : null,
@@ -1007,6 +1287,9 @@ export async function toGuestOut(row: AccessRow): Promise<GuestOut> {
     nutritionistId: row.nutritionistId ?? null,
     nutritionistName: nut?.name ?? null,
     nutritionistActive,
+    trainerId: row.trainerId ?? null,
+    trainerName: trainer?.name ?? null,
+    trainerActive,
   };
 }
 

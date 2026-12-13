@@ -98,6 +98,11 @@ import {
   type ConnectProvider,
 } from "./services/connect.js";
 import { attemptCedulaVerification } from "./services/sep.js";
+import {
+  prescriptionText,
+  routineDayLabel,
+  trainerMonthlyTotal,
+} from "./services/trainer.js";
 
 export interface ActionMeta {
   internal: boolean; // true si llegó x-internal-key válido
@@ -956,6 +961,195 @@ function computeStreak(
   return { current, best, activeToday: days.has(todayKey) };
 }
 
+
+/* ------- Entrenadores (0025): rutinas como Harbiz ------- */
+// El entrenador arma rutinas en un solo lugar; el cliente ve su
+// rutina de hoy, siempre la última. Espejo de nutriólogos.
+
+const trainerExerciseField = z.object({
+  exerciseId: z.string().trim().max(80).default(""),
+  name: z.string().trim().min(2).max(120),
+  sets: z.number().int().min(1).max(10).default(3),
+  reps: z.string().trim().min(1).max(30).default("12"),
+  restSeconds: z.number().int().min(0).max(600).default(60),
+  suggestedWeightKg: z.number().min(0).max(500).nullable().default(null),
+  notes: z.string().trim().max(300).default(""),
+});
+
+const trainerRoutineField = z.object({
+  name: z.string().trim().min(2).max(120),
+  focus: z.string().trim().max(120).default(""),
+  weekday: z.number().int().min(0).max(6).nullable().default(null),
+  dayLabel: z.string().trim().max(40).default(""),
+  warmup: z.string().trim().max(300).default(""),
+  notes: z.string().trim().max(1000).default(""),
+  exercises: z.array(trainerExerciseField).min(1).max(30),
+});
+
+type TrainerExerciseInput = z.infer<typeof trainerExerciseField>;
+
+// El entrenador de una cuenta, solo si su panel está activo
+// (aprobado por el creador). Sin eso, el panel no se abre.
+async function requireApprovedTrainer(accountId: number) {
+  const trainer = await core.loadTrainerByAccountId(accountId);
+  if (!core.isTrainerApproved(trainer)) {
+    throw new Error(
+      "Tu panel de entrenador no está activo: falta que el creador apruebe tu registro.",
+    );
+  }
+  return trainer as NonNullable<typeof trainer>;
+}
+
+// Vínculo activo entre un cliente y un entrenador (o null).
+async function loadActiveTrainerLink(
+  clientAccountId: number,
+  trainerId: number,
+) {
+  await core.ensureTrainerTables();
+  const rows = await db
+    .select()
+    .from(schema.trainerClients)
+    .where(
+      and(
+        eq(schema.trainerClients.clientAccountId, clientAccountId),
+        eq(schema.trainerClients.trainerId, trainerId),
+        eq(schema.trainerClients.status, "activo"),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Vínculo PAGADO (o null): sin pago confirmado el cliente pierde
+// la rutina de su entrenador y el entrenador no ve su avance.
+async function loadPaidTrainerLink(
+  clientAccountId: number,
+  trainerId: number,
+) {
+  const link = await loadActiveTrainerLink(clientAccountId, trainerId);
+  if (!link) return null;
+  const trainer = await core.loadTrainerById(trainerId);
+  if (!core.isTrainerLinkPaid(link, trainer)) return null;
+  return link;
+}
+
+function trainerRoutineOut(
+  routine: typeof schema.trainerRoutines.$inferSelect,
+  assignment?: typeof schema.trainerAssignments.$inferSelect | null,
+) {
+  const exercises = (
+    Array.isArray(routine.exercises) ? routine.exercises : []
+  ) as TrainerExerciseInput[];
+  const weekday = assignment?.weekday ?? routine.weekday;
+  return {
+    id: routine.id,
+    assignmentId: assignment?.id ?? null,
+    trainerId: routine.trainerId,
+    name: routine.name,
+    focus: routine.focus,
+    weekday,
+    dayLabel: routineDayLabel(weekday, routine.dayLabel),
+    warmup: routine.warmup,
+    notes: routine.notes,
+    exercises: exercises.map((ex) => ({
+      ...ex,
+      prescription: prescriptionText(ex),
+    })),
+    exerciseCount: exercises.length,
+    updatedAt: routine.updatedAt.toISOString(),
+  };
+}
+
+// Avance de un cliente para su entrenador: racha, pasos y calorías
+// de hoy, medidas recientes y entrenamientos hechos. Solo se llama
+// con el vínculo pagado (sin pago no se atiende, como nutriólogos).
+async function trainerClientProgress(
+  clientAccountId: number,
+  todayKey: string,
+) {
+  const profileRows = await db
+    .select()
+    .from(schema.profiles)
+    .where(eq(schema.profiles.accountId, clientAccountId))
+    .limit(1);
+  const profile = profileRows[0] ?? null;
+  const days = await activityDays(clientAccountId);
+  const allDays = new Set([...days.foodDays, ...days.trainDays]);
+  const streak = computeStreak(allDays, todayKey);
+  const monthAgo = shiftDayKey(todayKey, -29);
+  const workoutsLast30 = [...days.trainDays].filter(
+    (d) => d >= monthAgo && d <= todayKey,
+  ).length;
+  const stepRows = await db
+    .select()
+    .from(schema.stepDays)
+    .where(eq(schema.stepDays.accountId, clientAccountId))
+    .orderBy(desc(schema.stepDays.date))
+    .limit(7);
+  const stepsToday = stepRows.find((r) => r.date === todayKey)?.steps ?? 0;
+  const foodToday = await db
+    .select({ calories: schema.foodLogs.calories })
+    .from(schema.foodLogs)
+    .where(
+      and(
+        eq(schema.foodLogs.accountId, clientAccountId),
+        eq(schema.foodLogs.date, todayKey),
+      ),
+    );
+  const caloriesToday = foodToday.reduce((s, f) => s + f.calories, 0);
+  const measures = await db
+    .select()
+    .from(schema.bodyMeasures)
+    .where(eq(schema.bodyMeasures.accountId, clientAccountId))
+    .orderBy(desc(schema.bodyMeasures.date))
+    .limit(30);
+  const latestMeasures: Record<string, { value: number; date: string }> = {};
+  for (const m of measures) {
+    if (!latestMeasures[m.measure]) {
+      latestMeasures[m.measure] = { value: m.value, date: m.date };
+    }
+  }
+  const evals = profile
+    ? await db
+        .select()
+        .from(schema.evaluations)
+        .where(eq(schema.evaluations.profileId, profile.id))
+        .orderBy(desc(schema.evaluations.date))
+        .limit(5)
+    : [];
+  const completions = await db
+    .select()
+    .from(schema.trainerCompletions)
+    .where(eq(schema.trainerCompletions.clientAccountId, clientAccountId))
+    .orderBy(desc(schema.trainerCompletions.date))
+    .limit(30);
+  return {
+    name: profile?.name ?? "",
+    age: profile?.age ?? null,
+    sex: profile?.sex ?? null,
+    goal: profile?.goal ?? "",
+    weightKg: profile?.weightKg ?? null,
+    heightCm: profile?.heightCm ?? null,
+    streak: streak.current,
+    bestStreak: streak.best,
+    workoutsLast30,
+    lastWorkoutDate:
+      [...days.trainDays].sort().slice(-1)[0] ?? null,
+    stepsToday,
+    stepsHistory: stepRows.map((r) => ({ date: r.date, steps: r.steps })),
+    caloriesToday,
+    latestMeasures,
+    weightHistory: evals
+      .map((e) => ({ date: e.date, weightKg: e.weightKg }))
+      .reverse(),
+    completions: completions.map((c) => ({
+      date: c.date,
+      routineId: c.routineId,
+    })),
+  };
+}
+
+
 /* -------------------------------- Acciones ------------------------------- */
 
 export const actions: Record<string, Handler> = {
@@ -1093,6 +1287,22 @@ export const actions: Record<string, Handler> = {
             nutritionistId: nut.id,
             status: "activo",
             dietSource: "automatica",
+            paymentStatus: "pendiente",
+          })
+          .onConflictDoNothing();
+      }
+    }
+    // Cliente de entrenador (se ligó con el código ENT- antes de
+    // crear su usuario): el vínculo nace con el pago pendiente.
+    if (row.trainerId != null) {
+      const trainer = await core.loadTrainerById(row.trainerId);
+      if (trainer && core.isTrainerApproved(trainer)) {
+        await db
+          .insert(schema.trainerClients)
+          .values({
+            clientAccountId: account.id,
+            trainerId: trainer.id,
+            status: "activo",
             paymentStatus: "pendiente",
           })
           .onConflictDoNothing();
@@ -1618,6 +1828,22 @@ export const actions: Record<string, Handler> = {
             nutritionistId: nut.id,
             status: "activo",
             dietSource: "automatica",
+            paymentStatus: "pendiente",
+          })
+          .onConflictDoNothing();
+      }
+    }
+    // Cliente de entrenador (se ligó con el código ENT- antes de
+    // crear su usuario): el vínculo nace con el pago pendiente.
+    if (row.trainerId != null) {
+      const trainer = await core.loadTrainerById(row.trainerId);
+      if (trainer && core.isTrainerApproved(trainer)) {
+        await db
+          .insert(schema.trainerClients)
+          .values({
+            clientAccountId: account.id,
+            trainerId: trainer.id,
+            status: "activo",
             paymentStatus: "pendiente",
           })
           .onConflictDoNothing();
@@ -4170,6 +4396,1049 @@ export const actions: Record<string, Handler> = {
       ok: true,
       dietId: diet.id,
       qr: { username: patient[0].username, code: qr.code },
+    };
+  },
+
+  /* ------------- Entrenadores (0025): rutinas como Harbiz ------------- */
+  // El entrenador arma rutinas en un solo lugar y su cliente ve el
+  // plan de hoy, siempre la última versión, sin PDFs por chat.
+  // Espejo de nutriólogos: aprobación del creador, código
+  // ENT-XXXXXX, $119/mes por cliente que el entrenador le paga a
+  // Salvador (el cliente le paga a su entrenador con la app
+  // incluida); sin pago, el cliente pierde la rutina y el acceso
+  // por esa vía.
+
+  registerTrainer: async (raw) => {
+    const args = parse(
+      z.object({
+        username: usernameField,
+        password: passwordField,
+        name: z.string().trim().min(5).max(120),
+        email: emailField,
+        specialty: z.string().trim().max(120).default(""),
+        experienceYears: z.number().int().min(0).max(60).default(0),
+        city: z.string().trim().max(80).default(""),
+      }),
+      raw,
+    );
+    await core.ensureTrainerTables();
+    if (await accountByUsername(args.username)) {
+      throw new Error(
+        "Ese nombre de usuario ya existe: elige otro o entra con tu cuenta.",
+      );
+    }
+    const salt = core.randomHex(16);
+    const inserted = await db
+      .insert(schema.accounts)
+      .values({
+        username: args.username,
+        passwordHash: core.hashPassword(salt, args.password),
+        passwordSalt: salt,
+      })
+      .returning();
+    const account = inserted[0];
+    if (!account) throw new Error("No se pudo crear la cuenta.");
+    await ensureMembership(account.id);
+    const rows = await db
+      .insert(schema.trainers)
+      .values({
+        accountId: account.id,
+        name: args.name,
+        email: args.email,
+        specialty: args.specialty,
+        experienceYears: args.experienceYears,
+        city: args.city,
+        status: "pendiente",
+      })
+      .returning();
+    if (!rows[0]) throw new Error("No se pudo registrar tu solicitud.");
+    const token = await core.createSession(account.id);
+    return {
+      token,
+      username: account.username,
+      message:
+        "Tu solicitud quedó registrada. Cuando el creador apruebe tu registro, se abre tu panel de entrenador y recibes tu código para clientes.",
+    };
+  },
+
+  // Salvador como entrenador sin contraseña (fundador, acceso total
+  // siempre): con su sesión de creador se crea/aprueba su propio
+  // registro de entrenador, gratis de por vida, con su código ENT-.
+  // No se le piden claves: entra con la sesión que ya tiene.
+  becomeTrainerAsOwner: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    await core.ensureTrainerTables();
+    let trainer = await core.loadTrainerByAccountId(account.id);
+    if (!trainer) {
+      const code = await core.newUniqueTrainerCode();
+      const rows = await db
+        .insert(schema.trainers)
+        .values({
+          accountId: account.id,
+          name: "Salvador Morales",
+          email: "moralessalvador781@gmail.com",
+          specialty: "Entrenador y fundador",
+          experienceYears: 0,
+          city: "Cancún",
+          status: "aprobado",
+          code,
+          freeForever: 1,
+        })
+        .returning();
+      trainer = rows[0] ?? null;
+    } else if (
+      trainer.status !== "aprobado" ||
+      !trainer.code ||
+      trainer.freeForever !== 1
+    ) {
+      const code = trainer.code ?? (await core.newUniqueTrainerCode());
+      await db
+        .update(schema.trainers)
+        .set({ status: "aprobado", code, freeForever: 1, updatedAt: new Date() })
+        .where(eq(schema.trainers.id, trainer.id));
+      trainer = await core.loadTrainerById(trainer.id);
+    }
+    return {
+      ok: true,
+      code: trainer?.code ?? "",
+      message: `Listo: ya eres entrenador. Tu código para clientes es ${trainer?.code ?? ""}.`,
+    };
+  },
+
+  getMyTrainerStatus: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const trainer = await core.loadTrainerByAccountId(account.id);
+    if (!trainer) {
+      return {
+        applied: false,
+        isOwner: await core.isOwnerAccount(account.id),
+      };
+    }
+    const myLinks = await db
+      .select()
+      .from(schema.trainerClients)
+      .where(
+        and(
+          eq(schema.trainerClients.trainerId, trainer.id),
+          eq(schema.trainerClients.status, "activo"),
+        ),
+      );
+    const paidFlags = myLinks.map((l) => core.isTrainerLinkPaid(l, trainer));
+    return {
+      applied: true,
+      isOwner: await core.isOwnerAccount(account.id),
+      name: trainer.name,
+      email: trainer.email,
+      specialty: trainer.specialty,
+      experienceYears: trainer.experienceYears,
+      city: trainer.city,
+      status: trainer.status,
+      code: trainer.code,
+      createdAt: trainer.createdAt.toISOString(),
+      freeForever: trainer.freeForever === 1,
+      priceMxn: core.TRAINER_CLIENT_PRICE_MXN,
+      monthlyTotal: trainerMonthlyTotal(myLinks, trainer),
+      paidCount: paidFlags.filter((p) => p).length,
+      overdueCount: paidFlags.filter((p) => !p).length,
+    };
+  },
+
+  // Solicitudes de entrenadores (solo el creador): todas, con sus
+  // clientes, pagados/sin pagar y cuánto debe cada uno este mes.
+  listTrainerApplications: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    await core.ensureTrainerTables();
+    const trainers = await db
+      .select()
+      .from(schema.trainers)
+      .orderBy(desc(schema.trainers.createdAt));
+    const accounts = await db.select().from(schema.accounts);
+    const profiles = await db.select().from(schema.profiles);
+    const links = await db
+      .select()
+      .from(schema.trainerClients)
+      .where(eq(schema.trainerClients.status, "activo"));
+    return {
+      trainers: trainers.map((t) => {
+        const myLinks = links.filter((l) => l.trainerId === t.id);
+        const clients = myLinks.map((l) => {
+          const a = accounts.find((x) => x.id === l.clientAccountId);
+          const p = profiles.find((x) => x.accountId === l.clientAccountId);
+          const paid = core.isTrainerLinkPaid(l, t);
+          return {
+            accountId: l.clientAccountId,
+            username: a?.username ?? "",
+            name: p?.name ?? a?.username ?? "",
+            paymentStatus: l.paymentStatus,
+            paidUntil: l.paidUntil ? l.paidUntil.toISOString() : null,
+            paid,
+            amountDue:
+              t.freeForever === 1 || paid
+                ? 0
+                : core.TRAINER_CLIENT_PRICE_MXN,
+            linkedAt: l.createdAt.toISOString(),
+          };
+        });
+        return {
+          id: t.id,
+          username: accounts.find((a) => a.id === t.accountId)?.username ?? "",
+          name: t.name,
+          email: t.email,
+          specialty: t.specialty,
+          experienceYears: t.experienceYears,
+          city: t.city,
+          status: t.status,
+          code: t.code,
+          createdAt: t.createdAt.toISOString(),
+          freeForever: t.freeForever === 1,
+          clients,
+          clientsPaid: clients.filter((c) => c.paid).length,
+          clientsOverdue: clients.filter((c) => !c.paid).length,
+          monthlyTotal: clients.reduce((s, c) => s + c.amountDue, 0),
+        };
+      }),
+    };
+  },
+
+  approveTrainer: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, trainerId: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.loadTrainerById(args.trainerId);
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    const code = trainer.code ?? (await core.newUniqueTrainerCode());
+    await db
+      .update(schema.trainers)
+      .set({ status: "aprobado", code, updatedAt: new Date() })
+      .where(eq(schema.trainers.id, trainer.id));
+    return { ok: true, code };
+  },
+
+  rejectTrainer: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, trainerId: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.loadTrainerById(args.trainerId);
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    await db
+      .update(schema.trainers)
+      .set({ status: "rechazado", updatedAt: new Date() })
+      .where(eq(schema.trainers.id, trainer.id));
+    return { ok: true };
+  },
+
+  setTrainerStatus: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        trainerId: z.number().int().positive(),
+        status: z.enum(["aprobado", "pausado"]),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.loadTrainerById(args.trainerId);
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    if (trainer.status !== "aprobado" && trainer.status !== "pausado") {
+      throw new Error("Primero aprueba a este entrenador.");
+    }
+    await db
+      .update(schema.trainers)
+      .set({ status: args.status, updatedAt: new Date() })
+      .where(eq(schema.trainers.id, trainer.id));
+    return { ok: true, status: args.status };
+  },
+
+  regenerateTrainerCode: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, trainerId: z.number().int().positive() }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.loadTrainerById(args.trainerId);
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    const code = await core.newUniqueTrainerCode();
+    await db
+      .update(schema.trainers)
+      .set({ code, updatedAt: new Date() })
+      .where(eq(schema.trainers.id, trainer.id));
+    return { ok: true, code };
+  },
+
+  // El creador confirma el pago de $119 de un entrenador por un
+  // cliente: activa 30 días y queda el historial.
+  confirmTrainerClientPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        trainerId: z.number().int().positive(),
+        clientAccountId: z.number().int().positive(),
+        method: z.string().trim().max(60).default(""),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.loadTrainerById(args.trainerId);
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    const link = await loadActiveTrainerLink(args.clientAccountId, trainer.id);
+    if (!link) throw new Error("Ese cliente no está ligado con ese entrenador.");
+    const now = new Date();
+    const base =
+      link.paidUntil != null && link.paidUntil.getTime() > now.getTime()
+        ? link.paidUntil
+        : now;
+    const until = new Date(
+      base.getTime() + core.MEMBERSHIP_DAYS * 24 * 60 * 60 * 1000,
+    );
+    await db
+      .update(schema.trainerClients)
+      .set({ paymentStatus: "confirmado", paidUntil: until, updatedAt: now })
+      .where(eq(schema.trainerClients.id, link.id));
+    await db.insert(schema.trainerClientPayments).values({
+      linkId: link.id,
+      trainerId: trainer.id,
+      clientAccountId: args.clientAccountId,
+      amountMxn: core.TRAINER_CLIENT_PRICE_MXN,
+      paymentMethod: args.method,
+      confirmedBy: account.id,
+      confirmedAt: now,
+      coversUntil: until,
+    });
+    return {
+      ok: true,
+      paidUntil: until.toISOString(),
+      amountMxn: core.TRAINER_CLIENT_PRICE_MXN,
+    };
+  },
+
+  setTrainerFreeForever: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        trainerId: z.number().int().positive(),
+        free: z.boolean(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    if (!(await core.isOwnerAccount(account.id))) {
+      throw new Error("Esta opción es solo de la cuenta del creador de la página.");
+    }
+    const trainer = await core.loadTrainerById(args.trainerId);
+    if (!trainer) throw new Error("Ese entrenador no existe.");
+    await db
+      .update(schema.trainers)
+      .set({ freeForever: args.free ? 1 : 0, updatedAt: new Date() })
+      .where(eq(schema.trainers.id, trainer.id));
+    return { ok: true, freeForever: args.free };
+  },
+
+  // El cliente de un entrenador entra con el código ENT-: liga su
+  // correo al entrenador para crear su usuario sin pagar los $119
+  // individuales (su entrenador paga por él cada mes).
+  joinTrainer: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        guestToken: z.string().max(200),
+        code: z.string().trim().min(4).max(20),
+      }),
+      raw,
+    );
+    const row = await requireAccess(args.email, args.guestToken);
+    const trainer = await core.loadTrainerByCode(args.code);
+    if (!trainer || !core.isTrainerApproved(trainer)) {
+      throw new Error(
+        "Ese código no es de un entrenador activo: pídelo de nuevo a tu entrenador.",
+      );
+    }
+    await db
+      .update(schema.accessCodes)
+      .set({ trainerId: trainer.id, updatedAt: new Date() })
+      .where(eq(schema.accessCodes.id, row.id));
+    const fresh = await loadAccessByEmail(args.email);
+    return { guest: await toGuestOut(fresh ?? row) };
+  },
+
+  // El cliente se liga a su entrenador con el código: acepta
+  // compartir su avance. Sin ese sí, no hay vínculo.
+  linkTrainerCode: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        code: z.string().trim().min(4).max(20),
+        accept: z.boolean().refine((v) => v === true, {
+          message:
+            "Acepta compartir tu avance con tu entrenador para ligarte con él.",
+        }),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const trainer = await core.loadTrainerByCode(args.code);
+    if (!trainer || !core.isTrainerApproved(trainer)) {
+      throw new Error(
+        "Ese código no es de un entrenador activo: pídelo de nuevo a tu entrenador.",
+      );
+    }
+    if (trainer.accountId === account.id) {
+      throw new Error("Ese es tu propio código de entrenador.");
+    }
+    const existing = await db
+      .select()
+      .from(schema.trainerClients)
+      .where(
+        and(
+          eq(schema.trainerClients.clientAccountId, account.id),
+          eq(schema.trainerClients.trainerId, trainer.id),
+        ),
+      )
+      .limit(1);
+    if (existing[0]) {
+      await db
+        .update(schema.trainerClients)
+        .set({ status: "activo", updatedAt: new Date() })
+        .where(eq(schema.trainerClients.id, existing[0].id));
+    } else {
+      await db.insert(schema.trainerClients).values({
+        clientAccountId: account.id,
+        trainerId: trainer.id,
+        status: "activo",
+        paymentStatus: "pendiente",
+      });
+    }
+    return { trainerName: trainer.name, code: trainer.code };
+  },
+
+  unlinkTrainer: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        trainerId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    await core.ensureTrainerTables();
+    await db
+      .update(schema.trainerClients)
+      .set({ status: "revocado", updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.trainerClients.clientAccountId, account.id),
+          eq(schema.trainerClients.trainerId, args.trainerId),
+        ),
+      );
+    return { ok: true };
+  },
+
+  // Mis entrenadores ligados (cliente): la rutina solo se ve si el
+  // pago está al corriente; el cliente nunca ve montos.
+  getMyTrainer: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const pairs = await core.loadTrainerLinksForClient(account.id);
+    const out = [];
+    for (const { link, trainer } of pairs) {
+      if (!trainer || !core.isTrainerApproved(trainer)) continue;
+      const paid = core.isTrainerLinkPaid(link, trainer);
+      const assignments = paid
+        ? await db
+            .select()
+            .from(schema.trainerAssignments)
+            .where(
+              and(
+                eq(schema.trainerAssignments.clientAccountId, account.id),
+                eq(schema.trainerAssignments.trainerId, trainer.id),
+                eq(schema.trainerAssignments.active, 1),
+              ),
+            )
+        : [];
+      out.push({
+        trainerId: trainer.id,
+        name: trainer.name,
+        code: trainer.code ?? "",
+        specialty: trainer.specialty,
+        paymentActive: paid,
+        routineCount: assignments.length,
+        linkedAt: link.createdAt.toISOString(),
+      });
+    }
+    return { links: out };
+  },
+
+  // El plan de hoy y la semana completa del cliente: rutinas
+  // asignadas por sus entrenadores con pago activo. Siempre la
+  // última versión de la plantilla (sin PDFs).
+  getMyTrainerRoutines: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, weekday: z.number().int().min(0).max(6) }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const pairs = await core.loadTrainerLinksForClient(account.id);
+    const week: ReturnType<typeof trainerRoutineOut>[] = [];
+    let trainerName: string | null = null;
+    let paymentActive = false;
+    for (const { link, trainer } of pairs) {
+      if (!trainer || !core.isTrainerApproved(trainer)) continue;
+      if (!core.isTrainerLinkPaid(link, trainer)) continue;
+      paymentActive = true;
+      trainerName = trainer.name;
+      const assignments = await db
+        .select()
+        .from(schema.trainerAssignments)
+        .where(
+          and(
+            eq(schema.trainerAssignments.clientAccountId, account.id),
+            eq(schema.trainerAssignments.trainerId, trainer.id),
+            eq(schema.trainerAssignments.active, 1),
+          ),
+        );
+      for (const assignment of assignments) {
+        const rows = await db
+          .select()
+          .from(schema.trainerRoutines)
+          .where(
+            and(
+              eq(schema.trainerRoutines.id, assignment.routineId),
+              eq(schema.trainerRoutines.active, 1),
+            ),
+          )
+          .limit(1);
+        if (rows[0]) week.push(trainerRoutineOut(rows[0], assignment));
+      }
+    }
+    week.sort(
+      (a, b) => (a.weekday ?? 9) - (b.weekday ?? 9) || a.id - b.id,
+    );
+    return {
+      trainerName,
+      paymentActive,
+      today: week.filter((r) => r.weekday === args.weekday),
+      week,
+    };
+  },
+
+  // «Terminé mi entrenamiento»: queda registrado y avisa al
+  // entrenador por push si tiene avisos activados.
+  completeTrainerWorkout: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        routineId: z.number().int().positive(),
+        date: dateField,
+      }),
+      raw,
+    );
+    const account = await requirePaidAccount(args.token);
+    const assignmentRows = await db
+      .select()
+      .from(schema.trainerAssignments)
+      .where(
+        and(
+          eq(schema.trainerAssignments.routineId, args.routineId),
+          eq(schema.trainerAssignments.clientAccountId, account.id),
+          eq(schema.trainerAssignments.active, 1),
+        ),
+      )
+      .limit(1);
+    const assignment = assignmentRows[0];
+    if (!assignment) {
+      throw new Error("Esa rutina no está asignada a ti.");
+    }
+    const paidLink = await loadPaidTrainerLink(
+      account.id,
+      assignment.trainerId,
+    );
+    if (!paidLink) {
+      throw new Error(
+        "La rutina de tu entrenador está en pausa: tu entrenador no tiene tu pago activo.",
+      );
+    }
+    const inserted = await db
+      .insert(schema.trainerCompletions)
+      .values({
+        trainerId: assignment.trainerId,
+        clientAccountId: account.id,
+        routineId: args.routineId,
+        date: args.date,
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.trainerCompletions.id });
+    const trainer = await core.loadTrainerById(assignment.trainerId);
+    if (inserted.length > 0 && trainer) {
+      const profileRows = await db
+        .select({ name: schema.profiles.name })
+        .from(schema.profiles)
+        .where(eq(schema.profiles.accountId, account.id))
+        .limit(1);
+      const routineRows = await db
+        .select({ name: schema.trainerRoutines.name })
+        .from(schema.trainerRoutines)
+        .where(eq(schema.trainerRoutines.id, args.routineId))
+        .limit(1);
+      void pushToAccount(
+        trainer.accountId,
+        "Entrenamiento terminado 💪",
+        `${profileRows[0]?.name ?? account.username} terminó «${routineRows[0]?.name ?? "su rutina"}».`,
+      );
+    }
+    return { ok: true, alreadyDone: inserted.length === 0 };
+  },
+
+  /* ----- Panel del entrenador: clientes, rutinas y mensajes ----- */
+
+  listMyTrainerClients: async (raw) => {
+    const args = parse(
+      z.object({ token: tokenField, today: dateField }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const trainer = await requireApprovedTrainer(account.id);
+    const links = await db
+      .select()
+      .from(schema.trainerClients)
+      .where(
+        and(
+          eq(schema.trainerClients.trainerId, trainer.id),
+          eq(schema.trainerClients.status, "activo"),
+        ),
+      )
+      .orderBy(desc(schema.trainerClients.updatedAt));
+    const clients = [];
+    for (const link of links) {
+      const accRows = await db
+        .select()
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, link.clientAccountId))
+        .limit(1);
+      const acc = accRows[0];
+      if (!acc) continue;
+      const paid = core.isTrainerLinkPaid(link, trainer);
+      const progress = paid
+        ? await trainerClientProgress(acc.id, args.today)
+        : null;
+      const assignments = await db
+        .select()
+        .from(schema.trainerAssignments)
+        .where(
+          and(
+            eq(schema.trainerAssignments.trainerId, trainer.id),
+            eq(schema.trainerAssignments.clientAccountId, acc.id),
+            eq(schema.trainerAssignments.active, 1),
+          ),
+        );
+      const unread = await db
+        .select({ id: schema.trainerMessages.id })
+        .from(schema.trainerMessages)
+        .where(
+          and(
+            eq(schema.trainerMessages.trainerId, trainer.id),
+            eq(schema.trainerMessages.clientAccountId, acc.id),
+            eq(schema.trainerMessages.senderRole, "cliente"),
+            isNull(schema.trainerMessages.readAt),
+          ),
+        );
+      clients.push({
+        accountId: acc.id,
+        userCode: userCodeFor(acc.id),
+        username: acc.username,
+        name: progress?.name || acc.username,
+        paid,
+        paymentStatus: link.paymentStatus,
+        paidUntil: link.paidUntil ? link.paidUntil.toISOString() : null,
+        amountDue:
+          trainer.freeForever === 1 || paid
+            ? 0
+            : core.TRAINER_CLIENT_PRICE_MXN,
+        linkedAt: link.createdAt.toISOString(),
+        assignedRoutineIds: assignments.map((a) => a.routineId),
+        unreadMessages: unread.length,
+        progress,
+      });
+    }
+    return {
+      trainer: {
+        id: trainer.id,
+        name: trainer.name,
+        code: trainer.code,
+        freeForever: trainer.freeForever === 1,
+      },
+      clients,
+      monthlyTotal: trainerMonthlyTotal(links, trainer),
+      priceMxn: core.TRAINER_CLIENT_PRICE_MXN,
+      paidCount: clients.filter((c) => c.paid).length,
+      overdueCount: clients.filter((c) => !c.paid).length,
+    };
+  },
+
+  // Mis rutinas plantilla, con a qué clientes está asignada cada una.
+  listMyTrainerRoutines: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const trainer = await requireApprovedTrainer(account.id);
+    const routines = await db
+      .select()
+      .from(schema.trainerRoutines)
+      .where(
+        and(
+          eq(schema.trainerRoutines.trainerId, trainer.id),
+          eq(schema.trainerRoutines.active, 1),
+        ),
+      )
+      .orderBy(asc(schema.trainerRoutines.weekday), asc(schema.trainerRoutines.id));
+    const assignments = await db
+      .select()
+      .from(schema.trainerAssignments)
+      .where(
+        and(
+          eq(schema.trainerAssignments.trainerId, trainer.id),
+          eq(schema.trainerAssignments.active, 1),
+        ),
+      );
+    return {
+      routines: routines.map((r) => ({
+        ...trainerRoutineOut(r),
+        assignedClientIds: assignments
+          .filter((a) => a.routineId === r.id)
+          .map((a) => a.clientAccountId),
+      })),
+    };
+  },
+
+  // Crear o editar una rutina plantilla. Al guardarla, todos los
+  // clientes asignados ven la última versión al instante.
+  saveTrainerRoutine: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        routineId: z.number().int().positive().optional(),
+        routine: trainerRoutineField,
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const trainer = await requireApprovedTrainer(account.id);
+    const values = {
+      trainerId: trainer.id,
+      name: args.routine.name,
+      focus: args.routine.focus,
+      weekday: args.routine.weekday,
+      dayLabel: args.routine.dayLabel,
+      warmup: args.routine.warmup,
+      notes: args.routine.notes,
+      exercises: args.routine.exercises,
+      active: 1,
+      updatedAt: new Date(),
+    };
+    if (args.routineId != null) {
+      const rows = await db
+        .select()
+        .from(schema.trainerRoutines)
+        .where(
+          and(
+            eq(schema.trainerRoutines.id, args.routineId),
+            eq(schema.trainerRoutines.trainerId, trainer.id),
+          ),
+        )
+        .limit(1);
+      if (!rows[0]) throw new Error("Esa rutina no es tuya.");
+      await db
+        .update(schema.trainerRoutines)
+        .set(values)
+        .where(eq(schema.trainerRoutines.id, args.routineId));
+      const fresh = await db
+        .select()
+        .from(schema.trainerRoutines)
+        .where(eq(schema.trainerRoutines.id, args.routineId))
+        .limit(1);
+      return { routine: trainerRoutineOut(fresh[0]) };
+    }
+    const inserted = await db
+      .insert(schema.trainerRoutines)
+      .values(values)
+      .returning();
+    if (!inserted[0]) throw new Error("No se pudo guardar la rutina.");
+    return { routine: trainerRoutineOut(inserted[0]) };
+  },
+
+  deleteTrainerRoutine: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        routineId: z.number().int().positive(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const trainer = await requireApprovedTrainer(account.id);
+    await db
+      .update(schema.trainerRoutines)
+      .set({ active: 0, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.trainerRoutines.id, args.routineId),
+          eq(schema.trainerRoutines.trainerId, trainer.id),
+        ),
+      );
+    await db
+      .update(schema.trainerAssignments)
+      .set({ active: 0, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.trainerAssignments.routineId, args.routineId),
+          eq(schema.trainerAssignments.trainerId, trainer.id),
+        ),
+      );
+    return { ok: true };
+  },
+
+  // Asignar una rutina a uno o varios clientes (solo clientes
+  // ligados y con pago activo, como el nutriólogo atiende solo a
+  // pacientes pagados). clientAccountIds vacío = quitarla a todos.
+  assignTrainerRoutine: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        routineId: z.number().int().positive(),
+        clientAccountIds: z.array(z.number().int().positive()).max(200),
+        weekday: z.number().int().min(0).max(6).nullable().optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const trainer = await requireApprovedTrainer(account.id);
+    const routineRows = await db
+      .select()
+      .from(schema.trainerRoutines)
+      .where(
+        and(
+          eq(schema.trainerRoutines.id, args.routineId),
+          eq(schema.trainerRoutines.trainerId, trainer.id),
+          eq(schema.trainerRoutines.active, 1),
+        ),
+      )
+      .limit(1);
+    const routine = routineRows[0];
+    if (!routine) throw new Error("Esa rutina no es tuya.");
+    const wanted = [...new Set(args.clientAccountIds)];
+    for (const clientAccountId of wanted) {
+      const paidLink = await loadPaidTrainerLink(clientAccountId, trainer.id);
+      if (!paidLink) {
+        throw new Error(
+          "Uno de esos clientes no tiene el pago activo: confirma el pago para asignarle rutinas.",
+        );
+      }
+    }
+    const current = await db
+      .select()
+      .from(schema.trainerAssignments)
+      .where(
+        and(
+          eq(schema.trainerAssignments.routineId, routine.id),
+          eq(schema.trainerAssignments.trainerId, trainer.id),
+        ),
+      );
+    const now = new Date();
+    for (const row of current) {
+      const keep = wanted.includes(row.clientAccountId);
+      await db
+        .update(schema.trainerAssignments)
+        .set({
+          active: keep ? 1 : 0,
+          weekday: keep ? (args.weekday ?? row.weekday) : row.weekday,
+          updatedAt: now,
+        })
+        .where(eq(schema.trainerAssignments.id, row.id));
+    }
+    for (const clientAccountId of wanted) {
+      if (current.some((r) => r.clientAccountId === clientAccountId)) continue;
+      await db.insert(schema.trainerAssignments).values({
+        routineId: routine.id,
+        trainerId: trainer.id,
+        clientAccountId,
+        weekday: args.weekday ?? routine.weekday,
+        active: 1,
+      });
+    }
+    return { ok: true, assignedClientIds: wanted };
+  },
+
+  /* ----- Mensajes entrenador–cliente ----- */
+
+  // Hilo de mensajes: el entrenador pasa clientAccountId; el
+  // cliente pasa trainerId. Marca como leídos los del otro.
+  getTrainerMessages: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        trainerId: z.number().int().positive().optional(),
+        clientAccountId: z.number().int().positive().optional(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    await core.ensureTrainerTables();
+    let trainerId: number;
+    let clientAccountId: number;
+    let myRole: "entrenador" | "cliente";
+    const myTrainer = await core.loadTrainerByAccountId(account.id);
+    if (
+      myTrainer &&
+      core.isTrainerApproved(myTrainer) &&
+      args.clientAccountId != null
+    ) {
+      trainerId = myTrainer.id;
+      clientAccountId = args.clientAccountId;
+      myRole = "entrenador";
+      if (!(await loadActiveTrainerLink(clientAccountId, trainerId))) {
+        throw new Error("Ese cliente no está ligado contigo.");
+      }
+    } else if (args.trainerId != null) {
+      trainerId = args.trainerId;
+      clientAccountId = account.id;
+      myRole = "cliente";
+      if (!(await loadActiveTrainerLink(clientAccountId, trainerId))) {
+        throw new Error("No estás ligado con ese entrenador.");
+      }
+    } else {
+      throw new Error("Elige con quién quieres ver los mensajes.");
+    }
+    const rows = await db
+      .select()
+      .from(schema.trainerMessages)
+      .where(
+        and(
+          eq(schema.trainerMessages.trainerId, trainerId),
+          eq(schema.trainerMessages.clientAccountId, clientAccountId),
+        ),
+      )
+      .orderBy(asc(schema.trainerMessages.createdAt))
+      .limit(200);
+    await db
+      .update(schema.trainerMessages)
+      .set({ readAt: new Date() })
+      .where(
+        and(
+          eq(schema.trainerMessages.trainerId, trainerId),
+          eq(schema.trainerMessages.clientAccountId, clientAccountId),
+          eq(
+            schema.trainerMessages.senderRole,
+            myRole === "entrenador" ? "cliente" : "entrenador",
+          ),
+          isNull(schema.trainerMessages.readAt),
+        ),
+      );
+    return {
+      messages: rows.map((m) => ({
+        id: m.id,
+        senderRole: m.senderRole,
+        mine: m.senderAccountId === account.id,
+        text: m.text,
+        createdAt: m.createdAt.toISOString(),
+      })),
+    };
+  },
+
+  sendTrainerMessage: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        trainerId: z.number().int().positive().optional(),
+        clientAccountId: z.number().int().positive().optional(),
+        text: z.string().trim().min(1).max(1000),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    await core.ensureTrainerTables();
+    let trainerId: number;
+    let clientAccountId: number;
+    let senderRole: "entrenador" | "cliente";
+    let notifyAccountId: number;
+    let notifyTitle: string;
+    const myTrainer = await core.loadTrainerByAccountId(account.id);
+    if (
+      myTrainer &&
+      core.isTrainerApproved(myTrainer) &&
+      args.clientAccountId != null
+    ) {
+      trainerId = myTrainer.id;
+      clientAccountId = args.clientAccountId;
+      senderRole = "entrenador";
+      notifyAccountId = clientAccountId;
+      notifyTitle = `Mensaje de tu entrenador ${myTrainer.name}`;
+      if (!(await loadPaidTrainerLink(clientAccountId, trainerId))) {
+        throw new Error(
+          "Ese cliente no tiene el pago activo: confirma el pago para seguir atendiéndolo.",
+        );
+      }
+    } else if (args.trainerId != null) {
+      trainerId = args.trainerId;
+      clientAccountId = account.id;
+      senderRole = "cliente";
+      const trainer = await core.loadTrainerById(trainerId);
+      if (!trainer) throw new Error("Ese entrenador no existe.");
+      notifyAccountId = trainer.accountId;
+      notifyTitle = "Mensaje de tu cliente";
+      if (!(await loadPaidTrainerLink(clientAccountId, trainerId))) {
+        throw new Error(
+          "Tu entrenador no tiene tu pago activo: pídele que lo active para mandarle mensajes.",
+        );
+      }
+    } else {
+      throw new Error("Elige a quién le quieres escribir.");
+    }
+    const inserted = await db
+      .insert(schema.trainerMessages)
+      .values({
+        trainerId,
+        clientAccountId,
+        senderAccountId: account.id,
+        senderRole,
+        text: args.text,
+      })
+      .returning();
+    const row = inserted[0];
+    if (!row) throw new Error("No se pudo mandar el mensaje.");
+    void pushToAccount(notifyAccountId, notifyTitle, args.text.slice(0, 120));
+    return {
+      message: {
+        id: row.id,
+        senderRole: row.senderRole,
+        mine: true,
+        text: row.text,
+        createdAt: row.createdAt.toISOString(),
+      },
     };
   },
 

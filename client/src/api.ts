@@ -8,6 +8,71 @@
 type AnyArgs = Record<string, unknown>;
 type AnyResult = Record<string, unknown>;
 
+// Entrenadores (0025): rutina plantilla asignada, cliente con su
+// avance y mensaje del hilo entrenador–cliente.
+export interface TrainerRoutineExerciseOut {
+  exerciseId: string;
+  name: string;
+  sets: number;
+  reps: string;
+  restSeconds: number;
+  suggestedWeightKg: number | null;
+  notes: string;
+  prescription: string;
+}
+export interface TrainerRoutineOut {
+  id: number;
+  assignmentId: number | null;
+  trainerId: number;
+  name: string;
+  focus: string;
+  weekday: number | null;
+  dayLabel: string;
+  warmup: string;
+  notes: string;
+  exercises: TrainerRoutineExerciseOut[];
+  exerciseCount: number;
+  updatedAt: string;
+}
+export interface TrainerClientOut {
+  accountId: number;
+  userCode: string;
+  username: string;
+  name: string;
+  paid: boolean;
+  paymentStatus: string;
+  paidUntil: string | null;
+  amountDue: number;
+  linkedAt: string;
+  assignedRoutineIds: number[];
+  unreadMessages: number;
+  progress: {
+    name: string;
+    age: number | null;
+    sex: string | null;
+    goal: string;
+    weightKg: number | null;
+    heightCm: number | null;
+    streak: number;
+    bestStreak: number;
+    workoutsLast30: number;
+    lastWorkoutDate: string | null;
+    stepsToday: number;
+    stepsHistory: { date: string; steps: number }[];
+    caloriesToday: number;
+    latestMeasures: Record<string, { value: number; date: string }>;
+    weightHistory: { date: string; weightKg: number }[];
+    completions: { date: string; routineId: number | null }[];
+  } | null;
+}
+export interface TrainerMessageOut {
+  id: number;
+  senderRole: string;
+  mine: boolean;
+  text: string;
+  createdAt: string;
+}
+
 export interface ActionResults {
   getState: {
     profile: AnyResult | null;
@@ -563,6 +628,106 @@ export interface ActionResults {
     message: string;
     connections: AnyResult[];
   };
+  // Entrenadores (0025): rutinas como Harbiz, espejo de nutriólogos.
+  registerTrainer: { token: string; username: string; message: string };
+  becomeTrainerAsOwner: { ok: boolean; code: string; message: string };
+  getMyTrainerStatus: {
+    applied: boolean;
+    isOwner?: boolean;
+    name?: string;
+    email?: string;
+    specialty?: string;
+    experienceYears?: number;
+    city?: string;
+    status?: string;
+    code?: string | null;
+    createdAt?: string;
+    freeForever?: boolean;
+    priceMxn?: number;
+    monthlyTotal?: number;
+    paidCount?: number;
+    overdueCount?: number;
+  };
+  listTrainerApplications: {
+    trainers: {
+      id: number;
+      username: string;
+      name: string;
+      email: string;
+      specialty: string;
+      experienceYears: number;
+      city: string;
+      status: string;
+      code: string | null;
+      createdAt: string;
+      freeForever: boolean;
+      clients: {
+        accountId: number;
+        username: string;
+        name: string;
+        paymentStatus: string;
+        paidUntil: string | null;
+        paid: boolean;
+        amountDue: number;
+        linkedAt: string;
+      }[];
+      clientsPaid: number;
+      clientsOverdue: number;
+      monthlyTotal: number;
+    }[];
+  };
+  approveTrainer: { ok: boolean; code: string };
+  rejectTrainer: { ok: boolean };
+  setTrainerStatus: { ok: boolean; status: string };
+  regenerateTrainerCode: { ok: boolean; code: string };
+  confirmTrainerClientPayment: {
+    ok: boolean;
+    paidUntil: string;
+    amountMxn: number;
+  };
+  setTrainerFreeForever: { ok: boolean; freeForever: boolean };
+  joinTrainer: { guest: AnyResult };
+  linkTrainerCode: { trainerName: string; code: string | null };
+  unlinkTrainer: { ok: boolean };
+  getMyTrainer: {
+    links: {
+      trainerId: number;
+      name: string;
+      code: string;
+      specialty: string;
+      paymentActive: boolean;
+      routineCount: number;
+      linkedAt: string;
+    }[];
+  };
+  getMyTrainerRoutines: {
+    trainerName: string | null;
+    paymentActive: boolean;
+    today: TrainerRoutineOut[];
+    week: TrainerRoutineOut[];
+  };
+  completeTrainerWorkout: { ok: boolean; alreadyDone: boolean };
+  listMyTrainerClients: {
+    trainer: {
+      id: number;
+      name: string;
+      code: string | null;
+      freeForever: boolean;
+    };
+    clients: TrainerClientOut[];
+    monthlyTotal: number;
+    priceMxn: number;
+    paidCount: number;
+    overdueCount: number;
+  };
+  listMyTrainerRoutines: {
+    routines: (TrainerRoutineOut & { assignedClientIds: number[] })[];
+  };
+  saveTrainerRoutine: { routine: TrainerRoutineOut };
+  deleteTrainerRoutine: { ok: boolean };
+  assignTrainerRoutine: { ok: boolean; assignedClientIds: number[] };
+  getTrainerMessages: { messages: TrainerMessageOut[] };
+  sendTrainerMessage: { message: TrainerMessageOut };
   [action: string]: unknown;
 }
 

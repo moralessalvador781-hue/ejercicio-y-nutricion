@@ -109,6 +109,11 @@ export const accessCodes = pgTable("access_codes", {
   // con el código antes de crear su usuario, igual que el socio del
   // gym, y el vínculo se crea al crear la cuenta (pago pendiente).
   nutritionistId: integer("nutritionist_id"),
+  // Entrenador al que pertenece el invitado (migración 0025): se
+  // liga con el código ENT- antes de crear su usuario, igual que
+  // el paciente del nutriólogo, y el vínculo se crea al crear la
+  // cuenta (pago pendiente).
+  trainerId: integer("trainer_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -966,6 +971,192 @@ export const oauthStates = pgTable("oauth_states", {
   provider: text("provider").notNull(),
   codeVerifier: text("code_verifier").notNull().default(""),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/* ------- Entrenadores (0025, orden de Salvador 2026-12-13) ------- */
+// Como Harbiz: el entrenador arma rutinas en un solo lugar y el
+// cliente abre la app y ve su rutina de hoy, siempre la última,
+// sin PDFs por chat. Espejo del modelo de nutriólogos: registro
+// con aprobación del creador, código ENT-XXXXXX, el cliente pone
+// el código y comparte su avance, cada entrenador ve solo a sus
+// clientes, y el entrenador paga $119/mes por cliente (el cliente
+// le paga a su entrenador con la app incluida). Las acciones crean
+// estas tablas si faltan (ensureTrainerTables en core.ts), así el
+// despliegue no depende de correr la migración a mano.
+
+export const trainers = pgTable("trainers", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id").notNull().unique(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  specialty: text("specialty").notNull().default(""),
+  experienceYears: integer("experience_years").notNull().default(0),
+  city: text("city").notNull().default(""),
+  // pendiente | aprobado | rechazado | pausado
+  status: text("status").notNull().default("pendiente"),
+  code: text("code").unique(),
+  // Gratis de por vida, marcado a mano por el creador: sus clientes
+  // van pagados sin que pague $119 por cada uno.
+  freeForever: integer("free_forever").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Vínculo cliente–entrenador: el cliente pone el código y acepta
+// compartir su avance; solo con el vínculo activo el entrenador ve
+// a ese cliente. Cobro por cliente: el entrenador paga $119 al mes
+// por cada cliente; el creador confirma el pago y cubre 30 días
+// (paid_until). payment_status: pendiente | confirmado | vencido.
+// Sin pago confirmado (y sin gratis del creador), el cliente pierde
+// la rutina de su entrenador y el acceso por esa vía.
+export const trainerClients = pgTable(
+  "trainer_clients",
+  {
+    id: serial("id").primaryKey(),
+    clientAccountId: integer("client_account_id").notNull(),
+    trainerId: integer("trainer_id").notNull(),
+    status: text("status").notNull().default("activo"), // activo | revocado
+    paymentStatus: text("payment_status").notNull().default("pendiente"),
+    paidUntil: timestamp("paid_until", { withTimezone: true }),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("trainer_clients_client_trainer").on(
+      t.clientAccountId,
+      t.trainerId,
+    ),
+  ],
+);
+
+// Rutina plantilla del entrenador: se arma una vez y se asigna a
+// uno o varios clientes. Al editarla, todos sus clientes ven la
+// última versión al instante (sin PDFs). exercises: lista JSON de
+// {exerciseId (catálogo, con video) o "" si es escrito a mano,
+// name, sets, reps, restSeconds, suggestedWeightKg, notes}.
+// weekday: 0=lunes … 6=domingo, o null con day_label libre
+// («Día 1», «Día 2»).
+export const trainerRoutines = pgTable("trainer_routines", {
+  id: serial("id").primaryKey(),
+  trainerId: integer("trainer_id").notNull(),
+  name: text("name").notNull(),
+  focus: text("focus").notNull().default(""),
+  weekday: integer("weekday"),
+  dayLabel: text("day_label").notNull().default(""),
+  warmup: text("warmup").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  exercises: jsonb("exercises").notNull().default([]),
+  active: integer("active").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Asignación de una rutina a un cliente. weekday manda para el
+// «Plan de hoy» del cliente; si es null se usa el de la plantilla.
+export const trainerAssignments = pgTable(
+  "trainer_assignments",
+  {
+    id: serial("id").primaryKey(),
+    routineId: integer("routine_id").notNull(),
+    trainerId: integer("trainer_id").notNull(),
+    clientAccountId: integer("client_account_id").notNull(),
+    weekday: integer("weekday"),
+    active: integer("active").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("trainer_assignments_routine_client").on(
+      t.routineId,
+      t.clientAccountId,
+    ),
+    index("idx_trainer_assignments_client").on(t.clientAccountId),
+  ],
+);
+
+// Mensajes entrenador–cliente dentro de la app (texto simple).
+export const trainerMessages = pgTable(
+  "trainer_messages",
+  {
+    id: serial("id").primaryKey(),
+    trainerId: integer("trainer_id").notNull(),
+    clientAccountId: integer("client_account_id").notNull(),
+    senderAccountId: integer("sender_account_id").notNull(),
+    senderRole: text("sender_role").notNull(), // entrenador | cliente
+    text: text("text").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("idx_trainer_messages_thread").on(
+      t.trainerId,
+      t.clientAccountId,
+      t.createdAt,
+    ),
+  ],
+);
+
+// Entrenamiento terminado por el cliente (botón «Terminé» en su
+// rutina del entrenador): avisa al entrenador por push y queda en
+// su avance. Una fila por cliente, rutina y día.
+export const trainerCompletions = pgTable(
+  "trainer_completions",
+  {
+    id: serial("id").primaryKey(),
+    trainerId: integer("trainer_id").notNull(),
+    clientAccountId: integer("client_account_id").notNull(),
+    routineId: integer("routine_id"),
+    date: text("date").notNull(), // "AAAA-MM-DD" local del cliente
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("trainer_completions_unique").on(
+      t.clientAccountId,
+      t.routineId,
+      t.date,
+    ),
+    index("idx_trainer_completions_client").on(t.clientAccountId, t.date),
+  ],
+);
+
+// Pagos del entrenador por cliente: historial de cada confirmación
+// de $119 del creador, igual que nutritionist_patient_payments.
+export const trainerClientPayments = pgTable("trainer_client_payments", {
+  id: serial("id").primaryKey(),
+  linkId: integer("link_id").notNull(),
+  trainerId: integer("trainer_id").notNull(),
+  clientAccountId: integer("client_account_id").notNull(),
+  amountMxn: integer("amount_mxn").notNull().default(119),
+  paymentMethod: text("payment_method").notNull().default(""),
+  confirmedBy: integer("confirmed_by"),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  coversUntil: timestamp("covers_until", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

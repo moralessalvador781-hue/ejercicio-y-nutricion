@@ -26,6 +26,13 @@ import {
   WorkoutVolumeCard,
 } from "./FitionFeatures";
 import {
+  MyTrainerPanel,
+  OwnerTrainerPanel,
+  TrainerPanel,
+  TrainerRegisterForm,
+  TrainerTodayCard,
+} from "./EntrenadorFeatures";
+import {
   ConnectWatchSection,
   LiveCaloriesCard,
   StepsCard,
@@ -242,7 +249,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "mi-entrenador" | "panel-entrenador" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -1315,7 +1322,7 @@ function LandingView({
   onAuthed: (session: LocalSession, membership: Membership) => void;
   onGuest: (session: GuestSession, guest: GuestState) => void;
 }) {
-  const [mode, setMode] = useState<"codigo" | "entrar" | "nutriologo">("codigo");
+  const [mode, setMode] = useState<"codigo" | "entrar" | "nutriologo" | "entrenador">("codigo");
   const online = useOnlineStatus();
   const { country } = useUi();
   // Oferta para nuevos usuarios (la prende o apaga el creador desde su
@@ -1628,7 +1635,7 @@ function LandingView({
       )}
 
       <div
-        className="mt-6 grid grid-cols-3 gap-2"
+        className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"
         role="group"
         aria-label="Cómo quieres entrar"
       >
@@ -1667,6 +1674,18 @@ function LandingView({
           }`}
         >
           Soy nutriólogo
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === "entrenador"}
+          onClick={() => setMode("entrenador")}
+          className={`font-display rounded-lg py-2 text-lg font-bold tracking-wide uppercase ${
+            mode === "entrenador"
+              ? "bg-[var(--text)] text-[var(--bg)]"
+              : "bg-[var(--surface-alt)]"
+          }`}
+        >
+          Soy entrenador
         </button>
       </div>
 
@@ -1814,6 +1833,32 @@ function LandingView({
             ¿Aún no tienes usuario? Entra con el código de tu correo en «Empezar mi prueba». Ya dentro, con tu pago confirmado, creas tu usuario.
           </p>
         </form>
+      )}
+
+      {mode === "entrenador" && (
+        <TrainerRegisterForm
+          busy={busy}
+          online={online}
+          onError={(msg) => {
+            setError(msg);
+            setNotice(null);
+          }}
+          onRegistered={async (token, username, message) => {
+            setError(null);
+            setNotice(message);
+            try {
+              const session = await api.getSession({ token });
+              if (session.membership) {
+                onAuthed(
+                  { token, username },
+                  session.membership as unknown as Membership,
+                );
+              }
+            } catch {
+              setError("Tu registro quedó guardado. Entra en «Ya tengo usuario».");
+            }
+          }}
+        />
       )}
 
       {mode === "nutriologo" && (
@@ -9742,6 +9787,21 @@ function AccountApp({
   // gym), se avisa: sin esto las pestañas simplemente no aparecían
   // y nada explicaba que era un problema de conexión.
   const [panelCheckFailed, setPanelCheckFailed] = useState(false);
+  // Entrenador: si la cuenta se registró (o es el creador, que puede
+  // activarse sin contraseña), ve su pestaña "Panel de entrenador".
+  const [trainerStatus, setTrainerStatus] = useState<{
+    applied: boolean;
+    status?: string;
+    isOwner?: boolean;
+  } | null>(null);
+  const refreshTrainerStatus = useCallback(async () => {
+    try {
+      const s = await api.getMyTrainerStatus({ token: session.token });
+      setTrainerStatus(s);
+    } catch {
+      // Sin conexión: se queda como estaba.
+    }
+  }, [session.token]);
   const refreshGymOwnerStatus = useCallback(async () => {
     setPanelCheckFailed(false);
     try {
@@ -9755,7 +9815,8 @@ function AccountApp({
   useEffect(() => {
     void refreshNutritionistData();
     void refreshGymOwnerStatus();
-  }, [refreshNutritionistData, refreshGymOwnerStatus]);
+    void refreshTrainerStatus();
+  }, [refreshNutritionistData, refreshGymOwnerStatus, refreshTrainerStatus]);
   // Candado anticopia y anticaptura: el contenido no se puede
   // seleccionar ni copiar (los campos de texto sí se pueden editar), el
   // menú contextual queda desactivado sobre el contenido, y cuando la
@@ -10220,6 +10281,10 @@ function AccountApp({
     ...(nutStatus?.applied && nutStatus.status === "aprobado"
       ? [{ id: "panel-nutriologo" as Tab, label: "Panel de nutriólogo" }]
       : []),
+    { id: "mi-entrenador", label: "Mi entrenador" },
+    ...(trainerStatus?.applied || membership.isOwner
+      ? [{ id: "panel-entrenador" as Tab, label: "Panel de entrenador" }]
+      : []),
     ...(gymOwnerStatus?.isGymOwner
       ? [{ id: "panel-gym" as Tab, label: "Panel del gym" }]
       : []),
@@ -10326,6 +10391,7 @@ function AccountApp({
       {membership.isOwner && (
         <OwnerNutritionistPanel token={session.token} />
       )}
+      {membership.isOwner && <OwnerTrainerPanel token={session.token} />}
       {membership.isOwner && <ConnectedNowPanel token={session.token} />}
       {membership.isOwner && (
         <OwnerDepositPaymentsPanel token={session.token} />
@@ -10586,6 +10652,8 @@ function AccountApp({
         />
       )}
       {tab === "panel-nutriologo" && <NutritionistPanel token={session.token} />}
+      {tab === "mi-entrenador" && <MyTrainerPanel token={session.token} />}
+      {tab === "panel-entrenador" && <TrainerPanel token={session.token} />}
       {tab === "panel-gym" && <GymOwnerPanel token={session.token} />}
       {tab === "nutriologo" && (
         <NutriologoView
@@ -11341,6 +11409,8 @@ function HoyView({
           ))}
         </p>
       </header>
+
+      {token && <TrainerTodayCard token={token} />}
 
       {token && <LiveCaloriesCard token={token} />}
 

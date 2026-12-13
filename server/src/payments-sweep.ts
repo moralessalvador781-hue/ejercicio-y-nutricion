@@ -41,6 +41,28 @@ export async function markExpiredNutritionistPayments(): Promise<number> {
   return rows.length;
 }
 
+// Pagos por cliente del entrenador vencidos (0025): solo cambia la
+// etiqueta a "vencido" para el panel. Si la tabla aún no existe
+// (primer arranque antes de ensureTrainerTables), no rompe.
+export async function markExpiredTrainerPayments(): Promise<number> {
+  try {
+    const rows = await db
+      .update(schema.trainerClients)
+      .set({ paymentStatus: "vencido", updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.trainerClients.status, "activo"),
+          eq(schema.trainerClients.paymentStatus, "confirmado"),
+          lte(schema.trainerClients.paidUntil, new Date()),
+        ),
+      )
+      .returning({ id: schema.trainerClients.id });
+    return rows.length;
+  } catch {
+    return 0;
+  }
+}
+
 export async function runPaymentSweep(): Promise<{
   stripeActivated: number;
   bankMatched: number;
@@ -118,6 +140,16 @@ export async function runPaymentSweep(): Promise<{
     }
   } catch (err) {
     console.error("[sweep] Pagos de nutriólogo:", err);
+  }
+  // Pagos por cliente del entrenador vencidos: misma etiqueta; el
+  // acceso ya se cerró solo por la fecha (isTrainerLinkPaid).
+  try {
+    const expired = await markExpiredTrainerPayments();
+    if (expired > 0) {
+      console.log(`[sweep] Pagos de entrenador vencidos: ${expired}`);
+    }
+  } catch (err) {
+    console.error("[sweep] Pagos de entrenador:", err);
   }
   if (stripeActivated || bankMatched || gmailDirect) {
     console.log(
