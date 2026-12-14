@@ -6819,60 +6819,63 @@ function DisciplineView({
 
 /* --------------------------------- Música --------------------------------- */
 
-// Una canción de una lista guardada en la app. El avance
-// secuencial lo coordina la lista (PlaylistTracks): la lista lleva
-// cuál canción suena, y este componente solo obedece (suena o se
-// pausa) y avisa cuando su canción termina o se detiene.
-function TrackPlayer({
-  titulo,
-  src,
-  duracion,
-  playing,
-  onToggle,
-  onEnded,
-  onStopped,
-}: {
-  titulo: string;
-  src: string;
-  duracion: string;
-  playing: boolean;
-  onToggle: () => void;
-  onEnded: () => void;
-  onStopped: () => void;
-}) {
+// Las canciones de una lista guardada, sonando en orden: al terminar
+// una pone sola la siguiente; al llegar a la última vuelve a la
+// primera (la lista se repite sola).
+//
+// Ligero para iPhone: UN solo <audio> por lista (antes había uno por
+// canción: 1,132 reproductores al abrir la sección y Safari la
+// congelaba, «no abre la sección») y solo se pintan las primeras
+// canciones, con «Ver más» para el resto. Ninguna canción se quita:
+// todas siguen en la lista y suenan en orden aunque no estén
+// pintadas todavía.
+const CANCIONES_POR_TANDA = 30;
+function PlaylistTracks({ tracks }: { tracks: Track[] }) {
   const ref = useRef<HTMLAudioElement | null>(null);
   const reintentos = useRef(0);
+  const [current, setCurrent] = useState<number | null>(null);
+  const [visibles, setVisibles] = useState(CANCIONES_POR_TANDA);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+
+  const sonar = (i: number) => {
     const audio = ref.current;
     if (!audio) return;
-    if (playing) {
-      setFailed(false);
-      if (audio.paused) playExclusive(audio);
-    } else {
-      audio.pause();
+    reintentos.current = 0;
+    setFailed(false);
+    // El play sale directo del toque (iPhone): se pone la canción y
+    // se reproduce en el mismo gesto, no después en un efecto.
+    if (audio.dataset.indice !== String(i)) {
+      audio.src = tracks[i].src;
+      audio.dataset.indice = String(i);
     }
-  }, [playing]);
-  // Toque en cualquier parte de la fila: en iPhone el play debe salir
-  // directo del toque, no después en un efecto, o Safari lo rechaza
-  // y parece que no deja seleccionar la canción.
-  const tocar = () => {
-    const audio = ref.current;
-    if (!playing && audio) {
-      reintentos.current = 0;
-      setFailed(false);
-      playExclusive(audio);
+    playExclusive(audio);
+  };
+  const tocar = (i: number) => {
+    if (current === i) {
+      ref.current?.pause();
+      setCurrent(null);
+      return;
     }
-    onToggle();
+    setCurrent(i);
+    sonar(i);
+  };
+  const alTerminar = () => {
+    if (current === null) return;
+    const siguiente = siguienteCancion(current, tracks.length);
+    setCurrent(siguiente);
+    setVisibles((v) => Math.max(v, siguiente + 1));
+    sonar(siguiente);
   };
   const reintentar = () => {
     const audio = ref.current;
-    if (!audio || reintentos.current >= 3) {
+    if (!audio || current === null) return;
+    if (reintentos.current >= 3) {
       setFailed(true);
-      onStopped();
+      setCurrent(null);
       return;
     }
     reintentos.current += 1;
+    const src = tracks[current].src;
     window.setTimeout(() => {
       if (!ref.current) return;
       ref.current.src = `${src}${src.includes("?") ? "&" : "?"}r=${Date.now()}`;
@@ -6881,66 +6884,60 @@ function TrackPlayer({
     }, 600 * reintentos.current);
   };
   return (
-    <div>
-      <button
-        type="button"
-        onClick={tocar}
-        aria-pressed={playing}
-        aria-label={`${playing ? "Pausar" : "Reproducir"} ${titulo}`}
-        className={`flex w-full items-center gap-3 border-b border-[var(--border)] py-2.5 text-left last:border-b-0 ${playing ? "rounded-lg bg-[var(--surface-alt)] px-2" : ""}`}
-      >
-        <audio
-          ref={ref}
-          src={src}
-          preload="none"
-          onPause={() => {
-            if (!ref.current?.ended && !ref.current?.error && ref.current && ref.current.currentTime > 0 && playing) onStopped();
-          }}
-          onEnded={onEnded}
-          onError={reintentar}
-        />
-        <span className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]">
-          {playing ? "❚❚" : "▶"}
-        </span>
-        <span className="min-w-0 flex-1 truncate font-semibold">{titulo}</span>
-        <span className="shrink-0 text-sm text-[var(--dim)]">{duracion}</span>
-      </button>
+    <div className="mt-1">
+      <audio
+        ref={ref}
+        preload="none"
+        onEnded={alTerminar}
+        onError={reintentar}
+        onPause={() => {
+          // Otro audio de la app cortó este: la lista deja de
+          // marcar la canción como sonando.
+          const audio = ref.current;
+          if (
+            audio &&
+            !audio.ended &&
+            !audio.error &&
+            audio.currentTime > 0 &&
+            current !== null &&
+            activeAudio !== audio
+          ) {
+            setCurrent(null);
+          }
+        }}
+      />
+      {tracks.slice(0, visibles).map((t, i) => (
+        <button
+          key={t.titulo}
+          type="button"
+          onClick={() => tocar(i)}
+          aria-pressed={current === i}
+          aria-label={`${current === i ? "Pausar" : "Reproducir"} ${t.titulo}`}
+          className={`flex w-full items-center gap-3 border-b border-[var(--border)] py-2.5 text-left last:border-b-0 ${current === i ? "rounded-lg bg-[var(--surface-alt)] px-2" : ""}`}
+        >
+          <span className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]">
+            {current === i ? "❚❚" : "▶"}
+          </span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{t.titulo}</span>
+          <span className="shrink-0 text-sm text-[var(--dim)]">{t.duracion}</span>
+        </button>
+      ))}
       {failed && (
         <p className="pb-2 text-sm text-[var(--dim)]">
           No sonó el audio: revisa tu internet y toca otra vez
         </p>
       )}
-    </div>
-  );
-}
-
-// Las canciones de una lista guardada, sonando en orden: la lista
-// lleva cuál suena, y al terminar una pone sola la siguiente; al
-// llegar a la última vuelve a la primera (la lista se repite sola).
-// Cada lista avanza por su cuenta: tocar una canción de otra lista
-// corta la que sonaba y empieza esa.
-function PlaylistTracks({ tracks }: { tracks: Track[] }) {
-  const [current, setCurrent] = useState<number | null>(null);
-  const handleToggle = (i: number) =>
-    setCurrent((c) => (c === i ? null : i));
-  const handleEnded = (i: number) =>
-    setCurrent((c) => (c === i ? siguienteCancion(i, tracks.length) : c));
-  const handleStopped = (i: number) =>
-    setCurrent((c) => (c === i ? null : c));
-  return (
-    <div className="mt-1">
-      {tracks.map((t, i) => (
-        <TrackPlayer
-          key={t.titulo}
-          titulo={t.titulo}
-          src={t.src}
-          duracion={t.duracion}
-          playing={current === i}
-          onToggle={() => handleToggle(i)}
-          onEnded={() => handleEnded(i)}
-          onStopped={() => handleStopped(i)}
-        />
-      ))}
+      {visibles < tracks.length && (
+        <button
+          type="button"
+          onClick={() =>
+            setVisibles((v) => Math.min(tracks.length, v + 50))
+          }
+          className="font-display mt-3 w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold tracking-wide uppercase"
+        >
+          Ver más canciones ({tracks.length - visibles} restantes)
+        </button>
+      )}
       <p className="pt-2 text-sm text-[var(--dim)]">
         Suena en orden: al terminar una canción empieza sola la
         siguiente, y al final de la lista vuelve a empezar.
@@ -7914,6 +7911,10 @@ function MusicaView() {
   });
   const [saved, setSaved] = useState(link);
   const [notice, setNotice] = useState<string | null>(null);
+  // Los reproductores de Spotify solo cargan al tocarlos: cargar los
+  // 9 de golpe al abrir la sección congelaba Safari en iPhone.
+  const [spotifyAbierta, setSpotifyAbierta] = useState<string | null>(null);
+  const [tuSpotifyAbierta, setTuSpotifyAbierta] = useState(false);
   const embed = useMemo(() => {
     const m = saved.match(
       /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|episode|show)\/([A-Za-z0-9]+)/,
@@ -8003,7 +8004,7 @@ function MusicaView() {
                     <p className="mb-1 text-sm text-[var(--dim)]">
                       {sp.descripcion}
                     </p>
-                    {online ? (
+                    {online && spotifyAbierta === sp.id ? (
                       <iframe
                         title={`Lista ${sp.nombre} de Spotify`}
                         src={`https://open.spotify.com/embed/playlist/${sp.id}`}
@@ -8011,6 +8012,14 @@ function MusicaView() {
                         loading="lazy"
                         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                       />
+                    ) : online ? (
+                      <button
+                        type="button"
+                        onClick={() => setSpotifyAbierta(sp.id)}
+                        className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold tracking-wide uppercase"
+                      >
+                        ▶ Escuchar {sp.nombre} aquí
+                      </button>
                     ) : (
                       <p role="status" className="text-sm font-semibold">
                         Estás sin internet: esta lista necesita conexión.
@@ -8073,7 +8082,16 @@ function MusicaView() {
             desde tu app de Spotify («Compartir» → «Copiar enlace»).
           </p>
         )}
-        {embed && online && (
+        {embed && online && !tuSpotifyAbierta && (
+          <button
+            type="button"
+            onClick={() => setTuSpotifyAbierta(true)}
+            className="font-display mt-4 w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase"
+          >
+            ▶ Escuchar mi lista aquí
+          </button>
+        )}
+        {embed && online && tuSpotifyAbierta && (
           <div className="mt-4">
             <iframe
               title="Tu lista de Spotify"

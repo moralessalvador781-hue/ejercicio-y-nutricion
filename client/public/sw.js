@@ -15,7 +15,7 @@
 //   se abre la app. El push NO toca el caché de medios.
 // - Las llamadas a /actions NUNCA se cachean: sin internet, la app
 //   sigue con su estado local (offline.ts), como siempre.
-const SHELL_CACHE = "eyn-shell-v2";
+const SHELL_CACHE = "eyn-shell-v3";
 const MEDIA_CACHE = "eyn-media-v1";
 // GIFs de ejercicios: los precarga la app en la primera carga con
 // internet (client/src/precacheGifs.ts, caché "eyn-gifs-v1") y este
@@ -116,8 +116,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, copy));
+          }
           return res;
         })
         .catch(() => caches.match(event.request)),
