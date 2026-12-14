@@ -80,7 +80,9 @@ function b2Config(): StorageConfig | null {
     secretKey,
     endpoint,
     region: m?.[1] ?? process.env.B2_REGION ?? "us-west-004",
-    forcePathStyle: false,
+    // Neon Object Storage exige path-style; B2 no. Si el endpoint
+    // alterno es de Neon (bucket de otro proyecto), va path-style.
+    forcePathStyle: endpoint.includes("neon.tech"),
   };
 }
 

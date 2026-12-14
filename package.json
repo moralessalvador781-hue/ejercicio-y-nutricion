@@ -30,6 +30,7 @@
     "@types/react-dom": "19.2.3",
     "@types/web-push": "^3.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "4.1.13",
     "tailwindcss-safe-area": "1.3.0",
     "tsx": "^4.16.0",
@@ -53,7 +54,8 @@
     "media:upload-neon": "tsx scripts/upload-media-to-neon.ts",
     "start": "node server/dist/server/src/index.js",
     "typecheck": "tsc --noEmit -p server/tsconfig.json",
-    "test:push": "tsx scripts/test-push.ts"
+    "test:push": "tsx scripts/test-push.ts",
+    "media:comprimir-musica": "node scripts/comprimir-musica.mjs"
   },
   "type": "module",
   "version": "1.0.0"

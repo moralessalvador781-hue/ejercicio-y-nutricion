@@ -1,3 +1,6 @@
+// REGLA DE SALVADOR (2026-12-14): comprimir SIEMPRE todo medio antes
+// de subirlo, sin perder calidad perceptible (música MP3: piso
+// 160 kbps, ver scripts/comprimir-musica.mjs; nunca eliminar música).
 // Sube los medios de la app (videos MP4, música MP3, audios de los
 // guías y fotos) al bucket PRIVADO "uploads" de Neon Object Storage
 // (ver neon.ts), con la MISMA ruta relativa que usan los imports del
