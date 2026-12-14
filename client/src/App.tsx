@@ -6841,55 +6841,73 @@ function TrackPlayer({
   onStopped: () => void;
 }) {
   const ref = useRef<HTMLAudioElement | null>(null);
-  // Si el archivo no carga (roto, o sin internet la primera vez),
-  // se avisa en vez de fallar en silencio, como los clips grabados.
+  const reintentos = useRef(0);
   const [failed, setFailed] = useState(false);
-  // Cuando la lista pone esta canción a sonar (o la pausa), el audio
-  // obedece: playExclusive suena solo y corta cualquier otro audio.
   useEffect(() => {
     const audio = ref.current;
     if (!audio) return;
     if (playing) {
       setFailed(false);
-      playExclusive(audio);
+      if (audio.paused) playExclusive(audio);
     } else {
       audio.pause();
     }
   }, [playing]);
+  // Toque en cualquier parte de la fila: en iPhone el play debe salir
+  // directo del toque, no después en un efecto, o Safari lo rechaza
+  // y parece que no deja seleccionar la canción.
+  const tocar = () => {
+    const audio = ref.current;
+    if (!playing && audio) {
+      reintentos.current = 0;
+      setFailed(false);
+      playExclusive(audio);
+    }
+    onToggle();
+  };
+  const reintentar = () => {
+    const audio = ref.current;
+    if (!audio || reintentos.current >= 3) {
+      setFailed(true);
+      onStopped();
+      return;
+    }
+    reintentos.current += 1;
+    window.setTimeout(() => {
+      if (!ref.current) return;
+      ref.current.src = `${src}${src.includes("?") ? "&" : "?"}r=${Date.now()}`;
+      ref.current.load();
+      playExclusive(ref.current);
+    }, 600 * reintentos.current);
+  };
   return (
     <div>
-      <div className="flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-b-0">
+      <button
+        type="button"
+        onClick={tocar}
+        aria-pressed={playing}
+        aria-label={`${playing ? "Pausar" : "Reproducir"} ${titulo}`}
+        className={`flex w-full items-center gap-3 border-b border-[var(--border)] py-2.5 text-left last:border-b-0 ${playing ? "rounded-lg bg-[var(--surface-alt)] px-2" : ""}`}
+      >
         <audio
           ref={ref}
           src={src}
           preload="none"
           onPause={() => {
-            // Al terminar suena "ended", no "pause": si el audio se
-            // pausó de verdad (otro audio, la voz de Gemini), avisa
-            // para que la lista deje de marcarlo como sonando.
-            if (!ref.current?.ended) onStopped();
+            if (!ref.current?.ended && !ref.current?.error && ref.current && ref.current.currentTime > 0 && playing) onStopped();
           }}
           onEnded={onEnded}
-          onError={() => {
-            setFailed(true);
-            onStopped();
-          }}
+          onError={reintentar}
         />
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-pressed={playing}
-          aria-label={`${playing ? "Pausar" : "Reproducir"} ${titulo}`}
-          className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]"
-        >
+        <span className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]">
           {playing ? "❚❚" : "▶"}
-        </button>
+        </span>
         <span className="min-w-0 flex-1 truncate font-semibold">{titulo}</span>
         <span className="shrink-0 text-sm text-[var(--dim)]">{duracion}</span>
-      </div>
+      </button>
       {failed && (
         <p className="pb-2 text-sm text-[var(--dim)]">
-          No sonó el audio: revisa tu internet
+          No sonó el audio: revisa tu internet y toca otra vez
         </p>
       )}
     </div>

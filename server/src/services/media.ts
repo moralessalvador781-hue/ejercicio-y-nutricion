@@ -243,23 +243,30 @@ export async function presignedMediaUrl(
 ): Promise<string | null> {
   const configs = readConfigs();
   if (configs.length === 0) return null;
-  let firstError: unknown = null;
   for (const cfg of configs) {
-    try {
-      await clientFor(cfg).send(
-        new HeadObjectCommand({ Bucket: cfg.bucket, Key: objectKey }),
-      );
-      return getSignedUrl(
-        clientFor(cfg),
-        new GetObjectCommand({ Bucket: cfg.bucket, Key: objectKey }),
-        { expiresIn: 24 * 60 * 60 },
-      );
-    } catch (err) {
-      if (httpStatus(err) === 404) continue;
-      if (!firstError) firstError = err;
+    // Neon a veces corta la conexión del HEAD (fetch failed). Antes
+    // eso lanzaba error y /media/* respondía 503 aunque la canción
+    // sí estaba en el bucket alterno: al tocarla no se seleccionaba.
+    // Se reintenta el HEAD y, si aun así no confirma, se firma igual
+    // en el almacén de escritura (firmar es local; el GET del
+    // teléfono suele entrar aunque el HEAD haya fallado).
+    for (let intento = 0; intento < 3; intento++) {
+      try {
+        await clientFor(cfg).send(
+          new HeadObjectCommand({ Bucket: cfg.bucket, Key: objectKey }),
+        );
+        return getSignedUrl(
+          clientFor(cfg),
+          new GetObjectCommand({ Bucket: cfg.bucket, Key: objectKey }),
+          { expiresIn: 24 * 60 * 60 },
+        );
+      } catch (err) {
+        if (httpStatus(err) === 404) break;
+        if (intento < 2)
+          await new Promise((r) => setTimeout(r, 300 * (intento + 1)));
+      }
     }
   }
-  if (firstError) throw firstError;
   const write = writeConfig();
   if (!write) return null;
   return getSignedUrl(
