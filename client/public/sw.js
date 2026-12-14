@@ -18,7 +18,7 @@
 const SHELL_CACHE = "eyn-shell-v4";
 // Música sin internet: se descarga automáticamente al entrar a
 // Música (MusicaView.tsx). NO borrar este caché al activar.
-const MUSICA_CACHE = "musica-offline-v2";
+const MUSICA_CACHE = "musica-offline-v3";
 const MEDIA_CACHE = "eyn-media-v1";
 // GIFs de ejercicios: los precarga la app en la primera carga con
 // internet (client/src/precacheGifs.ts, caché "eyn-gifs-v1") y este

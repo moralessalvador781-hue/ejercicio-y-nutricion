@@ -10,8 +10,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 //   género, ánimo enérgico y BPM (nada de relax/dormir). Se puede
 //   pausar y borrar; el progreso y el espacio quedan a la vista.
 const APP = "EjercicioNutricion";
-const CACHE = "musica-offline-v2";
-const CATALOGO_KEY = "ejercicio-y-nutricion:musica-energetica:v2";
+const CACHE = "musica-offline-v3";
+const CATALOGO_KEY = "ejercicio-y-nutricion:musica-verificada:v3";
 
 interface ListaYT {
   titulo: string;
@@ -25,6 +25,27 @@ interface Genero {
   cuota: number;
 }
 
+// Offline: una canción solo entra si Audius la marca descargable Y su
+// género/etiquetas reales prueban el género. Nunca se reetiqueta: se
+// muestra el género real de Audius. Bad Bunny no entra offline.
+const EVIDENCIA: Record<string, { generos: string[]; palabras: RegExp }> = {
+  "Cardio": { generos: ["Electronic","Electro","House","Tech House","Dance","Latin","Hip-Hop/Rap","Pop","Rock"], palabras: /cardio|running|workout|gym|hiit|training|dembow|phonk/i },
+  "Pesas": { generos: ["Electronic","Electro","House","Tech House","Hip-Hop/Rap","Rock","Metal","Latin"], palabras: /phonk|gym|workout|beast|hardstyle|training|pesas/i },
+  "Entrenamiento": { generos: ["Electronic","Electro","House","Tech House","Dance","Latin","Hip-Hop/Rap","Pop","Rock"], palabras: /workout|gym|hiit|training|cardio|running/i },
+  "Reguetón": { generos: ["Latin"], palabras: /reggaeton|regueton|dembow|perreo/i },
+  "Trap": { generos: ["Hip-Hop/Rap","Latin","Trap"], palabras: /trap/i },
+  "Pop": { generos: ["Pop","Latin"], palabras: /pop/i },
+  "Rock": { generos: ["Rock","Metal","Alternative"], palabras: /rock|metal/i },
+  "Electrónica": { generos: ["Electronic","Electro","Dance","House","Tech House","Trance","Dubstep"], palabras: /edm|electronic|electro|dance|house|trance|dubstep|festival/i },
+  "Electro house": { generos: ["Electro","House","Tech House","Electronic"], palabras: /electro.?house|house|electro/i },
+  "Regional mexicano": { generos: ["Latin"], palabras: /regional.?mexicano|norteno|norteño|corridos?|banda/i },
+  "Hip hop": { generos: ["Hip-Hop/Rap"], palabras: /hip.?hop|boom.?bap|rap/i },
+  "Rap": { generos: ["Hip-Hop/Rap"], palabras: /rap|hip.?hop/i },
+  "Salsa": { generos: ["Latin"], palabras: /salsa|timba/i },
+  "Banda": { generos: ["Latin"], palabras: /banda|sinaloense/i },
+  "Corridos": { generos: ["Latin"], palabras: /corridos?|belico|bélico|tumbados/i },
+};
+
 // Conteos verificados en YouTube el 2026-12-14; suman más de 1,500.
 const GENEROS: Genero[] = [
   { nombre: "Cardio", cuota: 94, consultas: ["cardio", "running music", "dembow", "workout"], listas: [
@@ -36,9 +57,8 @@ const GENEROS: Genero[] = [
   { nombre: "Entrenamiento", cuota: 94, consultas: ["workout", "gym music", "hiit", "training"], listas: [
     { titulo: "Fitness", id: "PLbpo8mTF0LuF1BotabzB7V3l0ZNR4-HIA", canciones: 22 },
     { titulo: "HIIT / Tabata", id: "PL4-GQcafo7NuUTEysPGj8ZTzW2nArajz1", canciones: 60 } ] },
-  { nombre: "Bad Bunny", cuota: 94, consultas: ["bad bunny", "reggaeton", "dembow"], listas: [
-    { titulo: "Best of Bad Bunny", id: "PLOnQdGMmldKcg26XLeLt8csbhn0YGMF42", canciones: 20 },
-    { titulo: "Nación Urbana", id: "PLBtPX1ovBlIAHf_P8a1ih66QnPmNWMHT0", canciones: 208 } ] },
+  { nombre: "Bad Bunny", cuota: 0, consultas: [], listas: [
+    { titulo: "Bad Bunny · canal oficial", id: "UUmBA_wu8xGg1OfOkfW13Q0Q", canciones: 190 } ] },
   { nombre: "Reguetón", cuota: 94, consultas: ["reggaeton", "dembow", "perreo", "reggaeton latino"], listas: [
     { titulo: "Reguetón éxitos", id: "PLzri3KLjNzBYcm17lYGzZlExMG-fhTe0d", canciones: 66 },
     { titulo: "Nación Urbana", id: "PLBtPX1ovBlIAHf_P8a1ih66QnPmNWMHT0", canciones: 208 } ] },
@@ -77,7 +97,7 @@ const GENEROS: Genero[] = [
 export const TOTAL_CANCIONES = 1500;
 
 interface Cancion { id: string; titulo: string; artista: string; duracion: number; genero: string }
-const streamUrl = (id: string) => `https://api.audius.co/v1/tracks/${id}/stream?app_name=${APP}`;
+const streamUrl = (id: string) => `/api/musica-offline/${encodeURIComponent(id)}`; // servidor: 96 kbps
 const ANIMOS = new Set(["Energizing", "Upbeat", "Excited", "Fiery", "Aggressive", "Empowering", "Defiant", "Rowdy"]);
 const PROHIBIDAS = /sleep|relax|chill|lofi|lo-fi|piano|ambient|meditation|dormir|suave|romantica|balada/i;
 
@@ -96,10 +116,16 @@ async function buscarGenero(g: Genero): Promise<Cancion[]> {
     const r = await fetch(`https://api.audius.co/v1/tracks/search?${params}`);
     if (!r.ok) continue;
     const d = (await r.json()) as { data?: Array<any> };
+    const regla = EVIDENCIA[g.nombre];
     for (const t of d.data ?? []) {
-      if (porId.has(t.id) || t.is_unlisted || t.duration < 90 || t.duration > 420) continue;
-      if (!ANIMOS.has(t.mood) || PROHIBIDAS.test(`${t.title} ${t.genre ?? ""}`)) continue;
-      porId.set(t.id, { id: t.id, titulo: t.title, artista: t.user?.name ?? "", duracion: t.duration, genero: g.nombre, plays: t.play_count ?? 0 });
+      if (!regla || porId.has(t.id) || t.is_unlisted || !t.is_downloadable) continue;
+      if (t.duration < 90 || t.duration > 420) continue;
+      if (!ANIMOS.has(t.mood) || PROHIBIDAS.test(`${t.title} ${t.genre ?? ""} ${t.tags ?? ""}`)) continue;
+      // Género real probado por metadatos de Audius, no por la búsqueda.
+      if (!regla.generos.includes(t.genre)) continue;
+      if (!regla.palabras.test(`${t.title} ${t.tags ?? ""} ${t.genre}`)) continue;
+      if (/bad\s*bunny/i.test(`${t.title} ${t.user?.name ?? ""}`)) continue; // sin suplantación offline
+      porId.set(t.id, { id: t.id, titulo: t.title, artista: t.user?.name ?? "", duracion: t.duration, genero: t.genre, plays: t.play_count ?? 0 });
     }
   }
   return [...porId.values()].sort((a, b) => b.plays - a.plays).slice(0, g.cuota)
@@ -135,7 +161,7 @@ export default function MusicaView() {
       const keys = await cache.keys();
       const ids = new Set<string>(); let total = 0;
       for (const k of keys) {
-        const m = k.url.match(/\/tracks\/([^/]+)\/stream/);
+        const m = k.url.match(/\/api\/musica-offline\/([^/?#]+)/);
         if (m) ids.add(m[1]);
         const r = await cache.match(k);
         if (r) total += (await r.clone().blob()).size;
@@ -151,11 +177,19 @@ export default function MusicaView() {
     empezadoRef.current = true;
     pararRef.current = false; setPausada(false);
     try { await navigator.storage?.persist?.(); } catch { /* seguir */ }
+    // Purga del catálogo/caché con etiquetas falsas de la versión anterior.
+    try { await caches.delete("musica-offline-v2"); } catch { /* seguir */ }
+    try { window.localStorage.removeItem("ejercicio-y-nutricion:musica-energetica:v2"); } catch { /* seguir */ }
     let canciones = leerCatalogo();
-    if (canciones.length < 100) {
-      canciones = [];
+    if (canciones.length < 20) {
+      const vistos = new Set<string>(); canciones = [];
       for (const g of GENEROS) {
-        try { canciones.push(...await buscarGenero(g)); } catch { /* género siguiente */ }
+        if (g.cuota === 0) continue; // Bad Bunny: solo YouTube oficial, nunca offline
+        try {
+          for (const c of await buscarGenero(g)) {
+            if (!vistos.has(c.id)) { vistos.add(c.id); canciones.push(c); }
+          }
+        } catch { /* género siguiente */ }
       }
       try { window.localStorage.setItem(CATALOGO_KEY, JSON.stringify(canciones)); } catch { /* sin guardar */ }
       setCatalogo(canciones);
@@ -245,8 +279,10 @@ export default function MusicaView() {
           dentro de la app, sin Spotify y sin ocupar espacio en la plataforma.
         </p>
         <p className="mt-2 text-sm font-semibold" role="status">
-          Sin internet: descarga automática activada al entrar aquí · {descargadas.size} canciones
-          descargadas en este teléfono · {mb(bytes)} ocupados
+          Sin internet: descarga automática al entrar aquí, comprimida a 96 kbps ·
+          solo canciones que Audius marca descargables, con su género real ·
+          Bad Bunny solo suena con internet en su canal oficial de YouTube ·
+          {descargadas.size} descargadas en este teléfono · {mb(bytes)} ocupados
           {progreso && progreso.hechas < progreso.total &&
             ` · descargando ${progreso.hechas} de ${progreso.total}${progreso.fallos ? ` · ${progreso.fallos} fallaron` : ""}`}
           {progreso && progreso.total > 0 && progreso.hechas >= progreso.total && " · descarga completa"}
@@ -323,7 +359,8 @@ export default function MusicaView() {
           Sin internet · {descargadasLista.length} descargadas
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          Se descargan solas al entrar a Música, filtradas enérgicas por género.
+          Se descargan solas al entrar a Música a 96 kbps. Cada una muestra
+          su título, artista y género reales de Audius; nada reetiquetado.
           {actualOffline && ` Sonando: ${actualOffline.titulo} · ${actualOffline.artista}`}
         </p>
         <audio ref={audioRef} preload="none" controls className="mt-3 w-full" />

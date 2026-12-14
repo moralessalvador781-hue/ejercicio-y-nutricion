@@ -39,6 +39,9 @@
 import express from "express";
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import ffmpegStatic from "ffmpeg-static";
+const ffmpegPath = ffmpegStatic as unknown as string | null;
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Stripe from "stripe";
@@ -537,6 +540,44 @@ app.get("/api/cron/sweep", async (req, res) => {
 });
 
 /* ------------------------------ Medios ------------------------------ */
+
+// GET /api/musica-offline/:id — canción de Audius marcada descargable
+// por su artista, transcodificada a MP3 96 kbps (máxima compresión
+// con calidad audible) para la descarga automática sin internet.
+// Se verifica is_downloadable en el servidor; nada de YouTube aquí.
+let musicaEnCurso = 0;
+app.get("/api/musica-offline/:id", async (req, res) => {
+  const id = String(req.params.id ?? "");
+  if (!/^[A-Za-z0-9]{4,20}$/.test(id)) { res.status(400).json({ error: "Id inválido." }); return; }
+  if (musicaEnCurso >= 2) { res.status(429).json({ error: "Espera un momento." }); return; }
+  musicaEnCurso += 1;
+  try {
+    const metaRes = await fetch(`https://api.audius.co/v1/tracks/${id}?app_name=EjercicioNutricion`);
+    if (!metaRes.ok) { res.status(502).json({ error: "Audius no respondió." }); return; }
+    const meta = (await metaRes.json()) as { data?: { is_downloadable?: boolean; is_unlisted?: boolean } };
+    if (!meta.data?.is_downloadable || meta.data.is_unlisted) {
+      res.status(403).json({ error: "Esa canción no está marcada descargable." }); return;
+    }
+    const audioRes = await fetch(`https://api.audius.co/v1/tracks/${id}/stream?app_name=EjercicioNutricion`);
+    if (!audioRes.ok || !audioRes.body) { res.status(502).json({ error: "No se pudo bajar la canción." }); return; }
+    if (!ffmpegPath) { res.status(503).json({ error: "Compresor no disponible." }); return; }
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    res.setHeader("X-Musica-Bitrate", "96kbps");
+    const ff = spawn(ffmpegPath, ["-v","error","-i","pipe:0","-vn","-map_metadata","-1",
+      "-codec:a","libmp3lame","-b:a","96k","-ar","44100","-ac","2","-f","mp3","pipe:1"]);
+    const { Readable } = await import("node:stream");
+    Readable.fromWeb(audioRes.body as never).pipe(ff.stdin);
+    ff.stdout.pipe(res);
+    ff.on("error", () => { if (!res.headersSent) res.status(500).end(); else res.end(); });
+    req.on("close", () => ff.kill("SIGKILL"));
+    await new Promise<void>((resolve) => ff.on("close", () => resolve()));
+  } catch (err) {
+    console.error("[musica-offline]", err);
+    if (!res.headersSent) res.status(502).json({ error: "Fallo al comprimir la canción." });
+  } finally { musicaEnCurso -= 1; }
+});
+
 // GET /media/assets/... — los medios NO viajan en el bundle del
 // cliente: el plugin de Vite (client/vite.config.ts) los resuelve a
 // /media/... (MEDIA_BASE_URL, por defecto mismo origen).
