@@ -594,6 +594,19 @@ if (existsSync(clientDist)) {
         // URLs firmadas de B2, o desde el disco local como respaldo);
         // esto es solo el cascarón de la app.
         if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+        // Las voces grabadas de los guías no cambian: caché larga
+        // para que suenen al instante sin volver a descargarlas
+        // (el service worker también las guarda, esto cubre cuando
+        // su caché se desalojó o aún no controla la página).
+        if (
+          filePath.endsWith(".mp3") &&
+          (filePath.includes("/guia/") || filePath.includes("/guia-tts/"))
+        ) {
+          res.setHeader(
+            "Cache-Control",
+            "public, max-age=31536000, immutable",
+          );
+        }
       },
     }),
   );

@@ -43,6 +43,13 @@ export interface GeminiVoiceOptions {
 }
 
 const MAX_CHARS_PER_CALL = 1800;
+// El primer trozo es corto a propósito: generar 1800 caracteres
+// tarda varios segundos y la voz no sonaba hasta tenerlo todo.
+// Con un primer trozo de ~360 caracteres el audio empieza casi al
+// momento y el resto se descarga mientras suena (ver
+// speakGeminiText). Los textos cortos no cambian: siguen en una
+// sola llamada.
+const FIRST_CHUNK_MAX_CHARS = 360;
 
 export function geminiVoiceSupported(): boolean {
   return (
@@ -127,18 +134,24 @@ export function stopGeminiVoice(): void {
   }
 }
 
-// Parte un texto largo en trozos de hasta MAX_CHARS_PER_CALL sin
-// partir frases: cada trozo es una llamada al servidor.
+// Parte un texto largo en trozos sin partir frases: cada trozo es
+// una llamada al servidor. El primer trozo es corto
+// (FIRST_CHUNK_MAX_CHARS) para que la voz empiece a sonar rápido;
+// los demás van hasta MAX_CHARS_PER_CALL. Si el texto entero cabe
+// en el primer trozo, es una sola llamada, como antes.
 export function splitTtsChunks(text: string): string[] {
   const clean = text.trim().replace(/\s+/g, " ");
   if (!clean) return [];
+  if (clean.length <= FIRST_CHUNK_MAX_CHARS) return [clean];
   const sentences = clean.match(/[^.!?]+[.!?]+["»)]?/g) ?? [clean];
   const out: string[] = [];
+  const limit = () =>
+    out.length === 0 ? FIRST_CHUNK_MAX_CHARS : MAX_CHARS_PER_CALL;
   let acc = "";
   for (const s of sentences) {
     const piece = s.trim();
     if (!piece) continue;
-    if (piece.length > MAX_CHARS_PER_CALL) {
+    if (piece.length > limit()) {
       if (acc) {
         out.push(acc);
         acc = "";
@@ -147,7 +160,7 @@ export function splitTtsChunks(text: string): string[] {
       const parts = piece.split(/,\s+/);
       let sub = "";
       for (const p of parts) {
-        if (sub && sub.length + p.length + 2 > MAX_CHARS_PER_CALL) {
+        if (sub && sub.length + p.length + 2 > limit()) {
           out.push(sub);
           sub = p;
         } else {
@@ -157,7 +170,7 @@ export function splitTtsChunks(text: string): string[] {
       if (sub) out.push(sub);
       continue;
     }
-    if (acc && acc.length + piece.length + 1 > MAX_CHARS_PER_CALL) {
+    if (acc && acc.length + piece.length + 1 > limit()) {
       out.push(acc);
       acc = piece;
     } else {
@@ -235,7 +248,29 @@ async function writePhoneTtsCache(key: string, blob: Blob): Promise<void> {
   }
 }
 
-export async function fetchTtsAudio(
+// Descargas en curso, para no pedir dos veces el mismo audio: la
+// precarga (prefetchGeminiText) y la reproducción comparten la
+// misma promesa si piden el mismo texto con la misma voz.
+const inFlightTts = new Map<string, Promise<Blob>>();
+
+export function fetchTtsAudio(
+  text: string,
+  guia: GeminiVoiceGuia,
+  token: string,
+): Promise<Blob> {
+  const flightKey = ttsCacheKeyText(text, guia);
+  const existing = inFlightTts.get(flightKey);
+  if (existing) return existing;
+  const promise = fetchTtsAudioOnce(text, guia, token).finally(() => {
+    if (inFlightTts.get(flightKey) === promise) {
+      inFlightTts.delete(flightKey);
+    }
+  });
+  inFlightTts.set(flightKey, promise);
+  return promise;
+}
+
+async function fetchTtsAudioOnce(
   text: string,
   guia: GeminiVoiceGuia,
   token: string,
@@ -263,6 +298,22 @@ export async function fetchTtsAudio(
   // Guardar en el teléfono para la próxima vez (sin internet).
   if (key) void writePhoneTtsCache(key, blob);
   return blob;
+}
+
+// Precarga el primer trozo de un texto que va a sonar enseguida
+// (p. ej. la siguiente parte del guía mientras suena la actual):
+// el audio queda en el caché del teléfono y al reproducirlo no hay
+// espera. No suena nada ni avisa errores: si falla, la reproducción
+// lo intentará de nuevo en su momento.
+export function prefetchGeminiText(
+  text: string,
+  guia: GeminiVoiceGuia,
+  token: string,
+): void {
+  if (!token || !text.trim() || !geminiVoiceSupported()) return;
+  const first = splitTtsChunks(text)[0];
+  if (!first) return;
+  void fetchTtsAudio(first, guia, token).catch(() => {});
 }
 
 // Reproduce un audio y resuelve true al terminar, false si se cortó
@@ -346,6 +397,7 @@ export function playLocalVoiceClip(
     };
     try {
       const audio = new Audio(src);
+      audio.preload = "auto";
       activeAudio = audio;
       audio.onended = () => {
         if (myId === activePlayId) {
@@ -403,23 +455,39 @@ export async function speakGeminiText(
   const myId = ++activePlayId;
   const chunks = splitTtsChunks(text);
   if (chunks.length === 0) return false;
-  let blobs: Blob[];
-  try {
-    blobs = await Promise.all(
-      chunks.map((c) => fetchTtsAudio(c, guia, token)),
-    );
-  } catch (err) {
-    const status = (err as { status?: number }).status;
-    if (status === 429) opts?.onError?.("cuota");
-    else if (status === 401) opts?.onError?.("sin-sesion");
-    else if (status) opts?.onError?.("servidor");
-    else opts?.onError?.("sin-red");
-    return false;
-  }
-  if (myId !== activePlayId) return false;
+  // En cadena, sin esperar a tenerlo todo: el primer trozo suena en
+  // cuanto llega y el siguiente se descarga MIENTRAS suena el
+  // actual. Antes se esperaba a generar todos los trozos y la voz
+  // tardaba varios segundos en empezar.
   let started = false;
-  for (const blob of blobs) {
+  let nextFetch: Promise<Blob> | null = fetchTtsAudio(
+    chunks[0]!,
+    guia,
+    token,
+  );
+  for (let i = 0; i < chunks.length; i++) {
     if (myId !== activePlayId) return false;
+    let blob: Blob;
+    try {
+      blob = await nextFetch!;
+    } catch (err) {
+      if (myId !== activePlayId) return false;
+      const status = (err as { status?: number }).status;
+      if (status === 429) opts?.onError?.("cuota");
+      else if (status === 401) opts?.onError?.("sin-sesion");
+      else if (status) opts?.onError?.("servidor");
+      else opts?.onError?.("sin-red");
+      return false;
+    }
+    if (myId !== activePlayId) return false;
+    // Descargar el siguiente trozo mientras suena este.
+    nextFetch =
+      i + 1 < chunks.length
+        ? fetchTtsAudio(chunks[i + 1]!, guia, token)
+        : null;
+    // Si el siguiente falla, el error se atiende en su turno; sin
+    // esto quedaría como rechazo sin manejar si cortan la voz.
+    nextFetch?.catch(() => {});
     const ok = await playAudioBlob(blob, myId, () => {
       if (!started) {
         started = true;
