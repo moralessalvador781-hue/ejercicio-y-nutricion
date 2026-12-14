@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CATALOGO_OFFLINE, TOTAL_OFFLINE, ESTIMADO_OFFLINE_MB, type CancionOffline } from "./musicaCatalogo";
 
 // Música enérgica real para entrenar, en español e inglés.
 // - Con internet: éxitos reales (Bad Bunny, reguetón, trap, electro,
@@ -6,12 +7,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 //   reproductor oficial de YouTube dentro de la app. Sin Spotify, sin
 //   descargar de YouTube y sin ocupar espacio en la plataforma.
 // - Sin internet: al entrar a Música se descargan automáticamente al
-//   teléfono canciones legales descargables de Audius, filtradas por
-//   género, ánimo enérgico y BPM (nada de relax/dormir). Se puede
+//   teléfono las 1,500 canciones legales descargables del catálogo
+//   verificado (Jamendo CC, Audius, Internet Archive CC), 100 por género,
+//   enérgicas (nada de relax/dormir), comprimidas a 96 kbps. Se puede
 //   pausar y borrar; el progreso y el espacio quedan a la vista.
-const APP = "EjercicioNutricion";
-const CACHE = "musica-offline-v3";
-const CATALOGO_KEY = "ejercicio-y-nutricion:musica-verificada:v3";
+const CACHE = "musica-offline-v4";
 
 interface ListaYT {
   titulo: string;
@@ -25,112 +25,58 @@ interface Genero {
   cuota: number;
 }
 
-// Offline: una canción solo entra si Audius la marca descargable Y su
-// género/etiquetas reales prueban el género. Nunca se reetiqueta: se
-// muestra el género real de Audius. Bad Bunny no entra offline.
-const EVIDENCIA: Record<string, { generos: string[]; palabras: RegExp }> = {
-  "Cardio": { generos: ["Electronic","Electro","House","Tech House","Dance","Latin","Hip-Hop/Rap","Pop","Rock"], palabras: /cardio|running|workout|gym|hiit|training|dembow|phonk/i },
-  "Pesas": { generos: ["Electronic","Electro","House","Tech House","Hip-Hop/Rap","Rock","Metal","Latin"], palabras: /phonk|gym|workout|beast|hardstyle|training|pesas/i },
-  "Entrenamiento": { generos: ["Electronic","Electro","House","Tech House","Dance","Latin","Hip-Hop/Rap","Pop","Rock"], palabras: /workout|gym|hiit|training|cardio|running/i },
-  "Reguetón": { generos: ["Latin"], palabras: /reggaeton|regueton|dembow|perreo/i },
-  "Trap": { generos: ["Hip-Hop/Rap","Latin","Trap"], palabras: /trap/i },
-  "Pop": { generos: ["Pop","Latin"], palabras: /pop/i },
-  "Rock": { generos: ["Rock","Metal","Alternative"], palabras: /rock|metal/i },
-  "Electrónica": { generos: ["Electronic","Electro","Dance","House","Tech House","Trance","Dubstep"], palabras: /edm|electronic|electro|dance|house|trance|dubstep|festival/i },
-  "Electro house": { generos: ["Electro","House","Tech House","Electronic"], palabras: /electro.?house|house|electro/i },
-  "Regional mexicano": { generos: ["Latin"], palabras: /regional.?mexicano|norteno|norteño|corridos?|banda/i },
-  "Hip hop": { generos: ["Hip-Hop/Rap"], palabras: /hip.?hop|boom.?bap|rap/i },
-  "Rap": { generos: ["Hip-Hop/Rap"], palabras: /rap|hip.?hop/i },
-  "Salsa": { generos: ["Latin"], palabras: /salsa|timba/i },
-  "Banda": { generos: ["Latin"], palabras: /banda|sinaloense/i },
-  "Corridos": { generos: ["Latin"], palabras: /corridos?|belico|bélico|tumbados/i },
-};
 
 // Conteos verificados en YouTube el 2026-12-14; suman más de 1,500.
 const GENEROS: Genero[] = [
-  { nombre: "Cardio", cuota: 94, consultas: ["cardio", "running music", "dembow", "workout"], listas: [
+  { nombre: "Cardio", cuota: 100, consultas: ["cardio", "running music", "dembow", "workout"], listas: [
     { titulo: "Running / cardio", id: "PLb0A1YgoJSPd6SkOATD2UZyqCGi8CR0EZ", canciones: 58 },
     { titulo: "EDM y pop para entrenar", id: "PLChOO_ZAB22WuyDODJ3kjJiU0oQzWOTyb", canciones: 40 } ] },
-  { nombre: "Pesas", cuota: 94, consultas: ["phonk", "gym", "hardstyle", "beastmode"], listas: [
+  { nombre: "Pesas", cuota: 100, consultas: ["phonk", "gym", "hardstyle", "beastmode"], listas: [
     { titulo: "Phonk / beast mode", id: "PLDsXMVN2wH-IA5dkFuhKv1rElKOAVVIcr", canciones: 167 },
     { titulo: "Rap, hip hop y rock pump", id: "PLPIk-NgEqT-nQ3ehladGXUZCQYR_Vxxsa", canciones: 68 } ] },
-  { nombre: "Entrenamiento", cuota: 94, consultas: ["workout", "gym music", "hiit", "training"], listas: [
+  { nombre: "Entrenamiento", cuota: 100, consultas: ["workout", "gym music", "hiit", "training"], listas: [
     { titulo: "Fitness", id: "PLbpo8mTF0LuF1BotabzB7V3l0ZNR4-HIA", canciones: 22 },
     { titulo: "HIIT / Tabata", id: "PL4-GQcafo7NuUTEysPGj8ZTzW2nArajz1", canciones: 60 } ] },
   { nombre: "Bad Bunny", cuota: 0, consultas: [], listas: [
     { titulo: "Bad Bunny · canal oficial", id: "UUmBA_wu8xGg1OfOkfW13Q0Q", canciones: 190 } ] },
-  { nombre: "Reguetón", cuota: 94, consultas: ["reggaeton", "dembow", "perreo", "reggaeton latino"], listas: [
+  { nombre: "Reguetón", cuota: 100, consultas: ["reggaeton", "dembow", "perreo", "reggaeton latino"], listas: [
     { titulo: "Reguetón éxitos", id: "PLzri3KLjNzBYcm17lYGzZlExMG-fhTe0d", canciones: 66 },
     { titulo: "Nación Urbana", id: "PLBtPX1ovBlIAHf_P8a1ih66QnPmNWMHT0", canciones: 208 } ] },
-  { nombre: "Trap", cuota: 94, consultas: ["trap latino", "latin trap", "trap", "anuel"], listas: [
+  { nombre: "Trap", cuota: 100, consultas: ["trap latino", "latin trap", "trap", "anuel"], listas: [
     { titulo: "Anuel AA trap y reguetón", id: "PL67Ea3JOnRMxQhGb7Gq1dC58uVKcjE6hn", canciones: 44 },
     { titulo: "Trap latino éxitos", id: "PLsiP1BmczPJpsxqUM6KDiFQ261uSO-1Uq", canciones: 25 } ] },
-  { nombre: "Pop", cuota: 94, consultas: ["pop latino", "pop", "latin pop", "dance pop"], listas: [
+  { nombre: "Pop", cuota: 100, consultas: ["pop latino", "pop", "latin pop", "dance pop"], listas: [
     { titulo: "Reguetón y pop latino", id: "PLWlCipIQz_oY", canciones: 26 },
     { titulo: "Pop para entrenar", id: "PLChOO_ZAB22WuyDODJ3kjJiU0oQzWOTyb", canciones: 40 } ] },
-  { nombre: "Rock", cuota: 94, consultas: ["rock", "hard rock", "rock en espanol", "metal"], listas: [
+  { nombre: "Rock", cuota: 100, consultas: ["rock", "hard rock", "rock en espanol", "metal"], listas: [
     { titulo: "Rock para entrenar", id: "PL-QvSRz8uhNGYmSIKDF57Ak5SAXQ6TKvl", canciones: 149 },
     { titulo: "Rock en español", id: "PLGOXvc8I3dBM", canciones: 17 } ] },
-  { nombre: "Electrónica", cuota: 94, consultas: ["edm", "electronic", "big room", "festival"], listas: [
+  { nombre: "Electrónica", cuota: 100, consultas: ["edm", "electronic", "big room", "festival"], listas: [
     { titulo: "EDM / electro", id: "PL8nnMazqStPxXbQdbqu_JY8bJkaQ3hUaA", canciones: 39 },
     { titulo: "Dance y electro", id: "PLw-VjHDlEOgvvecEeS-BC-qFhweKjZJ2I", canciones: 110 } ] },
-  { nombre: "Electro house", cuota: 94, consultas: ["electro house", "house", "latin house", "tech house"], listas: [
+  { nombre: "Electro house", cuota: 100, consultas: ["electro house", "house", "latin house", "tech house"], listas: [
     { titulo: "Dance / club / electro house", id: "PL64E6BD94546734D8", canciones: 985 } ] },
-  { nombre: "Regional mexicano", cuota: 94, consultas: ["regional mexicano", "corridos tumbados", "norteno", "mexican"], listas: [
+  { nombre: "Regional mexicano", cuota: 100, consultas: ["regional mexicano", "corridos tumbados", "norteno", "mexican"], listas: [
     { titulo: "Regional mexicano éxitos", id: "PLu6nnKakEtWvR4LYO93E-eM9E_ZfKVz2t", canciones: 50 },
     { titulo: "Regional mexicano 2026", id: "PL-PXKb5jSjwaJu4yNl1yWj6yBwbjCrqds", canciones: 100 } ] },
-  { nombre: "Hip hop", cuota: 94, consultas: ["hip hop", "hip hop latino", "boom bap"], listas: [
+  { nombre: "Hip hop", cuota: 100, consultas: ["hip hop", "hip hop latino", "boom bap"], listas: [
     { titulo: "Eminem grandes éxitos", id: "PLxA687tYuMWjM-FjnBXlwi2sIbx0iIlZg", canciones: 55 },
     { titulo: "Hip hop en español", id: "PLpixNDNAOso-Dpy4-0CHnIENlY2dOBO3u", canciones: 683 } ] },
-  { nombre: "Rap", cuota: 94, consultas: ["rap", "rap en espanol", "rap latino", "spanish rap"], listas: [
+  { nombre: "Rap", cuota: 100, consultas: ["rap", "rap en espanol", "rap latino", "spanish rap"], listas: [
     { titulo: "Rap en español", id: "PLVu66Vt24g3xny07XQTvvXgZ2EGC2aMAN", canciones: 54 },
     { titulo: "Rap motivacional gym", id: "PLB8A0A36C6E4EE923", canciones: 108 } ] },
-  { nombre: "Salsa", cuota: 93, consultas: ["salsa", "salsa dura", "timba", "salsa choke"], listas: [
+  { nombre: "Salsa", cuota: 100, consultas: ["salsa", "salsa dura", "timba", "salsa choke"], listas: [
     { titulo: "La Salsa Vive · Vevo", id: "PL54XoldA77Kr67L7mnTWJWq60DRrkiboB", canciones: 50 },
     { titulo: "Salsa nueva éxitos", id: "PLVwXkzK42QWq6LY36q6JEFBCrc4aWD_ka", canciones: 40 } ] },
-  { nombre: "Banda", cuota: 93, consultas: ["banda mexicana", "banda sinaloense", "banda", "grupo firme"], listas: [
+  { nombre: "Banda", cuota: 100, consultas: ["banda mexicana", "banda sinaloense", "banda", "grupo firme"], listas: [
     { titulo: "Banda y regional éxitos", id: "PLrUGvpDkgxKSdnqh39ntl19Or_qqbgyCG", canciones: 125 } ] },
-  { nombre: "Corridos", cuota: 93, consultas: ["corridos tumbados", "corridos", "corrido", "belico"], listas: [
+  { nombre: "Corridos", cuota: 100, consultas: ["corridos tumbados", "corridos", "corrido", "belico"], listas: [
     { titulo: "Corridos éxitos", id: "PLAVhnw0oN5Qg", canciones: 179 },
     { titulo: "Narco corridos", id: "PL_BfPTcMRclf9nxuuTBXZqsXCbtBmC0ZW", canciones: 12 } ] },
 ];
 export const TOTAL_CANCIONES = 1500;
 
-interface Cancion { id: string; titulo: string; artista: string; duracion: number; genero: string }
-const streamUrl = (id: string) => `/api/musica-offline/${encodeURIComponent(id)}`; // servidor: 96 kbps
-const ANIMOS = new Set(["Energizing", "Upbeat", "Excited", "Fiery", "Aggressive", "Empowering", "Defiant", "Rowdy"]);
-const PROHIBIDAS = /sleep|relax|chill|lofi|lo-fi|piano|ambient|meditation|dormir|suave|romantica|balada/i;
-
-function leerCatalogo(): Cancion[] {
-  try { return JSON.parse(window.localStorage.getItem(CATALOGO_KEY) ?? "[]"); } catch { return []; }
-}
-
-async function buscarGenero(g: Genero): Promise<Cancion[]> {
-  const porId = new Map<string, Cancion & { plays: number }>();
-  for (const q of g.consultas) {
-    if (porId.size >= g.cuota) break;
-    const params = new URLSearchParams({
-      query: q, app_name: APP, limit: "100", sortMethod: "popular",
-      onlyDownloadable: "true", bpmMin: "88", bpmMax: "185",
-    });
-    const r = await fetch(`https://api.audius.co/v1/tracks/search?${params}`);
-    if (!r.ok) continue;
-    const d = (await r.json()) as { data?: Array<any> };
-    const regla = EVIDENCIA[g.nombre];
-    for (const t of d.data ?? []) {
-      if (!regla || porId.has(t.id) || t.is_unlisted || !t.is_downloadable) continue;
-      if (t.duration < 90 || t.duration > 420) continue;
-      if (!ANIMOS.has(t.mood) || PROHIBIDAS.test(`${t.title} ${t.genre ?? ""} ${t.tags ?? ""}`)) continue;
-      // Género real probado por metadatos de Audius, no por la búsqueda.
-      if (!regla.generos.includes(t.genre)) continue;
-      if (!regla.palabras.test(`${t.title} ${t.tags ?? ""} ${t.genre}`)) continue;
-      if (/bad\s*bunny/i.test(`${t.title} ${t.user?.name ?? ""}`)) continue; // sin suplantación offline
-      porId.set(t.id, { id: t.id, titulo: t.title, artista: t.user?.name ?? "", duracion: t.duration, genero: t.genre, plays: t.play_count ?? 0 });
-    }
-  }
-  return [...porId.values()].sort((a, b) => b.plays - a.plays).slice(0, g.cuota)
-    .map(({ plays: _plays, ...c }) => c);
-}
+type Cancion = CancionOffline;
 
 const mb = (bytes: number) => bytes >= 1073741824
   ? `${(bytes / 1073741824).toFixed(2)} GB` : `${(bytes / 1048576).toFixed(0)} MB`;
@@ -141,7 +87,8 @@ export default function MusicaView() {
   const [abierto, setAbierto] = useState<string | null>("Bad Bunny");
   const [lista, setLista] = useState<ListaYT | null>(null);
   const [tituloYT, setTituloYT] = useState("");
-  const [catalogo, setCatalogo] = useState<Cancion[]>(leerCatalogo);
+  const catalogo: Cancion[] = CATALOGO_OFFLINE;
+  const [generoOffline, setGeneroOffline] = useState<string>("Todos");
   const [descargadas, setDescargadas] = useState<Set<string>>(new Set());
   const [bytes, setBytes] = useState(0);
   const [progreso, setProgreso] = useState<{ hechas: number; total: number; fallos: number } | null>(null);
@@ -162,7 +109,7 @@ export default function MusicaView() {
       const ids = new Set<string>(); let total = 0;
       for (const k of keys) {
         const m = k.url.match(/\/api\/musica-offline\/([^/?#]+)/);
-        if (m) ids.add(m[1]);
+        if (m) ids.add(decodeURIComponent(m[1]));
         const r = await cache.match(k);
         if (r) total += (await r.clone().blob()).size;
       }
@@ -177,23 +124,9 @@ export default function MusicaView() {
     empezadoRef.current = true;
     pararRef.current = false; setPausada(false);
     try { await navigator.storage?.persist?.(); } catch { /* seguir */ }
-    // Purga del catálogo/caché con etiquetas falsas de la versión anterior.
-    try { await caches.delete("musica-offline-v2"); } catch { /* seguir */ }
-    try { window.localStorage.removeItem("ejercicio-y-nutricion:musica-energetica:v2"); } catch { /* seguir */ }
-    let canciones = leerCatalogo();
-    if (canciones.length < 20) {
-      const vistos = new Set<string>(); canciones = [];
-      for (const g of GENEROS) {
-        if (g.cuota === 0) continue; // Bad Bunny: solo YouTube oficial, nunca offline
-        try {
-          for (const c of await buscarGenero(g)) {
-            if (!vistos.has(c.id)) { vistos.add(c.id); canciones.push(c); }
-          }
-        } catch { /* género siguiente */ }
-      }
-      try { window.localStorage.setItem(CATALOGO_KEY, JSON.stringify(canciones)); } catch { /* sin guardar */ }
-      setCatalogo(canciones);
-    }
+    // Purga de cachés con etiquetas falsas de versiones anteriores.
+    try { await caches.delete("musica-offline-v2"); await caches.delete("musica-offline-v3"); } catch { /* seguir */ }
+    const canciones = CATALOGO_OFFLINE;
     const ya = await refrescar();
     const pendientes = canciones.filter((c) => !ya.has(c.id));
     setProgreso({ hechas: canciones.length - pendientes.length, total: canciones.length, fallos: 0 });
@@ -266,7 +199,8 @@ export default function MusicaView() {
     } catch { setError("No se pudo reproducir la canción descargada."); }
   }, []);
 
-  const descargadasLista = catalogo.filter((c) => descargadas.has(c.id));
+  const descargadasLista = catalogo.filter((c) => descargadas.has(c.id)
+    && (generoOffline === "Todos" || c.generoPedido === generoOffline));
 
   return (
     <div className="space-y-6 pt-2">
@@ -279,8 +213,9 @@ export default function MusicaView() {
           dentro de la app, sin Spotify y sin ocupar espacio en la plataforma.
         </p>
         <p className="mt-2 text-sm font-semibold" role="status">
-          Sin internet: descarga automática al entrar aquí, comprimida a 96 kbps ·
-          solo canciones que Audius marca descargables, con su género real ·
+          Sin internet: las {TOTAL_OFFLINE.toLocaleString("es-MX")} se descargan solas al entrar aquí,
+          comprimidas a 96 kbps (unos {(ESTIMADO_OFFLINE_MB / 1024).toFixed(1)} GB en el teléfono) ·
+          100 por género, legales de Jamendo, Audius e Internet Archive, con su género real ·
           Bad Bunny solo suena con internet en su canal oficial de YouTube ·
           {descargadas.size} descargadas en este teléfono · {mb(bytes)} ocupados
           {progreso && progreso.hechas < progreso.total &&
@@ -360,16 +295,25 @@ export default function MusicaView() {
         </h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
           Se descargan solas al entrar a Música a 96 kbps. Cada una muestra
-          su título, artista y género reales de Audius; nada reetiquetado.
+          su título, artista, género y fuente reales; nada reetiquetado.
           {actualOffline && ` Sonando: ${actualOffline.titulo} · ${actualOffline.artista}`}
         </p>
         <audio ref={audioRef} preload="none" controls className="mt-3 w-full" />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {["Todos", ...GENEROS.filter((g) => g.cuota > 0).map((g) => g.nombre)].map((n) => (
+            <button key={n} type="button" onClick={() => setGeneroOffline(n)} aria-pressed={generoOffline === n}
+              className="rounded-lg px-3 py-2 text-sm font-bold"
+              style={{ background: generoOffline === n ? "var(--surface-alt)" : "transparent" }}>
+              {n}{n !== "Todos" && ` · ${catalogo.filter((c) => c.generoPedido === n && descargadas.has(c.id)).length}/100`}
+            </button>
+          ))}
+        </div>
         <ul className="mt-3 max-h-96 space-y-1 overflow-y-auto">
-          {descargadasLista.slice(0, 200).map((c) => (
+          {descargadasLista.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => void reproducirOffline(c)}
                 className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold">
-                ▶ {c.titulo} · {c.artista} · {c.genero}
+                ▶ {c.titulo} · {c.artista} · {c.generoPedido} · {c.fuente}
               </button>
             </li>
           ))}

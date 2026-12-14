@@ -46,6 +46,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Stripe from "stripe";
 import { actions, type Handler } from "./actions.js";
+import { CATALOGO_OFFLINE } from "./musicaCatalogo.js";
 import { requireAccount } from "./core.js";
 import { db, schema } from "./db.js";
 import { runPaymentSweep, startPaymentSweep } from "./payments-sweep.js";
@@ -541,24 +542,36 @@ app.get("/api/cron/sweep", async (req, res) => {
 
 /* ------------------------------ Medios ------------------------------ */
 
-// GET /api/musica-offline/:id — canción de Audius marcada descargable
-// por su artista, transcodificada a MP3 96 kbps (máxima compresión
-// con calidad audible) para la descarga automática sin internet.
-// Se verifica is_downloadable en el servidor; nada de YouTube aquí.
+// GET /api/musica-offline/:id — canción del catálogo offline verificado
+// (Jamendo CC, Audius is_downloadable, Internet Archive CC), transcodificada
+// a MP3 96 kbps para la descarga automática sin internet. Solo ids del
+// catálogo; nada de YouTube aquí.
+const MUSICA_IDS = new Set(CATALOGO_OFFLINE.map((c) => c.id));
 let musicaEnCurso = 0;
 app.get("/api/musica-offline/:id", async (req, res) => {
   const id = String(req.params.id ?? "");
-  if (!/^[A-Za-z0-9]{4,20}$/.test(id)) { res.status(400).json({ error: "Id inválido." }); return; }
+  if (!MUSICA_IDS.has(id)) { res.status(404).json({ error: "Canción fuera del catálogo." }); return; }
   if (musicaEnCurso >= 2) { res.status(429).json({ error: "Espera un momento." }); return; }
   musicaEnCurso += 1;
   try {
-    const metaRes = await fetch(`https://api.audius.co/v1/tracks/${id}?app_name=EjercicioNutricion`);
-    if (!metaRes.ok) { res.status(502).json({ error: "Audius no respondió." }); return; }
-    const meta = (await metaRes.json()) as { data?: { is_downloadable?: boolean; is_unlisted?: boolean } };
-    if (!meta.data?.is_downloadable || meta.data.is_unlisted) {
-      res.status(403).json({ error: "Esa canción no está marcada descargable." }); return;
-    }
-    const audioRes = await fetch(`https://api.audius.co/v1/tracks/${id}/stream?app_name=EjercicioNutricion`);
+    let fuenteUrl: string;
+    if (id.startsWith("audius:")) {
+      const aid = id.slice(7);
+      const metaRes = await fetch(`https://api.audius.co/v1/tracks/${aid}?app_name=EjercicioNutricion`);
+      if (!metaRes.ok) { res.status(502).json({ error: "Audius no respondió." }); return; }
+      const meta = (await metaRes.json()) as { data?: { is_downloadable?: boolean; is_unlisted?: boolean } };
+      if (!meta.data?.is_downloadable || meta.data.is_unlisted) {
+        res.status(403).json({ error: "Esa canción no está marcada descargable." }); return;
+      }
+      fuenteUrl = `https://api.audius.co/v1/tracks/${aid}/stream?app_name=EjercicioNutricion`;
+    } else if (id.startsWith("jamendo:")) {
+      fuenteUrl = `https://prod-1.storage.jamendo.com/?trackid=${id.slice(8)}&format=mp32`;
+    } else if (id.startsWith("archive:")) {
+      const resto = id.slice(8);
+      const slash = resto.indexOf("/");
+      fuenteUrl = `https://archive.org/download/${encodeURIComponent(resto.slice(0, slash))}/${resto.slice(slash + 1).split("/").map(encodeURIComponent).join("/")}`;
+    } else { res.status(400).json({ error: "Fuente inválida." }); return; }
+    const audioRes = await fetch(fuenteUrl);
     if (!audioRes.ok || !audioRes.body) { res.status(502).json({ error: "No se pudo bajar la canción." }); return; }
     if (!ffmpegPath) { res.status(503).json({ error: "Compresor no disponible." }); return; }
     res.setHeader("Content-Type", "audio/mpeg");
