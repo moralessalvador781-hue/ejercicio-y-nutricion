@@ -131,7 +131,7 @@ import { exerciseSpeechText } from "./exerciseSpeech";
 import { exerciseTtsClip } from "./exerciseTtsClips";
 import { exerciseTtsClipExigente } from "./exerciseTtsClipsExigente";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
-import { GENEROS_SPOTIFY } from "./spotifyGenres";
+import MusicaView from "./MusicaView";
 import {
   RECETAS,
   type ComidaDelDia,
@@ -7765,198 +7765,6 @@ function SugerenciasView({
   );
 }
 
-const SPOTIFY_KEY = "ejercicio-y-nutricion:spotify:v1";
-
-// La sección de música, con las dos opciones en el mismo lugar:
-// (1) música libre de derechos guardada dentro de la app, que suena
-// sin internet, en listas para entrenar; (2) tu Spotify: pegas el
-// enlace de tu lista y la escuchas aquí con tu cuenta (sí necesita
-// internet).
-function MusicaView() {
-  const online = useOnlineStatus();
-  const [link, setLink] = useState(() => {
-    try {
-      return window.localStorage.getItem(SPOTIFY_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  const [saved, setSaved] = useState(link);
-  const [notice, setNotice] = useState<string | null>(null);
-  // Los reproductores de Spotify solo cargan al tocarlos: cargar los
-  // 9 de golpe al abrir la sección congelaba Safari en iPhone.
-  const [spotifyAbierta, setSpotifyAbierta] = useState<string | null>(null);
-  const [tuSpotifyAbierta, setTuSpotifyAbierta] = useState(false);
-  const embed = useMemo(() => {
-    const m = saved.match(
-      /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|episode|show)\/([A-Za-z0-9]+)/,
-    );
-    return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null;
-  }, [saved]);
-  const saveLink = () => {
-    const value = link.trim();
-    try {
-      window.localStorage.setItem(SPOTIFY_KEY, value);
-    } catch {
-      // Sin almacenamiento: el enlace dura la visita.
-    }
-    setSaved(value);
-    setNotice(
-      value === ""
-        ? "Enlace borrado."
-        : "Tu lista de Spotify quedó guardada aquí.",
-    );
-  };
-  return (
-    <div className="space-y-6 pt-2">
-      <div>
-        <SectionTitle>Música para entrenar</SectionTitle>
-        <p className="mt-1 text-[var(--dim)]">
-          Todos los géneros en español e inglés, con el reproductor
-          oficial de Spotify. No ocupan espacio en tu teléfono ni en
-          la plataforma; necesitan internet y tu cuenta de Spotify.
-          Dentro del reproductor ves el nombre de cada canción y
-          puedes adelantar o atrasar a la siguiente o la anterior.
-        </p>
-      </div>
-
-      <section
-        aria-label="Géneros en Spotify"
-        className="rounded-xl bg-[var(--surface)] p-4"
-      >
-        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-          Géneros en español e inglés
-        </h3>
-        <div className="mt-3 space-y-5">
-          {GENEROS_SPOTIFY.map((g) => (
-            <div key={g.genero}>
-              <p className="mb-2 font-semibold">{g.genero}</p>
-              {(["espanol", "ingles"] as const).map((idioma) => {
-                const lista = g[idioma];
-                return (
-                  <div key={lista.id} className="mb-3">
-                    <p className="mb-1 text-sm font-semibold">
-                      {idioma === "espanol" ? "Español" : "Inglés"} · {lista.nombre}
-                    </p>
-                    {online && spotifyAbierta === lista.id ? (
-                      <iframe
-                        title={`Lista ${lista.nombre} de Spotify`}
-                        src={`https://open.spotify.com/embed/playlist/${lista.id}`}
-                        className="h-[352px] w-full rounded-xl"
-                        loading="lazy"
-                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                      />
-                    ) : online ? (
-                      <button
-                        type="button"
-                        onClick={() => setSpotifyAbierta(lista.id)}
-                        className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold tracking-wide uppercase"
-                      >
-                        ▶ Escuchar {lista.nombre} aquí
-                      </button>
-                    ) : (
-                      <p role="status" className="text-sm font-semibold">
-                        Estás sin internet: esta lista necesita conexión.
-                      </p>
-                    )}
-                    <p className="mt-1 text-sm">
-                      <a
-                        href={`https://open.spotify.com/playlist/${lista.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold underline underline-offset-2"
-                      >
-                        Abrir {lista.nombre} en Spotify
-                      </a>
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        aria-label="Tu Spotify"
-        className="rounded-xl bg-[var(--surface)] p-4"
-      >
-        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-          Tu Spotify
-        </h3>
-        <p className="mt-1 text-sm text-[var(--dim)]">
-          Pega el enlace de tu lista de Spotify y escúchala aquí mismo, con tu cuenta. Sí necesita internet.
-        </p>
-        <div className="mt-3 space-y-3">
-          <Field label="Enlace de tu lista de Spotify">
-            <input
-              className={inputCls}
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="https://open.spotify.com/playlist/…"
-              inputMode="url"
-            />
-          </Field>
-          <button
-            type="button"
-            onClick={saveLink}
-            className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase"
-          >
-            Guardar mi lista
-          </button>
-          {notice && (
-            <p role="status" className="text-sm font-semibold">
-              {notice}
-            </p>
-          )}
-        </div>
-        {saved !== "" && !embed && (
-          <p role="alert" className="mt-3 text-sm font-semibold text-[var(--accent-2)]">
-            Ese enlace no parece de Spotify: copia el enlace de una lista
-            desde tu app de Spotify («Compartir» → «Copiar enlace»).
-          </p>
-        )}
-        {embed && online && !tuSpotifyAbierta && (
-          <button
-            type="button"
-            onClick={() => setTuSpotifyAbierta(true)}
-            className="font-display mt-4 w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-xl font-bold tracking-wide uppercase"
-          >
-            ▶ Escuchar mi lista aquí
-          </button>
-        )}
-        {embed && online && tuSpotifyAbierta && (
-          <div className="mt-4">
-            <iframe
-              title="Tu lista de Spotify"
-              src={embed}
-              className="h-[352px] w-full rounded-xl"
-              loading="lazy"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            />
-            <p className="mt-2 text-sm">
-              <a
-                href={saved}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold underline underline-offset-2"
-              >
-                Abrir en Spotify
-              </a>{" "}
-              con tu cuenta, para escuchar las canciones completas.
-            </p>
-          </div>
-        )}
-        {embed && !online && (
-          <p role="status" className="mt-3 text-sm font-semibold">
-            Estás sin internet: tu lista de Spotify necesita conexión.
-          </p>
-        )}
-      </section>
-    </div>
-  );
-}
-
 /* -------------------------------- Recetas -------------------------------- */
 
 // Recetas fitness con foto real de comida: desayuno, comida, cena y
@@ -10460,7 +10268,7 @@ function AccountApp({
           role="status"
           className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold"
         >
-          Estás sin internet: la app sigue funcionando y tus datos están guardados en este dispositivo; se respaldan en tu cuenta cuando vuelva la conexión. Los videos de YouTube y la música de Spotify necesitan conexión.
+          Estás sin internet: la app sigue funcionando y tus datos están guardados en este dispositivo; se respaldan en tu cuenta cuando vuelva la conexión. Los videos de YouTube y la música no descargada necesitan conexión; tus canciones descargadas sí suenan sin internet.
         </p>
       )}
 
