@@ -1361,16 +1361,15 @@ function LandingView({
   const [nutCedula, setNutCedula] = useState("");
   const [nutUsername, setNutUsername] = useState("");
   const [nutPassword, setNutPassword] = useState("");
-  // Acceso sin contraseña de la nutrióloga autorizada: solo usuario,
-  // correo y código de acceso.
+  // Acceso directo de la nutrióloga autorizada: solo nombre y
+  // correo, sin contraseña ni código.
   const [fastUsername, setFastUsername] = useState("");
   const [fastEmail, setFastEmail] = useState("");
-  const [fastCode, setFastCode] = useState("");
 
   async function submitNutritionistFast(e: FormEvent) {
     e.preventDefault();
-    if (fastUsername.trim().length < 3 || !/^\d{6}$/.test(fastCode.trim())) {
-      setError("Escribe tu nombre de usuario y tu código de acceso de 6 dígitos.");
+    if (fastUsername.trim().length < 3 || !fastEmail.includes("@")) {
+      setError("Escribe tu nombre y tu correo.");
       return;
     }
     setError(null);
@@ -1380,7 +1379,6 @@ function LandingView({
       const res = await api.nutritionistAccessByCode({
         username: fastUsername.trim(),
         email: fastEmail.trim(),
-        code: fastCode.trim(),
       });
       setNotice(res.message);
       const session = await api.getSession({ token: res.token });
@@ -1865,7 +1863,7 @@ function LandingView({
         <>
         <form onSubmit={submitNutritionistFast} className="mt-5 space-y-4 rounded-xl border border-[var(--border)] p-4">
           <p className="text-sm">
-            <strong>¿El creador te autorizó?</strong> Entra sin contraseña: solo tu nombre de usuario, tu correo y tu código de acceso.
+            <strong>¿El creador te autorizó?</strong> Entra directo: solo tu nombre y tu correo, sin contraseña ni código.
           </p>
           <Field label="Nombre de usuario">
             <input
@@ -1887,25 +1885,12 @@ function LandingView({
               autoComplete="email"
             />
           </Field>
-          <Field
-            label="Tu código de acceso"
-            hint="El código de 6 dígitos que llegó a tu correo."
-          >
-            <input
-              className={inputCls}
-              value={fastCode}
-              onChange={(e) => setFastCode(e.target.value.replace(/\D/g, ""))}
-              placeholder="000000"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-            />
-          </Field>
           <button
             type="submit"
             disabled={busy || !online}
             className="font-display w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60"
           >
-            {busy ? "Un momento…" : "Entrar sin contraseña"}
+            {busy ? "Un momento…" : "Entrar directo"}
           </button>
         </form>
         <form onSubmit={submitNutritionist} className="mt-5 space-y-4">

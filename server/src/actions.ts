@@ -3088,12 +3088,17 @@ export const actions: Record<string, Handler> = {
 
   // Estado del registro de nutriólogo de la cuenta que entró (o que
   // no se ha registrado como nutriólogo).
-  // Acceso de Fernanda como nutrióloga SIN contraseña (orden del
-  // creador 2026-12-11): solo su nombre de usuario, su correo y su
-  // código de acceso de 6 dígitos. Solo ella; nadie más entra así.
+  // Acceso de Fernanda como nutrióloga SIN contraseña ni código
+  // (orden del creador 2026-12-13): entra directo solo con su
+  // nombre y su correo, con acceso total gratis de por vida.
+  // Solo ella; nadie más entra así. Salvador conserva su código.
   nutritionistAccessByCode: async (raw) => {
     const parsed = parse(
-      z.object({ username: z.string().trim().min(3).max(60), email: emailField, code: codeField }),
+      z.object({
+        username: z.string().trim().min(3).max(60),
+        email: emailField,
+        code: codeField.optional(),
+      }),
       raw,
     );
     // Su nombre tal cual («Fernanda Tovar») vale como usuario:
@@ -3108,35 +3113,61 @@ export const actions: Record<string, Handler> = {
         .replace(/[^a-z0-9._-]/g, "")
         .slice(0, 30),
     };
+    const normalizedEmail = args.email.trim().toLowerCase();
+    const isFernanda = normalizedEmail === "tovargfernanda@gmail.com";
     const allowedEmail =
-      args.email.trim().toLowerCase() === "tovargfernanda@gmail.com" ||
-      args.email.trim().toLowerCase() === "moralessalvador781@gmail.com";
+      isFernanda || normalizedEmail === "moralessalvador781@gmail.com";
     if (!allowedEmail) {
       throw new Error(
         "Este acceso sin contraseña es solo para la nutrióloga autorizada por el creador. Regístrate con tu cédula.",
       );
     }
-    const accessRow = await loadAccessByEmail(args.email);
-    if (!accessRow?.codeHash || !accessRow.codeExpiresAt) {
-      throw new Error("Pide primero tu código de acceso a tu correo.");
+    // Fernanda ya no necesita otro código: nombre + correo y entra.
+    let accessRow: Awaited<ReturnType<typeof loadAccessByEmail>> = null;
+    if (!isFernanda) {
+      if (!args.code) {
+        throw new Error("Pide primero tu código de acceso a tu correo.");
+      }
+      accessRow = await loadAccessByEmail(args.email);
+      if (!accessRow?.codeHash || !accessRow.codeExpiresAt) {
+        throw new Error("Pide primero tu código de acceso a tu correo.");
+      }
+      if (accessRow.codeExpiresAt.getTime() < Date.now()) {
+        throw new Error("Tu código ya venció: pide uno nuevo a tu correo.");
+      }
+      if (accessRow.codeAttempts >= 5) {
+        throw new Error("Demasiados intentos: pide un código nuevo a tu correo.");
+      }
+      const expected = core.sha256Hex(
+        `ejercicio-y-nutricion:acceso:${accessRow.id}:${args.code}`,
+      );
+      if (expected !== accessRow.codeHash) {
+        await db
+          .update(schema.accessCodes)
+          .set({ codeAttempts: accessRow.codeAttempts + 1, updatedAt: new Date() })
+          .where(eq(schema.accessCodes.id, accessRow.id));
+        throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
+      }
     }
-    if (accessRow.codeExpiresAt.getTime() < Date.now()) {
-      throw new Error("Tu código ya venció: pide uno nuevo a tu correo.");
+    // Su cuenta ya existe: se reconoce por su correo aunque escriba
+    // su nombre tal cual, sin crear otra cuenta duplicada.
+    let account: Awaited<ReturnType<typeof accountByUsername>> | null = null;
+    if (isFernanda) {
+      const nutRows = await db
+        .select()
+        .from(schema.nutritionists)
+        .where(sql`lower(${schema.nutritionists.email}) = ${normalizedEmail}`)
+        .limit(1);
+      if (nutRows[0]) {
+        const rows = await db
+          .select()
+          .from(schema.accounts)
+          .where(eq(schema.accounts.id, nutRows[0].accountId))
+          .limit(1);
+        account = rows[0] ?? null;
+      }
     }
-    if (accessRow.codeAttempts >= 5) {
-      throw new Error("Demasiados intentos: pide un código nuevo a tu correo.");
-    }
-    const expected = core.sha256Hex(
-      `ejercicio-y-nutricion:acceso:${accessRow.id}:${args.code}`,
-    );
-    if (expected !== accessRow.codeHash) {
-      await db
-        .update(schema.accessCodes)
-        .set({ codeAttempts: accessRow.codeAttempts + 1, updatedAt: new Date() })
-        .where(eq(schema.accessCodes.id, accessRow.id));
-      throw new Error("El código no coincide: revísalo e inténtalo de nuevo.");
-    }
-    let account = await accountByUsername(args.username);
+    if (!account) account = await accountByUsername(args.username);
     if (account) {
       const existing = await core.loadNutritionistByAccountId(account.id);
       if (!existing || existing.email.trim().toLowerCase() !== args.email.trim().toLowerCase()) {
@@ -3158,6 +3189,13 @@ export const actions: Record<string, Handler> = {
     }
     await ensureMembership(account.id);
     const now = new Date();
+    if (isFernanda) {
+      // Acceso total gratis de por vida: membresía y panel.
+      await db
+        .update(schema.memberships)
+        .set({ freeForever: 1, codeEmail: normalizedEmail, updatedAt: now })
+        .where(eq(schema.memberships.accountId, account.id));
+    }
     let nut = await core.loadNutritionistByAccountId(account.id);
     if (!nut) {
       let code = "";
@@ -3175,14 +3213,16 @@ export const actions: Record<string, Handler> = {
           cedula: "ACCESO",
           cedulaStatus: "manual",
           cedulaCheckedAt: now,
-          cedulaDetail:
-            "Entró sin contraseña, solo con usuario y código de acceso, por autorización del creador (2026-12-11). Solo ella.",
+          cedulaDetail: isFernanda
+            ? "Acceso total gratis de por vida, directo con nombre y correo, sin código, por orden del creador (2026-12-13). Solo ella."
+            : "Entró sin contraseña, solo con usuario y código de acceso, por autorización del creador (2026-12-11). Solo ella.",
           status: "aprobado",
           code,
+          freeForever: isFernanda ? 1 : 0,
         })
         .returning();
       nut = rows[0] ?? null;
-    } else if (nut.status !== "aprobado" || !nut.code) {
+    } else {
       let code = nut.code ?? "";
       if (!code) {
         for (let i = 0; i < 5; i++) {
@@ -3192,14 +3232,37 @@ export const actions: Record<string, Handler> = {
       }
       await db
         .update(schema.nutritionists)
-        .set({ status: "aprobado", code, updatedAt: now })
+        .set({
+          status: "aprobado",
+          code,
+          freeForever: isFernanda ? 1 : nut.freeForever,
+          updatedAt: now,
+        })
         .where(eq(schema.nutritionists.id, nut.id));
       nut = await core.loadNutritionistById(nut.id);
     }
-    await db
-      .update(schema.accessCodes)
-      .set({ codeHash: "", codeExpiresAt: null, codeAttempts: 0, updatedAt: now })
-      .where(eq(schema.accessCodes.id, accessRow.id));
+    if (accessRow) {
+      await db
+        .update(schema.accessCodes)
+        .set({ codeHash: "", codeExpiresAt: null, codeAttempts: 0, updatedAt: now })
+        .where(eq(schema.accessCodes.id, accessRow.id));
+    }
+    if (isFernanda) {
+      const row = await loadAccessByEmail(normalizedEmail);
+      if (row) {
+        await db
+          .update(schema.accessCodes)
+          .set({ freeForever: 1, accountId: account.id, updatedAt: now })
+          .where(eq(schema.accessCodes.id, row.id));
+      } else {
+        await db.insert(schema.accessCodes).values({
+          email: normalizedEmail,
+          freeForever: 1,
+          accountId: account.id,
+          updatedAt: now,
+        });
+      }
+    }
     const token = await core.createSession(account.id);
     return {
       token,
