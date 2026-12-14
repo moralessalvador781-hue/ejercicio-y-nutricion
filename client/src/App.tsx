@@ -131,13 +131,7 @@ import { exerciseSpeechText } from "./exerciseSpeech";
 import { exerciseTtsClip } from "./exerciseTtsClips";
 import { exerciseTtsClipExigente } from "./exerciseTtsClipsExigente";
 import { speakGeminiText, stopGeminiVoice } from "./geminiVoice";
-import {
-  PLAYLISTS,
-  SPOTIFY_PLAYLISTS,
-  SPOTIFY_VERIFICADO_EL,
-  type Track,
-} from "./music";
-import { siguienteCancion } from "./musicPlayback.ts";
+import { GENEROS_SPOTIFY } from "./spotifyGenres";
 import {
   RECETAS,
   type ComidaDelDia,
@@ -6830,128 +6824,6 @@ function DisciplineView({
 // todas siguen en la lista y suenan en orden aunque no estén
 // pintadas todavía.
 const CANCIONES_POR_TANDA = 30;
-function PlaylistTracks({ tracks }: { tracks: Track[] }) {
-  const ref = useRef<HTMLAudioElement | null>(null);
-  const reintentos = useRef(0);
-  const [current, setCurrent] = useState<number | null>(null);
-  const [visibles, setVisibles] = useState(CANCIONES_POR_TANDA);
-  const [failed, setFailed] = useState(false);
-
-  const sonar = (i: number) => {
-    const audio = ref.current;
-    if (!audio) return;
-    reintentos.current = 0;
-    setFailed(false);
-    // El play sale directo del toque (iPhone): se pone la canción y
-    // se reproduce en el mismo gesto, no después en un efecto.
-    if (audio.dataset.indice !== String(i)) {
-      audio.src = tracks[i].src;
-      audio.dataset.indice = String(i);
-    }
-    playExclusive(audio);
-  };
-  const tocar = (i: number) => {
-    if (current === i) {
-      ref.current?.pause();
-      setCurrent(null);
-      return;
-    }
-    setCurrent(i);
-    sonar(i);
-  };
-  const alTerminar = () => {
-    if (current === null) return;
-    const siguiente = siguienteCancion(current, tracks.length);
-    setCurrent(siguiente);
-    setVisibles((v) => Math.max(v, siguiente + 1));
-    sonar(siguiente);
-  };
-  const reintentar = () => {
-    const audio = ref.current;
-    if (!audio || current === null) return;
-    if (reintentos.current >= 3) {
-      setFailed(true);
-      setCurrent(null);
-      return;
-    }
-    reintentos.current += 1;
-    const src = tracks[current].src;
-    window.setTimeout(() => {
-      if (!ref.current) return;
-      ref.current.src = `${src}${src.includes("?") ? "&" : "?"}r=${Date.now()}`;
-      ref.current.load();
-      playExclusive(ref.current);
-    }, 600 * reintentos.current);
-  };
-  return (
-    <div className="mt-1">
-      <audio
-        ref={ref}
-        preload="none"
-        onEnded={alTerminar}
-        onError={reintentar}
-        onPause={() => {
-          // Otro audio de la app cortó este: la lista deja de
-          // marcar la canción como sonando.
-          const audio = ref.current;
-          if (
-            audio &&
-            !audio.ended &&
-            !audio.error &&
-            audio.currentTime > 0 &&
-            current !== null &&
-            activeAudio !== audio
-          ) {
-            setCurrent(null);
-          }
-        }}
-      />
-      {tracks.slice(0, visibles).map((t, i) => (
-        <button
-          key={t.titulo}
-          type="button"
-          onClick={() => tocar(i)}
-          aria-pressed={current === i}
-          aria-label={`${current === i ? "Pausar" : "Reproducir"} ${t.titulo}`}
-          className={`flex w-full items-center gap-3 border-b border-[var(--border)] py-2.5 text-left last:border-b-0 ${current === i ? "rounded-lg bg-[var(--surface-alt)] px-2" : ""}`}
-        >
-          <span className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]">
-            {current === i ? "❚❚" : "▶"}
-          </span>
-          <span className="min-w-0 flex-1 truncate font-semibold">{t.titulo}</span>
-          <span className="shrink-0 text-sm text-[var(--dim)]">{t.duracion}</span>
-        </button>
-      ))}
-      {failed && (
-        <p className="pb-2 text-sm text-[var(--dim)]">
-          No sonó el audio: revisa tu internet y toca otra vez
-        </p>
-      )}
-      {visibles < tracks.length && (
-        <button
-          type="button"
-          onClick={() =>
-            setVisibles((v) => Math.min(tracks.length, v + 50))
-          }
-          className="font-display mt-3 w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold tracking-wide uppercase"
-        >
-          Ver más canciones ({tracks.length - visibles} restantes)
-        </button>
-      )}
-      <p className="pt-2 text-sm text-[var(--dim)]">
-        Suena en orden: al terminar una canción empieza sola la
-        siguiente, y al final de la lista vuelve a empezar.
-      </p>
-    </div>
-  );
-}
-
-/* --------------------- Foto de comida y calorías --------------------- */
-
-type FoodEntry = ApiResponse<typeof api, "getFoodLog">["entries"][number];
-
-// Convierte la foto elegida a JPEG (máx. 1024 px) antes de analizarla:
-// el análisis acepta JPG o PNG y así la foto pesa poco al enviarla.
 function fileToJpeg(
   file: File,
 ): Promise<{ dataBase64: string; mimeType: string; preview: string }> {
@@ -7935,79 +7807,41 @@ function MusicaView() {
         : "Tu lista de Spotify quedó guardada aquí.",
     );
   };
-  const totalGuardadas = PLAYLISTS.reduce((n, pl) => n + pl.tracks.length, 0);
-  const totalSpotify = SPOTIFY_PLAYLISTS.reduce((n, pl) => n + pl.canciones, 0);
   return (
     <div className="space-y-6 pt-2">
       <div>
         <SectionTitle>Música para entrenar</SectionTitle>
         <p className="mt-1 text-[var(--dim)]">
-          Dos opciones en un solo lugar: las listas guardadas suenan
-          sin internet, y con Spotify escuchas listas para entrenar y
-          las tuyas, con tu cuenta.
+          Todos los géneros en español e inglés, con el reproductor
+          oficial de Spotify. No ocupan espacio en tu teléfono ni en
+          la plataforma; necesitan internet y tu cuenta de Spotify.
+          Dentro del reproductor ves el nombre de cada canción y
+          puedes adelantar o atrasar a la siguiente o la anterior.
         </p>
       </div>
 
-      <section aria-label="Listas guardadas en la app" className="space-y-4">
-        {PLAYLISTS.map((pl) => (
-          <div key={pl.id} className="rounded-xl bg-[var(--surface)] p-4">
-            <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-              {pl.nombre} · {pl.tracks.length} canciones
-            </h3>
-            <p className="mt-1 text-sm text-[var(--dim)]">{pl.descripcion}</p>
-            <PlaylistTracks tracks={pl.tracks} />
-          </div>
-        ))}
-        <p className="text-sm text-[var(--dim)]">
-          {totalGuardadas} canciones guardadas en la app, de cientos de
-          artistas (NEFFEX, Antti Luode, LEMMiNO, Sascha Ende, Kevin
-          MacLeod, Stellardrone y artistas del Free Music Archive,
-          Jamendo y Wikimedia Commons, entre otros), todas con licencia
-          libre de uso comercial (CC BY, CC BY-SA, CC0 o dominio
-          público). Están dentro de la app y suenan sin internet.
-          Cada lista trae la intensidad de su entrenamiento.
-        </p>
-      </section>
-
       <section
-        aria-label="Listas de Spotify para entrenar"
+        aria-label="Géneros en Spotify"
         className="rounded-xl bg-[var(--surface)] p-4"
       >
         <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-          Listas de Spotify para entrenar
+          Géneros en español e inglés
         </h3>
-        <p className="mt-1 text-sm text-[var(--dim)]">
-          {totalSpotify} canciones en {SPOTIFY_PLAYLISTS.length} listas
-          de Spotify, por intensidad: alta para cardio, media
-          para fuerza y baja para estirar y enfriar. Suenan con tu
-          cuenta de Spotify y necesitan internet. Conteos verificados
-          el {SPOTIFY_VERIFICADO_EL}.
-        </p>
-        <div className="mt-3 space-y-4">
-          {(["alta", "media", "baja"] as const).map((banda) => {
-            const listas = SPOTIFY_PLAYLISTS.filter(
-              (p) => p.banda === banda,
-            );
-            const nombreBanda =
-              PLAYLISTS.find((pl) => pl.id === banda)?.nombre ?? banda;
-            const totalBanda = listas.reduce((n, p) => n + p.canciones, 0);
-            return (
-              <div key={banda}>
-                <p className="mb-2 font-semibold">
-                  {nombreBanda} · {totalBanda} canciones
-                </p>
-                {listas.map((sp) => (
-                  <div key={sp.id} className="mb-4">
-                    <p className="mb-1 font-semibold">
-                      {sp.nombre} · Spotify ({sp.canciones} canciones)
+        <div className="mt-3 space-y-5">
+          {GENEROS_SPOTIFY.map((g) => (
+            <div key={g.genero}>
+              <p className="mb-2 font-semibold">{g.genero}</p>
+              {(["espanol", "ingles"] as const).map((idioma) => {
+                const lista = g[idioma];
+                return (
+                  <div key={lista.id} className="mb-3">
+                    <p className="mb-1 text-sm font-semibold">
+                      {idioma === "espanol" ? "Español" : "Inglés"} · {lista.nombre}
                     </p>
-                    <p className="mb-1 text-sm text-[var(--dim)]">
-                      {sp.descripcion}
-                    </p>
-                    {online && spotifyAbierta === sp.id ? (
+                    {online && spotifyAbierta === lista.id ? (
                       <iframe
-                        title={`Lista ${sp.nombre} de Spotify`}
-                        src={`https://open.spotify.com/embed/playlist/${sp.id}`}
+                        title={`Lista ${lista.nombre} de Spotify`}
+                        src={`https://open.spotify.com/embed/playlist/${lista.id}`}
                         className="h-[352px] w-full rounded-xl"
                         loading="lazy"
                         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
@@ -8015,10 +7849,10 @@ function MusicaView() {
                     ) : online ? (
                       <button
                         type="button"
-                        onClick={() => setSpotifyAbierta(sp.id)}
+                        onClick={() => setSpotifyAbierta(lista.id)}
                         className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold tracking-wide uppercase"
                       >
-                        ▶ Escuchar {sp.nombre} aquí
+                        ▶ Escuchar {lista.nombre} aquí
                       </button>
                     ) : (
                       <p role="status" className="text-sm font-semibold">
@@ -8027,19 +7861,19 @@ function MusicaView() {
                     )}
                     <p className="mt-1 text-sm">
                       <a
-                        href={`https://open.spotify.com/playlist/${sp.id}`}
+                        href={`https://open.spotify.com/playlist/${lista.id}`}
                         target="_blank"
                         rel="noreferrer"
                         className="font-semibold underline underline-offset-2"
                       >
-                        Abrir {sp.nombre} en Spotify
+                        Abrir {lista.nombre} en Spotify
                       </a>
                     </p>
                   </div>
-                ))}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ))}
         </div>
       </section>
 
@@ -8115,7 +7949,7 @@ function MusicaView() {
         )}
         {embed && !online && (
           <p role="status" className="mt-3 text-sm font-semibold">
-            Estás sin internet: tu lista de Spotify necesita conexión. Las listas guardadas en la app sí suenan.
+            Estás sin internet: tu lista de Spotify necesita conexión.
           </p>
         )}
       </section>
@@ -10626,7 +10460,7 @@ function AccountApp({
           role="status"
           className="mt-3 rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-sm font-semibold"
         >
-          Estás sin internet: la app sigue funcionando y tus datos están guardados en este dispositivo; se respaldan en tu cuenta cuando vuelva la conexión. Los videos y la música guardados en la app también funcionan sin internet; los videos de YouTube y Spotify necesitan conexión.
+          Estás sin internet: la app sigue funcionando y tus datos están guardados en este dispositivo; se respaldan en tu cuenta cuando vuelva la conexión. Los videos de YouTube y la música de Spotify necesitan conexión.
         </p>
       )}
 
