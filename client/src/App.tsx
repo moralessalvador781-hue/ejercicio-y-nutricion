@@ -3076,64 +3076,154 @@ function PersonalizarView({ username, token }: { username: string; token: string
   );
 }
 
-// Correo diario con tu rutina: cada mañana a las 7 te llega tu
-// rutina de ese día al correo de tu cuenta. Se apaga aquí mismo;
-// el correo también trae un enlace para darse de baja con un clic.
-function RoutineEmailPanel({ token }: { token: string }) {
+// Tres puntos de recepción: el paciente deja su número y elige
+// dónde recibe su rutina y sus recetas — en la app, por correo
+// y/o por WhatsApp. Cada mañana a las 7 sale por los canales
+// que eligió.
+function RoutineEmailPanel({
+  token,
+  onlyIfNoNumber = false,
+}: {
+  token: string;
+  onlyIfNoNumber?: boolean;
+}) {
+  const [loaded, setLoaded] = useState(false);
   const [hasEmail, setHasEmail] = useState(false);
-  const [on, setOn] = useState(true);
+  const [email, setEmail] = useState("");
+  const [whatsappReady, setWhatsappReady] = useState(false);
+  const [number, setNumber] = useState("");
+  const [hadNumber, setHadNumber] = useState(false);
+  const [receiveApp, setReceiveApp] = useState(true);
+  const [receiveEmail, setReceiveEmail] = useState(true);
+  const [receiveWhatsapp, setReceiveWhatsapp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     api
-      .getRoutineEmailOpt({ token })
+      .getDeliveryPrefs({ token })
       .then((r) => {
         if (cancelled) return;
         setHasEmail(r.hasEmail);
-        setOn(!r.optedOut);
+        setEmail(r.email);
+        setWhatsappReady(r.whatsappReady);
+        setNumber(r.whatsappNumber);
+        setHadNumber(r.whatsappNumber !== "");
+        setReceiveApp(r.receiveApp);
+        setReceiveEmail(r.receiveEmail);
+        setReceiveWhatsapp(r.receiveWhatsapp);
+        setLoaded(true);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [token]);
-  if (!hasEmail) return null;
-  const toggle = async (next: boolean) => {
+  if (!loaded) return null;
+  if (onlyIfNoNumber && hadNumber) return null;
+  const save = async () => {
     setBusy(true);
-    setOn(next);
+    setNote(null);
     try {
-      await api.setRoutineEmailOpt({ token, optedOut: !next });
+      const r = await api.setDeliveryPrefs({
+        token,
+        whatsappNumber: number.trim(),
+        receiveApp,
+        receiveEmail: hasEmail && receiveEmail,
+        receiveWhatsapp,
+      });
+      setNumber(r.whatsappNumber);
+      setWhatsappReady(r.whatsappReady);
+      const lugares = [
+        r.receiveApp ? "en la app" : null,
+        r.receiveEmail && hasEmail ? "por correo" : null,
+        r.receiveWhatsapp ? "por WhatsApp" : null,
+      ].filter(Boolean);
       setNote(
-        next
-          ? "Listo: cada mañana a las 7 te llega tu rutina por correo."
-          : "Listo: ya no te mandamos la rutina por correo.",
+        `Listo: tu rutina y tus recetas te llegan ${lugares.join(", ")}. Cada mañana a las 7 te mandamos tu rutina del día.`,
       );
-    } catch {
-      setOn(!next);
-      setNote("No se pudo guardar. Inténtalo de nuevo.");
+    } catch (err) {
+      setNote(
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar. Inténtalo de nuevo.",
+      );
     } finally {
       setBusy(false);
     }
   };
   return (
-    <section aria-label="Correo con mi rutina" className="rounded-xl bg-[var(--surface)] p-4">
+    <section
+      aria-label="Dónde recibo mi rutina y mis recetas"
+      className="rounded-xl bg-[var(--surface)] p-4"
+    >
       <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-        Correo con mi rutina
+        Mi rutina y mis recetas
       </h3>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Cada mañana a las 7 te llega tu rutina de ese día al correo de tu cuenta.
+        Elige dónde quieres recibirlas. Puedes elegir los 3 lugares: la app,
+        tu correo y tu WhatsApp.
       </p>
-      <label className="mt-3 flex items-center gap-2 font-semibold">
-        <input
-          type="checkbox"
-          checked={on}
-          disabled={busy}
-          onChange={(e) => void toggle(e.target.checked)}
-          className="h-5 w-5"
-        />
-        Mandarme mi rutina por correo cada mañana
+      <label className="mt-3 block font-semibold" htmlFor="whatsapp-number">
+        Tu número de WhatsApp
       </label>
+      <input
+        id="whatsapp-number"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="998 123 4567"
+        value={number}
+        onChange={(e) => {
+          setNumber(e.target.value);
+          if (e.target.value.trim() !== "") setReceiveWhatsapp(true);
+        }}
+        className="mt-1 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 py-2"
+      />
+      <div className="mt-3 space-y-2">
+        <label className="flex items-center gap-2 font-semibold">
+          <input
+            type="checkbox"
+            checked={receiveApp}
+            onChange={(e) => setReceiveApp(e.target.checked)}
+            className="h-5 w-5"
+          />
+          En la app
+        </label>
+        <label className="flex items-center gap-2 font-semibold">
+          <input
+            type="checkbox"
+            checked={hasEmail && receiveEmail}
+            disabled={!hasEmail}
+            onChange={(e) => setReceiveEmail(e.target.checked)}
+            className="h-5 w-5"
+          />
+          Por correo{hasEmail ? ` (${email})` : " (tu cuenta no tiene correo)"}
+        </label>
+        <label className="flex items-center gap-2 font-semibold">
+          <input
+            type="checkbox"
+            checked={receiveWhatsapp}
+            onChange={(e) => setReceiveWhatsapp(e.target.checked)}
+            className="h-5 w-5"
+          />
+          Por WhatsApp
+        </label>
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void save()}
+        className="mt-4 rounded-lg bg-[var(--accent)] px-4 py-2 font-bold text-[#16181d] disabled:opacity-50"
+      >
+        {busy ? "Guardando…" : "Guardar"}
+      </button>
+      {receiveWhatsapp && !whatsappReady && (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Tu número queda guardado. El envío por WhatsApp se activa en cuanto
+          el negocio conecte su llave de WhatsApp.
+        </p>
+      )}
       {note && <p className="mt-2 text-sm text-[var(--dim)]">{note}</p>}
     </section>
   );
@@ -11376,6 +11466,8 @@ function HoyView({
           ))}
         </p>
       </header>
+
+      {token && <RoutineEmailPanel token={token} onlyIfNoNumber />}
 
       {token && <TrainerTodayCard token={token} />}
 

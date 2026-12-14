@@ -80,7 +80,13 @@ import {
   listActiveSubscriptions,
 } from "./services/stripe.js";
 import { sendPaymentLinkEmail } from "./services/email.js";
-import { setRoutineEmailOptedOut } from "./services/dailyEmail.js";
+import {
+  getDeliveryPrefs,
+  normalizeWhatsAppNumber,
+  setDeliveryPrefs,
+  setRoutineEmailOptedOut,
+  whatsappConfigured,
+} from "./services/dailyEmail.js";
 import { runPaymentSweep } from "./payments-sweep.js";
 import { runPushSweep } from "./push-sweep.js";
 import {
@@ -7198,6 +7204,60 @@ export const actions: Record<string, Handler> = {
     if (!email) throw new Error("Tu cuenta no tiene correo registrado.");
     await setRoutineEmailOptedOut(email, args.optedOut);
     return ok;
+  },
+
+  // Tres puntos de recepción (2026-12-13): el paciente deja su
+  // número y elige app / correo / WhatsApp para su rutina y sus
+  // recetas. El correo sigue siendo el de su cuenta.
+  getDeliveryPrefs: async (raw) => {
+    const args = parse(z.object({ token: tokenField }), raw);
+    const account = await requireAccount(args.token);
+    const m = await loadMembership(account.id);
+    const email = (m?.codeEmail ?? "").trim().toLowerCase();
+    const prefs = await getDeliveryPrefs(account.id);
+    return {
+      hasEmail: email !== "",
+      email,
+      whatsappReady: whatsappConfigured(),
+      ...prefs,
+    };
+  },
+
+  setDeliveryPrefs: async (raw) => {
+    const args = parse(
+      z.object({
+        token: tokenField,
+        whatsappNumber: z.string().max(30).default(""),
+        receiveApp: z.boolean(),
+        receiveEmail: z.boolean(),
+        receiveWhatsapp: z.boolean(),
+      }),
+      raw,
+    );
+    const account = await requireAccount(args.token);
+    const number = normalizeWhatsAppNumber(args.whatsappNumber);
+    if (number === null) {
+      throw new Error(
+        "Ese número no se ve completo. Escríbelo con lada, por ejemplo 998 123 4567.",
+      );
+    }
+    if (args.receiveWhatsapp && number === "") {
+      throw new Error("Escribe tu número de WhatsApp para recibir ahí tu rutina.");
+    }
+    if (!args.receiveApp && !args.receiveEmail && !args.receiveWhatsapp) {
+      throw new Error("Elige al menos un lugar: la app, tu correo o tu WhatsApp.");
+    }
+    const prefs = await setDeliveryPrefs(account.id, {
+      whatsappNumber: number,
+      receiveApp: args.receiveApp,
+      receiveEmail: args.receiveEmail,
+      receiveWhatsapp: args.receiveWhatsapp,
+    });
+    // La preferencia de correo y la baja de un clic quedan iguales.
+    const m = await loadMembership(account.id);
+    const email = (m?.codeEmail ?? "").trim().toLowerCase();
+    if (email) await setRoutineEmailOptedOut(email, !args.receiveEmail);
+    return { ok: true, whatsappReady: whatsappConfigured(), ...prefs };
   },
 
   // Barrido de avisos push a mano (solo interno): para probarlo desde

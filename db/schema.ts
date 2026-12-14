@@ -717,6 +717,22 @@ export const routineEmailPrefs = pgTable("routine_email_prefs", {
     .defaultNow(),
 });
 
+// Tres puntos de recepción (migración 0027, orden de Salvador
+// 2026-12-13): el paciente elige dónde recibe su rutina y sus
+// recetas — en la app, por correo y/o por WhatsApp — y deja su
+// número de WhatsApp. La tabla se crea sola si falta
+// (ensureDeliveryPrefsTable en dailyEmail.ts).
+export const routineDeliveryPrefs = pgTable("routine_delivery_prefs", {
+  accountId: integer("account_id").primaryKey(),
+  whatsappNumber: text("whatsapp_number").notNull().default(""),
+  receiveApp: integer("receive_app").notNull().default(1),
+  receiveEmail: integer("receive_email").notNull().default(1),
+  receiveWhatsapp: integer("receive_whatsapp").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const routineEmailSends = pgTable(
   "routine_email_sends",
   {

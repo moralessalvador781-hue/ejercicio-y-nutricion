@@ -42,6 +42,14 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # WhatsApp (ZapClaw): rutina y recetas al número del paciente.
+      # Sin llave, el número se guarda pero no sale el mensaje.
+      - key: ZAPCLAW_API_KEY
+        sync: false
+      - key: WHATSAPP_FROM_NUMBER
+        value: "5219981838125"
+      - key: WHATSAPP_TEMPLATE_NAME
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_PUBLISHABLE_KEY

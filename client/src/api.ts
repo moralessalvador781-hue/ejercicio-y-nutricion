@@ -303,6 +303,23 @@ export interface ActionResults {
   deletePushSubscription: { ok: boolean };
   getRoutineEmailOpt: { hasEmail: boolean; optedOut: boolean };
   setRoutineEmailOpt: { ok: boolean };
+  getDeliveryPrefs: {
+    hasEmail: boolean;
+    email: string;
+    whatsappReady: boolean;
+    whatsappNumber: string;
+    receiveApp: boolean;
+    receiveEmail: boolean;
+    receiveWhatsapp: boolean;
+  };
+  setDeliveryPrefs: {
+    ok: boolean;
+    whatsappReady: boolean;
+    whatsappNumber: string;
+    receiveApp: boolean;
+    receiveEmail: boolean;
+    receiveWhatsapp: boolean;
+  };
   markReminderShown: { claimed: boolean };
   nutritionistStatus: { configured: boolean };
   askNutritionist: {

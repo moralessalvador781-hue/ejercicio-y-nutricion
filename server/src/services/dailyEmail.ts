@@ -25,8 +25,17 @@
 //
 // Envío por Brevo (services/email.ts), plan gratis 300/día; hay
 // pocos usuarios, así que no hay riesgo de topar el límite.
-import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+//
+// Tres puntos de recepción (2026-12-13): el paciente deja su
+// número en Personalizar y elige app / correo / WhatsApp
+// (routine_delivery_prefs). La rutina de la mañana sale por los
+// canales que eligió: correo como siempre y WhatsApp por ZapClaw
+// si ZAPCLAW_API_KEY está en el entorno (sin llave no se finge el
+// envío: se registra y se sigue). En la app siempre está su
+// rutina y sus recetas; el mensaje de WhatsApp y el correo
+// llevan el enlace para abrirlas.
+import { randomBytes, randomUUID } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "../db.js";
 import { membershipOutFor } from "../core.js";
 import { sendEmail } from "./email.js";
@@ -782,7 +791,7 @@ export function buildRoutineEmail(args: {
   const body = `<p>${greeting}</p>
   <p>Hoy ${esc(args.day.dayLabel)} te toca: <strong>${esc(args.day.focus)}</strong>. Haz los ejercicios en orden y descansa lo que dice cada uno.</p>
   <ol style="padding-left:20px">${items}</ol>
-  <p>En la app ves el video de cada ejercicio y lo marcas como hecho cuando termines.</p>
+  <p>En la app ves el video de cada ejercicio, lo marcas como hecho cuando termines y ahí están tus recetas y tu dieta.</p>
   <p style="text-align:center;margin:28px 0"><a href="${args.appUrl}" style="background:#b7e01e;color:#16181d;padding:12px 22px;border-radius:8px;font-weight:700;text-decoration:none">Abrir la app</a></p>`;
   return {
     subject: `Tu rutina de hoy, ${args.day.dayLabel} — Ejercicio y Nutrición`,
@@ -822,7 +831,7 @@ export function buildMotivationEmail(args: {
 
 // ------------------------- Base de datos -------------------------
 
-export type SendKind = "rutina" | "animo";
+export type SendKind = "rutina" | "animo" | "whatsapp_rutina";
 
 // Token único para darse de baja con un clic. Se crea la primera
 // vez que se manda un correo a ese correo; no es una contraseña,
@@ -925,14 +934,195 @@ export async function releaseRoutineEmailSend(
     );
 }
 
+// ----------------- Tres puntos de recepción -----------------
+// App, correo y WhatsApp. El paciente deja su número en
+// Personalizar; sin fila guardada, los valores de siempre:
+// app y correo sí, WhatsApp no (hasta que deje su número).
+
+export interface DeliveryPrefs {
+  whatsappNumber: string;
+  receiveApp: boolean;
+  receiveEmail: boolean;
+  receiveWhatsapp: boolean;
+}
+
+export const DEFAULT_DELIVERY_PREFS: DeliveryPrefs = {
+  whatsappNumber: "",
+  receiveApp: true,
+  receiveEmail: true,
+  receiveWhatsapp: false,
+};
+
+let deliveryTableReady: Promise<void> | null = null;
+export function ensureDeliveryPrefsTable(): Promise<void> {
+  if (!deliveryTableReady) {
+    deliveryTableReady = (async () => {
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS routine_delivery_prefs (
+          account_id integer PRIMARY KEY,
+          whatsapp_number text NOT NULL DEFAULT '',
+          receive_app integer NOT NULL DEFAULT 1,
+          receive_email integer NOT NULL DEFAULT 1,
+          receive_whatsapp integer NOT NULL DEFAULT 0,
+          updated_at timestamptz NOT NULL DEFAULT now()
+        )`);
+    })().catch((err) => {
+      deliveryTableReady = null;
+      throw err;
+    });
+  }
+  return deliveryTableReady;
+}
+
+// Número como lo escribe la gente -> dígitos internacionales.
+// México: 10 dígitos se guardan 521 + 10 (el formato móvil que
+// ZapClaw/Meta acepta); 52 + 10 también. Otros países: con su
+// código, 11 a 15 dígitos. Vacío = "" (borrar el número).
+// null = no parece un número válido.
+export function normalizeWhatsAppNumber(raw: string): string | null {
+  let digits = (raw ?? "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits === "") return "";
+  if (digits.length === 10) return `521${digits}`;
+  if (digits.length === 12 && digits.startsWith("52")) {
+    return `521${digits.slice(2)}`;
+  }
+  if (digits.length >= 11 && digits.length <= 15) return digits;
+  return null;
+}
+
+export async function getDeliveryPrefs(
+  accountId: number,
+): Promise<DeliveryPrefs> {
+  await ensureDeliveryPrefsTable();
+  const row = (
+    await db
+      .select()
+      .from(schema.routineDeliveryPrefs)
+      .where(eq(schema.routineDeliveryPrefs.accountId, accountId))
+      .limit(1)
+  )[0];
+  if (!row) return { ...DEFAULT_DELIVERY_PREFS };
+  return {
+    whatsappNumber: row.whatsappNumber ?? "",
+    receiveApp: row.receiveApp === 1,
+    receiveEmail: row.receiveEmail === 1,
+    receiveWhatsapp: row.receiveWhatsapp === 1,
+  };
+}
+
+export async function setDeliveryPrefs(
+  accountId: number,
+  prefs: DeliveryPrefs,
+): Promise<DeliveryPrefs> {
+  await ensureDeliveryPrefsTable();
+  const values = {
+    accountId,
+    whatsappNumber: prefs.whatsappNumber,
+    receiveApp: prefs.receiveApp ? 1 : 0,
+    receiveEmail: prefs.receiveEmail ? 1 : 0,
+    receiveWhatsapp: prefs.receiveWhatsapp ? 1 : 0,
+    updatedAt: new Date(),
+  };
+  await db
+    .insert(schema.routineDeliveryPrefs)
+    .values(values)
+    .onConflictDoUpdate({
+      target: schema.routineDeliveryPrefs.accountId,
+      set: values,
+    });
+  return prefs;
+}
+
+// Texto de WhatsApp con la rutina del día y el enlace a la app,
+// donde están sus recetas y su dieta. Simple, como para 12 años.
+export function buildRoutineWhatsAppText(args: {
+  name: string | null;
+  day: RoutineDayOut;
+  appUrl: string;
+}): string {
+  const greeting = args.name ? `Hola ${args.name},` : "Hola,";
+  const items = args.day.exercises
+    .map((ex, i) => `${i + 1}. ${ex.name} — ${ex.prescription}`)
+    .join("\n");
+  return `${greeting}\nHoy ${args.day.dayLabel} te toca: ${args.day.focus}.\n\n${items}\n\nTus recetas y tu dieta están en la app: ${args.appUrl}\n— Ejercicio y Nutrición`;
+}
+
+export function whatsappConfigured(): boolean {
+  return (process.env.ZAPCLAW_API_KEY ?? "").trim() !== "";
+}
+
+// Envío por ZapClaw (mismo formato verificado del conector de
+// WhatsApp Business). Con WHATSAPP_TEMPLATE_NAME se manda
+// plantilla aprobada (lo que Meta pide fuera de la ventana de
+// 24 h) con parámetros nombre, enfoque y enlace; sin plantilla,
+// texto libre. Sin llave en el entorno devuelve false y NO se
+// finge el envío.
+export async function sendWhatsAppText(args: {
+  to: string;
+  text: string;
+  templateParams?: string[];
+}): Promise<boolean> {
+  const key = (process.env.ZAPCLAW_API_KEY ?? "").trim();
+  if (!key || !args.to) return false;
+  const from =
+    (process.env.WHATSAPP_FROM_NUMBER ?? "").replace(/\D/g, "") ||
+    "5219981838125";
+  const template = (process.env.WHATSAPP_TEMPLATE_NAME ?? "").trim();
+  const url = template
+    ? "https://api.zapclaw.app/api/v1/send/template"
+    : "https://api.zapclaw.app/api/v1/send/text";
+  const body: Record<string, unknown> = template
+    ? {
+        from,
+        to: args.to,
+        templateName: template,
+        language: "es_MX",
+        components: [
+          {
+            type: "body",
+            parameters: (args.templateParams ?? []).map((t) => ({
+              type: "text",
+              text: t,
+            })),
+          },
+        ],
+      }
+    : { from, to: args.to, text: args.text };
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": key,
+        "Idempotency-Key": randomUUID(),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.error(
+        `[whatsapp-rutina] ZapClaw rechazó el envío (${res.status}): ${detail.slice(0, 300)}`,
+      );
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[whatsapp-rutina] No se pudo contactar a ZapClaw:", err);
+    return false;
+  }
+}
+
 // ------------------------- Destinatarios -------------------------
 
 export interface RoutineRecipient {
+  accountId: number;
   email: string;
   name: string | null;
   sex: string | null;
   profile: RoutineProfileInput;
   profileId: number | null;
+  prefs: DeliveryPrefs;
 }
 
 // Miembro -> destinatario. null cuando no se le puede mandar la
@@ -951,39 +1141,50 @@ export function recipientForMember(
     homeEquipment?: string | null;
     daysPerWeek?: number | null;
   } | null,
+  accountId = 0,
+  prefs: DeliveryPrefs = DEFAULT_DELIVERY_PREFS,
 ): RoutineRecipient | null {
   if (!profileRow) return null;
   return {
+    accountId,
     email,
     name: profileRow.name ?? null,
     sex: profileRow.sex ?? null,
     profile: normalizeRoutineProfile(profileRow),
     profileId: profileRow.id,
+    prefs,
   };
 }
 
-// Usuarios con acceso activo y correo: solo miembros con perfil
-// guardado (por su código de acceso). Los invitados no tienen
-// perfil en el servidor (su perfil vive solo en su teléfono), así
-// que no se les manda el correo: sin perfil no hay rutina propia
-// que mandar, y nunca se manda una genérica. Sin duplicados por
-// correo.
+// Usuarios con acceso activo: solo miembros con perfil guardado.
+// Los invitados no tienen perfil en el servidor (su perfil vive
+// solo en su teléfono), así que no se les manda nada: sin perfil
+// no hay rutina propia que mandar, y nunca se manda una genérica.
+// Entra quien tenga correo o quien haya elegido WhatsApp con su
+// número. Sin duplicados por cuenta.
 export async function listRoutineEmailRecipients(): Promise<
   RoutineRecipient[]
 > {
-  const byEmail = new Map<string, RoutineRecipient>();
+  const byAccount = new Map<number, RoutineRecipient>();
   const memberships = await db.select().from(schema.memberships);
   for (const m of memberships) {
     const email = (m.codeEmail ?? "").trim().toLowerCase();
-    if (!email) continue;
     let active = false;
     try {
       active = (await membershipOutFor(m.accountId)).active;
     } catch (err) {
-      console.error(`[correo-rutina] No se pudo revisar ${email}:`, err);
+      console.error(
+        `[correo-rutina] No se pudo revisar la cuenta ${m.accountId}:`,
+        err,
+      );
       continue;
     }
     if (!active) continue;
+    const prefs = await getDeliveryPrefs(m.accountId).catch(
+      () => ({ ...DEFAULT_DELIVERY_PREFS }),
+    );
+    const wantsWhatsapp = prefs.receiveWhatsapp && prefs.whatsappNumber !== "";
+    if (!email && !wantsWhatsapp) continue;
     const profileRow = (
       await db
         .select()
@@ -991,10 +1192,15 @@ export async function listRoutineEmailRecipients(): Promise<
         .where(eq(schema.profiles.accountId, m.accountId))
         .limit(1)
     )[0];
-    const recipient = recipientForMember(email, profileRow ?? null);
-    if (recipient) byEmail.set(email, recipient);
+    const recipient = recipientForMember(
+      email,
+      profileRow ?? null,
+      m.accountId,
+      prefs,
+    );
+    if (recipient) byAccount.set(m.accountId, recipient);
   }
-  return [...byEmail.values()];
+  return [...byAccount.values()];
 }
 
 async function trainedToday(profileId: number, dayKey: string): Promise<boolean> {
@@ -1014,7 +1220,7 @@ async function trainedToday(profileId: number, dayKey: string): Promise<boolean>
 // ------------------------- Barrido diario -------------------------
 
 export interface DailyEmailSweepResult {
-  morning: { checked: number; sent: number; skipped: number };
+  morning: { checked: number; sent: number; skipped: number; whatsappSent: number };
   night: { checked: number; sent: number; skipped: number };
 }
 
@@ -1022,7 +1228,7 @@ export async function runDailyEmailSweep(
   now = new Date(),
 ): Promise<DailyEmailSweepResult> {
   const result: DailyEmailSweepResult = {
-    morning: { checked: 0, sent: 0, skipped: 0 },
+    morning: { checked: 0, sent: 0, skipped: 0, whatsappSent: 0 },
     night: { checked: 0, sent: 0, skipped: 0 },
   };
   const { minutes, dayKey } = localPartsInTimezone(now, CANCUN_TZ);
@@ -1032,12 +1238,15 @@ export async function runDailyEmailSweep(
   const weekday = weekdayFromDayKey(dayKey);
   const recipients = await listRoutineEmailRecipients();
   const base = appBaseUrl();
+  const appUrl = base || "https://ejercicio-y-nutricion.onrender.com";
   for (const r of recipients) {
-    if (await isRoutineEmailOptedOut(r.email)) {
-      if (isMorning) result.morning.skipped++;
-      else result.night.skipped++;
-      continue;
-    }
+    // Canales elegidos por el paciente (app / correo / WhatsApp).
+    // La baja por correo de un clic sigue mandando sobre el correo.
+    const emailOptedOut =
+      r.email !== "" && (await isRoutineEmailOptedOut(r.email));
+    const wantsEmail = r.email !== "" && r.prefs.receiveEmail && !emailOptedOut;
+    const wantsWhatsapp =
+      r.prefs.receiveWhatsapp && r.prefs.whatsappNumber !== "";
     const day = routineDayFor(r.profile, weekday);
     if (isMorning) {
       result.morning.checked++;
@@ -1046,42 +1255,73 @@ export async function runDailyEmailSweep(
         result.morning.skipped++;
         continue;
       }
-      if (!(await claimRoutineEmailSend(r.email, dayKey, "rutina"))) {
-        result.morning.skipped++;
-        continue;
+      let sentAny = false;
+      if (wantsEmail) {
+        if (await claimRoutineEmailSend(r.email, dayKey, "rutina")) {
+          const manifest = await loadGifManifest();
+          const dayWithImages: RoutineDayOut = {
+            ...day,
+            exercises: day.exercises.map((ex) => ({
+              ...ex,
+              imageUrl: exerciseImageUrl(ex.id, r.sex, appUrl, manifest),
+            })),
+          };
+          const token = await getOrCreateUnsubscribeToken(r.email);
+          const mail = buildRoutineEmail({
+            name: r.name,
+            day: dayWithImages,
+            appUrl,
+            unsubscribeUrl: `${base}/api/correo/darse-de-baja?token=${token}`,
+          });
+          const ok = await sendEmail({ to: r.email, ...mail });
+          if (!ok) {
+            await releaseRoutineEmailSend(r.email, dayKey, "rutina");
+            console.error(
+              `[correo-rutina] No se pudo mandar la rutina a ${r.email}`,
+            );
+          } else {
+            result.morning.sent++;
+            sentAny = true;
+          }
+        }
       }
-      const manifest = await loadGifManifest();
-      const dayWithImages: RoutineDayOut = {
-        ...day,
-        exercises: day.exercises.map((ex) => ({
-          ...ex,
-          imageUrl: exerciseImageUrl(ex.id, r.sex, base || "https://ejercicio-y-nutricion.onrender.com", manifest),
-        })),
-      };
-      const token = await getOrCreateUnsubscribeToken(r.email);
-      const mail = buildRoutineEmail({
-        name: r.name,
-        day: dayWithImages,
-        appUrl: base || "https://ejercicio-y-nutricion.onrender.com",
-        unsubscribeUrl: `${base}/api/correo/darse-de-baja?token=${token}`,
-      });
-      const ok = await sendEmail({ to: r.email, ...mail });
-      if (!ok) {
-        await releaseRoutineEmailSend(r.email, dayKey, "rutina");
-        console.error(`[correo-rutina] No se pudo mandar la rutina a ${r.email}`);
-        continue;
+      if (wantsWhatsapp) {
+        // Reclamo único por día también en WhatsApp (la clave es
+        // su correo o su cuenta si no tiene correo).
+        const claimKey = r.email || `cuenta:${r.accountId}`;
+        if (await claimRoutineEmailSend(claimKey, dayKey, "whatsapp_rutina")) {
+          const ok = await sendWhatsAppText({
+            to: r.prefs.whatsappNumber,
+            text: buildRoutineWhatsAppText({ name: r.name, day, appUrl }),
+            templateParams: [r.name ?? "campeón", day.focus, appUrl],
+          });
+          if (!ok) {
+            await releaseRoutineEmailSend(claimKey, dayKey, "whatsapp_rutina");
+            console.error(
+              whatsappConfigured()
+                ? "[whatsapp-rutina] No se pudo mandar la rutina por WhatsApp"
+                : "[whatsapp-rutina] Falta ZAPCLAW_API_KEY en el servidor: la rutina por WhatsApp no salió",
+            );
+          } else {
+            result.morning.whatsappSent++;
+            sentAny = true;
+          }
+        }
       }
-      result.morning.sent++;
+      if (!sentAny) result.morning.skipped++;
     } else {
       result.night.checked++;
+      // El ánimo de la noche sigue siendo por correo, como siempre.
+      if (!wantsEmail) {
+        result.night.skipped++;
+        continue;
+      }
       // Solo si hoy le tocaba entrenar. En día de descanso no hay
       // nada que animar: descansar es parte del plan.
       if (!day) {
         result.night.skipped++;
         continue;
       }
-      // Sin perfil en el servidor no se puede saber si entrenó
-      // (no debería pasar: sin perfil no es destinatario).
       if (r.profileId == null) {
         result.night.skipped++;
         continue;
@@ -1099,7 +1339,7 @@ export async function runDailyEmailSweep(
         name: r.name,
         goalLabel: GOAL_LABELS[r.profile.goal] ?? "Mantenerte en forma",
         nextDay: nextTrainingDay(r.profile, weekday),
-        appUrl: base || "https://ejercicio-y-nutricion.onrender.com",
+        appUrl,
         unsubscribeUrl: `${base}/api/correo/darse-de-baja?token=${token}`,
       });
       const ok = await sendEmail({ to: r.email, ...mail });
@@ -1111,9 +1351,13 @@ export async function runDailyEmailSweep(
       result.night.sent++;
     }
   }
-  if (result.morning.sent > 0 || result.night.sent > 0) {
+  if (
+    result.morning.sent > 0 ||
+    result.morning.whatsappSent > 0 ||
+    result.night.sent > 0
+  ) {
     console.log(
-      `[correo-rutina] ${dayKey}: rutina ${result.morning.sent} enviados, ánimo ${result.night.sent} enviados`,
+      `[correo-rutina] ${dayKey}: rutina ${result.morning.sent} correos, ${result.morning.whatsappSent} WhatsApp, ánimo ${result.night.sent} enviados`,
     );
   }
   return result;
