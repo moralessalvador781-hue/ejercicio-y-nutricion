@@ -8,11 +8,13 @@
 //    teléfono y en el servidor para no perder pasos.
 // 2) LiveCaloriesCard: consumidas / meta / restantes + quemadas
 //    (pasos y actividades del reloj) y neto, en vivo.
-// 3) ConnectWatchSection: solo gratis — Google Health/Fitbit,
-//    Garmin y Polar por OAuth, más importar Apple Health /
-//    Health Connect / Da Fit desde archivo (no tienen API web
-//    pública; Da Fit exporta Dafit_HealthExport_*.zip/.txt).
-//    Strava quedó fuera porque cobra.
+// 3) ConnectWatchSection: QR primero (orden Salvador 2026-12-14:
+//    conectar con QR, no pedir archivos). Escáner cámara del QR del
+//    reloj/caja, QR propio de emparejamiento y Bluetooth Web donde
+//    el navegador lo permite. Da Fit: su QR solo descarga su app y
+//    empareja por Bluetooth dentro de Da Fit; iPhone/Safari bloquea
+//    Bluetooth Web, así que ahí el toque abre Da Fit. Archivos solo
+//    como respaldo plegado. Strava fuera porque cobra.
 // Honesto: en la página cuenta con la app abierta; el modo
 // «Conteo todo el día» (stepKeepAlive.ts: audio silencioso en
 // bucle + Media Session + Wake Lock con la página visible) hace
@@ -25,6 +27,7 @@
 // (Google Health/Polar), se sincroniza solo para completar el día.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { qrModules } from "./qr";
 import { localDateKey } from "./catalog";
 import {
   STEP_ALL_DAY_KEY,
@@ -924,12 +927,208 @@ async function readHealthFile(file: File): Promise<string> {
 
 /* ---------------- Conectar mi reloj ---------------- */
 
+
+const PAIRED_WATCH_KEY = "reloj-emparejado-qr";
+const DA_FIT_APP_STORE = "https://apps.apple.com/mx/app/da-fit/id1316004998";
+
+interface PairedWatch {
+  label: string;
+  detail: string;
+  macLast4: string;
+  bluetoothName: string;
+  pairedAt: string;
+}
+
+function loadPairedWatch(): PairedWatch | null {
+  try {
+    const raw = localStorage.getItem(PAIRED_WATCH_KEY);
+    return raw ? (JSON.parse(raw) as PairedWatch) : null;
+  } catch { return null; }
+}
+function savePairedWatch(w: PairedWatch | null) {
+  try {
+    if (w) localStorage.setItem(PAIRED_WATCH_KEY, JSON.stringify(w));
+    else localStorage.removeItem(PAIRED_WATCH_KEY);
+  } catch { /* queda en pantalla */ }
+}
+
+// El QR de Da Fit normalmente solo lleva a descargar su app; otros
+// relojes traen MAC/modelo. Se reconoce sin inventar conexión.
+export function parseWatchQr(raw: string): PairedWatch {
+  const text = raw.trim();
+  const lower = text.toLowerCase();
+  const mac = text.match(/(?:[0-9a-f]{2}[:\-]){5}[0-9a-f]{2}/i)?.[0] ?? "";
+  const compactMac = text.match(/\b[0-9a-f]{12}\b/i)?.[0] ?? "";
+  const macLast4 = (mac.replace(/[^0-9a-f]/gi, "") || compactMac).slice(-4).toUpperCase();
+  let label = "Mi reloj";
+  let detail = "QR leído. Toca emparejar por Bluetooth.";
+  if (/da[\s_-]?fit|moyoung|1316004998|plus\.crrepa/.test(lower)) {
+    label = "Reloj Da Fit";
+    detail = "QR de Da Fit reconocido. Ese QR descarga/abre Da Fit; el reloj se empareja por Bluetooth dentro de Da Fit.";
+  } else if (/garmin/.test(lower)) label = "Reloj Garmin";
+  else if (/polar/.test(lower)) label = "Reloj Polar";
+  else if (/fitbit|pixel watch/.test(lower)) label = "Fitbit / Pixel Watch";
+  else if (macLast4) detail = `QR leído · termina en ${macLast4}. Elige ese reloj en Bluetooth.`;
+  try {
+    const url = new URL(text);
+    const name = url.searchParams.get("name") || url.searchParams.get("model") || url.searchParams.get("device");
+    if (name && label === "Mi reloj") label = name.slice(0, 40);
+  } catch { /* texto/MAC, no URL */ }
+  return { label, detail, macLast4, bluetoothName: "", pairedAt: new Date().toISOString() };
+}
+
+function PairingQr() {
+  const url = `${window.location.origin}/?reloj=emparejar`;
+  const modules = qrModules(url);
+  const n = modules.length, quiet = 2, total = n + quiet * 2, size = 190, m = size / total;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img"
+      aria-label="QR para abrir emparejar reloj" className="rounded-lg bg-white p-1">
+      <rect width={size} height={size} fill="#fff" />
+      {modules.flatMap((row, r) => row.map((dark, c) => dark ? (
+        <rect key={`${r}-${c}`} x={(c + quiet) * m} y={(r + quiet) * m}
+          width={m + 0.1} height={m + 0.1} fill="#111" />
+      ) : null))}
+    </svg>
+  );
+}
+
 export function ConnectWatchSection({ token }: { token: string }) {
   const date = todayKey();
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
   const [importing, setImporting] = useState(false);
+  const [paired, setPaired] = useState<PairedWatch | null>(() => loadPairedWatch());
+  const [scanning, setScanning] = useState(false);
+  const [showMyQr, setShowMyQr] = useState(false);
+  const [pairBusy, setPairBusy] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const stopScanRef = useRef<(() => void) | null>(null);
+  const bluetoothAvailable = typeof navigator !== "undefined" && "bluetooth" in navigator;
+  const isIPhone = typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  const stopScanning = useCallback(() => {
+    stopScanRef.current?.();
+    stopScanRef.current = null;
+    setScanning(false);
+  }, []);
+  useEffect(() => () => stopScanRef.current?.(), []);
+
+  function onQrFound(raw: string) {
+    stopScanning();
+    const watch = parseWatchQr(raw);
+    setPaired(watch); savePairedWatch(watch);
+    setMessage(bluetoothAvailable
+      ? `✅ ${watch.label} reconocido. Ahora toca «Emparejar por Bluetooth».`
+      : `✅ ${watch.label} reconocido. En iPhone toca «Abrir Da Fit» y luego «Agregar dispositivo».`);
+  }
+
+  async function startQrScan() {
+    setMessage("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" }, audio: false,
+      });
+      setScanning(true);
+      // Espera a que React pinte el <video>.
+      await new Promise((r) => setTimeout(r, 60));
+      const video = videoRef.current;
+      if (!video) { stream.getTracks().forEach((t) => t.stop()); setScanning(false); return; }
+      video.srcObject = stream;
+      await video.play();
+      let stopped = false;
+      const stop = () => {
+        stopped = true;
+        stream.getTracks().forEach((t) => t.stop());
+        if (videoRef.current) videoRef.current.srcObject = null;
+      };
+      stopScanRef.current = stop;
+      const Detector = (window as unknown as { BarcodeDetector?: new (o?: { formats?: string[] }) => {
+        detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+      } }).BarcodeDetector;
+      if (Detector) {
+        const detector = new Detector({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (stopped) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes[0]?.rawValue) { onQrFound(codes[0].rawValue); return; }
+          } catch { /* cuadro borroso */ }
+          if (!stopped) window.setTimeout(tick, 220);
+        };
+        void tick();
+      } else {
+        // iPhone: lector QR ligero, igual que el escáner de barras.
+        const zxing = (await import(
+          // @ts-ignore: módulo remoto sin tipos.
+          /* @vite-ignore */ "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm"
+        ).catch(() => null)) as { BrowserMultiFormatReader?: new () => {
+          decodeFromVideoElement: (el: HTMLVideoElement, cb: (r: { getText: () => string } | undefined) => void) => Promise<{ stop: () => void }>;
+        } } | null;
+        if (!zxing?.BrowserMultiFormatReader) {
+          stopScanning();
+          setMessage("No pude abrir el lector QR. Permite la cámara e inténtalo otra vez.");
+          return;
+        }
+        const reader = new zxing.BrowserMultiFormatReader();
+        const controls = await reader.decodeFromVideoElement(video, (result) => {
+          if (result && !stopped) onQrFound(result.getText());
+        });
+        const prev = stopScanRef.current;
+        stopScanRef.current = () => { controls.stop(); prev?.(); };
+      }
+    } catch {
+      setScanning(false);
+      setMessage("No se pudo abrir la cámara. Revisa el permiso de cámara e inténtalo otra vez.");
+    }
+  }
+
+  async function pairBluetooth() {
+    const bt = (navigator as unknown as { bluetooth?: {
+      requestDevice: (o: unknown) => Promise<{
+        name?: string; id: string;
+        gatt?: { connect: () => Promise<{
+          getPrimaryService: (s: string) => Promise<{ getCharacteristic: (c: string) => Promise<{ readValue: () => Promise<DataView> }> }>;
+        }> };
+      }>;
+    } }).bluetooth;
+    if (!bt) {
+      setMessage(isIPhone
+        ? "Apple no deja Bluetooth desde páginas web en iPhone. Toca «Abrir Da Fit»: ahí sí empareja en 1 toque."
+        : "Este navegador no tiene Bluetooth Web. Usa Chrome en Android o computadora.");
+      return;
+    }
+    setPairBusy(true); setMessage("");
+    try {
+      const device = await bt.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: ["battery_service", "heart_rate", "device_information", "running_speed_and_cadence"],
+      });
+      let extra = "";
+      try {
+        const server = await device.gatt?.connect();
+        if (server) {
+          try {
+            const svc = await server.getPrimaryService("battery_service");
+            const ch = await svc.getCharacteristic("battery_level");
+            extra = ` · batería ${(await ch.readValue()).getUint8(0)}%`;
+          } catch { /* sin batería estándar */ }
+        }
+      } catch { /* elegido, pero no abrió GATT */ }
+      const watch: PairedWatch = {
+        label: paired?.label ?? "Mi reloj",
+        detail: `Emparejado por Bluetooth${extra}. Los pasos Da Fit siguen llegando por Da Fit/Apple Salud: Da Fit no abre sus pasos a la web.`,
+        macLast4: paired?.macLast4 ?? "",
+        bluetoothName: device.name ?? "Reloj Bluetooth",
+        pairedAt: new Date().toISOString(),
+      };
+      setPaired(watch); savePairedWatch(watch);
+      setMessage(`✅ ${watch.bluetoothName} emparejado${extra}.`);
+    } catch {
+      setMessage("No se emparejó. Acerca el reloj, enciende Bluetooth y elige el reloj en la lista.");
+    } finally { setPairBusy(false); }
+  }
 
   async function importHealthFile(file: File, label = "archivo") {
     setImporting(true);
@@ -975,7 +1174,9 @@ export function ConnectWatchSection({ token }: { token: string }) {
     const params = new URLSearchParams(window.location.search);
     const reloj = params.get("reloj");
     const servicio = params.get("servicio") ?? "";
-    if (reloj === "conectado") {
+    if (reloj === "emparejar") {
+      setMessage("Toca «Escanear QR de mi reloj» y apunta al QR del reloj o su caja.");
+    } else if (reloj === "conectado") {
       setMessage(
         `¡${servicio} conectado! Toca «Sincronizar ahora» para traer tus actividades.`,
       );
@@ -1005,13 +1206,76 @@ export function ConnectWatchSection({ token }: { token: string }) {
         Conectar mi reloj ⌚
       </h2>
       <p className="mt-1 text-[var(--dim)]">
-        Solo opciones gratis. Conecta Google Health/Fitbit, Garmin o Polar
-        y tus pasos y actividades llegan a tu registro. Apple Watch,
-        Health Connect y Da Fit se importan abajo con su archivo, porque
-        la web no puede leerlos directo.
+        Fácil, con QR y sin archivos. Solo opciones gratis.
       </p>
       {message && <p className="mt-2 font-semibold">{message}</p>}
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 rounded-xl border-2 border-[var(--accent)] bg-[var(--surface-alt)] p-4 text-center">
+        <p className="text-xl font-bold">📷 Emparejar con QR</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          1. Toca el botón. 2. Apunta al QR del reloj o de su caja. 3. Empareja.
+        </p>
+        {paired && (
+          <p className="mt-2 font-semibold">
+            ⌚ {paired.bluetoothName || paired.label}
+            {paired.macLast4 ? ` · termina en ${paired.macLast4}` : ""}
+            <span className="block text-sm font-normal text-[var(--dim)]">{paired.detail}</span>
+          </p>
+        )}
+        {scanning ? (
+          <>
+            <video ref={videoRef} playsInline muted
+              className="mx-auto mt-3 aspect-square w-full max-w-sm rounded-xl bg-black object-cover" />
+            <p className="mt-2 font-semibold">Apunta al código QR…</p>
+            <button type="button" onClick={stopScanning}
+              className="mt-2 rounded-lg bg-[var(--surface)] px-4 py-2 font-semibold">
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => void startQrScan()}
+            className="mt-3 w-full rounded-xl bg-[var(--accent)] px-5 py-4 text-lg font-bold text-[#16181d]">
+            📷 Escanear QR de mi reloj
+          </button>
+        )}
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          {bluetoothAvailable ? (
+            <button type="button" disabled={pairBusy} onClick={() => void pairBluetooth()}
+              className="rounded-lg bg-[var(--surface)] px-4 py-3 font-bold">
+              {pairBusy ? "Buscando reloj…" : "🔵 Emparejar por Bluetooth"}
+            </button>
+          ) : (
+            <a href={DA_FIT_APP_STORE} target="_blank" rel="noreferrer"
+              className="rounded-lg bg-[var(--surface)] px-4 py-3 font-bold">
+              ⌚ Abrir Da Fit
+            </a>
+          )}
+          <button type="button" onClick={() => setShowMyQr((v) => !v)}
+            className="rounded-lg bg-[var(--surface)] px-4 py-3 font-bold">
+            {showMyQr ? "Ocultar mi QR" : "▦ Mostrar mi QR"}
+          </button>
+          {paired && (
+            <button type="button" onClick={() => { setPaired(null); savePairedWatch(null); setMessage(""); }}
+              className="rounded-lg px-3 py-3 font-semibold text-[var(--dim)]">
+              Quitar reloj
+            </button>
+          )}
+        </div>
+        {showMyQr && (
+          <div className="mt-3 flex flex-col items-center gap-2">
+            <PairingQr />
+            <p className="text-sm text-[var(--dim)]">
+              Escanéalo con otro teléfono para abrir aquí «Agregar reloj».
+            </p>
+          </div>
+        )}
+        <p className="mt-3 text-sm text-[var(--dim)]">
+          {isIPhone
+            ? "En iPhone, Apple no deja Bluetooth desde páginas web: el QR reconoce tu Da Fit y «Abrir Da Fit» lo empareja ahí (Agregar dispositivo). Permite que Da Fit comparta con Apple Salud."
+            : "En Android/computadora con Chrome, Bluetooth empareja aquí mismo. Da Fit no abre sus pasos a la web; llegan por Da Fit."}
+        </p>
+      </div>
+      <p className="mt-5 font-bold">Otras marcas gratis</p>
+      <div className="mt-2 space-y-3">
         {connections.map((c) => (
           <div
             key={c.provider}
@@ -1086,7 +1350,10 @@ export function ConnectWatchSection({ token }: { token: string }) {
             )}
           </div>
         ))}
-        <div className="rounded-lg bg-[var(--surface-alt)] p-3">
+        <details className="rounded-lg bg-[var(--surface-alt)] p-3">
+          <summary className="cursor-pointer font-bold">Respaldo sin QR: archivo (opcional)</summary>
+          <p className="mt-2 text-sm text-[var(--dim)]">Solo si el QR no funciona. No es el camino principal.</p>
+        <div className="mt-3 rounded-lg bg-[var(--surface)] p-3">
           <p className="text-lg font-bold">Apple Watch · Health Connect</p>
           <p className="text-sm text-[var(--dim)]">
             Gratis por archivo. En iPhone: app Salud → tu foto → Exportar
@@ -1109,16 +1376,11 @@ export function ConnectWatchSection({ token }: { token: string }) {
             />
           </label>
         </div>
-        <div className="rounded-lg bg-[var(--surface-alt)] p-3">
-          <p className="text-lg font-bold">Da Fit</p>
+        <div className="mt-3 rounded-lg bg-[var(--surface)] p-3">
+          <p className="text-lg font-bold">Da Fit (respaldo)</p>
           <p className="text-sm text-[var(--dim)]">
-            Gratis por archivo: Da Fit no tiene API pública para conectar
-            directo. En Da Fit abre tu perfil → <strong>Health Export /
-            Exportar datos de salud</strong> y sube aquí el ZIP
-            (<strong>Dafit_HealthExport_*.zip</strong>) o el TXT de adentro,
-            sin descomprimir ni editar. En iPhone también puedes permitir
-            que Da Fit comparta con Apple Salud e importar export.xml arriba.
-            No es automático: repítelo cuando quieras actualizar tus pasos.
+            Solo respaldo: en Da Fit abre tu perfil → <strong>Health Export</strong>
+            y sube el ZIP o TXT. Lo normal es emparejar arriba con QR.
           </p>
           <label className="mt-3 inline-block cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]">
             {importing ? "Importando…" : "Importar Da Fit gratis"}
@@ -1135,6 +1397,7 @@ export function ConnectWatchSection({ token }: { token: string }) {
             />
           </label>
         </div>
+        </details>
       </div>
     </section>
   );
