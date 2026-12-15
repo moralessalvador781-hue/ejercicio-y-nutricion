@@ -108,9 +108,10 @@ export default function MusicaView() {
       const cache = await caches.open(CACHE);
       const keys = await cache.keys();
       const ids = new Set<string>(); let total = 0;
+      const validos = new Set(CATALOGO_OFFLINE.map((c) => c.id));
       for (const k of keys) {
         const m = k.url.match(/\/api\/musica-offline\/([^/?#]+)/);
-        if (m) ids.add(decodeURIComponent(m[1]));
+        if (m && validos.has(decodeURIComponent(m[1]))) ids.add(decodeURIComponent(m[1]));
         const r = await cache.match(k);
         if (r) total += Number(r.headers.get("Content-Length")) || (await r.clone().blob()).size;
       }
@@ -129,41 +130,71 @@ export default function MusicaView() {
     try { await caches.delete("musica-offline-v2"); await caches.delete("musica-offline-v3"); } catch { /* seguir */ }
     const canciones = CATALOGO_OFFLINE;
     const ya = await refrescar();
-    const pendientes = canciones.filter((c) => !ya.has(c.id));
-    setProgreso({ hechas: canciones.length - pendientes.length, total: canciones.length, fallos: 0 });
+    let pendientes = canciones.filter((c) => !ya.has(c.id));
+    const total = canciones.length;
+    let listas = total - pendientes.length;
+    let fallos = 0;
+    setProgreso({ hechas: listas, total, fallos });
     const cache = await caches.open(CACHE);
-    let hechas = canciones.length - pendientes.length; let fallos = 0;
-    let indice = 0;
-    // Dos a la vez (el servidor admite 2): la primera aparece en cuanto
-    // baja y el contador avanza canción por canción, sin esperar a 10.
-    const trabajador = async () => {
-      while (!pararRef.current && indice < pendientes.length) {
-        const c = pendientes[indice]; indice += 1;
+    const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // Dos a la vez y con reintentos (Jamendo ya no pasa por ffmpeg):
+    // un 429 o un corte de red NO es fallo definitivo. Diagnóstico
+    // 2026-12-14: 65 de 67 "fallaron" por 429 en cadena sin reintento.
+    const bajarUna = async (c: Cancion): Promise<boolean> => {
+      for (let intento = 0; intento < 6 && !pararRef.current; intento++) {
         try {
           const control = new AbortController();
-          const limite = setTimeout(() => control.abort(), 90000);
+          const limite = setTimeout(() => control.abort(), 240000);
           let r: Response;
           try { r = await fetch(streamUrl(c.id), { signal: control.signal }); }
           finally { clearTimeout(limite); }
-          if (!r.ok) throw new Error(String(r.status));
+          if (r.status === 429 || r.status >= 500) {
+            const espera = Number(r.headers.get("Retry-After")) || 0;
+            await r.body?.cancel().catch(() => undefined);
+            await dormir(Math.min(30000, Math.max(espera * 1000, 3000 * (intento + 1))));
+            continue;
+          }
+          if (!r.ok) return false;
           const blob = await r.blob();
-          if (blob.size < 100000) throw new Error("archivo incompleto");
+          // 96 kbps ≈ 12 KB/s: exigir al menos la mitad de lo esperado
+          // para no guardar archivos cortados como si estuvieran bien.
+          const esperado = c.duracion * 12000;
+          if (blob.size < 100000 || (esperado > 0 && blob.size < esperado * 0.45)) {
+            await dormir(3000 * (intento + 1));
+            continue;
+          }
           await cache.put(streamUrl(c.id), new Response(blob, {
             headers: { "Content-Type": "audio/mpeg", "Content-Length": String(blob.size) },
           }));
           setDescargadas((prev) => new Set(prev).add(c.id));
           setBytes((prev) => prev + blob.size);
-        } catch { fallos += 1; }
-        hechas += 1;
-        setProgreso({ hechas, total: canciones.length, fallos });
+          return true;
+        } catch {
+          await dormir(3000 * (intento + 1));
+        }
       }
+      return false;
     };
-    // La primera baja sola para aparecer rápido; después van dos.
-    const primero = trabajador();
-    await Promise.race([primero, new Promise((r) => {
-      const t = setInterval(() => { if (hechas > canciones.length - pendientes.length) { clearInterval(t); r(null); } }, 500);
-    })]);
-    await Promise.all([primero, trabajador()]);
+    // Pasadas hasta completar: las que fallen vuelven a la cola.
+    for (let pasada = 0; pasada < 4 && pendientes.length && !pararRef.current; pasada++) {
+      const reintentar: Cancion[] = [];
+      let indice = 0;
+      const trabajador = async () => {
+        while (indice < pendientes.length) {
+          const c = pendientes[indice]; indice += 1;
+          if (pararRef.current) { reintentar.push(c); continue; }
+          if (await bajarUna(c)) listas += 1;
+          else reintentar.push(c);
+          fallos = reintentar.length;
+          setProgreso({ hechas: listas + fallos, total, fallos });
+        }
+      };
+      await Promise.all([trabajador(), trabajador()]);
+      pendientes = reintentar;
+      if (pendientes.length && !pararRef.current) await dormir(10000);
+    }
+    fallos = pendientes.length;
+    setProgreso({ hechas: total - fallos, total, fallos });
     await refrescar();
     empezadoRef.current = false;
   }, [refrescar]);
