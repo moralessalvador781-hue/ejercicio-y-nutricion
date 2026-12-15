@@ -1,377 +1,181 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CATALOGO_OFFLINE, TOTAL_OFFLINE, ESTIMADO_OFFLINE_MB, type CancionOffline } from "./musicaCatalogo";
+import { useEffect, useRef, useState } from "react";
+import { PLAYLISTS, type Track } from "./music";
+import { siguienteCancion } from "./musicPlayback";
 
-// Música enérgica real para entrenar, en español e inglés.
-// - Con internet: éxitos reales (Bad Bunny, reguetón, trap, electro,
-//   regional, salsa, banda, corridos, rock, hip hop, rap, pop) en el
-//   reproductor oficial de YouTube dentro de la app. Sin Spotify, sin
-//   descargar de YouTube y sin ocupar espacio en la plataforma.
-// - Sin internet: al entrar a Música se descargan automáticamente al
-//   teléfono las 1,500 canciones legales descargables del catálogo
-//   verificado (Jamendo CC, Audius, Internet Archive CC), 100 por género,
-//   enérgicas (nada de relax/dormir), comprimidas a 96 kbps. Se puede
-//   pausar y borrar; el progreso y el espacio quedan a la vista.
-const CACHE = "musica-offline-v4";
+// Música como estaba antes (orden de Salvador 2026-12-14): solo las
+// canciones guardadas originales de la app (1,132 en el bucket
+// alterno, comprimidas a 160 kbps), con reproductor simple.
+// Sin videos de YouTube, sin Spotify y sin descarga automática de
+// 1,500: cada canción suena al tocarla y queda en caché del
+// teléfono para escucharla sin internet después de la primera vez.
+//
+// Ligero para iPhone: UN solo <audio> por lista y solo se pintan
+// las primeras canciones, con «Ver más» para el resto.
+const CANCIONES_POR_TANDA = 30;
 
-interface ListaYT {
-  titulo: string;
-  id: string;
-  canciones: number;
+function PlaylistTracks({ tracks }: { tracks: Track[] }) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const reintentos = useRef(0);
+  const [current, setCurrent] = useState<number | null>(null);
+  const [visibles, setVisibles] = useState(CANCIONES_POR_TANDA);
+  const [failed, setFailed] = useState(false);
+
+  const sonar = (i: number) => {
+    const audio = ref.current;
+    if (!audio) return;
+    // Solo una lista suena a la vez.
+    document.querySelectorAll("audio").forEach((a) => {
+      if (a !== audio) a.pause();
+    });
+    reintentos.current = 0;
+    setFailed(false);
+    // El play sale directo del toque (iPhone): se pone la canción y
+    // se reproduce en el mismo gesto, no después en un efecto.
+    if (audio.dataset.indice !== String(i)) {
+      audio.src = tracks[i].src;
+      audio.dataset.indice = String(i);
+    }
+    void audio.play().catch(() => undefined);
+  };
+  const tocar = (i: number) => {
+    if (current === i) {
+      ref.current?.pause();
+      setCurrent(null);
+      return;
+    }
+    setCurrent(i);
+    sonar(i);
+  };
+  const alTerminar = () => {
+    if (current === null) return;
+    const siguiente = siguienteCancion(current, tracks.length);
+    setCurrent(siguiente);
+    setVisibles((v) => Math.max(v, siguiente + 1));
+    sonar(siguiente);
+  };
+  const reintentar = () => {
+    const audio = ref.current;
+    if (!audio || current === null) return;
+    if (reintentos.current >= 3) {
+      setFailed(true);
+      setCurrent(null);
+      return;
+    }
+    reintentos.current += 1;
+    const src = tracks[current].src;
+    window.setTimeout(() => {
+      if (!ref.current) return;
+      ref.current.src = `${src}${src.includes("?") ? "&" : "?"}r=${Date.now()}`;
+      ref.current.load();
+      void ref.current.play().catch(() => undefined);
+    }, 600 * reintentos.current);
+  };
+  return (
+    <div className="mt-1">
+      <audio
+        ref={ref}
+        preload="none"
+        onEnded={alTerminar}
+        onError={reintentar}
+        onPause={() => {
+          const audio = ref.current;
+          if (
+            audio &&
+            !audio.ended &&
+            !audio.error &&
+            audio.currentTime > 0 &&
+            current !== null &&
+            document.querySelectorAll("audio:not([paused])").length > 0
+          ) {
+            setCurrent(null);
+          }
+        }}
+      />
+      {tracks.slice(0, visibles).map((t, i) => (
+        <button
+          key={`${t.titulo}-${i}`}
+          type="button"
+          onClick={() => tocar(i)}
+          aria-pressed={current === i}
+          aria-label={`${current === i ? "Pausar" : "Reproducir"} ${t.titulo}`}
+          className={`flex w-full items-center gap-3 border-b border-[var(--border)] py-2.5 text-left last:border-b-0 ${current === i ? "rounded-lg bg-[var(--surface-alt)] px-2" : ""}`}
+        >
+          <span className="font-display shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-base font-bold text-[#16181d]">
+            {current === i ? "❚❚" : "▶"}
+          </span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{t.titulo}</span>
+          <span className="shrink-0 text-sm text-[var(--dim)]">{t.duracion}</span>
+        </button>
+      ))}
+      {failed && (
+        <p className="pb-2 text-sm text-[var(--dim)]">
+          No sonó el audio: revisa tu internet y toca otra vez
+        </p>
+      )}
+      {visibles < tracks.length && (
+        <button
+          type="button"
+          onClick={() =>
+            setVisibles((v) => Math.min(tracks.length, v + 50))
+          }
+          className="font-display mt-3 w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold tracking-wide uppercase"
+        >
+          Ver más canciones ({tracks.length - visibles} restantes)
+        </button>
+      )}
+      <p className="pt-2 text-sm text-[var(--dim)]">
+        Suena en orden: al terminar una canción empieza sola la
+        siguiente, y al final de la lista vuelve a empezar.
+      </p>
+    </div>
+  );
 }
-interface Genero {
-  nombre: string;
-  listas: ListaYT[];
-  consultas: string[];
-  cuota: number;
-}
-
-
-// Conteos verificados en YouTube el 2026-12-14; suman más de 1,500.
-const GENEROS: Genero[] = [
-  { nombre: "Cardio", cuota: 100, consultas: ["cardio", "running music", "dembow", "workout"], listas: [
-    { titulo: "Running / cardio", id: "PLb0A1YgoJSPd6SkOATD2UZyqCGi8CR0EZ", canciones: 58 },
-    { titulo: "EDM y pop para entrenar", id: "PLChOO_ZAB22WuyDODJ3kjJiU0oQzWOTyb", canciones: 40 } ] },
-  { nombre: "Pesas", cuota: 100, consultas: ["phonk", "gym", "hardstyle", "beastmode"], listas: [
-    { titulo: "Phonk / beast mode", id: "PLDsXMVN2wH-IA5dkFuhKv1rElKOAVVIcr", canciones: 167 },
-    { titulo: "Rap, hip hop y rock pump", id: "PLPIk-NgEqT-nQ3ehladGXUZCQYR_Vxxsa", canciones: 68 } ] },
-  { nombre: "Entrenamiento", cuota: 100, consultas: ["workout", "gym music", "hiit", "training"], listas: [
-    { titulo: "Fitness", id: "PLbpo8mTF0LuF1BotabzB7V3l0ZNR4-HIA", canciones: 22 },
-    { titulo: "HIIT / Tabata", id: "PL4-GQcafo7NuUTEysPGj8ZTzW2nArajz1", canciones: 60 } ] },
-  { nombre: "Bad Bunny", cuota: 0, consultas: [], listas: [
-    { titulo: "Bad Bunny · canal oficial", id: "UUmBA_wu8xGg1OfOkfW13Q0Q", canciones: 190 } ] },
-  { nombre: "Reguetón", cuota: 100, consultas: ["reggaeton", "dembow", "perreo", "reggaeton latino"], listas: [
-    { titulo: "Reguetón éxitos", id: "PLzri3KLjNzBYcm17lYGzZlExMG-fhTe0d", canciones: 66 },
-    { titulo: "Nación Urbana", id: "PLBtPX1ovBlIAHf_P8a1ih66QnPmNWMHT0", canciones: 208 } ] },
-  { nombre: "Trap", cuota: 100, consultas: ["trap latino", "latin trap", "trap", "anuel"], listas: [
-    { titulo: "Anuel AA trap y reguetón", id: "PL67Ea3JOnRMxQhGb7Gq1dC58uVKcjE6hn", canciones: 44 },
-    { titulo: "Trap latino éxitos", id: "PLsiP1BmczPJpsxqUM6KDiFQ261uSO-1Uq", canciones: 25 } ] },
-  { nombre: "Pop", cuota: 100, consultas: ["pop latino", "pop", "latin pop", "dance pop"], listas: [
-    { titulo: "Reguetón y pop latino", id: "PLWlCipIQz_oY", canciones: 26 },
-    { titulo: "Pop para entrenar", id: "PLChOO_ZAB22WuyDODJ3kjJiU0oQzWOTyb", canciones: 40 } ] },
-  { nombre: "Rock", cuota: 100, consultas: ["rock", "hard rock", "rock en espanol", "metal"], listas: [
-    { titulo: "Rock para entrenar", id: "PL-QvSRz8uhNGYmSIKDF57Ak5SAXQ6TKvl", canciones: 149 },
-    { titulo: "Rock en español", id: "PLGOXvc8I3dBM", canciones: 17 } ] },
-  { nombre: "Electrónica", cuota: 100, consultas: ["edm", "electronic", "big room", "festival"], listas: [
-    { titulo: "EDM / electro", id: "PL8nnMazqStPxXbQdbqu_JY8bJkaQ3hUaA", canciones: 39 },
-    { titulo: "Dance y electro", id: "PLw-VjHDlEOgvvecEeS-BC-qFhweKjZJ2I", canciones: 110 } ] },
-  { nombre: "Electro house", cuota: 100, consultas: ["electro house", "house", "latin house", "tech house"], listas: [
-    { titulo: "Dance / club / electro house", id: "PL64E6BD94546734D8", canciones: 985 } ] },
-  { nombre: "Regional mexicano", cuota: 100, consultas: ["regional mexicano", "corridos tumbados", "norteno", "mexican"], listas: [
-    { titulo: "Regional mexicano éxitos", id: "PLu6nnKakEtWvR4LYO93E-eM9E_ZfKVz2t", canciones: 50 },
-    { titulo: "Regional mexicano 2026", id: "PL-PXKb5jSjwaJu4yNl1yWj6yBwbjCrqds", canciones: 100 } ] },
-  { nombre: "Hip hop", cuota: 100, consultas: ["hip hop", "hip hop latino", "boom bap"], listas: [
-    { titulo: "Eminem grandes éxitos", id: "PLxA687tYuMWjM-FjnBXlwi2sIbx0iIlZg", canciones: 55 },
-    { titulo: "Hip hop en español", id: "PLpixNDNAOso-Dpy4-0CHnIENlY2dOBO3u", canciones: 683 } ] },
-  { nombre: "Rap", cuota: 100, consultas: ["rap", "rap en espanol", "rap latino", "spanish rap"], listas: [
-    { titulo: "Rap en español", id: "PLVu66Vt24g3xny07XQTvvXgZ2EGC2aMAN", canciones: 54 },
-    { titulo: "Rap motivacional gym", id: "PLB8A0A36C6E4EE923", canciones: 108 } ] },
-  { nombre: "Salsa", cuota: 100, consultas: ["salsa", "salsa dura", "timba", "salsa choke"], listas: [
-    { titulo: "La Salsa Vive · Vevo", id: "PL54XoldA77Kr67L7mnTWJWq60DRrkiboB", canciones: 50 },
-    { titulo: "Salsa nueva éxitos", id: "PLVwXkzK42QWq6LY36q6JEFBCrc4aWD_ka", canciones: 40 } ] },
-  { nombre: "Banda", cuota: 100, consultas: ["banda mexicana", "banda sinaloense", "banda", "grupo firme"], listas: [
-    { titulo: "Banda y regional éxitos", id: "PLrUGvpDkgxKSdnqh39ntl19Or_qqbgyCG", canciones: 125 } ] },
-  { nombre: "Corridos", cuota: 100, consultas: ["corridos tumbados", "corridos", "corrido", "belico"], listas: [
-    { titulo: "Corridos éxitos", id: "PLAVhnw0oN5Qg", canciones: 179 },
-    { titulo: "Narco corridos", id: "PL_BfPTcMRclf9nxuuTBXZqsXCbtBmC0ZW", canciones: 12 } ] },
-];
-export const TOTAL_CANCIONES = 1500;
-
-type Cancion = CancionOffline;
-const streamUrl = (id: string) => `/api/musica-offline/${encodeURIComponent(id)}`; // servidor: 96 kbps
-
-const mb = (bytes: number) => bytes >= 1073741824
-  ? `${(bytes / 1073741824).toFixed(2)} GB` : `${(bytes / 1048576).toFixed(0)} MB`;
-
-declare global { interface Window { YT?: any; onYouTubeIframeAPIReady?: () => void } }
 
 export default function MusicaView() {
-  const [abierto, setAbierto] = useState<string | null>("Bad Bunny");
-  const [lista, setLista] = useState<ListaYT | null>(null);
-  const [tituloYT, setTituloYT] = useState("");
-  const catalogo: Cancion[] = CATALOGO_OFFLINE;
-  const [generoOffline, setGeneroOffline] = useState<string>("Todos");
-  const [descargadas, setDescargadas] = useState<Set<string>>(new Set());
-  const [bytes, setBytes] = useState(0);
-  const [progreso, setProgreso] = useState<{ hechas: number; total: number; fallos: number } | null>(null);
-  const [pausada, setPausada] = useState(false);
-  const [actualOffline, setActualOffline] = useState<Cancion | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const ytRef = useRef<any>(null);
-  const ytBoxRef = useRef<HTMLDivElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const blobRef = useRef<string | null>(null);
-  const pararRef = useRef(false);
-  const empezadoRef = useRef(false);
+  const totalGuardadas = PLAYLISTS.reduce((n, pl) => n + pl.tracks.length, 0);
 
-  const refrescar = useCallback(async () => {
-    try {
-      const cache = await caches.open(CACHE);
-      const keys = await cache.keys();
-      const ids = new Set<string>(); let total = 0;
-      const validos = new Set(CATALOGO_OFFLINE.map((c) => c.id));
-      for (const k of keys) {
-        const m = k.url.match(/\/api\/musica-offline\/([^/?#]+)/);
-        if (m && validos.has(decodeURIComponent(m[1]))) ids.add(decodeURIComponent(m[1]));
-        const r = await cache.match(k);
-        if (r) total += Number(r.headers.get("Content-Length")) || (await r.clone().blob()).size;
-      }
-      setDescargadas(ids); setBytes(total);
-      return ids;
-    } catch { return new Set<string>(); }
-  }, []);
-
-  // Descarga automática al entrar a Música: una por una, reanudable.
-  const descargarAutomatico = useCallback(async () => {
-    if (empezadoRef.current) return;
-    empezadoRef.current = true;
-    pararRef.current = false; setPausada(false);
-    try { await navigator.storage?.persist?.(); } catch { /* seguir */ }
-    // Purga de cachés con etiquetas falsas de versiones anteriores.
-    try { await caches.delete("musica-offline-v2"); await caches.delete("musica-offline-v3"); } catch { /* seguir */ }
-    const canciones = CATALOGO_OFFLINE;
-    const ya = await refrescar();
-    let pendientes = canciones.filter((c) => !ya.has(c.id));
-    const total = canciones.length;
-    let listas = total - pendientes.length;
-    let fallos = 0;
-    setProgreso({ hechas: listas, total, fallos });
-    const cache = await caches.open(CACHE);
-    const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    // Dos a la vez y con reintentos (Jamendo ya no pasa por ffmpeg):
-    // un 429 o un corte de red NO es fallo definitivo. Diagnóstico
-    // 2026-12-14: 65 de 67 "fallaron" por 429 en cadena sin reintento.
-    const bajarUna = async (c: Cancion): Promise<boolean> => {
-      for (let intento = 0; intento < 6 && !pararRef.current; intento++) {
-        try {
-          const control = new AbortController();
-          const limite = setTimeout(() => control.abort(), 240000);
-          let r: Response;
-          try { r = await fetch(streamUrl(c.id), { signal: control.signal }); }
-          finally { clearTimeout(limite); }
-          if (r.status === 429 || r.status >= 500) {
-            const espera = Number(r.headers.get("Retry-After")) || 0;
-            await r.body?.cancel().catch(() => undefined);
-            await dormir(Math.min(30000, Math.max(espera * 1000, 3000 * (intento + 1))));
-            continue;
-          }
-          if (!r.ok) return false;
-          const blob = await r.blob();
-          // 96 kbps ≈ 12 KB/s: exigir al menos la mitad de lo esperado
-          // para no guardar archivos cortados como si estuvieran bien.
-          const esperado = c.duracion * 12000;
-          if (blob.size < 100000 || (esperado > 0 && blob.size < esperado * 0.45)) {
-            await dormir(3000 * (intento + 1));
-            continue;
-          }
-          await cache.put(streamUrl(c.id), new Response(blob, {
-            headers: { "Content-Type": "audio/mpeg", "Content-Length": String(blob.size) },
-          }));
-          setDescargadas((prev) => new Set(prev).add(c.id));
-          setBytes((prev) => prev + blob.size);
-          return true;
-        } catch {
-          await dormir(3000 * (intento + 1));
-        }
-      }
-      return false;
-    };
-    // Pasadas hasta completar: las que fallen vuelven a la cola.
-    for (let pasada = 0; pasada < 4 && pendientes.length && !pararRef.current; pasada++) {
-      const reintentar: Cancion[] = [];
-      let indice = 0;
-      const trabajador = async () => {
-        while (indice < pendientes.length) {
-          const c = pendientes[indice]; indice += 1;
-          if (pararRef.current) { reintentar.push(c); continue; }
-          if (await bajarUna(c)) listas += 1;
-          else reintentar.push(c);
-          fallos = reintentar.length;
-          setProgreso({ hechas: listas + fallos, total, fallos });
-        }
-      };
-      await Promise.all([trabajador(), trabajador()]);
-      pendientes = reintentar;
-      if (pendientes.length && !pararRef.current) await dormir(10000);
-    }
-    fallos = pendientes.length;
-    setProgreso({ hechas: total - fallos, total, fallos });
-    await refrescar();
-    empezadoRef.current = false;
-  }, [refrescar]);
-
-  useEffect(() => { void descargarAutomatico(); }, [descargarAutomatico]);
-
-  const abrirLista = useCallback((l: ListaYT) => {
-    setLista(l); setTituloYT(l.titulo); setError(null);
-    const crear = () => {
-      if (!ytBoxRef.current || !window.YT?.Player) return;
-      ytBoxRef.current.innerHTML = "";
-      const div = document.createElement("div");
-      ytBoxRef.current.appendChild(div);
-      ytRef.current = new window.YT.Player(div, {
-        width: "100%", height: "220",
-        playerVars: { listType: "playlist", list: l.id, autoplay: 1, playsinline: 1, rel: 0 },
-        events: {
-          onReady: (e: any) => { e.target.playVideo(); },
-          onStateChange: (e: any) => {
-            const data = e.target.getVideoData?.();
-            if (data?.title) setTituloYT(data.title);
-          },
-          onError: () => setError("Esta lista no se pudo reproducir aquí; prueba otra del género."),
-        },
-      });
-    };
-    if (window.YT?.Player) crear();
-    else {
-      const anterior = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => { anterior?.(); crear(); };
-      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-        const s = document.createElement("script");
-        s.src = "https://www.youtube.com/iframe_api";
-        document.head.appendChild(s);
-      }
+  // Limpieza de la versión anterior: borrar del teléfono las
+  // descargas automáticas de las 1,500 (ya no se usan).
+  useEffect(() => {
+    if (!("caches" in window)) return;
+    for (const nombre of [
+      "musica-offline-v2",
+      "musica-offline-v3",
+      "musica-offline-v4",
+    ]) {
+      void caches.delete(nombre).catch(() => undefined);
     }
   }, []);
-
-  const reproducirOffline = useCallback(async (c: Cancion) => {
-    const audio = audioRef.current; if (!audio) return;
-    try {
-      const cache = await caches.open(CACHE);
-      const guardada = await cache.match(streamUrl(c.id));
-      if (!guardada) { setError("Esa todavía se está descargando."); return; }
-      if (blobRef.current) URL.revokeObjectURL(blobRef.current);
-      blobRef.current = URL.createObjectURL(await guardada.blob());
-      audio.src = blobRef.current;
-      await audio.play();
-      setActualOffline(c); setError(null);
-      if ("mediaSession" in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: c.titulo, artist: c.artista, album: `Ejercicio y Nutrición · ${c.genero}` });
-      }
-    } catch { setError("No se pudo reproducir la canción descargada."); }
-  }, []);
-
-  const descargadasLista = catalogo.filter((c) => descargadas.has(c.id)
-    && (generoOffline === "Todos" || c.generoPedido === generoOffline));
 
   return (
     <div className="space-y-6 pt-2">
       <div>
-        <h2 className="font-display text-3xl leading-none font-bold tracking-wide uppercase">Música para entrenar</h2>
+        <h2 className="font-display text-3xl leading-none font-bold tracking-wide uppercase">
+          Música para entrenar
+        </h2>
         <p className="mt-1 text-[var(--dim)]">
-          Éxitos reales y enérgicos en español e inglés: Bad Bunny, reguetón, trap,
-          electro house, regional, banda, corridos, salsa, rock, hip hop, rap y pop.
-          Más de {TOTAL_CANCIONES.toLocaleString("es-MX")} canciones entre listas,
-          dentro de la app, sin Spotify y sin ocupar espacio en la plataforma.
+          Las canciones guardadas de la app, como siempre: tocas una y
+          suena. Sin videos, sin cuentas y sin descargar nada solo.
         </p>
-        <p className="mt-2 text-sm font-semibold" role="status">
-          Sin internet: las {TOTAL_OFFLINE.toLocaleString("es-MX")} se descargan solas al entrar aquí,
-          comprimidas a 96 kbps (unos {(ESTIMADO_OFFLINE_MB / 1024).toFixed(1)} GB en el teléfono) ·
-          100 por género, legales de Jamendo, Audius e Internet Archive, con su género real ·
-          Bad Bunny solo suena con internet en su canal oficial de YouTube ·
-          {descargadas.size} descargadas en este teléfono · {mb(bytes)} ocupados
-          {progreso && progreso.hechas < progreso.total &&
-            ` · descargando ${progreso.hechas} de ${progreso.total}${progreso.fallos ? ` · ${progreso.fallos} fallaron` : ""}`}
-          {progreso && progreso.total > 0 && progreso.hechas >= progreso.total && " · descarga completa"}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {progreso && progreso.hechas < progreso.total && !pausada && (
-            <button type="button" onClick={() => { pararRef.current = true; setPausada(true); }}
-              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-lg font-bold tracking-wide uppercase">
-              Pausar descarga
-            </button>
-          )}
-          {pausada && (
-            <button type="button" onClick={() => void descargarAutomatico()}
-              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-lg font-bold tracking-wide uppercase">
-              Seguir descargando
-            </button>
-          )}
-          {descargadas.size > 0 && (
-            <button type="button" onClick={async () => { pararRef.current = true; await caches.delete(CACHE); setProgreso(null); await refrescar(); }}
-              className="font-display rounded-lg bg-[var(--surface-alt)] px-4 py-2.5 text-lg font-bold tracking-wide uppercase">
-              Borrar descargas
-            </button>
-          )}
-        </div>
-        {error && <p role="alert" className="mt-2 text-sm font-semibold text-[var(--accent-2)]">{error}</p>}
       </div>
 
-      {lista && (
-        <section aria-label="Reproductor" className="rounded-xl bg-[var(--surface)] p-4">
-          <p className="mb-2 font-semibold">▶ {tituloYT}</p>
-          <div ref={ytBoxRef} className="overflow-hidden rounded-lg" />
-          <div className="mt-3 flex gap-2">
-            <button type="button" aria-label="Canción anterior" onClick={() => ytRef.current?.previousVideo?.()}
-              className="font-display flex-1 rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold">⏮ Anterior</button>
-            <button type="button" aria-label="Pausar o seguir" onClick={() => {
-                const p = ytRef.current; if (!p) return;
-                if (p.getPlayerState?.() === 1) p.pauseVideo(); else p.playVideo();
-              }}
-              className="font-display flex-1 rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold">❚❚ / ▶</button>
-            <button type="button" aria-label="Canción siguiente" onClick={() => ytRef.current?.nextVideo?.()}
-              className="font-display flex-1 rounded-lg bg-[var(--surface-alt)] py-2.5 text-lg font-bold">Siguiente ⏭</button>
+      <section aria-label="Listas guardadas en la app" className="space-y-4">
+        {PLAYLISTS.map((pl) => (
+          <div key={pl.id} className="rounded-xl bg-[var(--surface)] p-4">
+            <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
+              {pl.nombre} · {pl.tracks.length} canciones
+            </h3>
+            <p className="mt-1 text-sm text-[var(--dim)]">{pl.descripcion}</p>
+            <PlaylistTracks tracks={pl.tracks} />
           </div>
-        </section>
-      )}
-
-      <section aria-label="Géneros" className="rounded-xl bg-[var(--surface)] p-4">
-        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">Géneros en español e inglés</h3>
-        <div className="mt-3 space-y-3">
-          {GENEROS.map((g) => (
-            <div key={g.nombre}>
-              <button type="button" onClick={() => setAbierto(abierto === g.nombre ? null : g.nombre)}
-                className="font-display w-full rounded-lg bg-[var(--surface-alt)] py-2.5 text-left text-lg font-bold tracking-wide uppercase">
-                {g.nombre} · {g.listas.reduce((s, l) => s + l.canciones, 0)} canciones
-              </button>
-              {abierto === g.nombre && (
-                <div className="mt-2 space-y-2">
-                  {g.listas.map((l) => (
-                    <button key={l.id} type="button" onClick={() => abrirLista(l)}
-                      aria-pressed={lista?.id === l.id}
-                      className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold"
-                      style={{ background: lista?.id === l.id ? "var(--surface-alt)" : "transparent" }}>
-                      ▶ {l.titulo} · {l.canciones} canciones
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section aria-label="Sin internet" className="rounded-xl bg-[var(--surface)] p-4">
-        <h3 className="font-display text-2xl leading-none font-bold tracking-wide uppercase">
-          Sin internet · {descargadasLista.length} descargadas
-        </h3>
-        <p className="mt-1 text-sm text-[var(--dim)]">
-          Se descargan solas al entrar a Música a 96 kbps. Cada una muestra
-          su título, artista, género y fuente reales; nada reetiquetado.
-          {actualOffline && ` Sonando: ${actualOffline.titulo} · ${actualOffline.artista}`}
+        ))}
+        <p className="text-sm text-[var(--dim)]">
+          {totalGuardadas.toLocaleString("es-MX")} canciones guardadas en la
+          app, todas con licencia libre de uso comercial. La primera vez
+          que suena una necesita internet; después queda guardada en tu
+          teléfono y suena sin internet. Cada lista trae la intensidad
+          de su entrenamiento.
         </p>
-        <audio ref={audioRef} preload="none" controls className="mt-3 w-full" />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {["Todos", ...GENEROS.filter((g) => g.cuota > 0).map((g) => g.nombre)].map((n) => (
-            <button key={n} type="button" onClick={() => setGeneroOffline(n)} aria-pressed={generoOffline === n}
-              className="rounded-lg px-3 py-2 text-sm font-bold"
-              style={{ background: generoOffline === n ? "var(--surface-alt)" : "transparent" }}>
-              {n}{n !== "Todos" && ` · ${catalogo.filter((c) => c.generoPedido === n && descargadas.has(c.id)).length}/100`}
-            </button>
-          ))}
-        </div>
-        <ul className="mt-3 max-h-96 space-y-1 overflow-y-auto">
-          {descargadasLista.map((c) => (
-            <li key={c.id}>
-              <button type="button" onClick={() => void reproducirOffline(c)}
-                className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold">
-                ▶ {c.titulo} · {c.artista} · {c.generoPedido} · {c.fuente}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {descargadasLista.length === 0 && (
-          <p className="mt-2 text-sm font-semibold">Descargando automáticamente… en cuanto baje la primera, aparece aquí.</p>
-        )}
       </section>
     </div>
   );

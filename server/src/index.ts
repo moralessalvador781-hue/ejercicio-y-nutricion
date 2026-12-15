@@ -39,14 +39,10 @@
 import express from "express";
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
-import { spawn } from "node:child_process";
-import ffmpegStatic from "ffmpeg-static";
-const ffmpegPath = ffmpegStatic as unknown as string | null;
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Stripe from "stripe";
 import { actions, type Handler } from "./actions.js";
-import { CATALOGO_OFFLINE } from "./musicaCatalogo.js";
 import { requireAccount } from "./core.js";
 import { db, schema } from "./db.js";
 import { runPaymentSweep, startPaymentSweep } from "./payments-sweep.js";
@@ -541,159 +537,6 @@ app.get("/api/cron/sweep", async (req, res) => {
 });
 
 /* ------------------------------ Medios ------------------------------ */
-
-// GET /api/musica-offline/:id — canción del catálogo offline verificado
-// (Jamendo CC, Audius is_downloadable, Internet Archive CC), a MP3
-// 96 kbps para la descarga automática sin internet. Solo ids del
-// catálogo; nada de YouTube aquí.
-//
-// Diagnóstico 2026-12-14 (65 de 67 fallaron): cada canción pasaba por
-// ffmpeg en Render gratis; dos transcodificaciones ocupaban los dos
-// cupos, el cliente abortaba a los 90 s y el resto recibía 429 en
-// cadena, contados como fallos definitivos. Arreglo: Jamendo ya sirve
-// 96 kbps con format=mp31 (verificado: ~97 kbps reales), así que pasa
-// directo sin ffmpeg; Archive/Audius pasan directo si ya vienen a
-// <=112 kbps y solo transcodifica lo demás, de una en una, con cola
-// corta en vez de 429 inmediato y reintentos de fuente.
-const MUSICA_POR_ID = new Map(CATALOGO_OFFLINE.map((c) => [c.id, c]));
-let musicaTranscodificando = 0;
-let musicaPasando = 0;
-const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-// Baja el archivo COMPLETO reanudando por rangos: Jamendo corta la
-// conexión ~15 KB antes del final en muchas canciones (verificado
-// 2026-12-14: 4 de 10 truncadas) y eso tumbaba la descarga.
-async function bajarFuente(urls: string[]): Promise<{ datos: Buffer; tipo: string } | null> {
-  const partes: Buffer[] = [];
-  let bajado = 0;
-  let total = 0;
-  let tipo = "";
-  for (let ronda = 0; ronda < 8; ronda++) {
-    let progreso = false;
-    for (const url of urls) {
-      try {
-        const r = await fetch(url, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 EjercicioNutricion",
-            ...(bajado > 0 ? { Range: `bytes=${bajado}-` } : {}),
-          },
-          signal: AbortSignal.timeout(60000),
-        });
-        const t = r.headers.get("content-type") ?? "";
-        if (!r.ok || !r.body || t.includes("text/html")) {
-          await r.body?.cancel().catch(() => undefined);
-          continue;
-        }
-        if (bajado > 0 && r.status !== 206) { // ignoró el rango: empezar de cero
-          partes.length = 0; bajado = 0;
-        }
-        tipo = t;
-        const rango = r.headers.get("content-range")?.match(/\/(\d+)$/);
-        if (rango) total = Number(rango[1]);
-        else if (bajado === 0) total = Number(r.headers.get("content-length")) || 0;
-        const lector = r.body.getReader();
-        for (;;) {
-          const { done, value } = await lector.read().catch(() => ({ done: true, value: undefined }));
-          if (done) break;
-          if (value?.length) { partes.push(Buffer.from(value)); bajado += value.length; progreso = true; }
-        }
-        if (total > 0 && bajado >= total) return { datos: Buffer.concat(partes), tipo };
-        if (total === 0 && bajado > 100000) return { datos: Buffer.concat(partes), tipo };
-      } catch { /* siguiente espejo / ronda */ }
-    }
-    if (!progreso) await esperar(800 * (ronda + 1));
-    if (total > 0 && bajado >= total) break;
-  }
-  // Casi completo (>=98%) sirve: falta solo la cola del último segundo.
-  if (bajado > 100000 && (total === 0 || bajado >= total * 0.98)) {
-    return { datos: Buffer.concat(partes), tipo };
-  }
-  return null;
-}
-
-app.get("/api/musica-offline/:id", async (req, res) => {
-  const id = String(req.params.id ?? "");
-  const cancion = MUSICA_POR_ID.get(id);
-  if (!cancion) { res.status(404).json({ error: "Canción fuera del catálogo." }); return; }
-  const esJamendo = id.startsWith("jamendo:");
-  // Cupo amplio para paso directo; transcodificar sigue de una en una.
-  if (musicaPasando >= 6) {
-    res.setHeader("Retry-After", "5");
-    res.status(429).json({ error: "Espera un momento." }); return;
-  }
-  musicaPasando += 1;
-  let transcodifica = false;
-  try {
-    let urls: string[];
-    if (id.startsWith("audius:")) {
-      const aid = id.slice(7);
-      const metaRes = await fetch(`https://api.audius.co/v1/tracks/${aid}?app_name=EjercicioNutricion`,
-        { signal: AbortSignal.timeout(20000) }).catch(() => null);
-      if (!metaRes?.ok) { res.status(502).json({ error: "Audius no respondió." }); return; }
-      const meta = (await metaRes.json()) as { data?: { is_downloadable?: boolean; is_unlisted?: boolean } };
-      if (!meta.data?.is_downloadable || meta.data.is_unlisted) {
-        res.status(403).json({ error: "Esa canción no está marcada descargable." }); return;
-      }
-      urls = [`https://api.audius.co/v1/tracks/${aid}/stream?app_name=EjercicioNutricion`];
-    } else if (esJamendo) {
-      const tid = id.slice(8);
-      // mp31 = 96 kbps ya comprimido por Jamendo; mp3d es espejo.
-      urls = [
-        `https://prod-1.storage.jamendo.com/?trackid=${tid}&format=mp31`,
-        `https://mp3d.jamendo.com/download/track/${tid}/mp31/`,
-      ];
-    } else if (id.startsWith("archive:")) {
-      const resto = id.slice(8);
-      const slash = resto.indexOf("/");
-      urls = [`https://archive.org/download/${encodeURIComponent(resto.slice(0, slash))}/${resto.slice(slash + 1).split("/").map(encodeURIComponent).join("/")}`];
-    } else { res.status(400).json({ error: "Fuente inválida." }); return; }
-
-    const fuente = await bajarFuente(urls);
-    if (!fuente) { res.status(502).json({ error: "No se pudo bajar la canción." }); return; }
-    const bytesFuente = fuente.datos.length;
-    const kbpsFuente = bytesFuente && cancion.duracion
-      ? (bytesFuente * 8) / cancion.duracion / 1000 : 0;
-    const tipoFuente = fuente.tipo;
-    const directo = esJamendo || (kbpsFuente > 0 && kbpsFuente <= 112 && tipoFuente.includes("mpeg"));
-
-    res.setHeader("Content-Type", "audio/mpeg");
-    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
-    res.setHeader("X-Musica-Bitrate", "96kbps");
-    if (directo) {
-      res.setHeader("Content-Length", String(bytesFuente));
-      res.end(fuente.datos);
-      return;
-    }
-
-    if (!ffmpegPath) { res.status(503).json({ error: "Compresor no disponible." }); return; }
-    // Cola corta: esperar turno hasta 2 min en vez de fallar con 429.
-    const limiteCola = Date.now() + 120000;
-    while (musicaTranscodificando >= 1 && Date.now() < limiteCola && !req.destroyed) await esperar(1000);
-    if (musicaTranscodificando >= 1) {
-      res.setHeader("Retry-After", "10");
-      res.status(429).json({ error: "Espera un momento." }); return;
-    }
-    transcodifica = true;
-    musicaTranscodificando += 1;
-    const ff = spawn(ffmpegPath, ["-v","error","-i","pipe:0","-vn","-map_metadata","-1",
-      "-codec:a","libmp3lame","-b:a","96k","-compression_level","9","-ar","44100","-ac","2","-f","mp3","pipe:1"]);
-    const matar = setTimeout(() => ff.kill("SIGKILL"), 240000);
-    ff.stdin.on("error", () => undefined);
-    ff.stdin.end(fuente.datos);
-    ff.stdout.pipe(res);
-    ff.on("error", () => { if (!res.headersSent) res.status(500).end(); else res.end(); });
-    req.on("close", () => ff.kill("SIGKILL"));
-    await new Promise<void>((resolve) => ff.on("close", () => resolve()));
-    clearTimeout(matar);
-  } catch (err) {
-    console.error("[musica-offline]", err);
-    if (!res.headersSent) res.status(502).json({ error: "Fallo al bajar la canción." });
-    else res.end();
-  } finally {
-    musicaPasando -= 1;
-    if (transcodifica) musicaTranscodificando -= 1;
-  }
-});
 
 // GET /media/assets/... — los medios NO viajan en el bundle del
 // cliente: el plugin de Vite (client/vite.config.ts) los resuelve a

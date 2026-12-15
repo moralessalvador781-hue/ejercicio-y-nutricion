@@ -15,10 +15,11 @@
 //   se abre la app. El push NO toca el caché de medios.
 // - Las llamadas a /actions NUNCA se cachean: sin internet, la app
 //   sigue con su estado local (offline.ts), como siempre.
-const SHELL_CACHE = "eyn-shell-v5";
-// Música sin internet: se descarga automáticamente al entrar a
-// Música (MusicaView.tsx). NO borrar este caché al activar.
-const MUSICA_CACHE = "musica-offline-v4";
+const SHELL_CACHE = "eyn-shell-v6";
+// La descarga automática de 1,500 canciones se quitó el
+// 2026-12-14 (orden de Salvador): sus cachés se borran al activar
+// para liberar el espacio del teléfono. La música guardada de la
+// app se cachea en MEDIA_CACHE al sonar, como los demás medios.
 const MEDIA_CACHE = "eyn-media-v1";
 // GIFs de ejercicios: los precarga la app en la primera carga con
 // internet (client/src/precacheGifs.ts, caché "eyn-gifs-v1") y este
@@ -55,7 +56,6 @@ self.addEventListener("activate", (event) => {
               (k) => k !== SHELL_CACHE &&
               k !== MEDIA_CACHE &&
               k !== GIF_CACHE &&
-              k !== MUSICA_CACHE &&
               k !== PASOS_CACHE,
             )
             .map((k) => caches.delete(k)),
