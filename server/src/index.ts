@@ -578,7 +578,9 @@ app.get("/api/musica-offline/:id", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
     res.setHeader("X-Musica-Bitrate", "96kbps");
     const ff = spawn(ffmpegPath, ["-v","error","-i","pipe:0","-vn","-map_metadata","-1",
-      "-codec:a","libmp3lame","-b:a","96k","-ar","44100","-ac","2","-f","mp3","pipe:1"]);
+      // compression_level 9 = codificación rápida de LAME: en Render
+      // gratis el nivel por defecto tardaba ~50 s por canción.
+      "-codec:a","libmp3lame","-b:a","96k","-compression_level","9","-ar","44100","-ac","2","-f","mp3","pipe:1"]);
     const { Readable } = await import("node:stream");
     Readable.fromWeb(audioRes.body as never).pipe(ff.stdin);
     ff.stdout.pipe(res);

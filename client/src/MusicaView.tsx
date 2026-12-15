@@ -77,6 +77,7 @@ const GENEROS: Genero[] = [
 export const TOTAL_CANCIONES = 1500;
 
 type Cancion = CancionOffline;
+const streamUrl = (id: string) => `/api/musica-offline/${encodeURIComponent(id)}`; // servidor: 96 kbps
 
 const mb = (bytes: number) => bytes >= 1073741824
   ? `${(bytes / 1073741824).toFixed(2)} GB` : `${(bytes / 1048576).toFixed(0)} MB`;
@@ -111,7 +112,7 @@ export default function MusicaView() {
         const m = k.url.match(/\/api\/musica-offline\/([^/?#]+)/);
         if (m) ids.add(decodeURIComponent(m[1]));
         const r = await cache.match(k);
-        if (r) total += (await r.clone().blob()).size;
+        if (r) total += Number(r.headers.get("Content-Length")) || (await r.clone().blob()).size;
       }
       setDescargadas(ids); setBytes(total);
       return ids;
@@ -132,18 +133,37 @@ export default function MusicaView() {
     setProgreso({ hechas: canciones.length - pendientes.length, total: canciones.length, fallos: 0 });
     const cache = await caches.open(CACHE);
     let hechas = canciones.length - pendientes.length; let fallos = 0;
-    for (const c of pendientes) {
-      if (pararRef.current) break;
-      try {
-        const r = await fetch(streamUrl(c.id));
-        if (!r.ok) throw new Error(String(r.status));
-        const blob = await r.blob();
-        await cache.put(streamUrl(c.id), new Response(blob, { headers: { "Content-Type": "audio/mpeg" } }));
-      } catch { fallos += 1; }
-      hechas += 1;
-      setProgreso({ hechas, total: canciones.length, fallos });
-      if (hechas % 10 === 0) void refrescar();
-    }
+    let indice = 0;
+    // Dos a la vez (el servidor admite 2): la primera aparece en cuanto
+    // baja y el contador avanza canción por canción, sin esperar a 10.
+    const trabajador = async () => {
+      while (!pararRef.current && indice < pendientes.length) {
+        const c = pendientes[indice]; indice += 1;
+        try {
+          const control = new AbortController();
+          const limite = setTimeout(() => control.abort(), 90000);
+          let r: Response;
+          try { r = await fetch(streamUrl(c.id), { signal: control.signal }); }
+          finally { clearTimeout(limite); }
+          if (!r.ok) throw new Error(String(r.status));
+          const blob = await r.blob();
+          if (blob.size < 100000) throw new Error("archivo incompleto");
+          await cache.put(streamUrl(c.id), new Response(blob, {
+            headers: { "Content-Type": "audio/mpeg", "Content-Length": String(blob.size) },
+          }));
+          setDescargadas((prev) => new Set(prev).add(c.id));
+          setBytes((prev) => prev + blob.size);
+        } catch { fallos += 1; }
+        hechas += 1;
+        setProgreso({ hechas, total: canciones.length, fallos });
+      }
+    };
+    // La primera baja sola para aparecer rápido; después van dos.
+    const primero = trabajador();
+    await Promise.race([primero, new Promise((r) => {
+      const t = setInterval(() => { if (hechas > canciones.length - pendientes.length) { clearInterval(t); r(null); } }, 500);
+    })]);
+    await Promise.all([primero, trabajador()]);
     await refrescar();
     empezadoRef.current = false;
   }, [refrescar]);
