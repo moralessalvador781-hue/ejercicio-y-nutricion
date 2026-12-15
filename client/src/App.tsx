@@ -17,6 +17,7 @@ import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import {
   BodyMeasuresSection,
+  BarcodeScanner,
   ChallengesSection,
   DayMacrosCard,
   FastingSection,
@@ -243,7 +244,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "mi-entrenador" | "panel-entrenador" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "reloj" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "mi-entrenador" | "panel-entrenador" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "reloj" | "escaneres" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -6871,6 +6872,36 @@ function fileToJpeg(
 // registra suma aquí.
 const DAILY_PROTEIN_MAX_G = 500;
 
+function EscaneresView({ token }: { token: string }) {
+  const [scanner, setScanner] = useState<"comida" | "barras" | "reloj">("comida");
+  const options = [
+    { id: "comida" as const, icon: "🍽️", label: "Escáner de comida", desc: "Foto de tu plato y calorías" },
+    { id: "barras" as const, icon: "▦", label: "Código de barras", desc: "Escanea productos empacados" },
+    { id: "reloj" as const, icon: "⌚", label: "QR de mi reloj", desc: "Empareja tu reloj con QR" },
+  ];
+  return (
+    <section aria-label="Escáneres" className="mt-4">
+      <h2 className="font-display text-3xl font-bold tracking-wide uppercase">📷 Escáneres</h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">Todos tus escáneres en un solo lugar. Toca uno para abrirlo.</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {options.map((o) => (
+          <button key={o.id} type="button" aria-pressed={scanner === o.id} onClick={() => setScanner(o.id)}
+            className={`rounded-2xl border p-4 text-left ${scanner === o.id ? "border-[var(--accent)] bg-[var(--accent)] text-[#16181d]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+            <span className="text-3xl" aria-hidden="true">{o.icon}</span>
+            <span className="mt-2 block text-lg font-bold">{o.label}</span>
+            <span className="block text-sm opacity-80">{o.desc}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4">
+        {scanner === "comida" && <ComidaView token={token} />}
+        {scanner === "barras" && <BarcodeScanner token={token} meal="comida" />}
+        {scanner === "reloj" && <ConnectWatchSection token={token} />}
+      </div>
+    </section>
+  );
+}
+
 function ComidaView({ token }: { token: string }) {
   const online = useOnlineStatus();
   const today = localDateKey(new Date());
@@ -10007,6 +10038,7 @@ function AccountApp({
     { id: "mujeres", icon: "💪", label: uiText(lang, "mujeres") },
     { id: "musica", icon: "🎵", label: uiText(lang, "musica") },
     { id: "reloj", icon: "⌚", label: "Agregar reloj" },
+    { id: "escaneres", icon: "📷", label: "Escáneres" },
     { id: "rutina", icon: "🗓️", label: uiText(lang, "rutina") },
     { id: "metas", icon: "🎯", label: uiText(lang, "metas") },
     { id: "dieta", icon: "🥗", label: uiText(lang, "dieta") },
@@ -10430,6 +10462,7 @@ function AccountApp({
       {tab === "spinning" && <DisciplineView discipline="spinning" token={session.token} />}
       {tab === "musica" && <MusicaView />}
       {tab === "reloj" && <ConnectWatchSection token={session.token} />}
+      {tab === "escaneres" && <EscaneresView token={session.token} />}
       {tab === "personalizar" && <PersonalizarView username={session.username} token={session.token} />}
       {tab === "sugerencias" && (
         <SugerenciasView token={session.token} isOwner={membership.isOwner} />
