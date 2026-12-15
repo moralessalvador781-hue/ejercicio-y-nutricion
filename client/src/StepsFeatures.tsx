@@ -10,8 +10,9 @@
 //    (pasos y actividades del reloj) y neto, en vivo.
 // 3) ConnectWatchSection: solo gratis — Google Health/Fitbit,
 //    Garmin y Polar por OAuth, más importar Apple Health /
-//    Health Connect desde archivo (no tienen API web). Strava
-//    quedó fuera porque cobra.
+//    Health Connect / Da Fit desde archivo (no tienen API web
+//    pública; Da Fit exporta Dafit_HealthExport_*.zip/.txt).
+//    Strava quedó fuera porque cobra.
 // Honesto: en la página cuenta con la app abierta; el modo
 // «Conteo todo el día» (stepKeepAlive.ts: audio silencioso en
 // bucle + Media Session + Wake Lock con la página visible) hace
@@ -762,6 +763,46 @@ function addImported(map: Map<string, number>, date: string, steps: number) {
   map.set(date, (map.get(date) ?? 0) + Math.round(steps));
 }
 
+function importedDate(raw: unknown): string {
+  const value = String(raw ?? "").trim();
+  const iso = value.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+  if (iso) return iso;
+  const compact = value.match(/^(20\d{2})(\d{2})(\d{2})(?:\D|$)/);
+  if (compact) return `${compact[1]}-${compact[2]}-${compact[3]}`;
+  const slash = value.match(/(\d{1,2})[/-](\d{1,2})[/-](20\d{2})/);
+  if (slash) {
+    return `${slash[3]}-${slash[2].padStart(2, "0")}-${slash[1].padStart(2, "0")}`;
+  }
+  const epoch = Number(value);
+  if (Number.isFinite(epoch) && epoch > 946684800) {
+    const ms = epoch > 100000000000 ? epoch : epoch * 1000;
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) return localDateKey(d);
+  }
+  return "";
+}
+
+function importedSteps(o: Record<string, unknown>): number {
+  for (const key of [
+    "totalSteps",
+    "total_steps",
+    "dailySteps",
+    "daily_steps",
+    "stepTotal",
+    "stepsTotal",
+    "steps",
+    "stepCount",
+    "step_count",
+    "stepNum",
+    "step_num",
+    "count",
+  ]) {
+    const value = Number(o[key]);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return 0;
+}
+
 export function parseHealthFile(text: string): Map<string, number> {
   const out = new Map<string, number>();
   // Apple Health export.xml
@@ -782,9 +823,10 @@ export function parseHealthFile(text: string): Map<string, number> {
       seen.add(node);
       if (Array.isArray(node)) return node.forEach(walk);
       const o = node as Record<string, unknown>;
-      const rawDate = String(o.date ?? o.startDate ?? o.start_time ?? o.day ?? "");
-      const date = rawDate.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
-      const steps = Number(o.steps ?? o.stepCount ?? o.step_count ?? o.count ?? 0);
+      const date = importedDate(
+        o.date ?? o.startDate ?? o.start_time ?? o.day ?? o.timestamp ?? o.time ?? o.createTime ?? "",
+      );
+      const steps = importedSteps(o);
       const type = String(o.type ?? o.dataType ?? o.metric ?? "").toLowerCase();
       if (date && steps > 0 && (!type || type.includes("step") || type.includes("paso"))) {
         // En JSON diario el valor ya es total del día: se queda el mayor.
@@ -803,7 +845,20 @@ export function parseHealthFile(text: string): Map<string, number> {
   const headers = split(lines[0]).map((h) => h.toLowerCase());
   const dateIdx = headers.findIndex((h) => /fecha|date|day|día|dia/.test(h));
   const stepsIdx = headers.findIndex((h) => /pasos|steps|step count|step_count/.test(h));
-  if (dateIdx < 0 || stepsIdx < 0) return out;
+  if (dateIdx < 0 || stepsIdx < 0) {
+    // Da Fit (.txt): líneas/registros con fecha y pasos. Se toma el
+    // mayor por día para no sumar el total diario con sus muestras.
+    for (const line of lines) {
+      const date = importedDate(line);
+      if (!date) continue;
+      const match = line.match(
+        /(?:total[_ ]?steps|daily[_ ]?steps|step[_ ]?(?:count|total|num)|steps|pasos)\D{0,12}([\d,]+)/i,
+      );
+      const steps = Number(match?.[1]?.replace(/,/g, "") ?? 0);
+      if (steps > 0) out.set(date, Math.max(out.get(date) ?? 0, Math.round(steps)));
+    }
+    return out;
+  }
   for (const line of lines.slice(1)) {
     const cols = split(line);
     let date = cols[dateIdx]?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
@@ -817,6 +872,56 @@ export function parseHealthFile(text: string): Map<string, number> {
   return out;
 }
 
+async function readHealthFile(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const isZip =
+    bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+  if (!isZip) return new TextDecoder().decode(bytes);
+
+  // ZIP mínimo (Da Fit): lee el directorio central y descomprime
+  // solo .txt/.json/.csv/.xml con DecompressionStream del navegador.
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("Ese ZIP no se pudo leer.");
+  const count = view.getUint16(eocd + 10, true);
+  let offset = view.getUint32(eocd + 16, true);
+  const texts: string[] = [];
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(offset, true) !== 0x02014b50) break;
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = new TextDecoder().decode(
+      bytes.subarray(offset + 46, offset + 46 + nameLength),
+    );
+    offset += 46 + nameLength + extraLength + commentLength;
+    if (!/\.(txt|json|csv|xml)$/i.test(name)) continue;
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = bytes.subarray(start, start + compressedSize);
+    if (method === 0) {
+      texts.push(new TextDecoder().decode(compressed));
+    } else if (method === 8) {
+      const stream = new Blob([compressed as BlobPart])
+        .stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"));
+      texts.push(await new Response(stream).text());
+    }
+  }
+  if (texts.length === 0) throw new Error("El ZIP no trae archivo de salud legible.");
+  return texts.join("\n");
+}
+
 /* ---------------- Conectar mi reloj ---------------- */
 
 export function ConnectWatchSection({ token }: { token: string }) {
@@ -826,24 +931,28 @@ export function ConnectWatchSection({ token }: { token: string }) {
   const [busy, setBusy] = useState("");
   const [importing, setImporting] = useState(false);
 
-  async function importHealthFile(file: File) {
+  async function importHealthFile(file: File, label = "archivo") {
     setImporting(true);
     setMessage("");
     try {
       if (file.size > 80 * 1024 * 1024) {
         throw new Error("El archivo pesa más de 80 MB. Exporta solo el export.xml sin comprimir.");
       }
-      const byDate = parseHealthFile(await file.text());
+      const byDate = parseHealthFile(await readHealthFile(file));
       const entries = [...byDate.entries()].sort().slice(-31);
       if (entries.length === 0) {
-        throw new Error("No encontré pasos en ese archivo. Usa export.xml de Apple Salud o CSV/JSON de Health Connect.");
+        throw new Error(
+          label === "Da Fit"
+            ? "No encontré pasos en ese archivo Da Fit. Sube el ZIP o TXT de Health Export sin editar."
+            : "No encontré pasos en ese archivo. Usa export.xml de Apple Salud o CSV/JSON de Health Connect.",
+        );
       }
       for (const [date, steps] of entries) {
         await api.saveSteps({ token, date, steps, source: "import" });
       }
       const total = entries.reduce((sum, [, steps]) => sum + steps, 0);
       setMessage(
-        `Importado gratis: ${entries.length} día(s), ${fmt(total)} pasos. Se guardó el número mayor de cada día.`,
+        `Importado gratis desde ${label}: ${entries.length} día(s), ${fmt(total)} pasos. Se guardó el número mayor de cada día.`,
       );
       window.dispatchEvent(new Event("steps-saved"));
       load();
@@ -897,9 +1006,9 @@ export function ConnectWatchSection({ token }: { token: string }) {
       </h2>
       <p className="mt-1 text-[var(--dim)]">
         Solo opciones gratis. Conecta Google Health/Fitbit, Garmin o Polar
-        y tus pasos y actividades llegan a tu registro. Apple Watch y
-        Health Connect se importan abajo con su archivo, porque la web no
-        puede leerlos directo.
+        y tus pasos y actividades llegan a tu registro. Apple Watch,
+        Health Connect y Da Fit se importan abajo con su archivo, porque
+        la web no puede leerlos directo.
       </p>
       {message && <p className="mt-2 font-semibold">{message}</p>}
       <div className="mt-4 space-y-3">
@@ -996,6 +1105,32 @@ export function ConnectWatchSection({ token }: { token: string }) {
                 const file = e.target.files?.[0];
                 e.target.value = "";
                 if (file) void importHealthFile(file);
+              }}
+            />
+          </label>
+        </div>
+        <div className="rounded-lg bg-[var(--surface-alt)] p-3">
+          <p className="text-lg font-bold">Da Fit</p>
+          <p className="text-sm text-[var(--dim)]">
+            Gratis por archivo: Da Fit no tiene API pública para conectar
+            directo. En Da Fit abre tu perfil → <strong>Health Export /
+            Exportar datos de salud</strong> y sube aquí el ZIP
+            (<strong>Dafit_HealthExport_*.zip</strong>) o el TXT de adentro,
+            sin descomprimir ni editar. En iPhone también puedes permitir
+            que Da Fit comparta con Apple Salud e importar export.xml arriba.
+            No es automático: repítelo cuando quieras actualizar tus pasos.
+          </p>
+          <label className="mt-3 inline-block cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]">
+            {importing ? "Importando…" : "Importar Da Fit gratis"}
+            <input
+              type="file"
+              accept=".zip,.txt,.csv,.json,application/zip,text/plain,text/csv,application/json"
+              className="sr-only"
+              disabled={importing}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void importHealthFile(file, "Da Fit");
               }}
             />
           </label>
