@@ -606,6 +606,7 @@ export interface ActionResults {
     connections: {
       provider: string;
       label: string;
+      note: string;
       configured: boolean;
       connected: boolean;
       athleteName: string;

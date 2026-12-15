@@ -8,9 +8,10 @@
 //    teléfono y en el servidor para no perder pasos.
 // 2) LiveCaloriesCard: consumidas / meta / restantes + quemadas
 //    (pasos y actividades del reloj) y neto, en vivo.
-// 3) ConnectWatchSection: Strava, Garmin y Fitbit. Si el
-//    servicio aún no está activado en el servidor, el botón dice
-//    «Próximamente: estamos activando la conexión».
+// 3) ConnectWatchSection: solo gratis — Google Health/Fitbit,
+//    Garmin y Polar por OAuth, más importar Apple Health /
+//    Health Connect desde archivo (no tienen API web). Strava
+//    quedó fuera porque cobra.
 // Honesto: en la página cuenta con la app abierta; el modo
 // «Conteo todo el día» (stepKeepAlive.ts: audio silencioso en
 // bucle + Media Session + Wake Lock con la página visible) hace
@@ -20,7 +21,7 @@
 // servicio nativo) contará también cerrada. Los avisos llegan al
 // reloj porque el reloj muestra los avisos del teléfono; no hay
 // app de reloj. Al volver, si hay reloj conectado
-// (Strava/Fitbit), se sincroniza solo para completar el día.
+// (Google Health/Polar), se sincroniza solo para completar el día.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { localDateKey } from "./catalog";
@@ -42,6 +43,7 @@ function fmt(n: number): string {
 interface Connection {
   provider: string;
   label: string;
+  note?: string;
   configured: boolean;
   connected: boolean;
   athleteName: string;
@@ -251,7 +253,7 @@ export function StepsCard({ token }: { token: string }) {
       connectedWatchRef.current = res.connections
         .filter(
           (c) =>
-            c.connected && (c.provider === "strava" || c.provider === "fitbit"),
+            c.connected && (c.provider === "googlehealth" || c.provider === "polar"),
         )
         .map((c) => c.provider);
       const merged = Math.max(
@@ -270,7 +272,7 @@ export function StepsCard({ token }: { token: string }) {
     }
   }, [token, date, syncToServer]);
 
-  // Relleno al volver: si hay reloj conectado (Strava/Fitbit),
+  // Relleno al volver: si hay reloj conectado (Google Health/Polar),
   // sincroniza solo para completar el día y refresca los pasos.
   // Sin conexión, nada. Una vez por apertura (y otra si la app
   // estuvo oculta un rato y vuelve).
@@ -750,6 +752,71 @@ export function LiveCaloriesCard({ token }: { token: string }) {
   );
 }
 
+
+/* -------- Importar Apple Health / Health Connect -------- */
+// Apple Health y Health Connect no dejan que una página web lea
+// el reloj directo: eso solo lo hace una app nativa. La vía
+// gratuita real en web es importar el archivo exportado.
+function addImported(map: Map<string, number>, date: string, steps: number) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(steps) || steps <= 0) return;
+  map.set(date, (map.get(date) ?? 0) + Math.round(steps));
+}
+
+export function parseHealthFile(text: string): Map<string, number> {
+  const out = new Map<string, number>();
+  // Apple Health export.xml
+  if (text.includes("HKQuantityTypeIdentifierStepCount")) {
+    for (const tag of text.match(/<Record\b[^>]*>/g) ?? []) {
+      if (!tag.includes("HKQuantityTypeIdentifierStepCount")) continue;
+      const date = tag.match(/\bstartDate="(\d{4}-\d{2}-\d{2})/)?.[1] ?? "";
+      const value = Number(tag.match(/\bvalue="([\d.]+)"/)?.[1] ?? 0);
+      addImported(out, date, value);
+    }
+    return out;
+  }
+  // JSON genérico (Health Connect / Google Fit / otros)
+  if (/^\s*[\[{]/.test(text)) {
+    const seen = new Set<unknown>();
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== "object" || seen.has(node)) return;
+      seen.add(node);
+      if (Array.isArray(node)) return node.forEach(walk);
+      const o = node as Record<string, unknown>;
+      const rawDate = String(o.date ?? o.startDate ?? o.start_time ?? o.day ?? "");
+      const date = rawDate.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+      const steps = Number(o.steps ?? o.stepCount ?? o.step_count ?? o.count ?? 0);
+      const type = String(o.type ?? o.dataType ?? o.metric ?? "").toLowerCase();
+      if (date && steps > 0 && (!type || type.includes("step") || type.includes("paso"))) {
+        // En JSON diario el valor ya es total del día: se queda el mayor.
+        out.set(date, Math.max(out.get(date) ?? 0, Math.round(steps)));
+      }
+      Object.values(o).forEach(walk);
+    };
+    walk(JSON.parse(text) as unknown);
+    return out;
+  }
+  // CSV con columnas fecha/date y pasos/steps
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return out;
+  const split = (line: string) =>
+    line.split(/[;,\t]/).map((v) => v.trim().replace(/^"|"$/g, ""));
+  const headers = split(lines[0]).map((h) => h.toLowerCase());
+  const dateIdx = headers.findIndex((h) => /fecha|date|day|día|dia/.test(h));
+  const stepsIdx = headers.findIndex((h) => /pasos|steps|step count|step_count/.test(h));
+  if (dateIdx < 0 || stepsIdx < 0) return out;
+  for (const line of lines.slice(1)) {
+    const cols = split(line);
+    let date = cols[dateIdx]?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+    if (!date) {
+      const m = cols[dateIdx]?.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+      if (m) date = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    }
+    const steps = Number(String(cols[stepsIdx] ?? "").replace(/[^\d.]/g, ""));
+    if (date && steps > 0) out.set(date, Math.max(out.get(date) ?? 0, Math.round(steps)));
+  }
+  return out;
+}
+
 /* ---------------- Conectar mi reloj ---------------- */
 
 export function ConnectWatchSection({ token }: { token: string }) {
@@ -757,6 +824,35 @@ export function ConnectWatchSection({ token }: { token: string }) {
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
+  const [importing, setImporting] = useState(false);
+
+  async function importHealthFile(file: File) {
+    setImporting(true);
+    setMessage("");
+    try {
+      if (file.size > 80 * 1024 * 1024) {
+        throw new Error("El archivo pesa más de 80 MB. Exporta solo el export.xml sin comprimir.");
+      }
+      const byDate = parseHealthFile(await file.text());
+      const entries = [...byDate.entries()].sort().slice(-31);
+      if (entries.length === 0) {
+        throw new Error("No encontré pasos en ese archivo. Usa export.xml de Apple Salud o CSV/JSON de Health Connect.");
+      }
+      for (const [date, steps] of entries) {
+        await api.saveSteps({ token, date, steps, source: "import" });
+      }
+      const total = entries.reduce((sum, [, steps]) => sum + steps, 0);
+      setMessage(
+        `Importado gratis: ${entries.length} día(s), ${fmt(total)} pasos. Se guardó el número mayor de cada día.`,
+      );
+      window.dispatchEvent(new Event("steps-saved"));
+      load();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "No se pudo importar el archivo.");
+    } finally {
+      setImporting(false);
+    }
+  }
 
   const load = useCallback(() => {
     api
@@ -800,9 +896,10 @@ export function ConnectWatchSection({ token }: { token: string }) {
         Conectar mi reloj ⌚
       </h2>
       <p className="mt-1 text-[var(--dim)]">
-        Conecta la cuenta de tu reloj y tus actividades y calorías llegan
-        solas a tu registro. Si tu reloj recibe avisos de tu teléfono, los
-        avisos de pasos también le llegan.
+        Solo opciones gratis. Conecta Google Health/Fitbit, Garmin o Polar
+        y tus pasos y actividades llegan a tu registro. Apple Watch y
+        Health Connect se importan abajo con su archivo, porque la web no
+        puede leerlos directo.
       </p>
       {message && <p className="mt-2 font-semibold">{message}</p>}
       <div className="mt-4 space-y-3">
@@ -818,8 +915,11 @@ export function ConnectWatchSection({ token }: { token: string }) {
                   ? `Conectado${c.athleteName ? ` · ${c.athleteName}` : ""}`
                   : c.configured
                     ? "Sin conectar"
-                    : "Próximamente: estamos activando la conexión"}
+                    : "Falta registrar la app gratis en el servidor"}
               </p>
+              {c.note && (
+                <p className="text-sm text-[var(--dim)]">{c.note}</p>
+              )}
             </div>
             {c.connected ? (
               <>
@@ -858,15 +958,48 @@ export function ConnectWatchSection({ token }: { token: string }) {
                 </button>
               </>
             ) : (
-              <a
-                href={`/api/connect/${c.provider}?token=${encodeURIComponent(token)}`}
-                className="rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]"
-              >
-                Conectar {c.label}
-              </a>
+              c.configured ? (
+                <a
+                  href={`/api/connect/${c.provider}?token=${encodeURIComponent(token)}`}
+                  className="rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]"
+                >
+                  Conectar {c.label}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="rounded-lg bg-[var(--surface)] px-4 py-2 font-semibold text-[var(--dim)] opacity-70"
+                >
+                  Activación gratis pendiente
+                </button>
+              )
             )}
           </div>
         ))}
+        <div className="rounded-lg bg-[var(--surface-alt)] p-3">
+          <p className="text-lg font-bold">Apple Watch · Health Connect</p>
+          <p className="text-sm text-[var(--dim)]">
+            Gratis por archivo. En iPhone: app Salud → tu foto → Exportar
+            datos de salud, descomprime y sube <strong>export.xml</strong>.
+            En Android: exporta Health Connect/Google Fit en CSV o JSON y
+            súbelo aquí. No es automático: se repite cuando quieras actualizar.
+          </p>
+          <label className="mt-3 inline-block cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-2 font-semibold text-[#16181d]">
+            {importing ? "Importando…" : "Importar pasos gratis"}
+            <input
+              type="file"
+              accept=".xml,.csv,.json,text/xml,text/csv,application/json"
+              className="sr-only"
+              disabled={importing}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void importHealthFile(file);
+              }}
+            />
+          </label>
+        </div>
       </div>
     </section>
   );

@@ -122,6 +122,22 @@ services:
         sync: false
       - key: CRON_SECRET
         sync: false
+      # Reloj gratis (sin Strava): Google Health/Fitbit, Garmin
+      # Startup y Polar AccessLink. Solo nombres; valores en Render.
+      - key: GOOGLE_HEALTH_CLIENT_ID
+        sync: false
+      - key: GOOGLE_HEALTH_CLIENT_SECRET
+        sync: false
+      - key: GARMIN_CLIENT_ID
+        sync: false
+      - key: GARMIN_CLIENT_SECRET
+        sync: false
+      - key: POLAR_CLIENT_ID
+        sync: false
+      - key: POLAR_CLIENT_SECRET
+        sync: false
+      - key: CONNECT_TOKEN_KEY
+        sync: false
       # Mientras MIGRATION_MODE=1 el registro público está CERRADO:
       # solo se puede entrar con cuentas ya migradas. Se pone a 0
       # únicamente DESPUÉS de importar las cuentas.

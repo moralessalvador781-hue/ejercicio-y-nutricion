@@ -372,7 +372,7 @@ app.get("/health", (_req, res) => {
 
 /* ------------------- Conectar mi reloj (OAuth) ------------------- */
 // GET /api/connect/:provider?token=...  -> manda al usuario a
-// autorizar en Strava/Garmin/Fitbit. Sin llaves configuradas en el
+// autorizar en Google Health/Garmin/Polar. Sin llaves configuradas en el
 // entorno regresa a la app con «próximamente», sin fallar.
 // GET /api/connect/:provider/callback   -> guarda los tokens
 // cifrados y regresa a la app. Ver services/connect.ts.

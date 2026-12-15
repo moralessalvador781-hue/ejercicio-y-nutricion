@@ -24,7 +24,7 @@
 //    así hay garantía: Android/iOS pueden matar la página igual
 //    (batería, memoria). En iPhone, Safari suele suspender la
 //    página al bloquear; ahí el relleno viene del reloj
-//    conectado (Strava/Fitbit), no de este modo.
+//    conectado (Google Health/Polar), no de este modo.
 //
 // Todo arranca tras el gesto del usuario (el clic en «Conteo
 // todo el día»): el navegador no deja sonar audio sin gesto, así

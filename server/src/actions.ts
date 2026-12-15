@@ -790,6 +790,7 @@ async function connectionsOut(accountId: number) {
     return {
       provider: p,
       label: PROVIDERS[p].label,
+      note: PROVIDERS[p].note,
       configured: status[p].configured,
       connected: Boolean(row),
       athleteName: row?.athleteName ?? "",
@@ -8308,7 +8309,7 @@ export const actions: Record<string, Handler> = {
         token: tokenField,
         date: dateField,
         steps: z.number().int().min(0).max(200000),
-        source: z.enum(["telefono", "android", "strava", "garmin", "fitbit"]).optional(),
+        source: z.enum(["telefono", "android", "googlehealth", "garmin", "polar", "apple", "healthconnect", "import"]).optional(),
       }),
       raw,
     );
@@ -8490,7 +8491,7 @@ export const actions: Record<string, Handler> = {
     const args = parse(
       z.object({
         token: tokenField,
-        provider: z.enum(["strava", "garmin", "fitbit"]),
+        provider: z.enum(["googlehealth", "garmin", "polar"]),
       }),
       raw,
     );
@@ -8511,7 +8512,7 @@ export const actions: Record<string, Handler> = {
     const args = parse(
       z.object({
         token: tokenField,
-        provider: z.enum(["strava", "garmin", "fitbit"]),
+        provider: z.enum(["googlehealth", "garmin", "polar"]),
         date: dateField,
       }),
       raw,

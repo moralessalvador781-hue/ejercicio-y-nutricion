@@ -2,15 +2,19 @@
 // «conecta... para que mande la notificación al reloj», una sola
 // app con todas las apps dentro).
 //
-// Tres vías oficiales por OAuth, sin pasar por Apple/Google:
-//  - Strava:  registro gratis en strava.com/settings/api
-//             (STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET).
-//  - Fitbit:  registro gratis en dev.fitbit.com/apps
-//             (FITBIT_CLIENT_ID / FITBIT_CLIENT_SECRET).
-//  - Garmin:  Garmin Connect Developer Program (gratis, con
-//             aprobación) (GARMIN_CLIENT_ID / GARMIN_CLIENT_SECRET).
-// Sin llaves en el entorno, el botón de la app dice «Próximamente:
-// estamos activando la conexión» y nada falla.
+// Solo vías gratuitas (orden de Salvador 2026-12-14: quien no
+// cobre; Strava quedó fuera porque su API ahora exige pago).
+//  - Google Health (Fitbit/Pixel Watch): API gratuita de Google
+//    Cloud; sus permisos restringidos exigen revisión de Google
+//    para público general (GOOGLE_HEALTH_CLIENT_ID / _SECRET).
+//    La API vieja de Fitbit se apagó el 2026-11-02: no se usa.
+//  - Garmin: programa Startup gratis hasta 1,000 usuarios, con
+//    aprobación de Garmin (GARMIN_CLIENT_ID / GARMIN_CLIENT_SECRET).
+//  - Polar: AccessLink gratuito hoy, registro autoservicio con
+//    cuenta Polar Flow (POLAR_CLIENT_ID / POLAR_CLIENT_SECRET).
+// Apple Health y Health Connect no tienen API web: solo app
+// nativa; en la web se importan sus archivos exportados gratis.
+// Sin llaves en el entorno la app lo dice claro, sin prometer.
 //
 // Los tokens de cada usuario se guardan CIFRADOS (AES-256-GCM).
 // La llave sale de CONNECT_TOKEN_KEY; si no está, se deriva de
@@ -29,11 +33,11 @@ import {
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db.js";
 
-export type ConnectProvider = "strava" | "garmin" | "fitbit";
+export type ConnectProvider = "googlehealth" | "garmin" | "polar";
 export const CONNECT_PROVIDERS: ConnectProvider[] = [
-  "strava",
+  "googlehealth",
   "garmin",
-  "fitbit",
+  "polar",
 ];
 
 export function isConnectProvider(v: string): v is ConnectProvider {
@@ -42,30 +46,34 @@ export function isConnectProvider(v: string): v is ConnectProvider {
 
 interface ProviderConfig {
   label: string;
+  note: string;
   clientIdEnv: string;
   clientSecretEnv: string;
   authorizeUrl: string;
   tokenUrl: string;
   scope: string;
-  // Garmin usa OAuth2 con PKCE; Strava/Fitbit, código clásico.
+  // Garmin usa OAuth2 con PKCE; Google/Polar, código clásico.
   pkce: boolean;
-  // Fitbit pide el secreto en el encabezado Basic, no en el cuerpo.
+  // Garmin/Polar piden el secreto en el encabezado Basic.
   basicAuth: boolean;
 }
 
 export const PROVIDERS: Record<ConnectProvider, ProviderConfig> = {
-  strava: {
-    label: "Strava",
-    clientIdEnv: "STRAVA_CLIENT_ID",
-    clientSecretEnv: "STRAVA_CLIENT_SECRET",
-    authorizeUrl: "https://www.strava.com/oauth/authorize",
-    tokenUrl: "https://www.strava.com/oauth/token",
-    scope: "activity:read_all",
+  googlehealth: {
+    label: "Google Health · Fitbit",
+    note: "Gratis · Fitbit y Pixel Watch",
+    clientIdEnv: "GOOGLE_HEALTH_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_HEALTH_CLIENT_SECRET",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    scope:
+      "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
     pkce: false,
     basicAuth: false,
   },
   garmin: {
     label: "Garmin",
+    note: "Gratis hasta 1,000 usuarios · aprobación de Garmin",
     clientIdEnv: "GARMIN_CLIENT_ID",
     clientSecretEnv: "GARMIN_CLIENT_SECRET",
     authorizeUrl: "https://connect.garmin.com/oauth2Confirm",
@@ -74,13 +82,14 @@ export const PROVIDERS: Record<ConnectProvider, ProviderConfig> = {
     pkce: true,
     basicAuth: true,
   },
-  fitbit: {
-    label: "Fitbit",
-    clientIdEnv: "FITBIT_CLIENT_ID",
-    clientSecretEnv: "FITBIT_CLIENT_SECRET",
-    authorizeUrl: "https://www.fitbit.com/oauth2/authorize",
-    tokenUrl: "https://api.fitbit.com/oauth2/token",
-    scope: "activity profile",
+  polar: {
+    label: "Polar",
+    note: "Gratis · registro con cuenta Polar Flow",
+    clientIdEnv: "POLAR_CLIENT_ID",
+    clientSecretEnv: "POLAR_CLIENT_SECRET",
+    authorizeUrl: "https://flow.polar.com/oauth2/authorization",
+    tokenUrl: "https://polarremote.com/v2/oauth2/token",
+    scope: "accesslink.read_all",
     pkce: false,
     basicAuth: true,
   },
@@ -93,13 +102,21 @@ export function providerConfigured(p: ConnectProvider): boolean {
 
 export function connectStatus(): Record<
   ConnectProvider,
-  { label: string; configured: boolean }
+  { label: string; note: string; configured: boolean }
 > {
-  return {
-    strava: { label: "Strava", configured: providerConfigured("strava") },
-    garmin: { label: "Garmin", configured: providerConfigured("garmin") },
-    fitbit: { label: "Fitbit", configured: providerConfigured("fitbit") },
-  };
+  return Object.fromEntries(
+    CONNECT_PROVIDERS.map((p) => [
+      p,
+      {
+        label: PROVIDERS[p].label,
+        note: PROVIDERS[p].note,
+        configured: providerConfigured(p),
+      },
+    ]),
+  ) as Record<
+    ConnectProvider,
+    { label: string; note: string; configured: boolean }
+  >;
 }
 
 /* ------------------- Cifrado de tokens ------------------- */
@@ -167,7 +184,12 @@ export async function beginConnect(
     state,
   });
   if (c.scope) params.set("scope", c.scope);
-  if (p === "strava") params.set("approval_prompt", "auto");
+  if (p === "googlehealth") {
+    // Sin access_type=offline Google no manda refresh token.
+    params.set("access_type", "offline");
+    params.set("prompt", "consent");
+    params.set("include_granted_scopes", "true");
+  }
   if (c.pkce) {
     verifier = randomBytes(32).toString("base64url");
     const challenge = createHash("sha256")
@@ -190,10 +212,9 @@ interface TokenResponse {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
-  expires_at?: number; // Strava: epoch en segundos
   scope?: string;
-  athlete?: { id?: number; firstname?: string; lastname?: string };
-  user_id?: string; // Fitbit
+  x_user_id?: number; // Polar
+  user_id?: string;
 }
 
 // Intercambia el código por tokens y los guarda cifrados.
@@ -246,17 +267,41 @@ export async function completeConnect(
   if (!tok.access_token) {
     throw new Error(`${c.label} no mandó el permiso. Inténtalo de nuevo.`);
   }
-  const expiresAt = tok.expires_at
-    ? new Date(tok.expires_at * 1000)
-    : tok.expires_in
-      ? new Date(Date.now() + tok.expires_in * 1000)
-      : null;
-  const athleteName = tok.athlete
-    ? [tok.athlete.firstname, tok.athlete.lastname].filter(Boolean).join(" ")
-    : "";
-  const athleteId = tok.athlete?.id
-    ? String(tok.athlete.id)
-    : (tok.user_id ?? "");
+  const expiresAt = tok.expires_in
+    ? new Date(Date.now() + tok.expires_in * 1000)
+    : null;
+  let athleteName = "";
+  let athleteId = tok.x_user_id ? String(tok.x_user_id) : (tok.user_id ?? "");
+  if (p === "googlehealth") {
+    const identity = await fetch("https://health.googleapis.com/v4/users/me/identity", {
+      headers: { authorization: `Bearer ${tok.access_token}`, accept: "application/json" },
+    });
+    if (!identity.ok) {
+      throw new Error(
+        "Esa cuenta de Google no está vinculada a Google Health/Fitbit.",
+      );
+    }
+    const data = (await identity.json()) as {
+      healthUserId?: string;
+      legacyUserId?: string;
+    };
+    athleteId = data.healthUserId ?? data.legacyUserId ?? "";
+  }
+  if (p === "polar") {
+    // AccessLink exige registrar al usuario antes de leer datos.
+    const registered = await fetch("https://www.polaraccesslink.com/v3/users", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${tok.access_token}`,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({ "member-id": `ejercicio-${st.accountId}` }),
+    });
+    if (!registered.ok && registered.status !== 409) {
+      throw new Error("Polar no aceptó registrar la cuenta. Inténtalo de nuevo.");
+    }
+  }
   await db
     .insert(schema.connectedAccounts)
     .values({
@@ -332,11 +377,9 @@ async function freshAccessToken(
   if (!res.ok) throw new Error(`No se pudo renovar el permiso de ${c.label}.`);
   const tok = (await res.json()) as TokenResponse;
   if (!tok.access_token) return access;
-  const expiresAt = tok.expires_at
-    ? new Date(tok.expires_at * 1000)
-    : tok.expires_in
-      ? new Date(Date.now() + tok.expires_in * 1000)
-      : null;
+  const expiresAt = tok.expires_in
+    ? new Date(Date.now() + tok.expires_in * 1000)
+    : null;
   await db
     .update(schema.connectedAccounts)
     .set({
@@ -389,75 +432,172 @@ export function stepsDistanceKm(steps: number): number {
   return Math.round(steps * 0.75) / 1000;
 }
 
-async function fetchStravaActivities(
-  token: string,
-  weightKg: number,
-): Promise<SyncedActivity[]> {
-  const after = Math.floor((Date.now() - 7 * 24 * 3600 * 1000) / 1000);
-  const res = await fetch(
-    `https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=50`,
-    { headers: { authorization: `Bearer ${token}` } },
-  );
-  if (!res.ok) throw new Error("Strava no respondió. Inténtalo luego.");
-  const list = (await res.json()) as Array<Record<string, unknown>>;
-  return list.map((a) => {
-    const distanceM = Number(a.distance ?? 0);
-    const kcal =
-      typeof a.calories === "number" && a.calories > 0
-        ? Math.round(a.calories)
-        : estimateActivityCalories(distanceM, weightKg);
-    return {
-      externalId: String(a.id),
-      date: String(a.start_date_local ?? "").slice(0, 10),
-      type: String(a.sport_type ?? a.type ?? ""),
-      name: String(a.name ?? ""),
-      distanceM,
-      movingSeconds: Number(a.moving_time ?? 0),
-      calories: kcal,
-      steps: 0,
-    };
-  });
+function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
-async function fetchFitbitActivities(
+function civilDate(value: unknown): string {
+  const v = value as {
+    date?: { year?: number; month?: number; day?: number };
+  } | undefined;
+  if (!v?.date?.year) return "";
+  return `${v.date.year}-${String(v.date.month ?? 1).padStart(2, "0")}-${String(v.date.day ?? 1).padStart(2, "0")}`;
+}
+
+async function googleHealthPoints(
+  token: string,
+  type: "steps" | "exercise",
+  filter: string,
+): Promise<Array<Record<string, any>>> {
+  const out: Array<Record<string, any>> = [];
+  let pageToken = "";
+  for (let page = 0; page < 20; page++) {
+    const params = new URLSearchParams({
+      pageSize: type === "exercise" ? "25" : "10000",
+      filter,
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const res = await fetch(
+      `https://health.googleapis.com/v4/users/me/dataTypes/${type}/dataPoints?${params}`,
+      { headers: { authorization: `Bearer ${token}`, accept: "application/json" } },
+    );
+    if (!res.ok) throw new Error("Google Health no respondió. Inténtalo luego.");
+    const data = (await res.json()) as {
+      dataPoints?: Array<Record<string, any>>;
+      nextPageToken?: string;
+    };
+    out.push(...(data.dataPoints ?? []));
+    pageToken = data.nextPageToken ?? "";
+    if (!pageToken) break;
+  }
+  return out;
+}
+
+async function fetchGoogleHealthActivities(
   token: string,
   today: string,
 ): Promise<SyncedActivity[]> {
+  const from = addDays(today, -6);
+  const until = addDays(today, 1);
+  const [stepPoints, exercises] = await Promise.all([
+    googleHealthPoints(
+      token,
+      "steps",
+      `steps.interval.civil_start_time >= "${from}T00:00:00" AND steps.interval.civil_start_time < "${until}T00:00:00"`,
+    ),
+    googleHealthPoints(
+      token,
+      "exercise",
+      `exercise.interval.civil_start_time >= "${from}T00:00:00" AND exercise.interval.civil_start_time < "${until}T00:00:00"`,
+    ),
+  ]);
   const out: SyncedActivity[] = [];
-  // Resumen del día: pasos y calorías de actividad de Fitbit.
-  const res = await fetch(
-    `https://api.fitbit.com/1/user/-/activities/date/${today}.json`,
-    { headers: { authorization: `Bearer ${token}` } },
-  );
-  if (!res.ok) throw new Error("Fitbit no respondió. Inténtalo luego.");
-  const data = (await res.json()) as {
-    summary?: { steps?: number; activityCalories?: number };
-    activities?: Array<Record<string, unknown>>;
-  };
-  for (const a of data.activities ?? []) {
-    out.push({
-      externalId: String(a.logId ?? `${today}-${a.activityId ?? ""}`),
-      date: today,
-      type: String(a.name ?? ""),
-      name: String(a.name ?? ""),
-      distanceM: Number(a.distance ?? 0) * 1000,
-      movingSeconds: Math.round(Number(a.duration ?? 0) / 1000),
-      calories: Math.round(Number(a.calories ?? 0)),
-      steps: Math.round(Number(a.steps ?? 0)),
-    });
+  const stepsByDate = new Map<string, number>();
+  for (const point of stepPoints) {
+    const date = civilDate(point.steps?.interval?.civilStartTime);
+    const count = Number(point.steps?.count ?? 0);
+    if (date && count > 0) stepsByDate.set(date, (stepsByDate.get(date) ?? 0) + count);
   }
-  const steps = Math.round(Number(data.summary?.steps ?? 0));
-  if (steps > 0) {
+  for (const [date, steps] of stepsByDate) {
     out.push({
-      externalId: `pasos-${today}`,
-      date: today,
+      externalId: `pasos-${date}`,
+      date,
       type: "Pasos del día",
-      name: "Pasos del día (Fitbit)",
+      name: "Pasos del día (Google Health)",
       distanceM: steps * 0.75,
       movingSeconds: 0,
-      calories: 0, // las calorías de pasos se calculan aparte
+      calories: 0,
+      steps: Math.round(steps),
+    });
+  }
+  for (const point of exercises) {
+    const ex = point.exercise ?? {};
+    const date = civilDate(ex.interval?.civilStartTime) ||
+      String(ex.interval?.startTime ?? "").slice(0, 10);
+    const start = Date.parse(ex.interval?.startTime ?? "");
+    const end = Date.parse(ex.interval?.endTime ?? "");
+    const metrics = ex.metricsSummary ?? {};
+    out.push({
+      externalId: String(point.name ?? `${date}-${ex.exerciseType ?? "exercise"}-${start}`),
+      date,
+      type: String(ex.exerciseType ?? "Ejercicio"),
+      name: String(ex.exerciseType ?? "Ejercicio"),
+      distanceM: Number(metrics.distanceMillimeters ?? 0) / 1000,
+      movingSeconds:
+        Number.isFinite(start) && Number.isFinite(end) && end > start
+          ? Math.round((end - start) / 1000)
+          : 0,
+      calories: Math.round(Number(metrics.caloriesKcal ?? 0)),
+      steps: Math.round(Number(metrics.steps ?? 0)),
+    });
+  }
+  return out;
+}
+
+function isoDurationSeconds(value: unknown): number {
+  const m = String(value ?? "").match(
+    /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/,
+  );
+  if (!m) return 0;
+  return Math.round(
+    Number(m[1] ?? 0) * 86400 +
+      Number(m[2] ?? 0) * 3600 +
+      Number(m[3] ?? 0) * 60 +
+      Number(m[4] ?? 0),
+  );
+}
+
+async function fetchPolarActivities(
+  token: string,
+  today: string,
+): Promise<SyncedActivity[]> {
+  const from = addDays(today, -6);
+  const headers = { authorization: `Bearer ${token}`, accept: "application/json" };
+  const [dailyRes, exerciseRes] = await Promise.all([
+    fetch(
+      `https://www.polaraccesslink.com/v3/users/activities?from=${from}&to=${today}`,
+      { headers },
+    ),
+    fetch("https://www.polaraccesslink.com/v3/exercises", { headers }),
+  ]);
+  if (!dailyRes.ok && dailyRes.status !== 204) {
+    throw new Error("Polar no respondió. Inténtalo luego.");
+  }
+  const out: SyncedActivity[] = [];
+  const daily = dailyRes.status === 204 ? [] : ((await dailyRes.json()) as any[]);
+  for (const day of Array.isArray(daily) ? daily : []) {
+    const date = String(day.start_time ?? "").slice(0, 10);
+    const steps = Math.round(Number(day.steps ?? 0));
+    if (!date || steps <= 0) continue;
+    out.push({
+      externalId: `pasos-${date}`,
+      date,
+      type: "Pasos del día",
+      name: "Pasos del día (Polar)",
+      distanceM: Number(day.distance_from_steps ?? steps * 0.75),
+      movingSeconds: isoDurationSeconds(day.active_duration),
+      calories: 0,
       steps,
     });
+  }
+  if (exerciseRes.ok) {
+    const exercises = (await exerciseRes.json()) as any[];
+    for (const ex of Array.isArray(exercises) ? exercises : []) {
+      const date = String(ex.start_time ?? "").slice(0, 10);
+      if (!date || date < from || date > today) continue;
+      out.push({
+        externalId: String(ex.id ?? `${date}-${ex.sport ?? "exercise"}`),
+        date,
+        type: String(ex.sport ?? "Ejercicio"),
+        name: String(ex.sport ?? "Ejercicio"),
+        distanceM: Number(ex.distance ?? 0),
+        movingSeconds: isoDurationSeconds(ex.duration),
+        calories: Math.round(Number(ex.calories ?? 0)),
+        steps: 0,
+      });
+    }
   }
   return out;
 }
@@ -481,10 +621,11 @@ export async function syncProvider(
     };
   }
   const token = await freshAccessToken(accountId, p);
+  void weightKg;
   const activities =
-    p === "strava"
-      ? await fetchStravaActivities(token, weightKg)
-      : await fetchFitbitActivities(token, today);
+    p === "googlehealth"
+      ? await fetchGoogleHealthActivities(token, today)
+      : await fetchPolarActivities(token, today);
   let imported = 0;
   for (const a of activities) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date)) continue;
