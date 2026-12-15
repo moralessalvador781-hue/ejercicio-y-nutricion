@@ -243,7 +243,7 @@ function remoteToLocal(remote: RemoteState): LocalState {
   };
 }
 
-type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "mi-entrenador" | "panel-entrenador" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "progreso" | "personalizar" | "sugerencias";
+type Tab = "hoy" | "calendario" | "rutina" | "metas" | "dieta" | "quiero-comer" | "nutriologo" | "mi-nutriologo" | "panel-nutriologo" | "mi-entrenador" | "panel-entrenador" | "panel-gym" | "recetas" | "comida" | "evaluacion" | "hombres" | "casa" | "mujeres" | "jump" | "pilates" | "spinning" | "musica" | "reloj" | "progreso" | "personalizar" | "sugerencias";
 
 const GOAL_LABELS: Record<Profile["goal"], string> = {
   bajar_grasa: "Bajar de peso",
@@ -9989,50 +9989,51 @@ function AccountApp({
   const handleMonthlyDietUpdate = () =>
     update((prev) => applyMonthlyDietAdjustment(prev, { today: todayISO() }));
 
-  const tabs: { id: Tab; label: string }[] = [
+  const tabs: { id: Tab; label: string; icon: string }[] = [
     // La evaluación sigue primera en el menú, antes de "Hoy"; pero
     // al entrar a la app lo primero que se ve es "Hoy".
-    { id: "evaluacion", label: uiText(lang, "evaluacion") },
-    { id: "hoy", label: uiText(lang, "hoy") },
+    { id: "evaluacion", icon: "📋", label: uiText(lang, "evaluacion") },
+    { id: "hoy", icon: "🏠", label: uiText(lang, "hoy") },
     // "Calendario" es sección propia, justo debajo de "Hoy": el
     // calendario mensual completo (qué días toca entrenar, cuáles ya
     // se hicieron y detalle por día). Antes se abría solo con el botón
     // de Hoy o de Progreso; ahora también vive en el menú.
-    { id: "calendario", label: uiText(lang, "calendario") },
+    { id: "calendario", icon: "📅", label: uiText(lang, "calendario") },
     // "Hombres" es el catálogo general (la antigua "Biblioteca de
     // ejercicios"), guiado por Marco; va junto a "Mujeres", que es
     // el catálogo de mujeres guiado por Valeria. Los tres van justo
     // después de "Hoy": Hombres, Mujeres y Música.
-    { id: "hombres", label: uiText(lang, "hombres") },
-    { id: "mujeres", label: uiText(lang, "mujeres") },
-    { id: "musica", label: uiText(lang, "musica") },
-    { id: "rutina", label: uiText(lang, "rutina") },
-    { id: "metas", label: uiText(lang, "metas") },
-    { id: "dieta", label: uiText(lang, "dieta") },
+    { id: "hombres", icon: "🏋️", label: uiText(lang, "hombres") },
+    { id: "mujeres", icon: "💪", label: uiText(lang, "mujeres") },
+    { id: "musica", icon: "🎵", label: uiText(lang, "musica") },
+    { id: "reloj", icon: "⌚", label: "Agregar reloj" },
+    { id: "rutina", icon: "🗓️", label: uiText(lang, "rutina") },
+    { id: "metas", icon: "🎯", label: uiText(lang, "metas") },
+    { id: "dieta", icon: "🥗", label: uiText(lang, "dieta") },
     // "Quiero comer…" es pestaña propia, justo después de MI DIETA:
     // antes vivía escondida abajo dentro de MI DIETA y no se veía.
-    { id: "quiero-comer", label: "Quiero comer…" },
-    { id: "mi-nutriologo", label: uiText(lang, "miDoctor") },
+    { id: "quiero-comer", icon: "🍽️", label: "Quiero comer…" },
+    { id: "mi-nutriologo", icon: "👩‍⚕️", label: uiText(lang, "miDoctor") },
     ...(nutStatus?.applied && nutStatus.status === "aprobado"
-      ? [{ id: "panel-nutriologo" as Tab, label: "Panel de nutriólogo" }]
+      ? [{ id: "panel-nutriologo" as Tab, icon: "🩺", label: "Panel de nutriólogo" }]
       : []),
-    { id: "mi-entrenador", label: "Mi entrenador" },
+    { id: "mi-entrenador", icon: "🧑‍🏫", label: "Mi entrenador" },
     ...(trainerStatus?.applied || membership.isOwner
-      ? [{ id: "panel-entrenador" as Tab, label: "Panel de entrenador" }]
+      ? [{ id: "panel-entrenador" as Tab, icon: "📋", label: "Panel de entrenador" }]
       : []),
     ...(gymOwnerStatus?.isGymOwner
-      ? [{ id: "panel-gym" as Tab, label: "Panel del gym" }]
+      ? [{ id: "panel-gym" as Tab, icon: "🏢", label: "Panel del gym" }]
       : []),
-    { id: "nutriologo", label: uiText(lang, "preguntaNutriologo") },
-    { id: "recetas", label: uiText(lang, "recetas") },
-    { id: "comida", label: uiText(lang, "comida") },
-    { id: "casa", label: uiText(lang, "casa") },
-    { id: "jump", label: "Jump" },
-    { id: "pilates", label: "Pilates" },
-    { id: "spinning", label: "Spinning" },
-    { id: "progreso", label: uiText(lang, "progreso") },
-    { id: "personalizar", label: uiText(lang, "personalizar") },
-    { id: "sugerencias", label: "Sugerencias" },
+    { id: "nutriologo", icon: "❓", label: uiText(lang, "preguntaNutriologo") },
+    { id: "recetas", icon: "📖", label: uiText(lang, "recetas") },
+    { id: "comida", icon: "🍎", label: uiText(lang, "comida") },
+    { id: "casa", icon: "🏡", label: uiText(lang, "casa") },
+    { id: "jump", icon: "🤸", label: "Jump" },
+    { id: "pilates", icon: "🧘", label: "Pilates" },
+    { id: "spinning", icon: "🚴", label: "Spinning" },
+    { id: "progreso", icon: "📈", label: uiText(lang, "progreso") },
+    { id: "personalizar", icon: "⚙️", label: uiText(lang, "personalizar") },
+    { id: "sugerencias", icon: "💡", label: "Sugerencias" },
   ];
 
   return (
@@ -10240,13 +10241,14 @@ function AccountApp({
                       setTab(t.id);
                       setMenuOpen(false);
                     }}
-                    className={`font-display block w-full rounded-full px-4 py-2 text-left text-lg font-semibold tracking-wide uppercase ${
+                    className={`font-display flex w-full items-center gap-3 rounded-full px-4 py-2 text-left text-lg font-semibold tracking-wide uppercase ${
                       tab === t.id
                         ? "bg-[var(--text)] text-[var(--bg)]"
                         : "bg-[var(--surface-alt)] text-[var(--text)]"
                     }`}
                   >
-                    {t.label}
+                    <span aria-hidden="true" className="w-7 shrink-0 text-center text-xl leading-none">{t.icon}</span>
+                    <span>{t.label}</span>
                   </button>
                 </li>
               ))}
@@ -10427,6 +10429,7 @@ function AccountApp({
       {tab === "pilates" && <DisciplineView discipline="pilates" token={session.token} />}
       {tab === "spinning" && <DisciplineView discipline="spinning" token={session.token} />}
       {tab === "musica" && <MusicaView />}
+      {tab === "reloj" && <ConnectWatchSection token={session.token} />}
       {tab === "personalizar" && <PersonalizarView username={session.username} token={session.token} />}
       {tab === "sugerencias" && (
         <SugerenciasView token={session.token} isOwner={membership.isOwner} />
