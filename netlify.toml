@@ -1,0 +1,44 @@
+# Ejercicio y Nutrición en Netlify (plan Free, sin tarjeta).
+# El cliente compilado lo sirve la CDN; la app Express corre en
+# Netlify Server (netlify/server/index.mjs) solo para las rutas
+# dinámicas. Los secretos NO van aquí: se ponen en el panel de
+# Netlify (Project configuration → Environment variables).
+[build]
+  command = "npm install --include=dev && npm run build"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NODE_ENV = "production"
+  # Mismo origen: /media/* redirige a URLs firmadas de B2/Neon.
+  MEDIA_BASE_URL = "/media"
+
+# SPA: cualquier ruta que no sea un archivo ni una ruta dinámica
+# del servidor devuelve el cascarón de la app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Caché larga para los archivos con hash y los medios públicos que
+# no cambian; el index nunca se cachea para que las actualizaciones
+# lleguen al instante.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/guia-tts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/guia/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

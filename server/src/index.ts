@@ -622,12 +622,24 @@ if (existsSync(clientDist)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`Ejercicio y Nutrición escuchando en :${PORT}`);
-  startPaymentSweep();
-  startPushSweep();
-  startDailyEmailSweep();
-});
+// En Netlify Server la entrada (netlify/server/index.mjs) importa
+// esta app y la exporta envuelta en http.createServer(), sin
+// listen(): Netlify despierta la instancia por petición y la apaga
+// tras 5 minutos sin tráfico, así que los barridos por setInterval
+// no deben arrancar ahí (quemarían créditos y se cortarían al
+// apagarse). En Netlify la revisión periódica se dispara desde
+// fuera pegando a /api/cron/sweep, igual que ya hacía el pinger
+// externo en Render. En Render/local todo sigue como antes.
+export { app };
+
+if (process.env.NETLIFY_SERVER_ENTRY !== "1") {
+  app.listen(PORT, () => {
+    console.log(`Ejercicio y Nutrición escuchando en :${PORT}`);
+    startPaymentSweep();
+    startPushSweep();
+    startDailyEmailSweep();
+  });
+}
 
 /* ---------------- Baja del correo diario de la rutina ---------------- */
 // GET /api/correo/darse-de-baja?token=... — un clic en el correo: no
