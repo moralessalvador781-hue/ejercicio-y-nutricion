@@ -13,12 +13,15 @@
   # Mismo origen: /media/* redirige a URLs firmadas de B2/Neon.
   MEDIA_BASE_URL = "/media"
 
-# SPA: cualquier ruta que no sea un archivo ni una ruta dinámica
-# del servidor devuelve el cascarón de la app.
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# SIN redirect SPA /* → /index.html: según la doc de Netlify
+# Server, las reglas de redirect/rewrite se aplican ANTES que el
+# servidor, así que un catch-all tapa /actions, /api/*, /media/*,
+# /webhooks/* y /health (el login nunca llegaba al servidor y todo
+# devolvía el index.html). La app es de una sola página servida en
+# / desde la CDN (client/dist/index.html) y no usa rutas de
+# frontend, así que no hace falta fallback: los archivos estáticos
+# los sirve la CDN y las rutas dinámicas de config.path en
+# netlify/server/index.mjs llegan al servidor Express.
 
 # Caché larga para los archivos con hash y los medios públicos que
 # no cambian; el index nunca se cachea para que las actualizaciones
