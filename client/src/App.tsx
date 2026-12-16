@@ -193,9 +193,12 @@ import {
 import { NutriologoView } from "./NutriologoView";
 import { ProgressChart } from "./ProgressChart";
 import { CalendarView } from "./CalendarView";
-import gymImg from "./assets/gym.jpg";
-import casaImg from "./assets/casa.jpg";
-import nutriImg from "./assets/nutri.jpg";
+// Fotos de sección servidas como estáticos del propio sitio (client/public/img):
+// las rutas /media/assets/*.jpg daban 404 en el almacenamiento (Neon), así que
+// estas tres ya no dependen de él. Wikimedia Commons, licencia libre.
+const gymImg = "/img/gym.jpg";
+const casaImg = "/img/casa.jpg";
+const nutriImg = "/img/nutri.jpg";
 
 // Segundas fotos de sección (Wikimedia Commons, licencia libre): distintas
 // de gym.jpg/casa.jpg/nutri.jpg para que ninguna imagen se repita en la app.

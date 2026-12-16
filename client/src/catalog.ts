@@ -3,7 +3,7 @@
 //
 // Videos: NINGÚN ejercicio se queda sin video real.
 // - La mayoría son archivos guardados dentro de la app
-//   (client/src/assets/videos): grabaciones REALES con licencia libre
+//   (client/public/videos): grabaciones REALES con licencia libre
 //   (Creative Commons o dominio público, vía Wikimedia Commons) de
 //   personas demostrando el ejercicio; se reproducen sin internet y
 //   cada ejercicio conserva su crédito en videoCredit.
@@ -19,7 +19,14 @@
 //   el video debe mostrar el ejercicio hecho en una casa (sala, cuarto
 //   o piso de casa), nunca en gimnasio, al aire libre ni en estudio.
 // Ningún video de la app es una animación.
-import vSentadillaBarra from "./assets/videos/sentadilla-barra.mp4";
+// Restaurados 2026-12-16: estos 15 videos se importaban de
+// ./assets/videos y se resolvían a /media/assets/videos/..., pero no
+// existen en el almacenamiento (404). Ahora son estáticos del sitio
+// (client/public/videos): sentadilla-barra, peso-muerto, dominadas y
+// mujeres-remo-barra son los originales FitnessScape de Wikimedia
+// Commons; los demás se regeneraron desde su GIF en bucle de la app
+// (misma persona y ejercicio exactos, mismo crédito).
+const vSentadillaBarra = "/videos/sentadilla-barra.mp4";
 import {
   LEVEL_HOLD_SECONDS,
   LEVEL_SERIES,
@@ -29,33 +36,33 @@ import {
   type RoutineGoal,
 } from "./levels";
 import gSentadillaBarra from "./gifs/sentadilla-barra.gif";
-import vPesoMuerto from "./assets/videos/peso-muerto.mp4";
+const vPesoMuerto = "/videos/peso-muerto.mp4";
 import gPesoMuerto from "./gifs/peso-muerto.gif";
-import vPuenteGluteo from "./assets/videos/puente-gluteo.mp4";
+const vPuenteGluteo = "/videos/puente-gluteo.mp4";
 import gPuenteGluteo from "./gifs/puente-gluteo.gif";
-import vDominadas from "./assets/videos/dominadas.mp4";
+const vDominadas = "/videos/dominadas.mp4";
 import gDominadas from "./gifs/dominadas.gif";
-import vMujeresPesoMuerto from "./assets/videos/mujeres-peso-muerto.mp4";
+const vMujeresPesoMuerto = "/videos/mujeres-peso-muerto.mp4";
 import gMujeresPesoMuerto from "./gifs/mujeres-peso-muerto.gif";
-import vMujeresPressHombros from "./assets/videos/mujeres-press-hombros.mp4";
+const vMujeresPressHombros = "/videos/mujeres-press-hombros.mp4";
 import gMujeresPressHombros from "./gifs/mujeres-press-hombros.gif";
-import vMujeresRemoBarra from "./assets/videos/mujeres-remo-barra.mp4";
+const vMujeresRemoBarra = "/videos/mujeres-remo-barra.mp4";
 import gMujeresRemoBarra from "./gifs/mujeres-remo-barra.gif";
-import vMujeresPressMancuernas from "./assets/videos/mujeres-press-mancuernas.mp4";
+const vMujeresPressMancuernas = "/videos/mujeres-press-mancuernas.mp4";
 import gMujeresPressMancuernas from "./gifs/mujeres-press-mancuernas.gif";
-import vMujeresSentadilla from "./assets/videos/mujeres-sentadilla-corporal.mp4";
+const vMujeresSentadilla = "/videos/mujeres-sentadilla-corporal.mp4";
 import gMujeresSentadilla from "./gifs/mujeres-sentadilla-corporal.gif";
-import vMujeresCurl from "./assets/videos/mujeres-curl-biceps.mp4";
+const vMujeresCurl = "/videos/mujeres-curl-biceps.mp4";
 import gMujeresCurl from "./gifs/mujeres-curl-biceps.gif";
-import vMujeresSuperman from "./assets/videos/mujeres-superman.mp4";
+const vMujeresSuperman = "/videos/mujeres-superman.mp4";
 import gMujeresSuperman from "./gifs/mujeres-superman.gif";
-import vMujeresAbdominales from "./assets/videos/mujeres-abdominales.mp4";
+const vMujeresAbdominales = "/videos/mujeres-abdominales.mp4";
 import gMujeresAbdominales from "./gifs/mujeres-abdominales.gif";
-import vMujeresPuenteGluteo from "./assets/videos/mujeres-puente-gluteo.mp4";
+const vMujeresPuenteGluteo = "/videos/mujeres-puente-gluteo.mp4";
 import gMujeresPuenteGluteo from "./gifs/mujeres-puente-gluteo.gif";
-import vPilatesCien from "./assets/videos/pilates-cien.mp4";
+const vPilatesCien = "/videos/pilates-cien.mp4";
 import gPilatesCien from "./gifs/pilates-cien.gif";
-import vPilatesRollup from "./assets/videos/pilates-rollup.mp4";
+const vPilatesRollup = "/videos/pilates-rollup.mp4";
 import gPilatesRollup from "./gifs/pilates-rollup.gif";
 // GIFs EN CASA (2026-12-05): hechos de videos con licencia libre
 // (Pexels/Mixkit) del ejercicio exacto hecho en una casa. Se muestran
