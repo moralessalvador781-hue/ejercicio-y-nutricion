@@ -1,15 +1,20 @@
 // Entrada de Netlify Server: reutiliza la misma app Express que
 // corre en Render, compilada por `npm run build` a
-// server/dist/server/src/index.js. La bandera evita que el módulo
-// haga listen() y arranque los barridos por intervalo: Netlify
-// enciende la instancia por petición y la apaga tras 5 minutos sin
-// tráfico. La revisión periódica se dispara desde fuera contra
+// server/dist/server/src/index.js. ./env.mjs se importa primero y
+// pone la bandera que evita que el módulo haga listen() y
+// arranque los barridos por intervalo: Netlify enciende la
+// instancia por petición y la apaga tras 5 minutos sin tráfico.
+// La revisión periódica se dispara desde fuera contra
 // /api/cron/sweep.
-process.env.NETLIFY_SERVER_ENTRY = "1";
-
+//
+// El import de la app es ESTÁTICO a propósito: con import()
+// dinámico el bundler de Netlify no sigue el grafo hasta
+// server/dist y las dependencias de node_modules (p. ej.
+// @aws-sdk/client-s3) no llegan al bundle, y el servidor no
+// arranca con ERR_MODULE_NOT_FOUND.
+import "./env.mjs";
 import { createServer } from "node:http";
-
-const { app } = await import("../../server/dist/server/src/index.js");
+import { app } from "../../server/dist/server/src/index.js";
 
 // Solo las rutas dinámicas despiertan el servidor (y gastan
 // créditos de cómputo). El cliente compilado y los archivos
