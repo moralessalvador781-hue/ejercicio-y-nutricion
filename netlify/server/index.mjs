@@ -7,14 +7,15 @@
 // La revisión periódica se dispara desde fuera contra
 // /api/cron/sweep.
 //
-// El import de la app es ESTÁTICO a propósito: con import()
-// dinámico el bundler de Netlify no sigue el grafo hasta
-// server/dist y las dependencias de node_modules (p. ej.
-// @aws-sdk/client-s3) no llegan al bundle, y el servidor no
-// arranca con ERR_MODULE_NOT_FOUND.
+// La app se importa desde app.bundle.mjs, generado en el build
+// por scripts/bundle-netlify-server.mjs: el runtime de Netlify
+// Server no incluye node_modules (externaliza los paquetes y el
+// servidor no arranca con ERR_MODULE_NOT_FOUND), así que el
+// servidor compilado y todas sus dependencias van empaquetados
+// en un solo archivo que solo depende de módulos node:*.
 import "./env.mjs";
 import { createServer } from "node:http";
-import { app } from "../../server/dist/server/src/index.js";
+import { app } from "./app.bundle.mjs";
 
 // Solo las rutas dinámicas despiertan el servidor (y gastan
 // créditos de cómputo). El cliente compilado y los archivos

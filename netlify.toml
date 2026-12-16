@@ -4,7 +4,7 @@
 # dinámicas. Los secretos NO van aquí: se ponen en el panel de
 # Netlify (Project configuration → Environment variables).
 [build]
-  command = "npm install --include=dev && npm run build"
+  command = "npm install --include=dev && npm run build && node scripts/bundle-netlify-server.mjs"
   publish = "client/dist"
 
 [build.environment]
