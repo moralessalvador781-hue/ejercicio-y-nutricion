@@ -289,6 +289,7 @@ export interface ActionResults {
   linkGymCode: { membership: AnyResult };
   requestCardPayment: { membership: AnyResult; clientSecret?: string };
   requestGuestCardPayment: { guest: AnyResult; clientSecret?: string };
+  requestPublicCardPayment: { clientSecret?: string; message?: string };
   createAccountAfterPayment: { token: string; username: string; membership: AnyResult };
   createAccountInTrial: { token: string; username: string; membership: AnyResult };
   getStripePublishableKey: { publishableKey: string | null };

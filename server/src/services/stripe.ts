@@ -51,7 +51,7 @@ export const CARD_TOTALS: Record<string, { currency: string; amount: number; lab
   PEN: { currency: "pen", amount: 2900, label: "S/29" },
   BRL: { currency: "brl", amount: 4000, label: "R$40" },
   GBP: { currency: "gbp", amount: 700, label: "£7" },
-  MXN: { currency: "mxn", amount: 12900, label: "$129 MXN" },
+  MXN: { currency: "mxn", amount: 11900, label: "$119 MXN" },
 };
 
 // Totales de NUEVO USUARIO (oferta prendida, primeros 2 meses).
@@ -68,7 +68,7 @@ export const NEW_USER_CARD_TOTALS: Record<string, { currency: string; amount: nu
   PEN: { currency: "pen", amount: 2400, label: "S/24" },
   BRL: { currency: "brl", amount: 3300, label: "R$33" },
   GBP: { currency: "gbp", amount: 600, label: "£6" },
-  MXN: { currency: "mxn", amount: 10800, label: "$108 MXN" },
+  MXN: { currency: "mxn", amount: 9900, label: "$99 MXN" },
 };
 
 // Fases del cambio de precio a los 2 meses (Subscription Schedule

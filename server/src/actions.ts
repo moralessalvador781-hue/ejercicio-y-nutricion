@@ -1958,6 +1958,42 @@ export const actions: Record<string, Handler> = {
     };
   },
 
+  requestPublicCardPayment: async (raw) => {
+    const args = parse(
+      z.object({
+        email: emailField,
+        country: z.string().trim().min(1).max(60),
+        currency: z.string().trim().min(1).max(10),
+      }),
+      raw,
+    );
+    const row = await ensureAccessRow(args.email);
+    const out0 = await toGuestOut(row);
+    if (out0.freeForever) return { message: "Tu correo es gratis de por vida: entra con el código de tu correo, sin pagar." };
+    if (out0.paidActive) return { message: "Tu pago ya está activo: entra con el código de tu correo." };
+    if (out0.hasAccount) return { message: "Este correo ya tiene usuario: entra en «Ya tengo usuario» y paga con tarjeta dentro de la app." };
+    const pricing = await expectedPriceForGuest(args.email);
+    const isNewUser = pricing.expectedPriceMxn === NEW_USER_PRICE_MXN;
+    const total = cardTotalMajorFor(args.currency, isNewUser);
+    const sub = await createCardSubscription({
+      email: args.email,
+      currencyCode: args.currency,
+      newUser: isNewUser,
+    });
+    await db
+      .update(schema.accessCodes)
+      .set({
+        paymentStatus: "en_revision",
+        paymentMethod: "tarjeta",
+        paymentReference: `Stripe ${args.currency} · ${args.country}`,
+        paymentAmount: total.major,
+        paymentReportedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.accessCodes.id, row.id));
+    return { clientSecret: sub.clientSecret };
+  },
+
   requestOxxoPayment: async (raw) => {
     const args = parse(z.object({ token: tokenField, email: emailField }), raw);
     const account = await requireAccount(args.token);

@@ -1346,6 +1346,29 @@ function LandingView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [publicCardSecret, setPublicCardSecret] = useState<string | null>(null);
+  const [publicCardBusy, setPublicCardBusy] = useState(false);
+
+  async function submitPublicCard() {
+    if (!email.includes("@")) {
+      setError("Escribe tu correo para pagar con tarjeta.");
+      return;
+    }
+    setError(null); setNotice(null); setPublicCardBusy(true);
+    try {
+      const res = await api.requestPublicCardPayment({
+        email: email.trim(), country: country.name, currency: country.currency,
+      });
+      if (res.clientSecret) {
+        setPublicCardSecret(res.clientSecret);
+        setNotice("Escribe tu tarjeta aquí mismo. Se cobra $99 al mes tus primeros 2 meses y $119 al mes desde el tercero; puedes cancelar cuando quieras.");
+      } else {
+        setNotice(res.message ?? "Tu acceso ya está activo: entra con el código de tu correo.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo abrir el pago con tarjeta.");
+    } finally { setPublicCardBusy(false); }
+  }
 
   // Flujo del registro de nutriólogo: se registra con su cédula
   // profesional (se verifica contra el Registro Nacional de
@@ -1626,6 +1649,30 @@ function LandingView({
           {country.priceLabel} al mes desde el tercer mes.
         </p>
       )}
+
+      <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+        <p className="font-display text-xl font-bold tracking-wide uppercase">Pagar con tarjeta</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          $99 MXN al mes tus primeros 2 meses; $119 MXN al mes desde el tercer mes. También puedes pagar por transferencia a la CLABE ya dentro de la app.
+        </p>
+        {publicCardSecret ? (
+          <>
+            <CustomCardCheckout clientSecret={publicCardSecret} amountLabel={offerOn === true ? "$99" : "$119"} />
+            <button type="button" onClick={() => setPublicCardSecret(null)} className="mt-2 text-sm font-bold underline">← Volver</button>
+          </>
+        ) : (
+          <>
+            <div className="mt-3">
+              <Field label="Correo para tu pago">
+                <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@correo.com" autoComplete="email" />
+              </Field>
+            </div>
+            <button type="button" disabled={publicCardBusy || !online} onClick={submitPublicCard} className="font-display mt-3 w-full rounded-lg bg-[var(--accent)] py-3 text-2xl font-bold tracking-wide text-[#16181d] uppercase disabled:opacity-60">
+              {publicCardBusy ? "Abriendo pago…" : "Pagar con tarjeta"}
+            </button>
+          </>
+        )}
+      </div>
 
       <div
         className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"
@@ -3709,8 +3756,8 @@ function IntlPaymentPanel({
 // transferencia el precio es $99/$119, sin comisión. El cobro
 // real lo calcula el servidor (server/src/services/stripe.ts,
 // CARD_TOTALS); aquí solo se muestra, nunca se cobra.
-const MX_CARD_NEW_USER_MXN = 108;
-const MX_CARD_REGULAR_MXN = 129;
+const MX_CARD_NEW_USER_MXN = 99;
+const MX_CARD_REGULAR_MXN = 119;
 
 // TEMPORAL (2026-12-07): el pago con tarjeta está pausado porque la
 // clave pública de Stripe guardada en Render es rechazada por Stripe
