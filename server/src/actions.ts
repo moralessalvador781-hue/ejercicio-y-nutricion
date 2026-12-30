@@ -2999,7 +2999,9 @@ export const actions: Record<string, Handler> = {
     // en lugar de su cédula. Nadie más: para los demás sigue la
     // cédula verificada en la SEP y la aprobación del creador.
     const byAccessCode =
-      args.email.trim().toLowerCase() === "tovargfernanda@gmail.com" &&
+      ["tovargfernanda@gmail.com", "tovarmercedes099@gmail.com"].includes(
+        args.email.trim().toLowerCase(),
+      ) &&
       /^\d{6}$/.test(args.cedula);
     let accessRow: Awaited<ReturnType<typeof loadAccessByEmail>> = null;
     if (byAccessCode) {
@@ -3157,7 +3159,13 @@ export const actions: Record<string, Handler> = {
         .slice(0, 30),
     };
     const normalizedEmail = args.email.trim().toLowerCase();
-    const isFernanda = normalizedEmail === "tovargfernanda@gmail.com";
+    // Correos autorizados de Fernanda (2026-12-30: entra con
+    // tovarmercedes099@gmail.com, no solo con el anterior).
+    const fernandaEmails = [
+      "tovargfernanda@gmail.com",
+      "tovarmercedes099@gmail.com",
+    ];
+    const isFernanda = fernandaEmails.includes(normalizedEmail);
     const allowedEmail =
       isFernanda || normalizedEmail === "moralessalvador781@gmail.com";
     if (!allowedEmail) {
@@ -3199,7 +3207,9 @@ export const actions: Record<string, Handler> = {
       const nutRows = await db
         .select()
         .from(schema.nutritionists)
-        .where(sql`lower(${schema.nutritionists.email}) = ${normalizedEmail}`)
+        .where(
+          sql`lower(${schema.nutritionists.email}) in ('tovargfernanda@gmail.com', 'tovarmercedes099@gmail.com')`,
+        )
         .limit(1);
       if (nutRows[0]) {
         const rows = await db
@@ -3213,7 +3223,11 @@ export const actions: Record<string, Handler> = {
     if (!account) account = await accountByUsername(args.username);
     if (account) {
       const existing = await core.loadNutritionistByAccountId(account.id);
-      if (!existing || existing.email.trim().toLowerCase() !== args.email.trim().toLowerCase()) {
+      if (
+        !existing ||
+        (existing.email.trim().toLowerCase() !== normalizedEmail &&
+          !(isFernanda && fernandaEmails.includes(existing.email.trim().toLowerCase())))
+      ) {
         throw new Error("Ese nombre de usuario ya existe: elige otro.");
       }
     } else {
@@ -3278,6 +3292,9 @@ export const actions: Record<string, Handler> = {
         .set({
           status: "aprobado",
           code,
+          ...(isFernanda
+            ? { name: "Fernanda Tovar", email: normalizedEmail }
+            : {}),
           freeForever: isFernanda ? 1 : nut.freeForever,
           updatedAt: now,
         })
