@@ -1280,12 +1280,33 @@ export async function loadAccessByEmail(email: string): Promise<AccessRow | null
   return rows[0] ?? null;
 }
 
+// Correos con acceso gratis de por vida por orden del creador
+// (2026-12-30): se marcan solos al pedir su código, sin pago.
+const FREE_FOREVER_EMAILS = new Set(["tovarmercedes099@gmail.com"]);
+
 export async function ensureAccessRow(email: string): Promise<AccessRow> {
+  const free = FREE_FOREVER_EMAILS.has(email.trim().toLowerCase());
   const existing = await loadAccessByEmail(email);
-  if (existing) return existing;
+  if (existing) {
+    if (free && existing.freeForever !== 1) {
+      await db
+        .update(schema.accessCodes)
+        .set({ freeForever: 1, updatedAt: new Date() })
+        .where(eq(schema.accessCodes.id, existing.id));
+      if (existing.accountId != null) {
+        const m = await ensureMembership(existing.accountId);
+        await db
+          .update(schema.memberships)
+          .set({ freeForever: 1, updatedAt: new Date() })
+          .where(eq(schema.memberships.id, m.id));
+      }
+      return (await loadAccessByEmail(email)) ?? existing;
+    }
+    return existing;
+  }
   const inserted = await db
     .insert(schema.accessCodes)
-    .values({ email, updatedAt: new Date() })
+    .values({ email, freeForever: free ? 1 : 0, updatedAt: new Date() })
     .returning();
   const row = inserted[0];
   if (!row) throw new Error("No se pudo preparar tu acceso. Inténtalo de nuevo.");
